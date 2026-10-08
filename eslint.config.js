@@ -4,11 +4,11 @@ import tseslint from "typescript-eslint";
 import astro from "eslint-plugin-astro";
 import globals from "globals";
 
-// Archivos de dominio: no pueden depender de framework ni de infraestructura (AGENTS.md, Arquitectura).
-// src/lib/supabase/** y src/lib/auth.ts son adaptadores y quedan exentos (decisión del usuario).
-const DOMAIN_FILES = ["estados", "rbac", "kpi", "sync", "export", "salud", "aviso"].map(
-  (name) => `src/lib/${name}.ts`,
-);
+// Todo archivo directo de src/lib es dominio sin que haya que listarlo: un módulo nuevo queda cubierto solo.
+// src/lib/supabase/** queda fuera por no ser recursivo; auth.ts es adaptador (decisión del usuario) y los tests
+// pueden importar lo que necesiten.
+const DOMAIN_FILES = ["src/lib/*.ts"];
+const DOMAIN_EXEMPT = ["src/lib/auth.ts", "src/lib/*.test.ts"];
 
 export default defineConfig(
   { ignores: ["dist/", ".astro/", ".vercel/", "node_modules/", "drizzle/", "coverage/"] },
@@ -20,6 +20,7 @@ export default defineConfig(
   },
   {
     files: DOMAIN_FILES,
+    ignores: DOMAIN_EXEMPT,
     rules: {
       "no-restricted-imports": [
         "error",

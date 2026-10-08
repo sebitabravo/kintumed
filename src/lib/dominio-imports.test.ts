@@ -3,12 +3,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const REGLA = "no-restricted-imports";
 
-const IMPORTS_PROHIBIDOS = [
+const LINEAS_PROHIBIDAS = [
   'import { defineConfig } from "astro/config";',
   'import { getCollection } from "astro:content";',
   'import { createServerClient } from "@supabase/ssr";',
   'import vercel from "@astrojs/vercel";',
-].join("\n");
+];
+const IMPORTS_PROHIBIDOS = LINEAS_PROHIBIDAS.join("\n");
 
 describe("regla de imports del dominio (eslint.config.js)", () => {
   let eslint: ESLint;
@@ -22,14 +23,17 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     eslint = new ESLint({ cwd: process.cwd() });
   });
 
-  it("rejects framework and infrastructure imports in a domain file", async () => {
-    const errores = await reglasDe(IMPORTS_PROHIBIDOS, "src/lib/estados.ts");
-    expect(errores).toHaveLength(4);
-    expect(errores.every((e) => e.severity === 2)).toBe(true);
-  });
+  it.each(["src/lib/estados.ts", "src/lib/modulo-nuevo.ts"])(
+    "rejects framework and infrastructure imports in the domain file %s",
+    async (ruta) => {
+      const errores = await reglasDe(IMPORTS_PROHIBIDOS, ruta);
+      expect(errores).toHaveLength(LINEAS_PROHIBIDAS.length);
+      expect(errores.every((e) => e.severity === 2)).toBe(true);
+    },
+  );
 
-  it.each(["src/lib/supabase/client.ts", "src/lib/auth.ts"])(
-    "allows the same imports in the adapter %s",
+  it.each(["src/lib/supabase/client.ts", "src/lib/auth.ts", "src/lib/estados.test.ts"])(
+    "allows the same imports in the exempt file %s",
     async (ruta) => {
       expect(await reglasDe(IMPORTS_PROHIBIDOS, ruta)).toEqual([]);
     },

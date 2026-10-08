@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import BannerNoClinico from "@/components/ui/BannerNoClinico.astro";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import PwaLayout from "@/layouts/PwaLayout.astro";
+import Index from "@/pages/index.astro";
 import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 describe("non-clinical banner (RF-21)", () => {
@@ -29,5 +30,11 @@ describe("non-clinical banner (RF-21)", () => {
     expect(html).toContain('role="note"');
     expect(html).toContain(AVISO_NO_CLINICO);
     expect(html).toContain("<main>contenido</main>");
+  });
+
+  it("renders the banner in the index page", async () => {
+    const html = await container.renderToString(Index);
+    expect(html).toContain('role="note"');
+    expect(html).toContain(AVISO_NO_CLINICO);
   });
 });

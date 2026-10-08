@@ -7,8 +7,4 @@ describe("AVISO_NO_CLINICO", () => {
       "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas",
     );
   });
-
-  it("is not empty", () => {
-    expect(AVISO_NO_CLINICO.trim().length).toBeGreaterThan(0);
-  });
 });

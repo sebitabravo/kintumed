@@ -12,9 +12,14 @@ El repo no incluye LICENSE. La decisión queda en el issue KIN-000, a definir co
 
 ## Protección de ramas
 
-Se activó una protección mínima en `main` con `gh api` (sin forzar push ni borrar la rama). No exige PR ni CI porque, en esta etapa inicial, el equipo trabaja directo sobre `main`.
+Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integración, rama por defecto). El trabajo va en `feat/<nombre>` o `fix/<nombre>` con PR hacia `develop`.
 
-TODO (KIN-001): cuando exista el CI y se empiece a trabajar con ramas, exigir PR a `develop`/`main` y los checks de typecheck, tests unitarios y build, según la sección 4 del prompt.
+- `main`: exige PR, sin force-push ni borrado, también para administradores (sin push directo).
+- `develop`: exige PR, sin force-push ni borrado.
+- Solo se permite merge con squash y se borra la rama tras el merge.
+- Ninguna de las dos exige aprobaciones de revisión todavía (equipo de 2, y quien abre el PR no puede aprobarlo).
+
+TODO (KIN-001): cuando exista el CI, agregar como checks obligatorios de `develop` el typecheck, los tests unitarios y el build; los nombres exactos de los checks salen del workflow. Al sumar a Luis, evaluar exigir 1 aprobación.
 
 ## Tablero (GitHub Projects)
 

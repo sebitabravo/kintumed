@@ -12,7 +12,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-04 | Ruta única de migraciones: `src/db/schema.ts` → `drizzle/`; RLS, triggers y vistas en `supabase/migrations/`; producción aplica `drizzle/` primero. Nada se crea a mano en el dashboard. | Evita que el esquema se desincronice del código. | Guía §3.3, regla 1 |
 | D-05 | Ramas: `main` (producción), `develop` (integración, rama por defecto), `feat/<nombre>` y `fix/<nombre>` con PR hacia `develop`. Solo merge con squash. | Mapea los tres entornos de la Tabla 22 del Informe 2. | Guía §4 |
 | D-06 | El cliente `service_role` solo se importa desde código de servidor; las islas usan `anon` + RLS. | Defensa en profundidad de ADR-05. | Guía §3.3, regla 6 |
-| D-07 | La regla ESLint `no-restricted-imports` cubre solo los archivos de dominio de `src/lib/` (`estados`, `rbac`, `kpi`, `sync`, `export`, `salud`, `aviso`). `src/lib/supabase/` y `src/lib/auth.ts` quedan exentos. | Mantiene el árbol de la guía sin mover adaptadores. | Decisión del usuario, KIN-001 |
+| D-07 | La regla ESLint `no-restricted-imports` cubre todos los archivos `src/lib/*.ts` (sin subcarpetas) salvo `src/lib/auth.ts` y los tests. `src/lib/supabase/` y `src/lib/auth.ts` son adaptadores y quedan exentos; un módulo de dominio nuevo queda cubierto sin tocar la configuración. | Mantiene el árbol de la guía sin mover adaptadores. | Decisión del usuario, KIN-001 |
 | D-08 | Checks obligatorios de `develop`: `typecheck`, `lint`, `test`, `build`. | Cubre el criterio de KIN-001; E2E y RLS se suman con sus issues. | KIN-001 |
 
 ## Aclaraciones por resolver

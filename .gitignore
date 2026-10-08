@@ -1,0 +1,37 @@
+# Dependencias
+node_modules/
+
+# Build
+dist/
+.astro/
+.vercel/
+.output/
+
+# Entorno y secretos (solo se versiona .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Pruebas y cobertura
+coverage/
+playwright-report/
+test-results/
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# Sistema y editores
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Herramientas locales de agentes
+.atl/

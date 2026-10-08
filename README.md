@@ -20,7 +20,7 @@ Astro en modo servidor + islas Preact, Tailwind CSS, PostgreSQL en Supabase, Sup
 
 > TODO (KIN-001): el código aún no existe. Esta sección se completa con el scaffold.
 
-Requisitos previstos: Node.js, Docker y Supabase CLI.
+Requisitos previstos: Node.js, pnpm, Docker y Supabase CLI. El scaffold se crea dentro de este repositorio, sin `git init` nuevo.
 
 1. Instalar dependencias.
 2. Levantar Supabase local (`supabase start`).
@@ -52,4 +52,4 @@ main        → producción (protegida, sin push directo)
 
 ## Documentación
 
-Ver [`docs/`](docs/): requisitos, decisiones, modelo, configuración de Supabase, despliegue y ADRs.
+Ver [`docs/`](docs/): requisitos, decisiones, modelo, configuración de Supabase y de entornos, despliegue y ADRs.

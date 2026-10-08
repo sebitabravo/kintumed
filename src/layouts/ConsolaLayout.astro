@@ -1,6 +1,5 @@
 ---
-import BannerNoClinico from "@/components/ui/BannerNoClinico.astro";
-import "@/styles/global.css";
+import BaseLayout from "@/layouts/BaseLayout.astro";
 
 interface Props {
   title: string;
@@ -9,15 +8,6 @@ interface Props {
 const { title } = Astro.props;
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-  </head>
-  <body class="min-h-screen bg-white text-slate-900">
-    <BannerNoClinico />
-    <slot />
-  </body>
-</html>
+<BaseLayout title={title}>
+  <slot />
+</BaseLayout>

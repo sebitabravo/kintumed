@@ -12,15 +12,17 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-04 | Ruta única de migraciones: `src/db/schema.ts` → `drizzle/`; RLS, triggers y vistas en `supabase/migrations/`; producción aplica `drizzle/` primero. Nada se crea a mano en el dashboard. | Evita que el esquema se desincronice del código. | Guía §3.3, regla 1 |
 | D-05 | Ramas: `main` (producción), `develop` (integración, rama por defecto), `feat/<nombre>` y `fix/<nombre>` con PR hacia `develop`. Solo merge con squash. | Mapea los tres entornos de la Tabla 22 del Informe 2. | Guía §4 |
 | D-06 | El cliente `service_role` solo se importa desde código de servidor; las islas usan `anon` + RLS. | Defensa en profundidad de ADR-05. | Guía §3.3, regla 6 |
+| D-07 | La regla ESLint `no-restricted-imports` cubre todos los archivos `src/lib/*.ts` (sin subcarpetas) salvo `src/lib/auth.ts` y los tests. `src/lib/supabase/` y `src/lib/auth.ts` son adaptadores y quedan exentos; un módulo de dominio nuevo queda cubierto sin tocar la configuración. | Mantiene el árbol de la guía sin mover adaptadores. | Decisión del usuario, KIN-001 |
+| D-08 | Checks obligatorios de `develop`: `typecheck`, `lint`, `test`, `build`. | Cubre el criterio de KIN-001; E2E y RLS se suman con sus issues. | KIN-001 |
 
 ## Aclaraciones por resolver
 
 Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se resolvieron por decisión propia: las decide el equipo al ejecutar el issue indicado.
 
-1. **Regla de imports de `src/lib/` (KIN-001, KIN-003).** La guía prohíbe que `src/lib/` importe `@supabase/*`, pero su propio árbol pone `src/lib/supabase/` y `src/lib/auth.ts` dentro de `src/lib/`. Opciones: aplicar la regla ESLint solo al dominio (`estados`, `rbac`, `kpi`, `sync`, `export`) y exentar los adaptadores, o mover los adaptadores fuera de `src/lib/`.
+1. **Regla de imports de `src/lib/` (KIN-001, KIN-003). Resuelta (D-07).** La guía prohíbe que `src/lib/` importe `@supabase/*`, pero su propio árbol pone `src/lib/supabase/` y `src/lib/auth.ts` dentro de `src/lib/`. Se aplica la regla ESLint solo al dominio y se exentan los adaptadores.
 2. **Esquema de 29 tablas (KIN-002).** La guía dice que `schema.ts` tiene 29 tablas; el issue nombra un subconjunto. Falta decidir cuántas cubre KIN-002.
 3. **Orden de migraciones en local (KIN-002, KIN-004).** `supabase start` aplica `supabase/migrations/` antes del DDL de `drizzle/`, y las políticas RLS necesitan las tablas. Verificar al implementar y documentar un único comando de migración.
-4. **Conjunto de checks del CI (KIN-001).** La guía pide Vitest + Playwright + `astro check`; el issue pide typecheck + tests unitarios + build.
+4. **Conjunto de checks del CI (KIN-001). Resuelta (D-08).** La guía pide Vitest + Playwright + `astro check`; el issue pide typecheck + tests unitarios + build. KIN-001 fija `typecheck`, `lint`, `test` y `build`; Playwright se suma cuando existan las pruebas E2E.
 5. **Bandeja con Realtime en la I1 (KIN-011).** La guía la describe sin Realtime en la I1; el issue la exige con Realtime (≤ 5 s).
 6. **Prueba de concepto de sincronización (KIN-017, KIN-018).** La guía pide empezar la I2 con ella; el orden actual de los issues la deja después de KIN-014 a KIN-016.
 

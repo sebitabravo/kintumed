@@ -6,7 +6,7 @@ Instrucciones para agentes de IA que trabajan en este repositorio. Las personas 
 
 Kintumed es una plataforma de coordinación y trazabilidad de solicitudes de traslado de pacientes (Proyecto de Título TIHI84, INACAP Temuco). Es un **prototipo académico no clínico**. El hospital se menciona solo como contexto.
 
-Estado actual: **todavía no hay código de producto**. Existen issues, documentación y la configuración del repo. El scaffold lo crea KIN-001.
+Estado actual: existe el scaffold de KIN-001 (Astro, Preact, Tailwind, Vitest, ESLint, CI y banner no clínico). Todavía no hay funcionalidad de producto: el esquema, la auth y el resto salen de los demás issues.
 
 ## Restricciones inquebrantables
 
@@ -35,7 +35,7 @@ El trabajo está en los issues `KIN-000` a `KIN-044` (el issue #N es KIN-(N−6)
 
 TypeScript de extremo a extremo. Astro en modo servidor (`output: "server"`, adaptador de Vercel) con islas Preact · Tailwind CSS · PostgreSQL en Supabase (sa-east-1) · Supabase Realtime y Auth (`@supabase/ssr`) · Drizzle ORM + Zod · PWA con `@vite-pwa/astro` + IndexedDB (`idb`) · Vitest, Playwright, k6 · gestor de paquetes **pnpm** (no mezcles npm).
 
-Las versiones exactas son las de `package.json` cuando exista. No cambies de gestor ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
+Las versiones exactas son las de `package.json`. No cambies de gestor ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
 
 ## Arquitectura: Hexagonal pragmático
 
@@ -71,16 +71,20 @@ Reglas:
 
 ## Comandos
 
-El proyecto aún no tiene `package.json`; KIN-001 define los scripts definitivos. Hasta entonces estos son los **previstos** por la guía de arquitectura (verifícalos contra `package.json` antes de usarlos):
+Los scripts definitivos están en `package.json`. Los de Supabase CLI aún no existen: se agregan en KIN-002 (verifícalos antes de usarlos).
 
 ```bash
-pnpm vitest run             # pruebas unitarias del dominio (una pasada; sin `run` queda en modo watch)
-pnpm astro check            # typecheck
-supabase start              # Postgres local en Docker
-pnpm drizzle-kit generate   # genera SQL desde src/db/schema.ts
-pnpm drizzle-kit migrate    # aplica el DDL
-supabase db push --local    # aplica RLS/triggers/vistas a la BD local
+pnpm test                   # vitest run: pruebas unitarias del dominio (una pasada, sin modo watch)
+pnpm check                  # astro check: typecheck
+pnpm lint                   # eslint, incluye la regla de imports del dominio
+pnpm build                  # build de producción (adaptador Vercel)
+pnpm db:generate            # drizzle-kit generate: SQL desde src/db/schema.ts
+pnpm db:migrate             # drizzle-kit migrate: aplica el DDL (exige DATABASE_URL exportada)
+supabase start              # previsto en KIN-002: Postgres local en Docker
+supabase db push --local    # previsto en KIN-002: RLS/triggers/vistas a la BD local
 ```
+
+El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`.
 
 ## Pruebas
 

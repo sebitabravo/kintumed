@@ -1,0 +1,9 @@
+# Cooldown de cadena de suministro: no se adopta una versión publicada hace menos de 3 días (4320 min).
+minimumReleaseAge: 4320
+# Parche de seguridad urgente: exime solo esa versión con `minimumReleaseAgeExclude` (lista, admite `paquete@x.y.z`),
+# y quita la entrada cuando pase el cooldown. Sin exenciones por defecto.
+
+# Scripts de instalación: denegados por defecto. esbuild trae su binario como paquete de plataforma
+# y no necesita el postinstall; si un build futuro lo exige, aprobarlo aquí de forma explícita.
+allowBuilds:
+  esbuild: false

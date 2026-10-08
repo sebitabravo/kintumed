@@ -18,28 +18,34 @@ Astro en modo servidor + islas Preact, Tailwind CSS, PostgreSQL en Supabase, Sup
 
 ## Entorno local
 
-> TODO (KIN-001): el código aún no existe. Esta sección se completa con el scaffold.
+Requisitos: Node.js 22 (≥ 22.22.3) y pnpm 12 (`corepack enable` usa la versión fijada en `package.json`). Docker y Supabase CLI se necesitan más adelante, cuando exista la base local. El scaffold vive dentro de este repositorio, sin `git init` nuevo.
 
-Requisitos previstos: Node.js, pnpm, Docker y Supabase CLI. El scaffold se crea dentro de este repositorio, sin `git init` nuevo.
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
+```
 
-1. Instalar dependencias.
-2. Levantar Supabase local (`supabase start`).
-3. Aplicar migraciones y semilla sintética.
-4. Iniciar el servidor de desarrollo.
+El servidor queda en http://localhost:4321. `.env.example` lista solo nombres de variables; los valores propios van en `.env`, que no se versiona.
 
-## Pruebas
+## Pruebas y verificación
 
-> TODO (KIN-001): comandos definitivos al crear el scaffold.
+| Comando | Qué hace |
+|---|---|
+| `pnpm test` | Pruebas unitarias con Vitest (una pasada, sin modo watch) |
+| `pnpm lint` | ESLint; impide que el dominio de `src/lib/` importe `astro`, `@astrojs/*` o `@supabase/*` |
+| `pnpm check` | Typecheck con `astro check` |
+| `pnpm build` | Build de producción (adaptador de Vercel) |
 
-- Unitarias: Vitest.
-- E2E: Playwright.
-- Carga: k6.
+El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test` y `build` en cada PR hacia `develop` o `main`.
+
+Pendientes de issues posteriores: E2E con Playwright y carga con k6.
 
 ## Cómo abrir un PR
 
 1. Crear una rama desde `develop`: `feat/<nombre>` o `fix/<nombre>`.
 2. Usar Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `ci:`, `migrate:`.
-3. Abrir el PR hacia `develop` con la plantilla; el CI (typecheck + tests unitarios + build) debe estar en verde.
+3. Abrir el PR hacia `develop` con la plantilla; el CI (`typecheck`, `lint`, `test` y `build`) debe estar en verde.
 4. El PR hacia `main` solo se abre cuando el docente valida la iteración.
 
 ## Ramas

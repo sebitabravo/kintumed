@@ -39,3 +39,37 @@ El tablero tiene dos campos extra para repartir issues sin pisarse: **Carril** y
 - **Ola:** orden de ejecución. Una issue solo se empieza cuando todas sus dependencias ("blocked by" nativo de GitHub) están cerradas.
 
 Para elegir trabajo: filtrar el tablero por tu carril, tomar la issue de menor Ola cuyo banner diga "SIN BLOQUEOS" o cuyas dependencias estén cerradas. Puntos de choque: `src/db/schema.ts` lo toca una persona a la vez, y `scripts/seed/` (KIN-006 y KIN-008) lo tiene una sola.
+
+## Auditoría contra las dos guías (8-oct-2026)
+
+Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt_Montaje_GitHub.md` (prompt). Estado: **hecho** (verificado), **issue** (lo cubre un issue posterior, no falta en el montaje) o **humano** (no lo puede hacer la IA).
+
+| Requisito | Fuente | Estado | Dónde |
+|---|---|---|---|
+| Repo privado, `develop` por defecto, `main` y `develop` protegidas | Prompt §1, Guía §4 | hecho | Settings; squash only |
+| CI obligatorio en `develop` | Guía §4 | hecho | checks `typecheck`, `lint`, `test`, `build` |
+| CI obligatorio en `main` | Guía §4 | humano | ver "Protección de ramas" |
+| 12 labels, 6 milestones, 5 épicas, 45 issues (KIN-000 a KIN-044) | Prompt §5 | hecho | issues #1 a #50 |
+| Cada CU, CP, HU, KPI, SLA y EC con issue | Prompt Apéndice A | hecho | `docs/requisitos.md` |
+| Dependencias nativas y sub-issues de épica | Prompt §6 | hecho | `blocked by` y sub-issues |
+| Tablero con columnas, Carril y Ola | Prompt §4 | hecho | proyecto #4 |
+| Automatizaciones del tablero | Prompt §4 | humano | Project → Workflows |
+| Plantillas de issue y PR, `CODEOWNERS` | Prompt §1 | hecho (Luis pendiente) | `.github/` |
+| 6 ADR y docs sin contenido inventado | Prompt §1 | hecho | `docs/` |
+| Scaffold: Astro servidor, Preact, Tailwind, TS estricto, alias `@/` | Guía §3.2, §6 | hecho | KIN-001, PR #53 |
+| Tailwind registrado en `vite.plugins` (error de la guía §6) | KIN-001 | hecho | `astro.config.mjs` |
+| Regla de imports del dominio, probada | Guía §3.4 | hecho | `eslint.config.js`, `dominio-imports.test.ts` |
+| Banner no clínico en todas las vistas (RF-21) | Prompt KIN-001 | hecho | `BannerNoClinico.astro` y su test |
+| `.env.example` solo con nombres, sin secretos | Guía §3.3 | hecho | `.env.example` |
+| pnpm, cooldown de 3 días, sin scripts de instalación | Guía §3.2 | hecho | `pnpm-workspace.yaml` |
+| `drizzle.config.ts` y `schema.ts` vacío | Guía §3.2 | hecho | `generate` no exige `DATABASE_URL`; `migrate` sí |
+| Esquema, RLS, trigger append-only, seed, catálogos | Guía §3.3, §4.1 | issue | KIN-002, 004, 005, 006, 008 |
+| Auth, middleware, RBAC | Guía §3.2 | issue | KIN-003 |
+| `supabase/config.toml` y Supabase CLI | Guía §3.2 | issue | KIN-002 (hay que agregar el paquete) |
+| PWA, manifiesto, íconos, IndexedDB, `/api/sync` | Guía §3.2 | issue | KIN-016, 017, 018 |
+| `/api/health`, UptimeRobot, `backup.yml`, `verify-restore.sh` | Guía §3.2, §6 | issue | KIN-030, KIN-033 |
+| Playwright, k6, axe | Guía §4, Prompt §2 | issue | KIN-022, 031, 032 |
+| Crear proyectos Supabase, Vercel y UptimeRobot | Prompt §6.4 | humano | `docs/configuracion-supabase.md`, `docs/despliegue.md` |
+| Licencia, RFC-001, claves 8 y 11, G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
+
+Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08). Ambos están en `docs/decisiones.md`.

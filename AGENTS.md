@@ -1,6 +1,6 @@
 # AGENTS.md — Kintumed
 
-Instrucciones para agentes de IA que trabajan en este repositorio. Las personas leen `README.md`; tú lees esto primero. Si una instrucción del usuario en el chat contradice este archivo, gana el usuario; avísale de la contradicción.
+Instrucciones para agentes de IA que trabajan en este repositorio. Las personas leen `README.md`; tú lees esto primero. Si una instrucción del usuario en el chat contradice este archivo, gana el usuario y le avisas de la contradicción; la única excepción son las restricciones inquebrantables de abajo, que solo se levantan con una excepción explícita y escrita por el usuario.
 
 ## Qué es este proyecto
 
@@ -74,12 +74,12 @@ Reglas:
 El proyecto aún no tiene `package.json`; KIN-001 define los scripts definitivos. Hasta entonces estos son los **previstos** por la guía de arquitectura (verifícalos contra `package.json` antes de usarlos):
 
 ```bash
-pnpm vitest                 # pruebas unitarias del dominio
+pnpm vitest run             # pruebas unitarias del dominio (una pasada; sin `run` queda en modo watch)
 pnpm astro check            # typecheck
 supabase start              # Postgres local en Docker
 pnpm drizzle-kit generate   # genera SQL desde src/db/schema.ts
 pnpm drizzle-kit migrate    # aplica el DDL
-supabase db push            # aplica RLS/triggers/vistas
+supabase db push --local    # aplica RLS/triggers/vistas a la BD local
 ```
 
 ## Pruebas

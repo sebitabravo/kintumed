@@ -1,14 +1,40 @@
 # Decisiones
 
+Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (8-oct-2026) y los ADR de `docs/adr/`.
+
 ## Registro de decisiones
 
-# TODO (sprint I1)
+| ID | Decisión | Motivo | Fuente |
+|---|---|---|---|
+| D-01 | Un solo repositorio `kintumed` (consola y PWA juntas). | Comparten esquemas Zod, cliente de Supabase, máquina de estados y esquema Drizzle; separar duplicaría lógica. | Guía §3.1 |
+| D-02 | Gestor de paquetes: pnpm. | La guía prevé `pnpm-lock.yaml`; no se mezcla con npm. | Guía §3.2 |
+| D-03 | Patrón: Hexagonal pragmático. Atomic Design solo en `src/components/ui/`. Clean, FSD y Micro-frontends descartados. | Dos personas y nueve semanas; el dominio se prueba sin navegador ni base. | Guía §3.4, ADR-02 |
+| D-04 | Ruta única de migraciones: `src/db/schema.ts` → `drizzle/`; RLS, triggers y vistas en `supabase/migrations/`; producción aplica `drizzle/` primero. Nada se crea a mano en el dashboard. | Evita que el esquema se desincronice del código. | Guía §3.3, regla 1 |
+| D-05 | Ramas: `main` (producción), `develop` (integración, rama por defecto), `feat/<nombre>` y `fix/<nombre>` con PR hacia `develop`. Solo merge con squash. | Mapea los tres entornos de la Tabla 22 del Informe 2. | Guía §4 |
+| D-06 | El cliente `service_role` solo se importa desde código de servidor; las islas usan `anon` + RLS. | Defensa en profundidad de ADR-05. | Guía §3.3, regla 6 |
+
+## Aclaraciones por resolver
+
+Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se resolvieron por decisión propia: las decide el equipo al ejecutar el issue indicado.
+
+1. **Regla de imports de `src/lib/` (KIN-001, KIN-003).** La guía prohíbe que `src/lib/` importe `@supabase/*`, pero su propio árbol pone `src/lib/supabase/` y `src/lib/auth.ts` dentro de `src/lib/`. Opciones: aplicar la regla ESLint solo al dominio (`estados`, `rbac`, `kpi`, `sync`, `export`) y exentar los adaptadores, o mover los adaptadores fuera de `src/lib/`.
+2. **Esquema de 29 tablas (KIN-002).** La guía dice que `schema.ts` tiene 29 tablas; el issue nombra un subconjunto. Falta decidir cuántas cubre KIN-002.
+3. **Orden de migraciones en local (KIN-002, KIN-004).** `supabase start` aplica `supabase/migrations/` antes del DDL de `drizzle/`, y las políticas RLS necesitan las tablas. Verificar al implementar y documentar un único comando de migración.
+4. **Conjunto de checks del CI (KIN-001).** La guía pide Vitest + Playwright + `astro check`; el issue pide typecheck + tests unitarios + build.
+5. **Bandeja con Realtime en la I1 (KIN-011).** La guía la describe sin Realtime en la I1; el issue la exige con Realtime (≤ 5 s).
+6. **Prueba de concepto de sincronización (KIN-017, KIN-018).** La guía pide empezar la I2 con ella; el orden actual de los issues la deja después de KIN-014 a KIN-016.
 
 ## Decisiones pendientes (blocked-decision)
 
-# TODO (sprint I1)
+| Issue | Decisión | Responsable |
+|---|---|---|
+| KIN-000 | Licencia del repositorio | Docente (normas INACAP) |
+| KIN-035 | Protocolo de evaluación y consentimiento | Docente / unidad |
+| KIN-041 | Ampliación de alcance RFC-001 | Docente y contraparte |
+| KIN-042 | Significado de las claves 8 y 11 | Operadora |
+| KIN-043 | Autorización G0 del HHHA | HHHA |
+| KIN-044 | Política de logout con eventos offline pendientes | Por definir (provisorio: avisar y exigir acción explícita) |
 
 ## Licencia del repositorio (KIN-000)
 
 # TODO (sprint I1)
-

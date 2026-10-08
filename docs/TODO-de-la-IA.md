@@ -19,7 +19,7 @@ Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integra
 - Solo se permite merge con squash y se borra la rama tras el merge.
 - Ninguna de las dos exige aprobaciones de revisión todavía (equipo de 2, y quien abre el PR no puede aprobarlo).
 
-TODO (KIN-001): cuando exista el CI, agregar como checks obligatorios de `develop` el typecheck, los tests unitarios y el build; los nombres exactos de los checks salen del workflow. Al sumar a Luis, evaluar exigir 1 aprobación.
+`develop` exige los checks `typecheck`, `lint`, `test` y `build` del workflow `.github/workflows/ci.yml` (sin exigir rama al día con `develop`). TODO: al sumar a Luis, evaluar exigir 1 aprobación. Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
 
 ## Tablero (GitHub Projects)
 

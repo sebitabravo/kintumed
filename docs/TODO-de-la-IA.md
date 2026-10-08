@@ -12,4 +12,6 @@ El repo no incluye LICENSE. La decisión queda en el issue KIN-000, a definir co
 
 ## Protección de ramas
 
-TODO: documentar el resultado real de activar la protección de `main`. En repos privados con cuenta gratuita, la protección de ramas puede requerir GitHub Pro.
+Se activó una protección mínima en `main` con `gh api` (sin forzar push ni borrar la rama). No exige PR ni CI porque, en esta etapa inicial, el equipo trabaja directo sobre `main`.
+
+TODO (KIN-001): cuando exista el CI y se empiece a trabajar con ramas, exigir PR a `develop`/`main` y los checks de typecheck, tests unitarios y build, según la sección 4 del prompt.

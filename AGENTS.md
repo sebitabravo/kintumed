@@ -4,7 +4,7 @@ Instrucciones para agentes de IA que trabajan en este repositorio. Las personas 
 
 ## Qué es este proyecto
 
-Kintumed es una plataforma de coordinación y trazabilidad de solicitudes de traslado de pacientes (Proyecto de Título TIHI84, INACAP Temuco). Es un **prototipo académico no clínico**. El hospital se menciona solo como contexto.
+Kintumed es un sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes (Proyecto de Título TIHI84, INACAP Temuco). Es software real del proyecto, hoy en **etapa de prototipo funcional en piloto**: opera con datos sintéticos, sin uso clínico y sin conexión a los sistemas del hospital (gate G0 pendiente). El hospital se menciona como contexto del problema.
 
 Estado actual: existe el scaffold de KIN-001 (Astro, Preact, Tailwind, Vitest, ESLint, CI y banner no clínico). Todavía no hay funcionalidad de producto: el esquema, la auth y el resto salen de los demás issues.
 
@@ -15,7 +15,7 @@ Violarlas rechaza el proyecto. No hay excepciones sin aprobación escrita del us
 - **Solo datos sintéticos.** Nunca almacenes, muestres ni pidas nombre, RUT ni datos reales de pacientes. El paciente existe solo como código sintético (`es_sintetico = true`). Ejemplos de prueba: inventa códigos como `PAC-0001`, nunca un RUT con formato real.
 - **Sin conexión al hospital.** Nada se integra con HIS, ficha clínica ni sistemas institucionales (gate G0 pendiente).
 - **Sin secretos en el repo.** `.env.example` lleva solo nombres de variables. Nunca leas ni imprimas un `.env` real.
-- **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas".
+- **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas". Este texto es el de `src/lib/aviso.ts` y **no se modifica**: es requisito Must del informe y protege legalmente al piloto mientras no exista base de licitud para datos reales.
 
 ## Cómo elegir y ejecutar trabajo
 

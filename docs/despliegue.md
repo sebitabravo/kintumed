@@ -4,7 +4,7 @@ Pasos previstos por la guía de arquitectura (§4 y §6). Todavía no están ver
 
 ## Crear el proyecto en Vercel (región gru1)
 
-1. Importar el repositorio en Vercel con el plan Hobby (uso no comercial, válido para el piloto académico).
+1. Importar el repositorio en Vercel con el plan Hobby (uso no comercial; válido mientras el proyecto esté en etapa de piloto). Para la implementación institucional corresponde Vercel Pro.
 2. Preset: Astro. El adaptador `@astrojs/vercel` y `output: "server"` ya están en `astro.config.mjs`.
 3. Región de las funciones: `gru1` (São Paulo).
 4. Dominio: el `*.vercel.app` asignado.
@@ -37,3 +37,23 @@ El CI (`typecheck`, `lint`, `test`, `build`) debe estar en verde para mergear. A
 
 # TODO (KIN-034)
 La checklist se define y se archiva al cerrar KIN-034. Debe incluir como mínimo: sin secretos en el repositorio, `service_role` fuera del cliente, aviso no clínico visible y datos solo sintéticos.
+
+## Ruta a la implementación institucional
+
+El piloto opera con datos sintéticos. Pasar a operación real no es un cambio de código: es una
+decisión institucional y legal. Condiciones de entrada, en este orden:
+
+1. **Autorización escrita del HHHA** (gate G0, KIN-043) y designación de la contraparte técnica.
+2. **Base de licitud y medidas de seguridad** para datos de salud bajo la Ley N.º 21.719, cuya
+   vigencia está fijada para el 1 de diciembre de 2026. Existe un proyecto de ley en trámite
+   (Boletín 18.623-07) que propone postergarla al 1 de diciembre de 2027; no es ley y su estado
+   debe revisarse antes de decidir fechas. Incluye evaluación de impacto y política de retención.
+3. **Migración de esquema aprobada** para incorporar los datos identificables que el piloto no
+   almacena por diseño (el paciente existe solo como código sintético).
+4. **Planes de pago**: Vercel Pro y Supabase Pro (~$50.006/mes, Informe 2 Tabla 6). Supabase Pro
+   además elimina la pausa por inactividad y habilita respaldos automáticos.
+5. **SLA firmados**: SLA-01, SLA-02 y SLA-03 pasan de propuesta del equipo a acuerdo con la
+   jefatura de la unidad.
+
+El código no se reescribe: PostgreSQL es estándar, Drizzle genera SQL convencional y el adaptador
+de Astro se cambia si el hospital exige alojar el sistema en sus servidores.

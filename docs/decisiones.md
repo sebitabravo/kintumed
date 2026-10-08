@@ -14,6 +14,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-06 | El cliente `service_role` solo se importa desde código de servidor; las islas usan `anon` + RLS. | Defensa en profundidad de ADR-05. | Guía §3.3, regla 6 |
 | D-07 | La regla ESLint `no-restricted-imports` cubre todos los archivos `src/lib/*.ts` (sin subcarpetas) salvo `src/lib/auth.ts` y los tests. `src/lib/supabase/` y `src/lib/auth.ts` son adaptadores y quedan exentos; un módulo de dominio nuevo queda cubierto sin tocar la configuración. | Mantiene el árbol de la guía sin mover adaptadores. | Decisión del usuario, KIN-001 |
 | D-08 | Checks obligatorios de `develop`: `typecheck`, `lint`, `test`, `build`. | Cubre el criterio de KIN-001; E2E y RLS se suman con sus issues. | KIN-001 |
+| D-09 | Lenguaje del repositorio: "prototipo funcional en piloto" para la etapa actual y "ruta a implementación institucional" para la etapa futura. El aviso no clínico (RF-21) mantiene su texto exacto. | Los informes declaran "prototipo" y "piloto académico"; describir el proyecto como sistema final contradiría la ES2 entregada. El repositorio debe mostrar las dos etapas sin borrar el alcance declarado. | Informe 1 §1; Informe 2 §2.1.4 y §6; revisión del 8-oct-2026 |
 
 ## Aclaraciones por resolver
 

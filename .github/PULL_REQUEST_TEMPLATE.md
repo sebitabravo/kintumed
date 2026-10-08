@@ -10,6 +10,6 @@
 ## Checklist
 - [ ] Solo datos sintéticos: no hay nombre, RUT ni datos reales de personas.
 - [ ] No hay secretos en el diff (`.env.example` lleva solo nombres de variables).
-- [ ] Se mantiene visible el aviso no clínico: prototipo académico, no reemplaza sistemas del hospital ni toma decisiones clínicas.
+- [ ] Se mantiene visible el aviso no clínico (RF-21): sin datos reales, no reemplaza sistemas del hospital ni toma decisiones clínicas.
 - [ ] Tests agregados o actualizados, y CI en verde.
 - [ ] Documentación actualizada cuando aplica.

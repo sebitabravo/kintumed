@@ -11,7 +11,7 @@ Los nombres exactos están en `.env.example`, que lleva solo nombres y valores v
 | URL pública del proyecto Supabase | Navegador y servidor | Puede llevar el prefijo `PUBLIC_` de Astro. |
 | Clave `anon` de Supabase | Navegador y servidor | Pública; la protección real es RLS. |
 | Clave `service_role` de Supabase | Solo servidor | Nunca con prefijo `PUBLIC_`; solo se importa desde `src/lib/supabase/admin.ts`. |
-| Cadena de conexión a PostgreSQL (`DATABASE_URL`) | Solo servidor y `drizzle-kit` | Para la aplicación, por Supavisor (puerto 6543). `drizzle-kit` no carga `.env` solo: exporta la variable antes de `pnpm db:migrate`. |
+| Cadena de conexión a PostgreSQL (`DATABASE_URL`) | Solo servidor y `drizzle-kit` | Hoy la usa solo `drizzle-kit`: debe apuntar a la conexión directa (puerto 5432, IPv6) o, si la red es solo IPv4, al pooler de Supavisor en modo sesión (5432). No carga `.env` solo: exporta la variable antes de `pnpm db:migrate`. La conexión de la aplicación (Supavisor en modo transacción, puerto 6543, sin prepared statements) la introduce KIN-002 en `src/db/index.ts`, con su propia variable. |
 
 Todo lo que no es público se trata como secreto: no se imprime, no se commitea y no lleva prefijo `PUBLIC_`.
 

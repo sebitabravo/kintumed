@@ -29,6 +29,12 @@ Ruta única, en este orden:
 3. `pnpm db:migrate` aplica el DDL (con `DATABASE_URL` exportada).
 4. RLS, triggers y vistas se escriben a mano en `supabase/migrations/` y se aplican después (`supabase db push`, previsto en KIN-002).
 
+`pnpm db:migrate` debe correr con `DATABASE_URL` apuntando a la conexión directa (puerto 5432, IPv6; IPv4 solo con el
+add-on de pago). Si la red es solo IPv4, usa el pooler de Supavisor en modo sesión (también puerto 5432). No uses el
+modo transacción (6543) para migraciones. Ese puerto queda para la aplicación en Vercel, con prepared statements
+desactivados porque el modo transacción no los admite; esa conexión la introduce KIN-002 en `src/db/index.ts`, con su
+propia variable.
+
 Nunca se crea ni se cambia esquema desde el dashboard de Supabase, y no se edita una migración ya aplicada: se agrega otra.
 
 Pendiente: en local, `supabase start` aplica `supabase/migrations/` antes que el DDL de `drizzle/` y las políticas RLS necesitan las tablas. Se resuelve en KIN-002 (aclaración 3 de `docs/decisiones.md`).

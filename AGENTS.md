@@ -35,7 +35,7 @@ El trabajo está en los issues `KIN-000` a `KIN-044` (el issue #N es KIN-(N−6)
 
 TypeScript de extremo a extremo. Astro en modo servidor (`output: "server"`, adaptador de Vercel) con islas Preact · Tailwind CSS · PostgreSQL en Supabase (sa-east-1) · Supabase Realtime y Auth (`@supabase/ssr`) · Drizzle ORM + Zod · PWA con `@vite-pwa/astro` + IndexedDB (`idb`) · Vitest, Playwright, k6 · gestor de paquetes **pnpm** (no mezcles npm).
 
-Las versiones exactas son las de `package.json` cuando exista. No cambies de gestor ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
+Las versiones exactas son las de `package.json`. No cambies de gestor ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
 
 ## Arquitectura: Hexagonal pragmático
 

@@ -21,7 +21,7 @@ Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integra
 
 `develop` exige los checks `typecheck`, `lint`, `test` y `build` del workflow `.github/workflows/ci.yml` (sin exigir rama al día con `develop`).
 
-TODO manual: `main` todavía no exige esos checks. La guía §4 pide CI verde para mergear a `main`. Agregarlos en Settings → Branches → `main` → "Require status checks to pass" (`typecheck`, `lint`, `test`, `build`), sin tocar el resto de la regla (incluye administradores, sin force-push ni borrado). TODO: al sumar a Luis, evaluar exigir 1 aprobación. Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
+`main` exige los mismos 4 checks (guía §4), y conserva el resto de la regla: incluye administradores, sin force-push ni borrado. TODO: al sumar a Luis, evaluar exigir 1 aprobación. Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
 
 ## Tablero (GitHub Projects)
 
@@ -48,7 +48,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 |---|---|---|---|
 | Repo privado, `develop` por defecto, `main` y `develop` protegidas | Prompt §1, Guía §4 | hecho | Settings; squash only |
 | CI obligatorio en `develop` | Guía §4 | hecho | checks `typecheck`, `lint`, `test`, `build` |
-| CI obligatorio en `main` | Guía §4 | humano | ver "Protección de ramas" |
+| CI obligatorio en `main` | Guía §4 | hecho | mismos 4 checks que `develop` |
 | 12 labels, 6 milestones, 5 épicas, 45 issues (KIN-000 a KIN-044) | Prompt §5 | hecho | issues #1 a #50 |
 | Cada CU, CP, HU, KPI, SLA y EC con issue | Prompt Apéndice A | hecho | `docs/requisitos.md` |
 | Dependencias nativas y sub-issues de épica | Prompt §6 | hecho | `blocked by` y sub-issues |

@@ -52,7 +52,7 @@ src/
 
 Reglas:
 
-- **El dominio no depende de infraestructura.** El código de reglas en `src/lib/` no importa `astro`, `@astrojs/*` ni `@supabase/*`; su prueba corre sin navegador ni BD. Los adaptadores `src/lib/supabase/` y `src/lib/auth.ts` son un caso abierto: ver `docs/decisiones.md`.
+- **El dominio no depende de infraestructura.** El código de reglas en `src/lib/` no importa `astro`, `@astrojs/*` ni `@supabase/*`; su prueba corre sin navegador ni BD. Los adaptadores `src/lib/supabase/` y `src/lib/auth.ts` están exentos de la regla ESLint (D-07 en `docs/decisiones.md`).
 - **Una sola máquina de estados** (`src/lib/estados.ts`). Actions y `/api/sync` la invocan igual. Ninguna página decide transiciones.
 - **Islas mínimas.** Una isla Preact solo donde hay interacción real; listados y lecturas son Astro puro.
 - **Validación compartida:** los mismos esquemas Zod en cliente y servidor.

@@ -48,10 +48,14 @@ decisión institucional y legal. Condiciones de entrada, en este orden:
    vigencia está fijada para el 1 de diciembre de 2026. Existe un proyecto de ley en trámite
    (Boletín 18.623-07) que propone postergarla al 1 de diciembre de 2027; no es ley y su estado
    debe revisarse antes de decidir fechas. Incluye evaluación de impacto y política de retención.
+   La excepción para fines históricos, estadísticos o científicos (art. 16 bis, inciso 2, letra c,
+   y art. 16 quinquies) debe evaluarse con el texto literal de la BCN en KIN-045; no sustituye la
+   autorización escrita del HHHA.
 3. **Migración de esquema aprobada** para incorporar los datos identificables que el piloto no
    almacena por diseño (el paciente existe solo como código sintético).
-4. **Planes de pago**: Vercel Pro y Supabase Pro (~$50.006/mes, Informe 2 Tabla 6). Supabase Pro
-   además elimina la pausa por inactividad y habilita respaldos automáticos.
+4. **Planes de pago**: Vercel Pro y Supabase Pro (~$50.006/mes, Informe 2 Tabla 6). Los proyectos
+   de pago de Supabase no se pausan por inactividad (documentación de Supabase); los respaldos
+   automáticos de Pro vienen de la Tabla 6 del Informe 2 y se verifican en KIN-033.
 5. **SLA firmados**: SLA-01, SLA-02 y SLA-03 pasan de propuesta del equipo a acuerdo con la
    jefatura de la unidad.
 

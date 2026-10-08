@@ -4,10 +4,12 @@ Sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes 
 
 Proyecto de Título (TIHI84), INACAP Temuco. Equipo: Sebastián Bravo (@sebitabravo) y Luis Huiriqueo.
 
-> **Etapa actual: prototipo funcional en piloto, con datos sintéticos.** El sistema no reemplaza
-> sistemas del hospital y no toma decisiones clínicas. La ruta hacia la implementación
-> institucional (planes Pro, datos reales bajo la Ley 21.719 y autorización escrita del HHHA)
-> está descrita en [`docs/despliegue.md`](docs/despliegue.md).
+> **Desarrollo final del Proyecto de Título, en construcción.** El software se construye para ser
+> completo en su alcance declarado: gestionar solicitudes de traslado, guardar en base de datos y
+> entregar el registro estadístico. Su primera puesta en marcha es un piloto con datos sintéticos,
+> sin datos identificables; no reemplaza sistemas del hospital ni toma decisiones clínicas. El paso a
+> datos reales requiere autorización escrita del hospital (gate G0) y base de licitud bajo la
+> Ley N.º 21.719 (ver [`docs/despliegue.md`](docs/despliegue.md)).
 
 ## Restricciones del proyecto
 

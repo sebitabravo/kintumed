@@ -19,6 +19,10 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-11 | Ningún dato real entra al repositorio: ni el Excel de la unidad, ni filas, ni agregados. El Excel se usa como especificación (columnas, catálogos, fórmulas). Cargar agregados reales exige excepción escrita del usuario y acuerdo del HHHA, y hoy no está autorizada. `.gitignore` bloquea planillas y un test falla si hay alguna versionada. | Restricción "solo datos sintéticos" y gate G0 pendiente. La Ley 21.719 trata los datos de salud como sensibles. | AGENTS.md; guía ES3 §5 |
 | D-12 | Usar `doc` como único label de documentación. | Evitar filtros duplicados. | Plan de cierre, 8-oct-2026 |
 
+D-11 — `.gitignore` excluye `datos-reales/` en cualquier nivel y las extensiones de planillas.
+La guarda Vitest inspecciona `git ls-files` y rechaza rutas versionadas en ese directorio y
+planillas, también si se incorporaron con `git add -f`; un CSV sintético fuera de esa ruta se permite.
+
 D-07: además de bloquear imports de paquetes de framework e infraestructura, ESLint bloquea
 referencias locales directas a `src/lib/supabase/**` y `src/lib/auth.ts` desde el dominio, mediante
 rutas relativas o el alias `@/` definido en `tsconfig.json`. Cubre imports, reexports, tipos

@@ -138,4 +138,5 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 - **G4:** los entregables son los seis ADR existentes: [0001](adr/0001-pwa-offline-first.md),
   [0002](adr/0002-astro-servidor-islas-preact.md), [0003](adr/0003-postgresql-supabase-vercel.md),
   [0004](adr/0004-historial-eventos-inmutable.md), [0005](adr/0005-autorizacion-doble-rbac-rls.md)
-  y [0006](adr/0006-sin-integracion-hhha.md).
+  y [0006](adr/0006-sin-integracion-hhha.md). El mapa de diseño puede ampliarse con ADR para
+  documentar nuevas decisiones.

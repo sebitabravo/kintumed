@@ -62,3 +62,4 @@ y cambios de software aprobados. Condiciones de entrada, en este orden:
 No se requiere reescribir la plataforma. Si la operación institucional se autoriza, sí serán
 necesarios cambios aprobados de esquema y configuración para incorporar datos identificables; el
 adaptador de Astro también puede cambiarse si el hospital exige alojar el sistema en sus servidores.
+La portabilidad se apoya en PostgreSQL estándar y en que Drizzle genera SQL convencional.

@@ -48,6 +48,10 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 | KIN-043 | Autorización G0 del HHHA | HHHA |
 | KIN-044 | Política final de logout offline | Sebastián (jefe de proyecto); decisión pendiente |
 
+La política de logout es una decisión de producto del equipo; no requiere pronunciamiento del docente
+ni del hospital. La decisión final sigue pendiente y Sebastián (jefe de proyecto) es responsable de
+coordinar su registro.
+
 Política provisional de KIN-044: avisar que hay N eventos sin sincronizar y exigir una acción
 explícita antes de cerrar sesión; nunca borrar la cola en silencio. Esta protección no decide ni
 cierra la política final.

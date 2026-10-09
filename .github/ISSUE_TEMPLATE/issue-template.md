@@ -9,7 +9,7 @@ labels: synthetic-only
 <En lenguaje de usuario del proyecto; alcance sintético y rutas incluidas.>
 
 ## Origen y trazabilidad
-- Requisito / ADR de este prompt (sección 5, ID KIN):
+- Issue de referencia (KIN-XXX) y requisito / ADR de origen:
 - Requisitos del Informe 2 citados (RF/RNF/CU/CP):
 
 ## Alcance / fuera de alcance

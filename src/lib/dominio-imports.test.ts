@@ -23,7 +23,11 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     eslint = new ESLint({ cwd: process.cwd() });
   });
 
-  it.each(["src/lib/estados.ts", "src/lib/modulo-nuevo.ts"])(
+  it.each([
+    "src/lib/estados.ts",
+    "src/lib/modulo-nuevo.ts",
+    "src/lib/dominio/estados.ts",
+  ])(
     "rejects framework and infrastructure imports in the domain file %s",
     async (ruta) => {
       const errores = await reglasDe(IMPORTS_PROHIBIDOS, ruta);
@@ -32,7 +36,13 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     },
   );
 
-  it.each(["src/lib/supabase/client.ts", "src/lib/auth.ts", "src/lib/estados.test.ts"])(
+  it.each([
+    "src/lib/supabase/client.ts",
+    "src/lib/supabase/anidado/client.ts",
+    "src/lib/auth.ts",
+    "src/lib/estados.test.ts",
+    "src/lib/dominio/estados.test.ts",
+  ])(
     "allows the same imports in the exempt file %s",
     async (ruta) => {
       expect(await reglasDe(IMPORTS_PROHIBIDOS, ruta)).toEqual([]);
@@ -42,5 +52,6 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
   it("accepts a domain file without framework imports", async () => {
     const limpio = "export const SUMA = (a: number, b: number): number => a + b;\n";
     expect(await reglasDe(limpio, "src/lib/estados.ts")).toEqual([]);
+    expect(await reglasDe(limpio, "src/lib/dominio/estados.ts")).toEqual([]);
   });
 });

@@ -40,8 +40,8 @@ La checklist se define y se archiva al cerrar KIN-034. Debe incluir como mínimo
 
 ## Ruta a la implementación institucional
 
-El piloto opera con datos sintéticos. Pasar a operación real no es un cambio de código: es una
-decisión institucional y legal. Condiciones de entrada, en este orden:
+El piloto opera con datos sintéticos. La operación real requiere una decisión institucional y legal
+y cambios de software aprobados. Condiciones de entrada, en este orden:
 
 1. **Autorización escrita del HHHA** (gate G0, KIN-043) y designación de la contraparte técnica.
 2. **Base de licitud y medidas de seguridad** para datos de salud bajo la Ley N.º 21.719, cuya
@@ -59,5 +59,7 @@ decisión institucional y legal. Condiciones de entrada, en este orden:
 5. **SLA firmados**: SLA-01, SLA-02 y SLA-03 pasan de propuesta del equipo a acuerdo con la
    jefatura de la unidad.
 
-El código no se reescribe: PostgreSQL es estándar, Drizzle genera SQL convencional y el adaptador
-de Astro se cambia si el hospital exige alojar el sistema en sus servidores.
+No se requiere reescribir la plataforma. Si la operación institucional se autoriza, sí serán
+necesarios cambios aprobados de esquema y configuración para incorporar datos identificables; el
+adaptador de Astro también puede cambiarse si el hospital exige alojar el sistema en sus servidores.
+La portabilidad se apoya en PostgreSQL estándar y en que Drizzle genera SQL convencional.

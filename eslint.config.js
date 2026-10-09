@@ -4,11 +4,14 @@ import tseslint from "typescript-eslint";
 import astro from "eslint-plugin-astro";
 import globals from "globals";
 
-// Todo archivo directo de src/lib es dominio sin que haya que listarlo: un módulo nuevo queda cubierto solo.
-// src/lib/supabase/** queda fuera por no ser recursivo; auth.ts es adaptador (decisión del usuario) y los tests
-// pueden importar lo que necesiten.
-const DOMAIN_FILES = ["src/lib/*.ts"];
-const DOMAIN_EXEMPT = ["src/lib/auth.ts", "src/lib/*.test.ts"];
+// La regla cubre módulos de dominio directos y anidados sin enumerarlos.
+// Supabase, auth.ts y los tests son las únicas excepciones explícitas.
+const DOMAIN_FILES = ["src/lib/**/*.ts"];
+const DOMAIN_EXEMPT = [
+  "src/lib/auth.ts",
+  "src/lib/**/*.test.ts",
+  "src/lib/supabase/**",
+];
 
 export default defineConfig(
   { ignores: ["dist/", ".astro/", ".vercel/", "node_modules/", "drizzle/", "coverage/"] },

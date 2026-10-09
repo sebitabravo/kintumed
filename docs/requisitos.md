@@ -125,10 +125,18 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 | Gate | Fase | Qué evidencia | Dónde queda |
 |---|---|---|---|
 | G0 | F0 Gobernanza y autorizaciones | Autorización escrita del HHHA y decisión de alcance | KIN-043, KIN-041 |
-| G1 | F1 Marco teórico e instrumentos | Registro de fuentes y marco teórico | Documento académico (no aplica al repo) |
-| G2 | F2 Descubrimiento con participantes | Mapa del proceso validado | `docs/modelo.md` |
+| G1 | F1 Marco teórico | Fuentes y marco teórico | Informe académico externo; no issue de software |
+| G2 | F2 Descubrimiento | Mapa validado | `docs/modelo.md`; responsable y estado se detallan abajo |
 | G3 | F3 Requisitos | Backlog aprobado (RFC-001 resuelto) | KIN-041, issues del tablero |
-| G4 | F4 Diseño y arquitectura | ADRs y diseño trazable a requisitos | `docs/adr/` (los 6 ADR del Paso 1) |
+| G4 | F4 Diseño/arquitectura | ADRs trazables a requisitos | Seis ADR en `docs/adr/`; archivos enlazados abajo |
 | G5 | F5 Implementación y pruebas | Prototipo reproducible y CI en verde | KIN-034, KIN-013 |
 | G6 | F6 Evaluación de usabilidad | Resultados, SUS y checklist previa a demo archivada | KIN-036, KIN-035 |
 | G7 | F7 Análisis, informe y cierre | Informe final, tag v1.0.0 y transferencia | KIN-038, KIN-040 |
+
+- **G2:** responsable: Sebastián, con la unidad, en las reuniones previstas para KIN-041/KIN-043.
+  La sección «Mapa del proceso» de `docs/modelo.md` sigue como TODO: el mapa validado aún no existe.
+- **G4:** los entregables son los seis ADR existentes: [0001](adr/0001-pwa-offline-first.md),
+  [0002](adr/0002-astro-servidor-islas-preact.md), [0003](adr/0003-postgresql-supabase-vercel.md),
+  [0004](adr/0004-historial-eventos-inmutable.md), [0005](adr/0005-autorizacion-doble-rbac-rls.md)
+  y [0006](adr/0006-sin-integracion-hhha.md). El mapa de diseño puede ampliarse con ADR para
+  documentar nuevas decisiones.

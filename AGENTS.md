@@ -4,7 +4,7 @@ Instrucciones para agentes de IA que trabajan en este repositorio. Las personas 
 
 ## Qué es este proyecto
 
-Kintumed es una plataforma de coordinación y trazabilidad de solicitudes de traslado de pacientes (Proyecto de Título TIHI84, INACAP Temuco). Es un **prototipo académico no clínico**. El hospital se menciona solo como contexto.
+Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INACAP Temuco): un sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes. Su primera puesta en marcha es un piloto con datos sintéticos, sin uso clínico y sin conexión a los sistemas del hospital (gate G0 pendiente). Al pasar a datos reales cambia a qué datos se conecta, no la calidad del software. El hospital se menciona como contexto del problema.
 
 Estado actual: existe el scaffold de KIN-001 (Astro, Preact, Tailwind, Vitest, ESLint, CI y banner no clínico). Todavía no hay funcionalidad de producto: el esquema, la auth y el resto salen de los demás issues.
 
@@ -15,11 +15,12 @@ Violarlas rechaza el proyecto. No hay excepciones sin aprobación escrita del us
 - **Solo datos sintéticos.** Nunca almacenes, muestres ni pidas nombre, RUT ni datos reales de pacientes. El paciente existe solo como código sintético (`es_sintetico = true`). Ejemplos de prueba: inventa códigos como `PAC-0001`, nunca un RUT con formato real.
 - **Sin conexión al hospital.** Nada se integra con HIS, ficha clínica ni sistemas institucionales (gate G0 pendiente).
 - **Sin secretos en el repo.** `.env.example` lleva solo nombres de variables. Nunca leas ni imprimas un `.env` real.
-- **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas".
+- **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas". Este texto es el de `src/lib/aviso.ts` y **no se modifica**: es requisito Must del informe y protege legalmente al piloto mientras no exista base de licitud para datos reales.
+- **Nada de datos reales en el repo.** Ni el Excel de la unidad ni ninguna planilla o archivo con filas reales, tampoco agregados: ni en el código, ni en `scripts/seed/`, ni en `docs/`, ni en issues o capturas. `.gitignore` bloquea las planillas y `src/repo-guardas.test.ts` falla si hay alguna versionada. Usar el Excel como **especificación** (nombres de columnas, catálogos, fórmulas) sí es válido, sin copiar filas. Cargar números agregados reales exige una excepción escrita del usuario y acuerdo del HHHA; hoy no existe.
 
 ## Cómo elegir y ejecutar trabajo
 
-El trabajo está en los issues `KIN-000` a `KIN-044` (el issue #N es KIN-(N−6)). Tablero: https://github.com/users/sebitabravo/projects/4
+El trabajo está en los issues `KIN-000` a `KIN-047`. Los issues #6 a #50 son KIN-(N−6); KIN-045 a KIN-047 (guía ES3) son los #55 a #57. Tablero: https://github.com/users/sebitabravo/projects/4
 
 1. Lee el issue completo con `gh issue view <n> --repo sebitabravo/kintumed`.
 2. Mira el banner del inicio:
@@ -27,7 +28,7 @@ El trabajo está en los issues `KIN-000` a `KIN-044` (el issue #N es KIN-(N−6)
    - **🚫 BLOQUEADA**: verifica que TODAS las issues listadas estén cerradas. Si alguna sigue abierta, **detente, no implementes nada y avisa**.
    - **⏸ REQUIERE DECISIÓN HUMANA**: no la ejecutes ni asumas la respuesta.
 3. Trabaja **un issue a la vez**. Deja en el tablero el campo Carril y la Ola como están; el orden lo define la Ola.
-4. Respeta el "Fuera de alcance" del issue. No crees issues nuevos, no inventes RF/RNF/CU/CP/HU ni fechas: si detectas un vacío, anótalo en un comentario del issue o en `docs/TODO-de-la-IA.md`.
+4. Respeta el "Fuera de alcance" del issue. No crees issues nuevos (salvo decisión escrita del usuario, como KIN-045 a KIN-047), no inventes RF/RNF/CU/CP/HU ni fechas: si detectas un vacío, anótalo en un comentario del issue o en `docs/TODO-de-la-IA.md`.
 5. Si dos fuentes se contradicen (guía, prompt, issue), no elijas en silencio: revisa `docs/decisiones.md`, sección "Aclaraciones por resolver", y pregunta.
 6. Si una herramienta no se comporta como esperas, documenta el bloqueo y detente. No inventes un rodeo.
 
@@ -51,7 +52,7 @@ src/
 
 Reglas:
 
-- **El dominio no depende de infraestructura.** El código de reglas en `src/lib/` no importa `astro`, `@astrojs/*` ni `@supabase/*`; su prueba corre sin navegador ni BD. Los adaptadores `src/lib/supabase/` y `src/lib/auth.ts` son un caso abierto: ver `docs/decisiones.md`.
+- **El dominio no depende de infraestructura.** El código de reglas en `src/lib/` no importa `astro`, `@astrojs/*` ni `@supabase/*`; su prueba corre sin navegador ni BD. Los adaptadores `src/lib/supabase/` y `src/lib/auth.ts` están exentos de la regla ESLint (D-07 en `docs/decisiones.md`).
 - **Una sola máquina de estados** (`src/lib/estados.ts`). Actions y `/api/sync` la invocan igual. Ninguna página decide transiciones.
 - **Islas mínimas.** Una isla Preact solo donde hay interacción real; listados y lecturas son Astro puro.
 - **Validación compartida:** los mismos esquemas Zod en cliente y servidor.

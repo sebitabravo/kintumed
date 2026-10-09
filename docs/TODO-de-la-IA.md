@@ -25,7 +25,7 @@ Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integra
 
 ## Tablero (GitHub Projects)
 
-Tablero: https://github.com/users/sebitabravo/projects/4 (columnas Backlog, Ready, En curso, En revisión, Hecho; los 50 issues cargados; solo KIN-001 en Ready).
+Tablero: https://github.com/users/sebitabravo/projects/4 (columnas Backlog, Ready, En curso, En revisión, Hecho; los 53 elementos cargados (5 épicas y 48 issues, con KIN-045 a KIN-047); KIN-001 ya está cerrado).
 
 TODO manual: las automatizaciones del tablero no se pueden configurar con la API de GitHub. Activarlas en Project → Workflows: "Item added to project" → Backlog; "Pull request merged" → Hecho. El resto de la secuencia del prompt (asignado → En curso, PR abierto → En revisión) hay que moverlo a mano o con una Action propia. El límite de 2 issues en "En curso" tampoco lo aplica GitHub.
 
@@ -35,7 +35,7 @@ El tablero tiene dos campos extra para repartir issues sin pisarse: **Carril** y
 
 - **Carril A · Datos, seguridad y sync:** BD, RLS, eventos, despacho, sync y KPI (18 issues).
 - **Carril B · Dominio, pantallas y PWA:** auth, estados, bandeja, FAT, PWA y offline (17 issues).
-- **Carril Humano · Decisiones y cierre:** decisiones, evaluación y documentación final (10 issues). Ninguna IA debe ejecutarlas.
+- **Carril Humano · Decisiones y cierre:** decisiones, evaluación, documentación final y los entregables de la ES3 (13 issues). Ninguna IA debe ejecutarlas.
 - **Ola:** orden de ejecución. Una issue solo se empieza cuando todas sus dependencias ("blocked by" nativo de GitHub) están cerradas.
 
 Para elegir trabajo: filtrar el tablero por tu carril, tomar la issue de menor Ola cuyo banner diga "SIN BLOQUEOS" o cuyas dependencias estén cerradas. Puntos de choque: `src/db/schema.ts` lo toca una persona a la vez, y `scripts/seed/` (KIN-006 y KIN-008) lo tiene una sola.
@@ -72,4 +72,18 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Crear proyectos Supabase, Vercel y UptimeRobot | Prompt §6.4 | humano | `docs/configuracion-supabase.md`, `docs/despliegue.md` |
 | Licencia, RFC-001, claves 8 y 11, G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
 
-Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08). Ambos están en `docs/decisiones.md`.
+### Guía ES3 (8-oct-2026)
+
+| Requisito | Estado | Dónde |
+|---|---|---|
+| Excel final con paridad de formato (docente: «que me dé el Excel final») | hecho en el issue; implementación pendiente | KIN-027 (#33): XLSX obligatorio |
+| Documento de sustentabilidad (técnica, operativa, económica, legal, ambiental) | issue creado | KIN-045 (#55) |
+| Argumento de innovación y diferenciación | issue creado | KIN-046 (#56) |
+| Guion de la demo de 8 minutos y dataset de demostración | issue creado | KIN-047 (#57) |
+| Ningún dato real en el repo, ni el Excel de la unidad | hecho | `.gitignore`, `src/repo-guardas.test.ts`, `AGENTS.md`, D-11 |
+| Cargar números agregados reales de la unidad | humano: no autorizado | requiere excepción escrita del usuario y acuerdo del HHHA |
+| Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
+| Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
+| Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
+
+Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.

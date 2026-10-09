@@ -1,10 +1,15 @@
 # Kintumed
 
-Plataforma de coordinación y trazabilidad de solicitudes de traslado de pacientes para la Unidad de Gestión y Transporte de Pacientes en Red del Hospital Dr. Hernán Henríquez Aravena (HHHA), Temuco, Chile. El hospital se menciona solo como contexto académico.
+Sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes para la Unidad de Gestión y Transporte de Pacientes en Red del Hospital Dr. Hernán Henríquez Aravena (HHHA), Temuco, Chile. El hospital se menciona como contexto del problema: no existe aún autorización institucional (gate G0) y el piloto no se conecta a sus sistemas.
 
 Proyecto de Título (TIHI84), INACAP Temuco. Equipo: Sebastián Bravo (@sebitabravo) y Luis Huiriqueo.
 
-> **Prototipo académico — sin datos reales.** Este sistema no reemplaza sistemas del hospital, no toma decisiones clínicas y es una demostración académica con datos sintéticos.
+> **Desarrollo final del Proyecto de Título, en construcción.** El software se construye para ser
+> completo en su alcance declarado: gestionar solicitudes de traslado, guardar en base de datos y
+> entregar el registro estadístico. Su primera puesta en marcha es un piloto con datos sintéticos,
+> sin datos identificables; no reemplaza sistemas del hospital ni toma decisiones clínicas. El paso a
+> datos reales requiere autorización escrita del hospital (gate G0) y base de licitud bajo la
+> Ley N.º 21.719 (ver [`docs/despliegue.md`](docs/despliegue.md)).
 
 ## Restricciones del proyecto
 

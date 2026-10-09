@@ -35,3 +35,10 @@ supabase/.temp/
 
 # Herramientas locales de agentes
 .atl/
+
+# Datos reales: nunca entran al repositorio (planillas y carpeta de datos). Ver AGENTS.md
+*.xlsx
+*.xlsm
+*.xls
+*.ods
+datos-reales/

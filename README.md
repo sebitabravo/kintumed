@@ -63,4 +63,7 @@ main        → producción (protegida, sin push directo)
 
 ## Documentación
 
-Ver [`docs/`](docs/): requisitos, decisiones, modelo, configuración de Supabase y de entornos, despliegue y ADRs.
+Para comenzar sin confundir el scaffold con funciones futuras, lee la
+[guía de incorporación](docs/incorporacion.md).
+Ver también [`docs/`](docs/): requisitos, decisiones, modelo, configuración de Supabase y de
+entornos, despliegue y ADRs.

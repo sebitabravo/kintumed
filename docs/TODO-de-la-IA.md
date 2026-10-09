@@ -42,6 +42,14 @@ Para elegir trabajo: filtrar el tablero por tu carril, tomar la issue de menor O
 
 ## Auditoría contra las dos guías (8-oct-2026)
 
+### Seguimiento de la regla de imports del dominio
+
+- **R3-001 (KIN-001):** el guard local no emite su propio diagnóstico para la forma TypeScript
+  `import x = require('...')` hacia un adaptador. El ESLint predeterminado sí rechaza `require`
+  (`@typescript-eslint/no-require-imports`), por lo que no es un escape efectivo actual. Es una
+  brecha de cobertura/completitud de la regla específica; evaluar un test explícito si se amplía
+  esa regla en una tarea futura.
+
 Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt_Montaje_GitHub.md` (prompt). Estado: **hecho** (verificado), **issue** (lo cubre un issue posterior, no falta en el montaje) o **humano** (no lo puede hacer la IA).
 
 | Requisito | Fuente | Estado | Dónde |

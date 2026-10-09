@@ -19,8 +19,14 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-11 | Ningún dato real entra al repositorio: ni el Excel de la unidad, ni filas, ni agregados. El Excel se usa como especificación (columnas, catálogos, fórmulas). Cargar agregados reales exige excepción escrita del usuario y acuerdo del HHHA, y hoy no está autorizada. `.gitignore` bloquea planillas y un test falla si hay alguna versionada. | Restricción "solo datos sintéticos" y gate G0 pendiente. La Ley 21.719 trata los datos de salud como sensibles. | AGENTS.md; guía ES3 §5 |
 | D-12 | Usar `doc` como único label de documentación. | Evitar filtros duplicados. | Plan de cierre, 8-oct-2026 |
 
-D-07: ESLint aplica la regla a `src/lib/**/*.ts`. Sus excepciones explícitas son
-`src/lib/supabase/**`, `src/lib/auth.ts` y `src/lib/**/*.test.ts`.
+D-07: además de bloquear imports de paquetes de framework e infraestructura, ESLint bloquea
+referencias locales directas a `src/lib/supabase/**` y `src/lib/auth.ts` desde el dominio, mediante
+rutas relativas o el alias `@/` definido en `tsconfig.json`. Cubre imports, reexports, tipos
+`import(...)`, imports dinámicos literales y `require` literal, con `.ts` o `.js`.
+
+La regla no analiza el grafo transitivo ni rutas calculadas, alias distintos de `@/` o adaptadores
+nuevos fuera de esas rutas; esos casos requieren actualizar la regla. Los tests, `src/lib/auth.ts`
+y `src/lib/supabase/**` mantienen sus exenciones.
 
 D-12 labels canónicos: `epic`, `p0`, `p1`, `p2`, `blocked-decision`, `synthetic-only`,
 `security`, `migration`, `offline`, `test`, `doc` y `evaluacion`. No se mantiene el alias

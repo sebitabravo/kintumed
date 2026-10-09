@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -46,6 +50,16 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
   );
 
   it.each([
+    ["src/lib/supabase/client.ts", "import { auth } from '../auth';"],
+    ["src/lib/supabase/anidado/client.ts", "import { auth } from '../../auth';"],
+    ["src/lib/auth.ts", "import { client } from './supabase/client';"],
+    ["src/lib/estados.test.ts", "import { client } from './supabase/client';"],
+    ["src/lib/dominio/estados.test.ts", "import { client } from '../supabase/client';"],
+  ])("preserves local adapter imports for exempt file %s", async (ruta, codigo) => {
+    expect(await reglasDeAdaptadores(codigo, ruta)).toEqual([]);
+  });
+
+  it.each([
     "src/lib/supabase/client.ts",
     "src/lib/supabase/anidado/client.ts",
     "src/lib/auth.ts",
@@ -92,5 +106,39 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
         "src/lib/estados.ts",
       ),
     ).toEqual([]);
+  });
+
+  it("anchors the rule to the config when ESLint runs from another cwd", () => {
+    const repoRoot = process.cwd();
+    const isolatedCwd = mkdtempSync(path.join(os.tmpdir(), "kintumed-eslint-cwd-"));
+    const script = `
+      const path = require("node:path");
+      const { createRequire } = require("node:module");
+      const repoRoot = ${JSON.stringify(repoRoot)};
+      const requireRepo = createRequire(path.join(repoRoot, "package.json"));
+      const { ESLint } = requireRepo("eslint");
+      (async () => {
+        const eslint = new ESLint({
+          cwd: repoRoot,
+          overrideConfigFile: path.join(repoRoot, "eslint.config.js"),
+        });
+        const [result] = await eslint.lintText(
+          "import { cliente } from '../supabase/client';",
+          { filePath: path.join(repoRoot, "src/lib/dominio/estados.ts") },
+        );
+        console.log(JSON.stringify(result.messages.map(({ ruleId, severity }) => ({ ruleId, severity }))));
+      })().catch((error) => { console.error(error); process.exitCode = 1; });
+    `;
+
+    try {
+      const output = execFileSync(process.execPath, ["-e", script], {
+        cwd: isolatedCwd,
+        encoding: "utf8",
+      });
+      const messages = JSON.parse(output.trim());
+      expect(messages).toContainEqual({ ruleId: REGLA_ADAPTADORES, severity: 2 });
+    } finally {
+      rmSync(isolatedCwd, { recursive: true, force: true });
+    }
   });
 });

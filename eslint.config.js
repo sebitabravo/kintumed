@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -13,7 +14,7 @@ const DOMAIN_EXEMPT = [
   "src/lib/**/*.test.ts",
   "src/lib/supabase/**",
 ];
-const REPO_ROOT = path.resolve();
+const REPO_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const LIB_ROOT = path.join(REPO_ROOT, "src", "lib");
 const SUPABASE_ROOT = path.join(LIB_ROOT, "supabase");
 const AUTH_MODULE = path.join(LIB_ROOT, "auth");

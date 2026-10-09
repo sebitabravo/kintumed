@@ -2,6 +2,7 @@ import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const REGLA = "no-restricted-imports";
+const REGLA_ADAPTADORES = "kintumed/no-restricted-domain-adapters";
 
 const LINEAS_PROHIBIDAS = [
   'import { defineConfig } from "astro/config";',
@@ -16,7 +17,15 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
 
   const reglasDe = async (code: string, filePath: string) => {
     const [resultado] = await eslint.lintText(code, { filePath });
-    return resultado.messages.filter((m) => m.ruleId === REGLA);
+    return resultado.messages.filter(
+      (m) => m.ruleId === REGLA || m.ruleId === REGLA_ADAPTADORES,
+    );
+  };
+
+  const reglasDeAdaptadores = async (code: string, filePath: string) => {
+    return (await reglasDe(code, filePath)).filter(
+      (m) => m.ruleId === REGLA_ADAPTADORES,
+    );
   };
 
   beforeAll(() => {
@@ -53,5 +62,35 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     const limpio = "export const SUMA = (a: number, b: number): number => a + b;\n";
     expect(await reglasDe(limpio, "src/lib/estados.ts")).toEqual([]);
     expect(await reglasDe(limpio, "src/lib/dominio/estados.ts")).toEqual([]);
+  });
+
+  it.each([
+    ["import { cliente } from '../supabase/client';", "src/lib/dominio/estados.ts"],
+    ["export { cliente } from '../supabase/../supabase/client.ts';", "src/lib/dominio/estados.ts"],
+    ["export * from '../supabase/client.js';", "src/lib/dominio/estados.ts"],
+    ["import { cliente } from '@/lib/supabase/client';", "src/lib/dominio/estados.ts"],
+    ["export type { Cliente } from '@/lib/supabase/client.js';", "src/lib/dominio/estados.ts"],
+    ["export { auth } from '../auth';", "src/lib/dominio/estados.ts"],
+    ["import { auth } from '@/lib/auth.js';", "src/lib/dominio/estados.ts"],
+    ["type Sesion = import('../auth.js').Sesion;", "src/lib/dominio/estados.ts"],
+    ["const cliente = import('@/lib/supabase/client.ts');", "src/lib/dominio/estados.ts"],
+    ["const cliente = require('../supabase/client');", "src/lib/dominio/estados.ts"],
+  ])("rejects adapter imports and reexports %s", async (code, ruta) => {
+    expect(await reglasDeAdaptadores(code, ruta)).toHaveLength(1);
+  });
+
+  it("allows nested domain auth modules", async () => {
+    expect(
+      await reglasDeAdaptadores(
+        "import { validar } from './auth.js';",
+        "src/lib/dominio/estados.ts",
+      ),
+    ).toEqual([]);
+    expect(
+      await reglasDeAdaptadores(
+        "import { validar } from './dominio/auth.js';",
+        "src/lib/estados.ts",
+      ),
+    ).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ PY
 import json,sys
 conclusion = sys.argv[1]
 output = {"title": "Revision IA (advisory, no bloqueante)",
-          "summary": "Resultado informativo de la revision automatica con Claude. Nunca bloquea merges."}
+          "summary": "Resultado informativo de la revision automatica con OpenCode. Nunca bloquea merges."}
 print(json.dumps({"status": "completed", "conclusion": conclusion, "output": output}))
 PY
     )

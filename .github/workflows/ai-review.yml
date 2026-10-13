@@ -1,9 +1,10 @@
 name: AI Code Review (advisory)
 
-# Revisión automática con Claude, solo advisory: informa pero nunca bloquea merges.
+# Revisión automática con OpenCode, solo advisory: informa pero nunca bloquea merges.
 # El check `ai-review-advisory` no es requerido y este workflow siempre termina en éxito.
 # Sin `OPENCODE_API_KEY` se omite con un comentario de aviso (sin fallar).
-# Motor vía suscripción OpenCode Go: el CLI sigue siendo `claude`, el tráfico va al endpoint propio.
+# Motor OpenCode con suscripción Go: el binario es `opencode`, el tráfico va al
+# endpoint propio y el modelo sale de `REVIEW_MODEL` (por defecto minimax-m3).
 
 on:
   pull_request:
@@ -17,13 +18,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CLAUDE_CODE_VERSION: 2.1.296
-  ANTHROPIC_BASE_URL: "https://opencode.ai/zen/go/"
-  ANTHROPIC_AUTH_TOKEN: ""
-  ANTHROPIC_DEFAULT_OPUS_MODEL: minimax-m3
-  ANTHROPIC_DEFAULT_SONNET_MODEL: minimax-m3
-  ANTHROPIC_DEFAULT_HAIKU_MODEL: minimax-m3
-  CLAUDE_CODE_SUBAGENT_MODEL: minimax-m3
+  OPENCODE_VERSION: 1.18.23
+  OPENCODE_ASSET: opencode-linux-x64.tar.gz
+  OPENCODE_SHA256: ab7015cd8113e011a461f30a0c2b77d8299a144ff688cb62e93e8802835d7288
+  REVIEW_MODEL: opencode/minimax-m3
 
 jobs:
   prepare:
@@ -119,32 +117,40 @@ jobs:
       - id: key
         name: Revisar disponibilidad de la clave API
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+          if [ -z "${OPENCODE_API_KEY:-}" ]; then
             echo "present=false" >> "$GITHUB_OUTPUT"
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Instalar Claude Code fijado
+      - name: Instalar OpenCode fijado
         if: steps.key.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          npm i -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-          claude --version
+          api="https://api.github.com/repos/anomalyco/opencode/releases/tags/v${OPENCODE_VERSION}"
+          release_json=$(curl --fail --silent --show-error --location --header "Authorization: Bearer ${GH_TOKEN}" --header "X-GitHub-Api-Version: 2022-11-28" "$api")
+          asset_url=$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x for x in d.get("assets",[]) if x.get("name")==sys.argv[1]]; assert len(a)==1 and a[0].get("browser_download_url","").startswith("https://github.com/anomalyco/opencode/releases/download/v"+sys.argv[2]+"/"); print(a[0]["browser_download_url"])' "$OPENCODE_ASSET" "$OPENCODE_VERSION" <<<"$release_json")
+          curl --fail --silent --show-error --location "$asset_url" -o "$RUNNER_TEMP/$OPENCODE_ASSET"
+          echo "$OPENCODE_SHA256  $RUNNER_TEMP/$OPENCODE_ASSET" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/opencode"
+          tar -xzf "$RUNNER_TEMP/$OPENCODE_ASSET" -C "$RUNNER_TEMP/opencode"
+          test -x "$RUNNER_TEMP/opencode/opencode"
       - name: Ejecutar revisión aislada y validar reporte
         if: steps.key.outputs.present == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          ANTHROPIC_BASE_URL: "https://opencode.ai/zen/go/"
-          ANTHROPIC_AUTH_TOKEN: ""
-          ANTHROPIC_DEFAULT_OPUS_MODEL: minimax-m3
-          ANTHROPIC_DEFAULT_SONNET_MODEL: minimax-m3
-          ANTHROPIC_DEFAULT_HAIKU_MODEL: minimax-m3
-          CLAUDE_CODE_SUBAGENT_MODEL: minimax-m3
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          REVIEW_MODEL: ${{ env.REVIEW_MODEL }}
           BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
           HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+          OPENCODE_PURE: "1"
+          OPENCODE_DISABLE_PROJECT_CONFIG: "1"
+          OPENCODE_DISABLE_EXTERNAL_SKILLS: "1"
+          OPENCODE_DISABLE_CLAUDE_CODE: "1"
+          OPENCODE_DISABLE_MODELS_FETCH: "1"
           AI_REVIEW_TMPDIR: ${{ runner.temp }}/ai-review-work
         run: |
           set -euo pipefail
@@ -153,8 +159,11 @@ jobs:
           export XDG_DATA_HOME="$HOME/data"
           export XDG_CACHE_HOME="$HOME/cache"
           mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+          OPENCODE_CONFIG_CONTENT=""
+          OPENCODE_CONFIG_CONTENT="$(REVIEW_MODEL="$REVIEW_MODEL" python3 -c 'import json,os; c=json.load(open(".github/code-review/opencode.json")); c["agent"]["review"]["prompt"]=open(".github/code-review/AGENTS.md", encoding="utf-8").read(); m=os.environ.get("REVIEW_MODEL",""); (c.__setitem__("model",m), c["agent"]["review"].__setitem__("model",m)) if m else None; print(json.dumps(c, ensure_ascii=False))')"
+          export OPENCODE_CONFIG_CONTENT
           .github/scripts/ai-review-run.sh \
-            "$(command -v claude)" \
+            "$RUNNER_TEMP/opencode/opencode" \
             review-input/review-prompt.txt \
             review-input/review-manifest.json \
             "$RUNNER_TEMP/validated-report.json"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the sole trusted JSON result emitted by Claude Code."""
+"""Validate the sole trusted JSON result emitted by OpenCode."""
 from __future__ import annotations
 import argparse, json, re, sys
 
@@ -17,34 +17,36 @@ def load(path):
 
 
 def extract(raw):
-    """Accept the Claude result envelope or exactly one raw JSON object."""
-    stripped = raw.strip()
-    try:
-        obj = json.loads(stripped)
-    except json.JSONDecodeError:
-        obj = None
-    if isinstance(obj, dict) and obj.get("type") == "result":
-        # `claude -p --output-format json` prints a single result envelope;
-        # the report is the model's text payload, never harness metadata.
-        if obj.get("is_error") is True:
-            raise ValueError("REVIEW_INVALID: engine reported an error result")
-        inner = obj.get("result")
-        if isinstance(inner, dict):
-            report = inner
-        elif isinstance(inner, str) and inner.strip().startswith("{") and inner.strip().endswith("}"):
-            try:
-                report = json.loads(inner.strip())
-            except json.JSONDecodeError:
-                raise ValueError("REVIEW_INVALID: engine result holds no JSON object")
-        else:
-            raise ValueError("REVIEW_INVALID: engine result holds no JSON object")
-        if not isinstance(report, dict):
-            raise ValueError("REVIEW_INVALID: output must contain exactly one JSON object")
-        return report
-    if isinstance(obj, dict):
-        # Fixtures and direct captures may contain exactly one JSON object.
-        return obj
-    raise ValueError("REVIEW_INVALID: output must contain exactly one JSON object")
+    """Accept OpenCode JSONL/events but exactly one assistant result object."""
+    text_chunks = []
+    for line in raw.splitlines():
+        try: obj = json.loads(line)
+        except json.JSONDecodeError: continue
+        if not isinstance(obj, dict): continue
+        # OpenCode emits text parts/events; accept only assistant text payloads.
+        texts = []
+        if obj.get("type") in {"text", "assistant"}:
+            part = obj.get("part", obj)
+            if isinstance(part, dict) and isinstance(part.get("text"), str): texts.append(part["text"])
+            elif isinstance(obj.get("text"), str): texts.append(obj["text"])
+        if obj.get("role") == "assistant" and isinstance(obj.get("content"), str): texts.append(obj["content"])
+        text_chunks.extend(texts)
+    objects = []
+    if text_chunks:
+        # Streaming JSON format may split one assistant object across several
+        # text events. Concatenate those events, but never search/repair prose.
+        candidate = "".join(text_chunks).strip()
+        if candidate.startswith("{") and candidate.endswith("}"):
+            try: objects = [json.loads(candidate)]
+            except json.JSONDecodeError: objects = []
+    if not objects:
+        # Fixtures and direct CLI captures may contain exactly one JSON object.
+        stripped = raw.strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            objects = [json.loads(stripped)]
+    if len(objects) != 1 or not isinstance(objects[0], dict):
+        raise ValueError("REVIEW_INVALID: output must contain exactly one assistant JSON object")
+    return objects[0]
 
 
 def fail(msg): raise ValueError("REVIEW_INVALID: " + msg)

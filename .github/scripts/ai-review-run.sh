@@ -3,7 +3,7 @@
 # permite exactamente una corrección acotada ante un rechazo del validador
 # antes de fallar cerrado. Nunca itera: como máximo dos invocaciones al motor.
 #
-# Motor: Claude Code en modo no interactivo (print con salida JSON).
+# Motor: OpenCode en modo no interactivo (run con salida JSON).
 set -euo pipefail
 
 usage() {
@@ -32,12 +32,8 @@ output_report="$4"
   echo "ai-review-run: manifest file not found: $manifest_file" >&2
   exit 2
 }
-[ -n "${ANTHROPIC_API_KEY:-}" ] || {
+[ -n "${OPENCODE_API_KEY:-}" ] || {
   echo "ai-review-run: falta OPENCODE_API_KEY; fallo cerrado sin invocar al motor" >&2
-  exit 2
-}
-[ -n "${ANTHROPIC_BASE_URL:-}" ] || {
-  echo "ai-review-run: falta ANTHROPIC_BASE_URL; fallo cerrado sin invocar al motor" >&2
   exit 2
 }
 
@@ -75,14 +71,14 @@ max_output_bytes="${AI_REVIEW_MAX_OUTPUT_BYTES:-600000}"
 
 # El mismo argv siempre, a propósito: este es el único lugar donde se declara.
 # Sin variantes de esfuerzo reducido: un bypass de seguridad plantado nunca
-# debe ver una revisión menor. Sin herramientas ni skills: el motor solo recibe
-# el prompt inmutable y devuelve JSON, sin acceso al repositorio ni a la red.
-# El prompt viaja por stdin con el mismo modo no interactivo; pasarlo como
+# debe ver una revisión menor. Sin agente distinto de review: el motor solo
+# recibe el prompt inmutable y devuelve JSON, sin acceso al repositorio ni a
+# la red. El modelo y el endpoint OpenCode Go viajan en OPENCODE_CONFIG_CONTENT
+# (inyectado por el workflow desde code-review/opencode.json); no se reescriben
+# aquí. El prompt viaja por stdin con el mismo modo no interactivo; pasarlo como
 # argumento rompería con prompts grandes porque Linux limita cada argumento a
 # 128 KiB (MAX_ARG_STRLEN) y el manifiesto permite hasta 600 KB.
-# El endpoint OpenCode Go (ANTHROPIC_BASE_URL) y los pines de modelo viajan por
-# entorno heredado al motor; no se limpian ni se reescriben aquí.
-ENGINE_ARGV=(-p --output-format json --tools "" --strict-mcp-config --disable-slash-commands)
+ENGINE_ARGV=(run --format json --variant high --agent review)
 
 runner=()
 if [ "$timeout_seconds" != 0 ]; then

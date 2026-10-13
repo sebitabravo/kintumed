@@ -169,27 +169,27 @@ python3 - "$TMP/manifest.json" "$TMP/raw.jsonl" <<'PY'
 import json,sys
 m=json.load(open(sys.argv[1])); f=next(x for x in m['files'] if x['path']=='a.sh'); a=next(x for x in f['anchors'] if x['side']=='RIGHT')
 r={'version':'kintumed.ai-review/v1','base_sha':m['base_sha'],'head_sha':m['head_sha'],'merge_base':m['merge_base'],'policy_sha256':m['policy_sha256'],'manifest_sha256':m['manifest_sha256'],'conclusion':'PASS','findings':[{'id':'F001','rule_id':'CORRECTNESS','severity':'WARNING','confidence':'HIGH','path':'a.sh','side':'RIGHT','line':a['line'],'evidence':a['text'],'title':'title','trigger':'trigger','impact':'impact','fix':'fix'}]}
-open(sys.argv[2],'w').write(json.dumps({'type':'result','subtype':'success','is_error':False,'result':json.dumps(r)})+'\n')
+open(sys.argv[2],'w').write(json.dumps({'type':'text','part':{'text':json.dumps(r)}})+'\n')
 PY
 python3 "$REPORT" --input "$TMP/raw.jsonl" --manifest "$TMP/manifest.json" --output "$TMP/valid.json" >/dev/null
 UPSTREAM_STATUS=success bash "$GATE" "$TMP/valid.json" >/dev/null
 ok "valid bound report passes trusted gate"
 
-cat >"$TMP/fake-claude.py" <<'PY'
+cat >"$TMP/fake-opencode.py" <<'PY'
 #!/usr/bin/env python3
 import json, os, re, sys
-open(os.environ["FAKE_LOG"], "w").write(json.dumps({"argv": sys.argv[1:], "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")), "base_url": os.environ.get("ANTHROPIC_BASE_URL", ""), "opus": os.environ.get("ANTHROPIC_DEFAULT_OPUS_MODEL", ""), "sonnet": os.environ.get("ANTHROPIC_DEFAULT_SONNET_MODEL", ""), "haiku": os.environ.get("ANTHROPIC_DEFAULT_HAIKU_MODEL", ""), "subagent": os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL", ""), "zhipu": bool(os.environ.get("ZHIPU_API_KEY")), "zai": bool(os.environ.get("ZAI_CODING_PLAN_KEY"))}))
+open(os.environ["FAKE_LOG"], "w").write(json.dumps({"argv": sys.argv[1:], "opencode_key": bool(os.environ.get("OPENCODE_API_KEY")), "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")), "base_url_env": bool(os.environ.get("ANTHROPIC_BASE_URL")), "zhipu": bool(os.environ.get("ZHIPU_API_KEY")), "zai": bool(os.environ.get("ZAI_CODING_PLAN_KEY"))}))
 m=json.loads(re.search(r"<IMMUTABLE_REVIEW_MANIFEST_UNTRUSTED_DATA>\n(.*?)\n</IMMUTABLE", sys.stdin.read(), re.S).group(1))
 report={"version":"kintumed.ai-review/v1","base_sha":m["base_sha"],"head_sha":m["head_sha"],"merge_base":m["merge_base"],"policy_sha256":m["policy_sha256"],"manifest_sha256":m["manifest_sha256"],"conclusion":"PASS","findings":[]}
-print(json.dumps({"type":"result","subtype":"success","is_error":False,"result":json.dumps(report)}))
+print(json.dumps({"type":"text","part":{"text":json.dumps(report)}}))
 PY
-chmod +x "$TMP/fake-claude.py"
-env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_LOG="$TMP/fake.log" ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 "$TMP/fake-claude.py" -p --output-format json --tools "" --strict-mcp-config --disable-slash-commands <"$TMP/prompt.txt" >"$TMP/fake.jsonl"
+chmod +x "$TMP/fake-opencode.py"
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_LOG="$TMP/fake.log" OPENCODE_API_KEY=provider-secret "$TMP/fake-opencode.py" run --format json --variant high --agent review <"$TMP/prompt.txt" >"$TMP/fake.jsonl"
 python3 - "$TMP/fake.log" "$TMP/fake.jsonl" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['argv']==['-p','--output-format','json','--tools','','--strict-mcp-config','--disable-slash-commands']; assert x['anthropic'] and not x['zhipu'] and not x['zai']; assert x['base_url']=='https://opencode.ai/zen/go/'; assert x['opus']=='minimax-m3' and x['sonnet']=='minimax-m3' and x['haiku']=='minimax-m3' and x['subagent']=='minimax-m3'; d=json.load(open(sys.argv[2])); assert d['type']=='result' and json.loads(d['result'])['conclusion']=='PASS'
+x=json.load(open(sys.argv[1])); assert x['argv']==['run','--format','json','--variant','high','--agent','review']; assert x['opencode_key'] and not x['anthropic'] and not x['base_url_env'] and not x['zhipu'] and not x['zai']; d=json.load(open(sys.argv[2])); assert d['type']=='text' and json.loads(d['part']['text'])['conclusion']=='PASS'
 PY
-ok "isolated Claude argv, stdin prompt and provider env contract"
+ok "isolated OpenCode argv, stdin prompt and provider env contract"
 
 # ai-review-run.sh: exactly one bounded correction, never a loop.
 cat >"$TMP/fake-engine.py" <<'PY'
@@ -203,12 +203,9 @@ stdin_data = sys.stdin.read()
 with open(os.path.join(fake_dir, f"stdin-{n}.txt"), "w", encoding="utf-8") as f:
     f.write(stdin_data)
 with open(os.path.join(fake_dir, f"call-{n}.json"), "w", encoding="utf-8") as f:
-    json.dump({"n": n, "argv": sys.argv[1:], "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
-               "base_url": os.environ.get("ANTHROPIC_BASE_URL", ""),
-               "opus": os.environ.get("ANTHROPIC_DEFAULT_OPUS_MODEL", ""),
-               "sonnet": os.environ.get("ANTHROPIC_DEFAULT_SONNET_MODEL", ""),
-               "haiku": os.environ.get("ANTHROPIC_DEFAULT_HAIKU_MODEL", ""),
-               "subagent": os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL", ""),
+    json.dump({"n": n, "argv": sys.argv[1:], "opencode_key": bool(os.environ.get("OPENCODE_API_KEY")),
+               "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+               "base_url_env": bool(os.environ.get("ANTHROPIC_BASE_URL")),
                "zhipu": bool(os.environ.get("ZHIPU_API_KEY")), "zai": bool(os.environ.get("ZAI_CODING_PLAN_KEY")),
                "cwd": os.getcwd()}, f)
 
@@ -229,21 +226,19 @@ else:
         "id": "F001", "rule_id": "CORRECTNESS", "severity": "WARNING", "confidence": "HIGH",
         "path": path, "side": "RIGHT", "line": anchor["line"], "evidence": "NOT-A-REAL-ANCHOR-SUBSTRING",
         "title": "t", "trigger": "t", "impact": "t", "fix": "t"}]}
-print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": json.dumps(report)}))
+print(json.dumps({"type": "text", "part": {"text": json.dumps(report)}}))
 PY
 chmod +x "$TMP/fake-engine.py"
 
-CLAUDE_ARGV="['-p','--output-format','json','--tools','','--strict-mcp-config','--disable-slash-commands']"
+OPENCODE_ARGV="['run','--format','json','--variant','high','--agent','review']"
 FAKE_DIR="$TMP/run-valid" && mkdir -p "$FAKE_DIR"
-if env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-valid-out.json" >/dev/null; then
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-valid-out.json" >/dev/null; then
   python3 - "$FAKE_DIR" "$TMP/prompt.txt" "$TMP/run-valid-out.json" <<'PY'
 import json, os, sys
 fake_dir, prompt_file, out_file = sys.argv[1:4]
 call1 = json.load(open(os.path.join(fake_dir, "call-1.json")))
-assert call1["argv"] == ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--disable-slash-commands']
-assert call1["anthropic"] and not call1["zhipu"] and not call1["zai"]
-assert call1["base_url"] == "https://opencode.ai/zen/go/"
-assert call1["opus"] == "minimax-m3" and call1["sonnet"] == "minimax-m3" and call1["haiku"] == "minimax-m3" and call1["subagent"] == "minimax-m3"
+assert call1["argv"] == ['run', '--format', 'json', '--variant', 'high', '--agent', 'review']
+assert call1["opencode_key"] and not call1["anthropic"] and not call1["base_url_env"] and not call1["zhipu"] and not call1["zai"]
 assert call1["cwd"].endswith("empty-cwd")
 stdin1 = open(os.path.join(fake_dir, "stdin-1.txt"), encoding="utf-8").read()
 assert stdin1 == open(prompt_file, encoding="utf-8").read()
@@ -257,17 +252,16 @@ else
 fi
 
 FAKE_DIR="$TMP/run-fix" && mkdir -p "$FAKE_DIR"
-if env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=fix-on-correction ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-fix-out.json" >/dev/null 2>"$TMP/run-fix.err"; then
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=fix-on-correction OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-fix-out.json" >/dev/null 2>"$TMP/run-fix.err"; then
   python3 - "$FAKE_DIR" "$TMP/prompt.txt" "$TMP/run-fix-out.json" <<'PY'
 import json, os, sys
 fake_dir, prompt_file, out_file = sys.argv[1:4]
 call1 = json.load(open(os.path.join(fake_dir, "call-1.json")))
 call2 = json.load(open(os.path.join(fake_dir, "call-2.json")))
-argv = ['-p', '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--disable-slash-commands']
+argv = ['run', '--format', 'json', '--variant', 'high', '--agent', 'review']
 assert call1["argv"] == argv and call2["argv"] == argv
-assert call1["anthropic"] and call2["anthropic"]
-assert call1["base_url"] == "https://opencode.ai/zen/go/" and call2["base_url"] == "https://opencode.ai/zen/go/"
-assert call1["opus"] == "minimax-m3" and call2["subagent"] == "minimax-m3"
+assert call1["opencode_key"] and call2["opencode_key"]
+assert not call1["anthropic"] and not call2["anthropic"] and not call1["zhipu"] and not call2["zai"]
 prompt = open(prompt_file, encoding="utf-8").read()
 stdin1 = open(os.path.join(fake_dir, "stdin-1.txt"), encoding="utf-8").read()
 stdin2 = open(os.path.join(fake_dir, "stdin-2.txt"), encoding="utf-8").read()
@@ -286,7 +280,7 @@ fi
 
 FAKE_DIR="$TMP/run-invalid" && mkdir -p "$FAKE_DIR"
 rc=0
-env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=always-invalid ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-invalid-out.json" >/dev/null 2>"$TMP/run-invalid.err" || rc=$?
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=always-invalid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-invalid-out.json" >/dev/null 2>"$TMP/run-invalid.err" || rc=$?
 if [ "$rc" -eq 1 ] && [ -e "$FAKE_DIR/call-2.json" ] && [ ! -e "$FAKE_DIR/call-3.json" ] && [ ! -e "$TMP/run-invalid-out.json" ] &&
   grep -q 'attempt 1 rejected' "$TMP/run-invalid.err" && grep -q 'bounded correction exhausted' "$TMP/run-invalid.err"; then
   ok "two rejections fail closed with no third attempt"
@@ -296,7 +290,7 @@ fi
 
 FAKE_DIR="$TMP/run-crash" && mkdir -p "$FAKE_DIR"
 rc=0
-env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=crash ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-crash-out.json" >/dev/null 2>"$TMP/run-crash.err" || rc=$?
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=crash OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-crash-out.json" >/dev/null 2>"$TMP/run-crash.err" || rc=$?
 if [ "$rc" -eq 3 ] && [ -e "$FAKE_DIR/call-1.json" ] && [ ! -e "$FAKE_DIR/call-2.json" ] && [ ! -e "$TMP/run-crash-out.json" ]; then
   ok "engine failure fails closed without a correction attempt"
 else
@@ -304,7 +298,7 @@ else
 fi
 
 FAKE_DIR="$TMP/run-na" && mkdir -p "$FAKE_DIR"
-if env -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=always-invalid ANTHROPIC_API_KEY=provider-secret ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ ANTHROPIC_DEFAULT_OPUS_MODEL=minimax-m3 ANTHROPIC_DEFAULT_SONNET_MODEL=minimax-m3 ANTHROPIC_DEFAULT_HAIKU_MODEL=minimax-m3 CLAUDE_CODE_SUBAGENT_MODEL=minimax-m3 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/lock.prompt" "$TMP/lock.json" "$TMP/run-na-out.json" >/dev/null 2>"$TMP/run-na.err"; then
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=always-invalid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/lock.prompt" "$TMP/lock.json" "$TMP/run-na-out.json" >/dev/null 2>"$TMP/run-na.err"; then
   python3 - "$FAKE_DIR" "$TMP/run-na-out.json" <<'PY'
 import glob, json, sys
 fake_dir, out_file = sys.argv[1:3]
@@ -318,20 +312,11 @@ fi
 
 FAKE_DIR="$TMP/run-nokey" && mkdir -p "$FAKE_DIR"
 rc=0
-env -u ANTHROPIC_API_KEY -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/ AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-nokey-out.json" >/dev/null 2>"$TMP/run-nokey.err" || rc=$?
+env -u OPENCODE_API_KEY -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-nokey-out.json" >/dev/null 2>"$TMP/run-nokey.err" || rc=$?
 if [ "$rc" -eq 2 ] && [ ! -e "$FAKE_DIR/call-1.json" ] && [ ! -e "$TMP/run-nokey-out.json" ] && grep -q 'OPENCODE_API_KEY' "$TMP/run-nokey.err"; then
   ok "missing OPENCODE_API_KEY fails closed without invoking the engine"
 else
   bad "missing OPENCODE_API_KEY fails closed without invoking the engine"
-fi
-
-FAKE_DIR="$TMP/run-nobase" && mkdir -p "$FAKE_DIR"
-rc=0
-env -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid ANTHROPIC_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-nobase-out.json" >/dev/null 2>"$TMP/run-nobase.err" || rc=$?
-if [ "$rc" -eq 2 ] && [ ! -e "$FAKE_DIR/call-1.json" ] && [ ! -e "$TMP/run-nobase-out.json" ] && grep -q 'ANTHROPIC_BASE_URL' "$TMP/run-nobase.err"; then
-  ok "missing ANTHROPIC_BASE_URL fails closed without invoking the engine"
-else
-  bad "missing ANTHROPIC_BASE_URL fails closed without invoking the engine"
 fi
 
 python3 - "$TMP/manifest.json" "$REPORT" "$TMP" <<'PY'
@@ -352,14 +337,14 @@ def attempt(raw, name):
     p = subprocess.run(['python3', report_script, '--input', inp, '--manifest', manifest_path,
                         '--output', out], capture_output=True, text=True)
     return p.returncode
-envelope = {'type': 'result', 'subtype': 'success', 'is_error': False, 'result': json.dumps(r)}
+envelope = {'type': 'text', 'part': {'text': json.dumps(r)}}
 assert attempt(json.dumps(envelope), 'env-ok') == 0
 assert attempt(json.dumps(r), 'env-raw') == 0
-assert attempt(json.dumps({'type': 'result', 'subtype': 'error', 'is_error': True, 'result': 'boom'}), 'env-err') == 1
-assert attempt(json.dumps({**envelope, 'result': 'veredicto: ' + json.dumps(r)}), 'env-prose') == 1
+assert attempt(json.dumps({'type': 'text', 'part': {'text': 'veredicto: ' + json.dumps(r)}}), 'env-prose') == 1
+assert attempt(json.dumps({'type': 'result', 'subtype': 'error', 'is_error': True, 'result': 'boom'}), 'env-claude-shape') == 1
 assert attempt('esto no es json', 'env-garbage') == 1
 PY
-ok "claude result envelope is the only accepted engine shape"
+ok "opencode event payload is the only accepted engine shape"
 
 python3 - "$TMP/valid.json" <<'PY'
 import json,sys
@@ -627,34 +612,42 @@ export PATH="$OLD_PATH"
 
 # Aserciones estáticas de política: protegen las propiedades de alto riesgo del workflow.
 workflow="$ROOT/workflows/ai-review.yml"
+opencode_sha256="$(grep -oE 'OPENCODE_SHA256: [0-9a-f]+' "$workflow" | awk '{print $2}')"
 grep -q 'pull_request:' "$workflow" && grep -q 'branches: \[develop\]' "$workflow" && grep -q 'types: \[opened, synchronize\]' "$workflow" && ! grep -q 'reopened' "$workflow" && ! grep -q 'ready_for_review' "$workflow" && ok "workflow targets develop opened/synchronize only" || bad "workflow trigger assertions"
 [ "$(grep -c '^    continue-on-error: true' "$workflow")" -eq 4 ] && grep -q 'needs.prepare.outcome' "$workflow" && grep -q 'needs.analyze.outcome' "$workflow" && ! grep -qE 'needs\.[a-z]+\.result' "$workflow" && ! grep -q '\[\[ "\$gate_status" == success \]\]' "$workflow" && grep -q 'exit 0' "$workflow" && ok "workflow is advisory-only and never fails the PR" || bad "workflow advisory assertions"
-grep -q 'head.repo.full_name == github.repository' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'ANTHROPIC_API_KEY' "$workflow" && grep -q 'ANTHROPIC_BASE_URL' "$workflow" && grep -q 'opencode.ai/zen/go' "$workflow" && grep -q 'minimax-m3' "$workflow" && grep -q 'anthropic-ai/claude-code' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, runner, key, notice and advisory check" || bad "workflow binding assertions"
+grep -q 'head.repo.full_name == github.repository' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -q 'REVIEW_MODEL' "$workflow" && grep -q 'minimax-m3' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
 [ "$(grep -o 'secrets\.[A-Za-z_][A-Za-z0-9_]*' "$workflow" | sort -u | tr '\n' ' ')" = "secrets.OPENCODE_API_KEY " ] && ok "only secrets.OPENCODE_API_KEY is referenced" || bad "workflow secret assertions"
+config="$ROOT/code-review/opencode.json"
+python3 - "$config" <<'PY'
+import json,sys
+c=json.load(open(sys.argv[1]))
+assert c["model"]=="opencode/minimax-m3" and c["agent"]["review"]["model"]=="opencode/minimax-m3"
+assert c["provider"]["opencode"]["options"]["baseURL"]=="https://opencode.ai/zen/go/"
+assert c["provider"]["opencode"]["options"]["apiKey"]=="{env:OPENCODE_API_KEY}"
+assert "minimax-m3" in c["provider"]["opencode"]["models"]
+assert c["permission"]["*"]=="deny" and c["agent"]["review"]["permission"]["*"]=="deny"
+assert "sk-" not in json.dumps(c) and "OPENCODE_API_KEY" in json.dumps(c)
+PY
+grep -q 'opencode.ai/zen/go' "$config" && grep -q 'minimax-m3' "$config" && ok "opencode config binds zen/go provider, key reference and default model" || bad "opencode config assertions"
 runner="$ROOT/scripts/ai-review-run.sh"
-if [ "$(grep -c -- '--output-format json' "$runner")" -eq 1 ] &&
-  grep -q -- '--tools ""' "$runner" &&
-  grep -q -- '--strict-mcp-config' "$runner" &&
-  grep -q -- '--disable-slash-commands' "$runner" &&
-  grep -q 'ANTHROPIC_API_KEY' "$runner" &&
+if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
+  grep -q -- 'run --format json' "$runner" &&
+  grep -q -- '--agent review' "$runner" &&
   grep -q 'OPENCODE_API_KEY' "$runner" &&
-  grep -q 'ANTHROPIC_BASE_URL' "$runner" &&
-  grep -q 'opencode.ai/zen/go' "$workflow" &&
-  grep -q 'ANTHROPIC_DEFAULT_OPUS_MODEL' "$workflow" &&
-  grep -q 'ANTHROPIC_DEFAULT_SONNET_MODEL' "$workflow" &&
-  grep -q 'ANTHROPIC_DEFAULT_HAIKU_MODEL' "$workflow" &&
-  grep -q 'CLAUDE_CODE_SUBAGENT_MODEL' "$workflow" &&
-  grep -q 'minimax-m3' "$workflow" &&
-  ! grep -rq -- '--variant' "$ROOT/scripts" "$ROOT/workflows" &&
-  ! grep -R -- 'opencode' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" | grep -v 'opencode.ai/zen/go' | grep -q . &&
+  ! grep -q 'ANTHROPIC_' "$runner" &&
+  ! grep -q 'ANTHROPIC_' "$workflow" &&
+  ! grep -q 'anthropic-ai/claude-code' "$workflow" &&
+  ! grep -q 'command -v claude' "$workflow" &&
+  ! grep -q -- '-p --output-format' "$runner" &&
+  ! grep -rq -- '--variant low' "$ROOT/scripts" "$ROOT/workflows" &&
+  ! grep -q 'opencode run' "$workflow" &&
   ! grep -rq -- 'ZHIPU' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
   ! grep -rq -- 'ZAI_CODING' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
-  ! grep -q 'claude run' "$workflow" &&
   ! grep -rq -- '--no-verify' "$ROOT/scripts" "$ROOT/workflows" &&
   ! grep -qE '^[[:space:]]*(while|until)[[:space:]]' "$runner"; then
-  ok "claude isolation is static and correction is not a loop"
+  ok "opencode isolation is static and correction is not a loop"
 else
-  bad "claude isolation is static and correction is not a loop"
+  bad "opencode isolation is static and correction is not a loop"
 fi
 grep -Eq 'actions/checkout@[0-9a-f]{40}' "$workflow" && ok "ai-review checkouts are SHA pinned" || bad "ai-review checkout not pinned"
 grep -Eq 'actions/checkout@[0-9a-f]{40}' "$ROOT/workflows/ci.yml" && ok "ci checkout is SHA pinned" || bad "ci checkout not pinned"

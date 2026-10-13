@@ -615,20 +615,20 @@ workflow="$ROOT/workflows/ai-review.yml"
 opencode_sha256="$(grep -oE 'OPENCODE_SHA256: [0-9a-f]+' "$workflow" | awk '{print $2}')"
 grep -q 'pull_request:' "$workflow" && grep -q 'branches: \[develop\]' "$workflow" && grep -q 'types: \[opened, synchronize\]' "$workflow" && ! grep -q 'reopened' "$workflow" && ! grep -q 'ready_for_review' "$workflow" && ok "workflow targets develop opened/synchronize only" || bad "workflow trigger assertions"
 [ "$(grep -c '^    continue-on-error: true' "$workflow")" -eq 4 ] && grep -q 'needs.prepare.outcome' "$workflow" && grep -q 'needs.analyze.outcome' "$workflow" && ! grep -qE 'needs\.[a-z]+\.result' "$workflow" && ! grep -q '\[\[ "\$gate_status" == success \]\]' "$workflow" && grep -q 'exit 0' "$workflow" && ok "workflow is advisory-only and never fails the PR" || bad "workflow advisory assertions"
-grep -q 'head.repo.full_name == github.repository' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -q 'REVIEW_MODEL' "$workflow" && grep -q 'minimax-m3' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
+grep -q 'head.repo.full_name == github.repository' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -q 'REVIEW_MODEL' "$workflow" && grep -q 'step-5-preview-free' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
 [ "$(grep -o 'secrets\.[A-Za-z_][A-Za-z0-9_]*' "$workflow" | sort -u | tr '\n' ' ')" = "secrets.OPENCODE_API_KEY " ] && ok "only secrets.OPENCODE_API_KEY is referenced" || bad "workflow secret assertions"
 config="$ROOT/code-review/opencode.json"
 python3 - "$config" <<'PY'
 import json,sys
 c=json.load(open(sys.argv[1]))
-assert c["model"]=="opencode/minimax-m3" and c["agent"]["review"]["model"]=="opencode/minimax-m3"
+assert c["model"]=="opencode/step-5-preview-free" and c["agent"]["review"]["model"]=="opencode/step-5-preview-free"
 assert c["provider"]["opencode"]["options"]["baseURL"]=="https://opencode.ai/zen/go/"
 assert c["provider"]["opencode"]["options"]["apiKey"]=="{env:OPENCODE_API_KEY}"
-assert "minimax-m3" in c["provider"]["opencode"]["models"]
+assert "step-5-preview-free" in c["provider"]["opencode"]["models"]
 assert c["permission"]["*"]=="deny" and c["agent"]["review"]["permission"]["*"]=="deny"
 assert "sk-" not in json.dumps(c) and "OPENCODE_API_KEY" in json.dumps(c)
 PY
-grep -q 'opencode.ai/zen/go' "$config" && grep -q 'minimax-m3' "$config" && ok "opencode config binds zen/go provider, key reference and default model" || bad "opencode config assertions"
+grep -q 'opencode.ai/zen/go' "$config" && grep -q 'step-5-preview-free' "$config" && ok "opencode config binds zen/go provider, key reference and default model" || bad "opencode config assertions"
 runner="$ROOT/scripts/ai-review-run.sh"
 if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
   grep -q -- 'run --format json' "$runner" &&

@@ -91,6 +91,39 @@ if [ "$timeout_seconds" != 0 ]; then
   fi
 fi
 
+print_engine_output_tail() {
+  # $1 = engine output file; bounded sanitized tail to stderr, never secrets.
+  # That file holds only engine JSONL stdout by construction; still redact any
+  # secret-shaped substrings and the OPENCODE_API_KEY value if ever present.
+  [ -f "$1" ] || {
+    echo "ai-review-run: engine output tail: (missing engine output file)" >&2
+    return 0
+  }
+  tail -n 20 "$1" 2>/dev/null | python3 -c '
+import os, re, sys
+raw = sys.stdin.read()
+lines = raw.splitlines()[-20:]
+secret = os.environ.get("OPENCODE_API_KEY", "")
+if len(secret) < 4:
+    secret = ""
+clean = []
+for line in lines:
+    if secret:
+        line = line.replace(secret, "[REDACTED]")
+    line = re.sub(r"sk-[A-Za-z0-9_-]{10,}", "[REDACTED]", line)
+    line = re.sub(r"x-access-token:[^ ]+", "[REDACTED]", line, flags=re.IGNORECASE)
+    line = re.sub(r"[^\x20-\x7e]", " ", line).replace("<", "[").replace(">", "]")
+    clean.append(line)
+text = "\n".join(clean)
+if secret:
+    text = text.replace(secret, "[REDACTED]")
+text = text[-2000:]
+if not text.strip():
+    text = "(empty or unreadable engine output)"
+sys.stderr.write("ai-review-run: engine output tail:\n" + text + "\n")
+' || true
+}
+
 invoke_engine() {
   # $1 = stdin file, $2 = stdout destination
   rc=0
@@ -101,6 +134,7 @@ invoke_engine() {
   fi
   if [ "$rc" -ne 0 ]; then
     echo "ai-review-run: engine failed: $rc" >&2
+    print_engine_output_tail "$2" || true
     return 3
   fi
   bytes=$(wc -c <"$2")

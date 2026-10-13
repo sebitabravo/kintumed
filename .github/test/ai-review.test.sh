@@ -297,6 +297,48 @@ else
   bad "engine failure fails closed without a correction attempt"
 fi
 
+# Engine failure surfaces a bounded sanitized tail and still exits 3.
+cat >"$TMP/fake-engine-tail.sh" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' '{"type":"text","marker":"TAILMARKER123"}' 'second line with <angle> brackets'
+exit 1
+SH
+chmod +x "$TMP/fake-engine-tail.sh"
+rc=0
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine-tail.sh" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-tail-out.json" >/dev/null 2>"$TMP/run-tail.err" || rc=$?
+if [ "$rc" -eq 3 ] && grep -q 'engine output tail:' "$TMP/run-tail.err" && grep -q 'TAILMARKER123' "$TMP/run-tail.err" && grep -q '\[angle\]' "$TMP/run-tail.err" && ! grep -q '<angle>' "$TMP/run-tail.err" && [ ! -e "$TMP/run-tail-out.json" ]; then
+  ok "engine failure prints sanitized tail and still exits 3"
+else
+  bad "engine failure prints sanitized tail and still exits 3"
+fi
+
+# Engine tail redacts secret-shaped substrings and the API key value.
+cat >"$TMP/fake-engine-secret.sh" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' 'boom sk-fakeTESTKEY1234567890abcdef end' 'token x-access-token:ghp_fakeSECRET12345 done' 'key FAKEOPENCODEVALUE12345 here'
+exit 1
+SH
+chmod +x "$TMP/fake-engine-secret.sh"
+rc=0
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY OPENCODE_API_KEY=FAKEOPENCODEVALUE12345 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine-secret.sh" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-secret-out.json" >/dev/null 2>"$TMP/run-secret.err" || rc=$?
+if [ "$rc" -eq 3 ] && grep -q 'engine output tail:' "$TMP/run-secret.err" && grep -q '\[REDACTED\]' "$TMP/run-secret.err" && ! grep -q 'sk-fakeTESTKEY1234567890abcdef' "$TMP/run-secret.err" && ! grep -q 'ghp_fakeSECRET12345' "$TMP/run-secret.err" && ! grep -q 'FAKEOPENCODEVALUE12345' "$TMP/run-secret.err" && [ ! -e "$TMP/run-secret-out.json" ]; then
+  ok "engine tail redacts fake secrets"
+else
+  bad "engine tail redacts fake secrets"
+fi
+
+# Success path prints no engine tail.
+FAKE_DIR="$TMP/run-valid-notail" && mkdir -p "$FAKE_DIR"
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-valid-notail-out.json" >/dev/null 2>"$TMP/run-valid-notail.err"; then
+  if ! grep -q 'engine output tail:' "$TMP/run-valid-notail.err"; then
+    ok "success path prints no engine tail"
+  else
+    bad "success path prints no engine tail"
+  fi
+else
+  bad "success path prints no engine tail"
+fi
+
 FAKE_DIR="$TMP/run-na" && mkdir -p "$FAKE_DIR"
 if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=always-invalid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/lock.prompt" "$TMP/lock.json" "$TMP/run-na-out.json" >/dev/null 2>"$TMP/run-na.err"; then
   python3 - "$FAKE_DIR" "$TMP/run-na-out.json" <<'PY'

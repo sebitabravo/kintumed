@@ -323,13 +323,10 @@ jobs:
           BASE_SHA: ${{ needs.prepare.outputs.base_sha || github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ needs.prepare.outputs.head_sha || github.event.pull_request.head.sha }}
           CHECK_RUN_ID: ${{ needs.prepare.outputs.check_run_id }}
-          ANALYZE_RESULT: ${{ needs.analyze.outcome }}
-          PUBLISH_RESULT: ${{ needs.publish.outcome }}
         run: |
           set -euo pipefail
           gate_status=success
-          if [[ "$ANALYZE_RESULT" != success || "$PUBLISH_RESULT" != success || \
-            ! -s review-report/validated-report.json ]]; then
+          if [[ ! -s review-report/validated-report.json ]]; then
             gate_status=failure
           elif ! UPSTREAM_STATUS=success .github/scripts/ai-review-gate.sh review-report/validated-report.json; then
             gate_status=failure

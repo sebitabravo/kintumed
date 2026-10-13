@@ -656,7 +656,52 @@ export PATH="$OLD_PATH"
 workflow="$ROOT/workflows/ai-review.yml"
 opencode_sha256="$(grep -oE 'OPENCODE_SHA256: [0-9a-f]+' "$workflow" | awk '{print $2}')"
 grep -q 'pull_request:' "$workflow" && grep -q 'branches: \[develop\]' "$workflow" && grep -q 'types: \[opened, synchronize\]' "$workflow" && ! grep -q 'reopened' "$workflow" && ! grep -q 'ready_for_review' "$workflow" && ok "workflow targets develop opened/synchronize only" || bad "workflow trigger assertions"
-[ "$(grep -c '^    continue-on-error: true' "$workflow")" -eq 4 ] && ! grep -qE "needs\.[a-z]+\.outcome == 'success'" "$workflow" && ! grep -qE 'needs\.[a-z]+\.result' "$workflow" && ! grep -q '\[\[ "\$gate_status" == success \]\]' "$workflow" && grep -q 'exit 0' "$workflow" && ok "workflow is advisory-only and never fails the PR" || bad "workflow advisory assertions"
+[ "$(grep -c '^    continue-on-error: true' "$workflow")" -eq 4 ] && ! grep -q '\[\[ "\$gate_status" == success \]\]' "$workflow" && grep -q 'exit 0' "$workflow" && ok "workflow is advisory-only and never fails the PR" || bad "workflow advisory assertions"
+# review-gate nunca lee needs.*.outcome/result: con continue-on-error en prepare/analyze/publish esos outcomes son inobservables (vacíos aunque el job tenga éxito); archivo no vacío + ai-review-gate.sh es la única señal.
+! grep -q 'needs\..*\.outcome' "$workflow" && ! grep -q 'needs\..*\.result' "$workflow" && ! grep -q 'ANALYZE_RESULT' "$workflow" && ! grep -q 'PUBLISH_RESULT' "$workflow" && ok "review-gate ignores unobservable needs outcomes" || bad "review-gate still reads needs outcome/result"
+python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+gate = '\n'.join(jobs['review-gate'])
+assert 'continue-on-error: true' in gate
+assert '! -s review-report/validated-report.json' in gate
+assert 'ai-review-gate.sh review-report/validated-report.json' in gate
+assert 'gate_status=success' in gate
+assert gate.count('gate_status=failure') >= 2
+assert 'ANALYZE_RESULT' not in gate and 'PUBLISH_RESULT' not in gate
+assert 'needs.analyze.outcome' not in gate and 'needs.publish.outcome' not in gate
+assert 'CHECK_RUN_ID' in gate and 'finalize' in gate and 'exit 0' in gate
+PY
+if [ "$?" -eq 0 ]; then ok "review-gate decides on non-empty file plus gate.sh accept"; else bad "review-gate success-path is not file plus gate.sh"; fi
+printf '{"version":"kintumed.ai-review/v1","validation":"trusted","trusted_conclusion":"PASS","findings":[]}\n' >"$TMP/gate-pass.json"
+printf '{"version":"kintumed.ai-review/v1","validation":"trusted","trusted_conclusion":"BLOCK","findings":[{"severity":"BLOCKER"}]}\n' >"$TMP/gate-block.json"
+: >"$TMP/gate-empty.json"
+rm -f "$TMP/gate-missing.json"
+gate_decide() {
+  local f="$1"
+  local gate_status=success
+  if [[ ! -s "$f" ]]; then
+    gate_status=failure
+  elif ! UPSTREAM_STATUS=success bash "$GATE" "$f" >/dev/null 2>&1; then
+    gate_status=failure
+  fi
+  printf '%s' "$gate_status"
+}
+[ "$(gate_decide "$TMP/gate-pass.json")" = success ] && ok "review-gate success-path needs non-empty file plus gate.sh accept" || bad "review-gate success-path needs non-empty file plus gate.sh accept"
+if [ "$(gate_decide "$TMP/gate-missing.json")" = failure ] && [ "$(gate_decide "$TMP/gate-empty.json")" = failure ] && [ "$(gate_decide "$TMP/gate-block.json")" = failure ]; then
+  ok "review-gate failure-path covers missing empty rejected"
+else
+  bad "review-gate failure-path covers missing empty rejected"
+fi
 grep -q 'head.repo.full_name' "$workflow" && grep -Fq '"$HEAD_REPO" == "$REPOSITORY"' "$workflow" && grep -q 'fork PRs not supported' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -Fq 'REVIEW_MODEL: opencode-go/minimax-m3' "$workflow" && ! grep -q 'step-5-preview-free' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
 [ "$(grep -o 'secrets\.[A-Za-z_][A-Za-z0-9_]*' "$workflow" | sort -u | tr '\n' ' ')" = "secrets.OPENCODE_API_KEY " ] && ok "only secrets.OPENCODE_API_KEY is referenced" || bad "workflow secret assertions"
 config="$ROOT/code-review/opencode.json"

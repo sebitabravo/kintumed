@@ -1191,6 +1191,21 @@ else
   bad "validated report rendering unchanged including findings"
 fi
 
+# Política de revisión: sección verificable en el diff, estabilidad de Contrato/Salida y cota de prompt.
+review_policy="$ROOT/code-review/AGENTS.md"
+grep -q '^## Reglas verificables en el diff' "$review_policy" && ok "policy has diff-checkable rules section" || bad "policy diff section missing"
+grep -q 'interacción real' "$review_policy" && grep -q 'Astro puro' "$review_policy" && grep -q 'ARCHITECTURE' "$review_policy" && ok "policy pins minimal Preact islands" || bad "policy island rule missing"
+grep -q '120' "$review_policy" && grep -q '4 parámetros' "$review_policy" && grep -q 'MAINTAINABILITY' "$review_policy" && grep -q 'WARNING como máximo' "$review_policy" && ok "policy pins line length and params rule" || bad "policy style rule missing"
+grep -Fq 'eval' "$review_policy" && grep -Fq 'Function()' "$review_policy" && grep -q 'SQL concatenado' "$review_policy" && grep -q 'parámetros' "$review_policy" && grep -q 'validado en el servidor' "$review_policy" && grep -q 'SECURITY' "$review_policy" && ok "policy pins no-eval parameterized security rule" || bad "policy security rule missing"
+grep -q 'regresión que falle sin el fix' "$review_policy" && grep -q 'determinista' "$review_policy" && grep -q 'Postgres real' "$review_policy" && grep -q 'teardown' "$review_policy" && grep -q 'TESTING' "$review_policy" && ok "policy pins deterministic testing with RLS rule" || bad "policy testing rule missing"
+grep -q 'migración ya aplicada' "$review_policy" && grep -Fq 'src/db/schema.ts' "$review_policy" && grep -Fq 'drizzle/' "$review_policy" && grep -q 'RELIABILITY' "$review_policy" && ok "policy pins immutable migrations rule" || bad "policy migration rule missing"
+grep -q 'Catálogos en BD' "$review_policy" && grep -q 'claves 8 y 11' "$review_policy" && grep -q 'POLICY' "$review_policy" && ok "policy pins BD catalogs rule" || bad "policy catalog rule missing"
+grep -q 'Sin secretos' "$review_policy" && grep -Fq '.env' "$review_policy" && grep -q 'SECRETS' "$review_policy" && ok "policy pins no-secrets rule" || bad "policy secrets rule missing"
+grep -q 'Máximo siete hallazgos' "$review_policy" && grep -q 'WARNING/SUGGESTION' "$review_policy" && grep -q 'Mantenibilidad, preferencia de arquitectura' "$review_policy" && ok "policy contract stays byte-stable" || bad "policy contract changed"
+grep -Fq 'kintumed.ai-review/v1' "$review_policy" && grep -q 'Sin Markdown, objetos JSON extra ni prosa' "$review_policy" && grep -Fq 'conclusion: PASS' "$review_policy" && grep -Fq 'conclusion: BLOCK' "$review_policy" && ok "policy output stays byte-stable" || bad "policy output changed"
+[ "$(wc -l < "$review_policy")" -le 200 ] && ok "policy stays within prompt bound" || bad "policy exceeds prompt bound"
+! grep -q 'Carril' "$review_policy" && ! grep -q 'LICENSE' "$review_policy" && ok "policy adds no unverifiable process rules" || bad "policy leaks process rules"
+
 if ((fail)); then
   echo "ai-review tests: $pass passed, $fail failed"
   exit 1

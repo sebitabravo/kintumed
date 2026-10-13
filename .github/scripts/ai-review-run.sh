@@ -33,7 +33,11 @@ output_report="$4"
   exit 2
 }
 [ -n "${ANTHROPIC_API_KEY:-}" ] || {
-  echo "ai-review-run: falta ANTHROPIC_API_KEY; fallo cerrado sin invocar al motor" >&2
+  echo "ai-review-run: falta OPENCODE_API_KEY; fallo cerrado sin invocar al motor" >&2
+  exit 2
+}
+[ -n "${ANTHROPIC_BASE_URL:-}" ] || {
+  echo "ai-review-run: falta ANTHROPIC_BASE_URL; fallo cerrado sin invocar al motor" >&2
   exit 2
 }
 
@@ -76,6 +80,8 @@ max_output_bytes="${AI_REVIEW_MAX_OUTPUT_BYTES:-600000}"
 # El prompt viaja por stdin con el mismo modo no interactivo; pasarlo como
 # argumento rompería con prompts grandes porque Linux limita cada argumento a
 # 128 KiB (MAX_ARG_STRLEN) y el manifiesto permite hasta 600 KB.
+# El endpoint OpenCode Go (ANTHROPIC_BASE_URL) y los pines de modelo viajan por
+# entorno heredado al motor; no se limpian ni se reescriben aquí.
 ENGINE_ARGV=(-p --output-format json --tools "" --strict-mcp-config --disable-slash-commands)
 
 runner=()

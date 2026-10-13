@@ -2,7 +2,8 @@ name: AI Code Review (advisory)
 
 # Revisión automática con Claude, solo advisory: informa pero nunca bloquea merges.
 # El check `ai-review-advisory` no es requerido y este workflow siempre termina en éxito.
-# Sin `ANTHROPIC_API_KEY` se omite con un comentario de aviso (sin fallar).
+# Sin `OPENCODE_API_KEY` se omite con un comentario de aviso (sin fallar).
+# Motor vía suscripción OpenCode Go: el CLI sigue siendo `claude`, el tráfico va al endpoint propio.
 
 on:
   pull_request:
@@ -17,6 +18,12 @@ concurrency:
 
 env:
   CLAUDE_CODE_VERSION: 2.1.296
+  ANTHROPIC_BASE_URL: "https://opencode.ai/zen/go/"
+  ANTHROPIC_AUTH_TOKEN: ""
+  ANTHROPIC_DEFAULT_OPUS_MODEL: minimax-m3
+  ANTHROPIC_DEFAULT_SONNET_MODEL: minimax-m3
+  ANTHROPIC_DEFAULT_HAIKU_MODEL: minimax-m3
+  CLAUDE_CODE_SUBAGENT_MODEL: minimax-m3
 
 jobs:
   prepare:
@@ -112,7 +119,7 @@ jobs:
       - id: key
         name: Revisar disponibilidad de la clave API
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
@@ -129,7 +136,13 @@ jobs:
       - name: Ejecutar revisión aislada y validar reporte
         if: steps.key.outputs.present == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          ANTHROPIC_BASE_URL: "https://opencode.ai/zen/go/"
+          ANTHROPIC_AUTH_TOKEN: ""
+          ANTHROPIC_DEFAULT_OPUS_MODEL: minimax-m3
+          ANTHROPIC_DEFAULT_SONNET_MODEL: minimax-m3
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: minimax-m3
+          CLAUDE_CODE_SUBAGENT_MODEL: minimax-m3
           BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
           HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
           AI_REVIEW_TMPDIR: ${{ runner.temp }}/ai-review-work
@@ -149,7 +162,7 @@ jobs:
         if: steps.key.outputs.present != 'true'
         run: |
           set -euo pipefail
-          printf '%s' "falta el secreto ANTHROPIC_API_KEY en el repositorio." > "$RUNNER_TEMP/skip-notice.txt"
+          printf '%s' "falta el secreto OPENCODE_API_KEY en el repositorio." > "$RUNNER_TEMP/skip-notice.txt"
       - name: Subir reporte validado u omisión
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

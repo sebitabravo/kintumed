@@ -1203,6 +1203,9 @@ grep -q 'Catálogos en BD' "$review_policy" && grep -q 'claves 8 y 11' "$review_
 grep -q 'Sin secretos' "$review_policy" && grep -Fq '.env' "$review_policy" && grep -q 'SECRETS' "$review_policy" && ok "policy pins no-secrets rule" || bad "policy secrets rule missing"
 grep -q 'Máximo siete hallazgos' "$review_policy" && grep -q 'WARNING/SUGGESTION' "$review_policy" && grep -q 'Mantenibilidad, preferencia de arquitectura' "$review_policy" && ok "policy contract stays byte-stable" || bad "policy contract changed"
 grep -Fq 'kintumed.ai-review/v1' "$review_policy" && grep -q 'Sin Markdown, objetos JSON extra ni prosa' "$review_policy" && grep -Fq 'conclusion: PASS' "$review_policy" && grep -Fq 'conclusion: BLOCK' "$review_policy" && ok "policy output stays byte-stable" || bad "policy output changed"
+grep -q 'en español' "$review_policy" && grep -Fq '`title`' "$review_policy" && grep -Fq '`impact`' "$review_policy" && grep -Fq '`fix`' "$review_policy" && grep -q 'nunca traducidos' "$review_policy" && grep -q 'byte-idénticos' "$review_policy" && grep -q 'claves del esquema siguen en inglés' "$review_policy" && ok "policy mandates Spanish human-facing prose" || bad "policy Spanish output rule missing"
+! grep -Fq 'English-only' "$review_policy" && ! grep -Fqi 'must write in English' "$review_policy" && ok "policy has no English-only strings" || bad "policy English-only string present"
+grep -q 'Reporta solo defectos introducidos' "$review_policy" && grep -q 'BLOCKER/CRITICAL requiere' "$review_policy" && grep -q 'Cada hallazgo necesita disparador concreto' "$review_policy" && ok "policy contract otherwise byte-stable" || bad "policy contract changed"
 [ "$(wc -l < "$review_policy")" -le 200 ] && ok "policy stays within prompt bound" || bad "policy exceeds prompt bound"
 ! grep -q 'Carril' "$review_policy" && ! grep -q 'LICENSE' "$review_policy" && ok "policy adds no unverifiable process rules" || bad "policy leaks process rules"
 

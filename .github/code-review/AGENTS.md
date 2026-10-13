@@ -29,6 +29,8 @@ política.
 - Prioridad: correctitud, seguridad, secretos, seguridad en shell, dependencias y pérdida de datos. Las violaciones a
   los puntos anteriores (datos sintéticos, aviso RF-21, hexagonal) tienen prioridad alta como POLICY.
 - Cada hallazgo necesita disparador concreto, impacto, corrección y evidencia literal de una línea ancla cambiada.
+- Escribe `title`, `trigger`, `impact`, `fix` y toda prosa legible por humanos en español; identificadores de código,
+  rutas y evidencia literal quedan byte-idénticos (nunca traducidos). Las claves del esquema siguen en inglés.
 - Usa solo rule IDs y severidades conocidos. Máximo siete hallazgos. Confianza HIGH o MEDIUM solamente.
 - BLOCKER/CRITICAL requiere un defecto reproducible, causado por el candidato y con confianza HIGH. WARNING/SUGGESTION
   no bloquea.

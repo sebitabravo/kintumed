@@ -683,6 +683,31 @@ assert 'upload-artifact' not in '\n'.join(jobs['publish'])
 assert 'upload-artifact' not in '\n'.join(jobs['review-gate'])
 PY
 if [ "$?" -eq 0 ]; then ok "contents:write only on uploading jobs (prepare, analyze)"; else bad "contents:write scope is wrong"; fi
+python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+assert set(jobs) == {'prepare', 'analyze', 'publish', 'review-gate'}, jobs.keys()
+def pulls(name):
+    return re.findall(r'pull-requests:\s*(\S+)', '\n'.join(jobs[name]))
+# Least privilege for the pulls API: prepare reads PR metadata (dispatch bind
+# plus check-run identity), publish owns summary/finding comments (write),
+# review-gate reads PR metadata (finalize identity), analyze gains no access.
+assert pulls('prepare') == ['read'], pulls('prepare')
+assert pulls('publish') == ['write'], pulls('publish')
+assert pulls('analyze') == [], pulls('analyze')
+assert pulls('review-gate') == ['read'], pulls('review-gate')
+PY
+if [ "$?" -eq 0 ]; then ok "pull-requests is least-privilege (prepare read, publish write)"; else bad "pull-requests scope is wrong"; fi
+grep -q 'INPUT_PR_NUMBER:-}' "$workflow" && grep -q 'invalid pr_number input' "$workflow" && ok "dispatch pr_number is numeric-validated" || bad "dispatch pr_number validation missing"
 grep -q 'PR_AUTHOR' "$workflow" && grep -q 'TheLouisXD' "$workflow" && grep -q 'PR author not allowed' "$workflow" && ok "bind step fails closed on other authors" || bad "bind author guard missing"
 grep -Fq 'gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}"' "$workflow" && grep -q 'INPUT_PR_NUMBER' "$workflow" && ok "dispatch resolves base/head via gh api with validation" || bad "dispatch gh api resolution missing"
 grep -q '^permissions: {}$' "$workflow" && ok "top-level permissions stay minimal" || bad "top-level permissions changed"

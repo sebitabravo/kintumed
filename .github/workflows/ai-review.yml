@@ -42,6 +42,7 @@ jobs:
     permissions:
       contents: write
       checks: write
+      pull-requests: read
     outputs:
       base_sha: ${{ steps.bind.outputs.base_sha }}
       head_sha: ${{ steps.bind.outputs.head_sha }}
@@ -274,6 +275,7 @@ jobs:
     permissions:
       contents: read
       checks: write
+      pull-requests: read
     steps:
       - name: Checkout PR head (mismo repo, sin forks)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

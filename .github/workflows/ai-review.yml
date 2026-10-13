@@ -131,7 +131,6 @@ jobs:
     needs: prepare
     if: >-
       always() &&
-      needs.prepare.outcome == 'success' &&
       needs.prepare.outputs.run_review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -224,8 +223,6 @@ jobs:
     needs: [prepare, analyze]
     if: >-
       always() &&
-      needs.prepare.outcome == 'success' &&
-      needs.analyze.outcome == 'success' &&
       needs.prepare.outputs.run_review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

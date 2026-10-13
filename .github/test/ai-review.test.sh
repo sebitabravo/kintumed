@@ -656,6 +656,36 @@ grep -Fq 'fetch --no-tags origin "$BASE_SHA"' "$workflow" && grep -Fq 'fetch --n
 ! grep -Fq 'fetch --no-tags "https://github.com/' "$workflow" && ok "no anonymous explicit-URL fetch in bind" || bad "anonymous explicit-URL fetch still present"
 ! grep -Fq 'x-access-token:${{' "$workflow" && ! grep -Eq 'x-access-token:[^$]' "$workflow" && ok "no literal token in workflow" || bad "literal token in workflow"
 grep -q 'persist-credentials: false' "$workflow" && ok "checkout stays credentialless" || bad "persist-credentials changed"
+grep -q 'workflow_dispatch:' "$workflow" && grep -q 'pr_number:' "$workflow" && grep -q 'required: true' "$workflow" && ok "workflow_dispatch exposes required pr_number input" || bad "dispatch pr_number input missing"
+[ "$(grep -c "github.event.pull_request.user.login == 'TheLouisXD'" "$workflow")" -eq 4 ] && ok "author gate present on every job (Luis-only)" || bad "author gate missing on some job"
+grep -q "github.event_name == 'workflow_dispatch'" "$workflow" && ok "dispatch runs bypass the author gate" || bad "dispatch author bypass missing"
+[ "$(grep -c 'contents: write' "$workflow")" -eq 2 ] && ok "exactly two jobs request contents:write" || bad "contents:write count is not exactly two"
+python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+assert set(jobs) == {'prepare', 'analyze', 'publish', 'review-gate'}, jobs.keys()
+assert 'contents: write' in '\n'.join(jobs['prepare'])
+assert 'contents: write' in '\n'.join(jobs['analyze'])
+assert 'contents: write' not in '\n'.join(jobs['publish'])
+assert 'contents: write' not in '\n'.join(jobs['review-gate'])
+assert 'upload-artifact' in '\n'.join(jobs['prepare'])
+assert 'upload-artifact' in '\n'.join(jobs['analyze'])
+assert 'upload-artifact' not in '\n'.join(jobs['publish'])
+assert 'upload-artifact' not in '\n'.join(jobs['review-gate'])
+PY
+if [ "$?" -eq 0 ]; then ok "contents:write only on uploading jobs (prepare, analyze)"; else bad "contents:write scope is wrong"; fi
+grep -q 'PR_AUTHOR' "$workflow" && grep -q 'TheLouisXD' "$workflow" && grep -q 'PR author not allowed' "$workflow" && ok "bind step fails closed on other authors" || bad "bind author guard missing"
+grep -Fq 'gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}"' "$workflow" && grep -q 'INPUT_PR_NUMBER' "$workflow" && ok "dispatch resolves base/head via gh api with validation" || bad "dispatch gh api resolution missing"
+grep -q '^permissions: {}$' "$workflow" && ok "top-level permissions stay minimal" || bad "top-level permissions changed"
 
 cat >"$TMP/gh" <<'PY'
 #!/usr/bin/env python3

@@ -1,2 +1,2 @@
-# CODEOWNERS: Sebastián + Luis Huiriqueo (@TheLouisXD).
-* @sebitabravo @TheLouisXD
+# Luis no es codeowner a propósito — sus PRs igual le piden review a Sebastián automáticamente, y las PRs de Sebastián no le piden permiso a nadie.
+* @sebitabravo

@@ -711,10 +711,11 @@ grep -Fq 'fetch --no-tags origin "$BASE_SHA"' "$workflow" && grep -Fq 'fetch --n
 ! grep -Fq 'x-access-token:${{' "$workflow" && ! grep -Eq 'x-access-token:[^$]' "$workflow" && ok "no literal token in workflow" || bad "literal token in workflow"
 grep -q 'persist-credentials: false' "$workflow" && ok "checkout stays credentialless" || bad "persist-credentials changed"
 grep -q 'workflow_dispatch:' "$workflow" && grep -q 'pr_number:' "$workflow" && grep -q 'required: true' "$workflow" && ok "workflow_dispatch exposes required pr_number input" || bad "dispatch pr_number input missing"
-[ "$(grep -c "TheLouisXD" "$workflow")" -eq 1 ] && grep -q 'PR_AUTHOR' "$workflow" && grep -q 'PR author not allowed' "$workflow" && ok "author literal appears once in bind (Luis-only)" || bad "author literal is not exactly once in bind"
+! grep -q 'TheLouisXD' "$workflow" && ! grep -rq 'TheLouisXD' "$ROOT/scripts" "$ROOT/code-review" "$ROOT/CODEOWNERS" && ! grep -q 'PR_AUTHOR' "$workflow" && ! grep -q 'allowed author' "$workflow" && ! grep -q 'PR author not allowed' "$workflow" && ok "no author literal anywhere (all-PR scope)" || bad "author literal still present"
+grep -q 'missing PR number' "$workflow" && grep -Fq 'run_reason=pull_request same-repo PR #' "$workflow" && ! grep -q 'user.login' "$workflow" && ok "bot runs on every same-repo PR including sebitabravo (no author gate)" || bad "all-PR gating missing"
 grep -q 'run_review: ${{ steps.bind.outputs.run_review }}' "$workflow" && grep -q 'run_reason: ${{ steps.bind.outputs.run_reason }}' "$workflow" && grep -q 'echo "run_review=' "$workflow" && grep -q 'echo "run_reason=' "$workflow" && ok "prepare exports run_review and run_reason" || bad "prepare run_review outputs missing"
 [ "$(grep -c "needs.prepare.outputs.run_review == 'true'" "$workflow")" -eq 3 ] && ok "downstream jobs gate on prepare run_review output" || bad "downstream run_review gating missing"
-! grep -q "github.event.pull_request.user.login == 'TheLouisXD'" "$workflow" && ! grep -q "github.event_name == 'workflow_dispatch'" "$workflow" && ok "no duplicated github.event author/dispatch clauses in job ifs" || bad "duplicated github.event gating still present"
+! grep -q "pull_request.user.login ==" "$workflow" && ! grep -q "github.event_name == 'workflow_dispatch'" "$workflow" && ok "no duplicated github.event author/dispatch clauses in job ifs" || bad "duplicated github.event gating still present"
 [ "$(grep -c 'contents: write' "$workflow")" -eq 2 ] && ok "exactly two jobs request contents:write" || bad "contents:write count is not exactly two"
 python3 - "$workflow" <<'PY'
 import re, sys
@@ -764,7 +765,7 @@ assert pulls('review-gate') == ['read'], pulls('review-gate')
 PY
 if [ "$?" -eq 0 ]; then ok "pull-requests is least-privilege (prepare read, publish write)"; else bad "pull-requests scope is wrong"; fi
 grep -q 'INPUT_PR_NUMBER:-}' "$workflow" && grep -q 'invalid pr_number input' "$workflow" && ok "dispatch pr_number is numeric-validated" || bad "dispatch pr_number validation missing"
-grep -q 'PR_AUTHOR' "$workflow" && grep -q 'TheLouisXD' "$workflow" && grep -q 'PR author not allowed' "$workflow" && ok "bind step fails closed on other authors" || bad "bind author guard missing"
+grep -qx '\* @sebitabravo' "$ROOT/CODEOWNERS" && ! grep -q 'TheLouisXD' "$ROOT/CODEOWNERS" && grep -q 'Luis no es codeowner' "$ROOT/CODEOWNERS" && ok "CODEOWNERS routes all PRs to sebitabravo (Luis intentionally not owner)" || bad "CODEOWNERS content wrong"
 grep -Fq 'gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}"' "$workflow" && grep -q 'INPUT_PR_NUMBER' "$workflow" && ok "dispatch resolves base/head via gh api with validation" || bad "dispatch gh api resolution missing"
 grep -q '^permissions: {}$' "$workflow" && ok "top-level permissions stay minimal" || bad "top-level permissions changed"
 

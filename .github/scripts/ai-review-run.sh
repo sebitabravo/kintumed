@@ -59,12 +59,41 @@ report_script="$(abspath "$report_script")"
 forensics_dest="${AI_REVIEW_FORENSICS_FILE:-$(dirname "$output_report")/engine-last-attempt.jsonl}"
 
 persist_forensics() {
-  # $1 = último archivo de salida del motor; copia estable para el artefacto.
-  # Solo stdout del motor por construcción; sin secretos añadidos.
+  # $1 = último archivo de salida del motor; copia estable redactada para el artefacto.
+  # Solo stdout del motor por construcción; la copia destinada a la subida aplica
+  # el mismo pase de redacción que la cola de logs (sk-*, x-access-token y valor
+  # exacto de OPENCODE_API_KEY, solo ASCII imprimible, <>->[ ]).
   [ -f "$1" ] || return 0
-  [ "$1" = "$forensics_dest" ] && return 0
   mkdir -p "$(dirname "$forensics_dest")" || true
-  cp "$1" "$forensics_dest" || true
+  _forensics_tmp="$(mktemp "$(dirname "$forensics_dest")/.forensics-redact.XXXXXX")" || return 0
+  if python3 - "$1" "$_forensics_tmp" <<'PY'
+import os, re, sys
+src, dst = sys.argv[1], sys.argv[2]
+secret = os.environ.get("OPENCODE_API_KEY", "")
+if len(secret) < 4:
+    secret = ""
+data = open(src, encoding="utf-8", errors="replace").read()
+parts = data.split("\n")
+clean = []
+for line in parts:
+    if secret:
+        line = line.replace(secret, "[REDACTED]")
+    line = re.sub(r"sk-[A-Za-z0-9_-]{10,}", "[REDACTED]", line)
+    line = re.sub(r"x-access-token:[^ ]+", "[REDACTED]", line, flags=re.IGNORECASE)
+    line = re.sub(r"[^\x20-\x7e]", " ", line).replace("<", "[").replace(">", "]")
+    clean.append(line)
+text = "\n".join(clean)
+if secret:
+    text = text.replace(secret, "[REDACTED]")
+with open(dst, "w", encoding="utf-8", newline="\n") as f:
+    f.write(text)
+PY
+  then
+    mv "$_forensics_tmp" "$forensics_dest" || rm -f "$_forensics_tmp"
+  else
+    rm -f "$_forensics_tmp" "$forensics_dest" || true
+  fi
+  return 0
 }
 
 tmpdir="${AI_REVIEW_TMPDIR:-}"

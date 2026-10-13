@@ -848,6 +848,31 @@ else
   bad "forensics persists last rejected attempt on fail-closed"
 fi
 
+# La copia forense destinada a la subida redacta secretos con el mismo pase que la cola.
+cat >"$TMP/fake-engine-forensics-secret.py" <<'PY'
+#!/usr/bin/env python3
+import json, re, sys
+stdin_data = sys.stdin.read()
+m = json.loads(re.search(r"<IMMUTABLE_REVIEW_MANIFEST_UNTRUSTED_DATA>\n(.*?)\n</IMMUTABLE", stdin_data, re.S).group(1))
+report = {"version": "kintumed.ai-review/v1", "base_sha": m["base_sha"], "head_sha": m["head_sha"], "merge_base": m["merge_base"], "policy_sha256": m["policy_sha256"], "manifest_sha256": m["manifest_sha256"], "conclusion": "PASS", "findings": []}
+print("leak sk-fakeTESTKEY1234567890abcdef end")
+print("token x-access-token:ghp_fakeSECRET12345 done")
+print("key FAKEFORENSICSVALUE12345 here marker FORENSICSNORMAL123 with <angle> brackets")
+print(json.dumps({"type": "text", "part": {"text": json.dumps(report)}}))
+PY
+chmod +x "$TMP/fake-engine-forensics-secret.py"
+FORENSICS_REDACT_DIR="$TMP/forensics-redact" && mkdir -p "$FORENSICS_REDACT_DIR"
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY OPENCODE_API_KEY=FAKEFORENSICSVALUE12345 AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine-forensics-secret.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$FORENSICS_REDACT_DIR/validated.json" >/dev/null 2>"$TMP/forensics-redact.err"; then
+  FORENSICS_COPY="$FORENSICS_REDACT_DIR/engine-last-attempt.jsonl"
+  if [ -f "$FORENSICS_COPY" ] && [ "$(grep -o -F '[REDACTED]' "$FORENSICS_COPY" | wc -l)" -ge 3 ] && ! grep -q 'sk-fakeTESTKEY1234567890abcdef' "$FORENSICS_COPY" && ! grep -q 'ghp_fakeSECRET12345' "$FORENSICS_COPY" && ! grep -q 'FAKEFORENSICSVALUE12345' "$FORENSICS_COPY" && grep -q 'FORENSICSNORMAL123' "$FORENSICS_COPY" && grep -q '\[angle\]' "$FORENSICS_COPY" && ! grep -q '<angle>' "$FORENSICS_COPY"; then
+    ok "forensics upload copy redacts fake secrets"
+  else
+    bad "forensics upload copy redacts fake secrets"
+  fi
+else
+  bad "forensics upload copy redacts fake secrets"
+fi
+
 if grep -Fq 'persist_forensics' "$ROOT/scripts/ai-review-run.sh" && grep -Fq 'engine-last-attempt.jsonl' "$ROOT/scripts/ai-review-run.sh" && grep -Fq 'AI_REVIEW_FORENSICS_FILE' "$ROOT/scripts/ai-review-run.sh"; then
   ok "run.sh persists stable forensics copy"
 else

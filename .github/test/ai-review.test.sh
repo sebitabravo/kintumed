@@ -1206,6 +1206,78 @@ grep -Fq 'kintumed.ai-review/v1' "$review_policy" && grep -q 'Sin Markdown, obje
 [ "$(wc -l < "$review_policy")" -le 200 ] && ok "policy stays within prompt bound" || bad "policy exceeds prompt bound"
 ! grep -q 'Carril' "$review_policy" && ! grep -q 'LICENSE' "$review_policy" && ok "policy adds no unverifiable process rules" || bad "policy leaks process rules"
 
+# Skill kintumed-review: lente thermo destilada cableada base-only al prompt.
+skill_file="$ROOT/code-review/skills/kintumed-review/SKILL.md"
+[ -f "$skill_file" ] && ok "skill kintumed-review exists" || bad "skill kintumed-review exists"
+[ "$(wc -l < "$skill_file")" -le 120 ] && ok "skill stays within prompt bound" || bad "skill exceeds line bound"
+[ "$(wc -l < "$skill_file")" -ge 70 ] && [ "$(wc -l < "$skill_file")" -le 90 ] && ok "skill stays distilled 70-90 lines" || bad "skill line range wrong"
+! head -n 1 "$skill_file" | grep -q '^---' && ! grep -q '^disable-model-invocation' "$skill_file" && ok "skill has no frontmatter" || bad "skill frontmatter present"
+grep -qi 'contrato de severidad' "$skill_file" && grep -q 'MAINTAINABILITY' "$skill_file" && grep -q 'ARCHITECTURE' "$skill_file" && grep -q 'WARNING' "$skill_file" && grep -q 'SUGGESTION' "$skill_file" && ok "skill has severity contract" || bad "skill severity contract missing"
+grep -Fq 'src/lib/estados.ts' "$skill_file" && grep -Fq 'src/lib/supabase/admin.ts' "$skill_file" && grep -Fq 'src/db/schema.ts' "$skill_file" && grep -q 'Zod' "$skill_file" && grep -qi 'islas' "$skill_file" && ok "skill maps canonical kintumed layers" || bad "skill layer mapping missing"
+! grep -Fq 'disable-model-invocation' "$skill_file" && ! grep -Fq '1000 lines' "$skill_file" && ok "skill avoids forbidden strings" || bad "skill forbidden strings present"
+grep -Fq '1k' "$skill_file" && ok "skill keeps Spanish 1k phrasing" || bad "skill 1k phrasing missing"
+grep -Fq '.astro' "$skill_file" && grep -Fq '.tsx' "$skill_file" && grep -qi 'solo-pol' "$skill_file" && ok "skill states code-only scope" || bad "skill scope rule missing"
+grep -Fq 'skill_sha256' "$MANIFEST" && grep -Fq 'skill_id' "$MANIFEST" && ok "manifest records skill id" || bad "manifest skill id missing"
+! grep -Eq 'open\(.*skill' "$MANIFEST" && grep -Fq 'blob(ns.repo, ns.base' "$MANIFEST" && ok "skill loads base-only" || bad "skill base-only loading missing"
+grep -Fq '<TRUSTED_SKILL' "$MANIFEST" && grep -Fq '</TRUSTED_REVIEW_POLICY>' "$MANIFEST" && grep -Fq 'IMMUTABLE_REVIEW_MANIFEST_UNTRUSTED_DATA' "$MANIFEST" && ok "prompt has skill block markers" || bad "prompt skill markers missing"
+
+# Funcional: el prompt ordena policy -> skill -> diff y la skill sale del base.
+skill_repo="$TMP/skill-lens"
+mkdir "$skill_repo"
+git -C "$skill_repo" init -q
+git -C "$skill_repo" config user.email test@example.invalid
+git -C "$skill_repo" config user.name test
+mkdir -p "$skill_repo/.github/code-review/skills/kintumed-review"
+printf 'base-skill-marker-ABC123\n' >"$skill_repo/.github/code-review/skills/kintumed-review/SKILL.md"
+printf 'base\n' >"$skill_repo/code.ts"
+git -C "$skill_repo" add .
+git -C "$skill_repo" commit -qm base
+skill_base=$(git -C "$skill_repo" rev-parse HEAD)
+printf 'head-skill-marker-XYZ999\n' >"$skill_repo/.github/code-review/skills/kintumed-review/SKILL.md"
+printf 'head\n' >"$skill_repo/code.ts"
+git -C "$skill_repo" add .
+git -C "$skill_repo" commit -qm head
+skill_head=$(git -C "$skill_repo" rev-parse HEAD)
+python3 "$MANIFEST" --repo "$skill_repo" --base "$skill_base" --head "$skill_head" --manifest "$TMP/skill.json" --prompt "$TMP/skill.prompt"
+if python3 - "$TMP/skill.json" "$TMP/skill.prompt" <<'PY'
+import hashlib, json, re, sys
+m = json.load(open(sys.argv[1]))
+assert m['version'] == 'kintumed.ai-review-manifest/v1'
+assert m['skill_id'] == 'kintumed-review'
+assert len(m['skill_sha256']) == 64
+assert m['skill_sha256'] == hashlib.sha256(b'base-skill-marker-ABC123\n').hexdigest()
+prompt = open(sys.argv[2], encoding='utf-8').read()
+assert prompt.index('</TRUSTED_REVIEW_POLICY>') < prompt.index('<TRUSTED_SKILL') < prompt.index('<IMMUTABLE_REVIEW_MANIFEST_UNTRUSTED_DATA>')
+block = re.search(r'<TRUSTED_SKILL[^>]*>\n(.*?)</TRUSTED_SKILL>', prompt, re.S).group(1)
+assert 'base-skill-marker-ABC123' in block
+assert 'head-skill-marker-XYZ999' not in block
+PY
+then
+  ok "prompt order policy-skill-diff with base-only skill"
+else
+  bad "prompt order policy-skill-diff with base-only skill"
+fi
+
+# El campo aditivo de skill no rompe la validación kintumed.ai-review/v1.
+if python3 - "$TMP/skill.json" "$REPORT" "$TMP" <<'PY'
+import json, subprocess, sys
+manifest_path, report_script, tmp = sys.argv[1:4]
+m = json.load(open(manifest_path))
+r = {'version': 'kintumed.ai-review/v1', 'base_sha': m['base_sha'], 'head_sha': m['head_sha'],
+     'merge_base': m['merge_base'], 'policy_sha256': m['policy_sha256'],
+     'manifest_sha256': m['manifest_sha256'], 'conclusion': 'PASS', 'findings': []}
+open(tmp + '/skill-valid.in', 'w').write(json.dumps(r))
+p = subprocess.run(['python3', report_script, '--input', tmp + '/skill-valid.in',
+                    '--manifest', manifest_path, '--output', tmp + '/skill-valid.out'],
+                   capture_output=True, text=True)
+assert p.returncode == 0, p.stderr
+PY
+then
+  ok "additive skill field keeps report validation green"
+else
+  bad "additive skill field keeps report validation green"
+fi
+
 if ((fail)); then
   echo "ai-review tests: $pass passed, $fail failed"
   exit 1

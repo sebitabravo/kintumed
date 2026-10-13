@@ -657,20 +657,21 @@ workflow="$ROOT/workflows/ai-review.yml"
 opencode_sha256="$(grep -oE 'OPENCODE_SHA256: [0-9a-f]+' "$workflow" | awk '{print $2}')"
 grep -q 'pull_request:' "$workflow" && grep -q 'branches: \[develop\]' "$workflow" && grep -q 'types: \[opened, synchronize\]' "$workflow" && ! grep -q 'reopened' "$workflow" && ! grep -q 'ready_for_review' "$workflow" && ok "workflow targets develop opened/synchronize only" || bad "workflow trigger assertions"
 [ "$(grep -c '^    continue-on-error: true' "$workflow")" -eq 4 ] && ! grep -qE "needs\.[a-z]+\.outcome == 'success'" "$workflow" && ! grep -qE 'needs\.[a-z]+\.result' "$workflow" && ! grep -q '\[\[ "\$gate_status" == success \]\]' "$workflow" && grep -q 'exit 0' "$workflow" && ok "workflow is advisory-only and never fails the PR" || bad "workflow advisory assertions"
-grep -q 'head.repo.full_name' "$workflow" && grep -Fq '"$HEAD_REPO" == "$REPOSITORY"' "$workflow" && grep -q 'fork PRs not supported' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -q 'REVIEW_MODEL' "$workflow" && grep -q 'step-5-preview-free' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
+grep -q 'head.repo.full_name' "$workflow" && grep -Fq '"$HEAD_REPO" == "$REPOSITORY"' "$workflow" && grep -q 'fork PRs not supported' "$workflow" && grep -q 'ai-review-advisory' "$workflow" && grep -q 'OPENCODE_API_KEY' "$workflow" && grep -q 'OPENCODE_SHA256' "$workflow" && [ "${#opencode_sha256}" -eq 64 ] && grep -q 'opencode-linux-x64.tar.gz' "$workflow" && grep -q 'anomalyco/opencode' "$workflow" && grep -q 'sha256sum --check' "$workflow" && grep -Fq 'REVIEW_MODEL: opencode-go/step-5-preview-free' "$workflow" && grep -q 'OPENCODE_CONFIG_CONTENT' "$workflow" && grep -q 'code-review/opencode.json' "$workflow" && grep -q 'code-review/AGENTS.md' "$workflow" && grep -q 'skip-notice' "$workflow" && grep -q 'cancel-in-progress: true' "$workflow" && grep -q 'retention-days: 1' "$workflow" && ok "workflow binds fork guard, pinned opencode, key, model and notice" || bad "workflow binding assertions"
 [ "$(grep -o 'secrets\.[A-Za-z_][A-Za-z0-9_]*' "$workflow" | sort -u | tr '\n' ' ')" = "secrets.OPENCODE_API_KEY " ] && ok "only secrets.OPENCODE_API_KEY is referenced" || bad "workflow secret assertions"
 config="$ROOT/code-review/opencode.json"
 python3 - "$config" <<'PY'
 import json,sys
 c=json.load(open(sys.argv[1]))
-assert c["model"]=="opencode/step-5-preview-free" and c["agent"]["review"]["model"]=="opencode/step-5-preview-free"
-assert c["provider"]["opencode"]["options"]["baseURL"]=="https://opencode.ai/zen/go/"
-assert c["provider"]["opencode"]["options"]["apiKey"]=="{env:OPENCODE_API_KEY}"
-assert "step-5-preview-free" in c["provider"]["opencode"]["models"]
+assert c["model"]=="opencode-go/step-5-preview-free" and c["agent"]["review"]["model"]=="opencode-go/step-5-preview-free"
+assert "provider" not in c
+assert c["agent"]["review"]["mode"]=="primary"
 assert c["permission"]["*"]=="deny" and c["agent"]["review"]["permission"]["*"]=="deny"
-assert "sk-" not in json.dumps(c) and "OPENCODE_API_KEY" in json.dumps(c)
+raw=json.dumps(c)
+assert "sk-" not in raw and "zen/go" not in raw and "baseURL" not in raw and "apiKey" not in raw
+assert "OPENCODE_API_KEY" not in raw and "opencode/step-5" not in raw
 PY
-grep -q 'opencode.ai/zen/go' "$config" && grep -q 'step-5-preview-free' "$config" && ok "opencode config binds zen/go provider, key reference and default model" || bad "opencode config assertions"
+grep -Fq 'opencode-go/step-5-preview-free' "$config" && ! grep -q 'zen/go' "$config" && ! grep -q 'baseURL' "$config" && ! grep -q 'opencode/step-5' "$config" && ok "opencode config uses builtin opencode-go provider with pinned model" || bad "opencode config assertions"
 runner="$ROOT/scripts/ai-review-run.sh"
 if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
   grep -q -- 'run --format json' "$runner" &&
@@ -685,6 +686,9 @@ if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
   ! grep -q 'opencode run' "$workflow" &&
   ! grep -rq -- 'ZHIPU' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
   ! grep -rq -- 'ZAI_CODING' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
+  ! grep -rq -- 'zen/go' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
+  ! grep -rq -- 'opencode\.ai/zen' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
+  ! grep -rq -- 'opencode/step-5' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
   ! grep -rq -- '--no-verify' "$ROOT/scripts" "$ROOT/workflows" &&
   ! grep -qE '^[[:space:]]*(while|until)[[:space:]]' "$runner"; then
   ok "opencode isolation is static and correction is not a loop"

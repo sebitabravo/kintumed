@@ -73,9 +73,10 @@ max_output_bytes="${AI_REVIEW_MAX_OUTPUT_BYTES:-600000}"
 # Sin variantes de esfuerzo reducido: un bypass de seguridad plantado nunca
 # debe ver una revisión menor. Sin agente distinto de review: el motor solo
 # recibe el prompt inmutable y devuelve JSON, sin acceso al repositorio ni a
-# la red. El modelo y el endpoint OpenCode Go viajan en OPENCODE_CONFIG_CONTENT
-# (inyectado por el workflow desde code-review/opencode.json); no se reescriben
-# aquí. El prompt viaja por stdin con el mismo modo no interactivo; pasarlo como
+# la red. El modelo (proveedor integrado opencode-go, sin endpoint propio) viaja
+# en OPENCODE_CONFIG_CONTENT (inyectado por el workflow desde
+# code-review/opencode.json); no se reescribe aquí. El prompt viaja por stdin
+# con el mismo modo no interactivo; pasarlo como
 # argumento rompería con prompts grandes porque Linux limita cada argumento a
 # 128 KiB (MAX_ARG_STRLEN) y el manifiesto permite hasta 600 KB.
 ENGINE_ARGV=(run --format json --variant high --agent review)

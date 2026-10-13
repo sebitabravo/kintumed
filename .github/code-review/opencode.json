@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode/step-5-preview-free",
+  "model": "opencode-go/step-5-preview-free",
   "permission": {
     "*": "deny",
     "bash": "deny",
@@ -16,7 +16,7 @@
     "review": {
       "description": "Deterministic, read-only reviewer. The prompt is the complete input; repository and external tools are unavailable.",
       "mode": "primary",
-      "model": "opencode/step-5-preview-free",
+      "model": "opencode-go/step-5-preview-free",
       "permission": {
         "*": "deny",
         "bash": "deny",
@@ -27,21 +27,6 @@
         "task": "deny",
         "skill": "deny",
         "mcp": "deny"
-      }
-    }
-  },
-  "provider": {
-    "opencode": {
-      "options": {
-        "baseURL": "https://opencode.ai/zen/go/",
-        "apiKey": "{env:OPENCODE_API_KEY}"
-      },
-      "models": {
-        "step-5-preview-free": {
-          "name": "Step 5 Preview Free",
-          "limit": { "context": 200000, "output": 65536 },
-          "variants": { "high": { "reasoningEffort": "high" } }
-        }
       }
     }
   }

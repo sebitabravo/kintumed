@@ -207,13 +207,35 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "falta el secreto OPENCODE_API_KEY en el repositorio." > "$RUNNER_TEMP/skip-notice.txt"
+      - name: Acotar evidencia forense del motor (≤1 MiB)
+        if: always()
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/engine-last-attempt.jsonl"
+          notice="$RUNNER_TEMP/forensics-notice.txt"
+          limit=1048576
+          if [ -f "$raw" ]; then
+            size=$(wc -c <"$raw")
+            if [ "$size" -gt "$limit" ]; then
+              echo "forensics: engine output $size bytes excede 1 MiB; se omite la subida" >&2
+              rm -f "$raw"
+              printf '%s' "evidencia forense omitida: salida del motor excede 1 MiB." > "$notice"
+            else
+              echo "forensics: engine output $size bytes conservada para el artefacto"
+            fi
+          else
+            echo "forensics: sin salida del motor para conservar"
+          fi
       - name: Subir reporte validado u omisión
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ai-review-report-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/validated-report.json
             ${{ runner.temp }}/skip-notice.txt
+            ${{ runner.temp }}/engine-last-attempt.jsonl
+            ${{ runner.temp }}/forensics-notice.txt
           if-no-files-found: error
           retention-days: 1
 
@@ -239,10 +261,13 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: always()
+        continue-on-error: true
         with:
           name: ai-review-report-${{ github.run_id }}-${{ github.run_attempt }}
           path: review-report
       - name: Publicar comentarios propios
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -260,7 +285,8 @@ jobs:
               --notice-file review-report/skip-notice.txt --publish \
               --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
           else
-            echo "publish: sin reporte ni aviso; nada que publicar"
+            echo "publish: sin reporte ni aviso; nada que publicar (advisory skip)"
+            exit 0
           fi
 
   review-gate:

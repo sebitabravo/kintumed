@@ -54,6 +54,19 @@ prompt_file="$(abspath "$prompt_file")"
 manifest_file="$(abspath "$manifest_file")"
 report_script="$(abspath "$report_script")"
 
+# Forense: copia estable de la última salida cruda del motor junto al reporte,
+# para el artefacto de depuración (solo stdout del motor por construcción).
+forensics_dest="${AI_REVIEW_FORENSICS_FILE:-$(dirname "$output_report")/engine-last-attempt.jsonl}"
+
+persist_forensics() {
+  # $1 = último archivo de salida del motor; copia estable para el artefacto.
+  # Solo stdout del motor por construcción; sin secretos añadidos.
+  [ -f "$1" ] || return 0
+  [ "$1" = "$forensics_dest" ] && return 0
+  mkdir -p "$(dirname "$forensics_dest")" || true
+  cp "$1" "$forensics_dest" || true
+}
+
 tmpdir="${AI_REVIEW_TMPDIR:-}"
 cleanup_tmpdir=0
 if [ -z "$tmpdir" ]; then
@@ -187,10 +200,12 @@ validated_1="$tmpdir/validated-attempt-1.json"
 stderr_1="$tmpdir/validate-attempt-1.err"
 
 if ! invoke_engine "$prompt_file" "$engine_out_1"; then
+  persist_forensics "$engine_out_1"
   exit 3
 fi
 
 if summary=$(validate_attempt "$engine_out_1" "$validated_1" "$stderr_1"); then
+  persist_forensics "$engine_out_1"
   mv "$validated_1" "$output_report"
   echo "$summary"
   exit 0
@@ -242,10 +257,12 @@ validated_2="$tmpdir/validated-attempt-2.json"
 stderr_2="$tmpdir/validate-attempt-2.err"
 
 if ! invoke_engine "$retry_prompt" "$engine_out_2"; then
+  persist_forensics "$engine_out_2"
   exit 3
 fi
 
 if summary=$(validate_attempt "$engine_out_2" "$validated_2" "$stderr_2"); then
+  persist_forensics "$engine_out_2"
   mv "$validated_2" "$output_report"
   echo "ai-review-run: corrected report accepted on attempt 2" >&2
   echo "$summary"
@@ -256,4 +273,5 @@ reason2="$(sanitize_reason "$stderr_2")"
 echo "ai-review-run: attempt 1 rejected ($reason1)" >&2
 echo "ai-review-run: attempt 2 rejected ($reason2)" >&2
 echo "ai-review-run: bounded correction exhausted; failing closed (no further retry)" >&2
+persist_forensics "$engine_out_2"
 exit 1

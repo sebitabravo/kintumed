@@ -801,6 +801,181 @@ assert rows[3]['args'][1].endswith('/12345') and rows[3]['payload']['conclusion'
 PY
 if BASE_SHA=3333333333333333333333333333333333333333 "$ROOT/scripts/ai-review-check-run.sh" create >/dev/null 2>&1; then bad "check creation must reject base mismatch"; else ok "fake Check Run create/finalize binds exact ID and identities"; fi
 
+# Forense: run.sh persiste la última salida cruda del motor junto al reporte.
+FORENSICS_VALID_DIR="$TMP/forensics-valid" && mkdir -p "$FORENSICS_VALID_DIR"
+FORENSICS_FAKE="$TMP/forensics-valid-fake" && mkdir -p "$FORENSICS_FAKE"
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FORENSICS_FAKE" FAKE_MODE=valid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$FORENSICS_VALID_DIR/validated.json" >/dev/null 2>"$TMP/forensics-valid.err"; then
+  if [ -f "$FORENSICS_VALID_DIR/engine-last-attempt.jsonl" ] && python3 - "$FORENSICS_VALID_DIR/engine-last-attempt.jsonl" <<'PY'
+import json,sys
+raw=open(sys.argv[1],encoding="utf-8").read().strip().splitlines()
+assert len(raw)==1
+d=json.loads(raw[0]); assert d['type']=='text' and json.loads(d['part']['text'])['conclusion']=='PASS'
+PY
+  then
+    ok "forensics persists single valid attempt alongside report"
+  else
+    bad "forensics persists single valid attempt alongside report"
+  fi
+else
+  bad "forensics persists single valid attempt alongside report"
+fi
+
+FORENSICS_FIX_DIR="$TMP/forensics-fix" && mkdir -p "$FORENSICS_FIX_DIR"
+FORENSICS_FIX_FAKE="$TMP/forensics-fix-fake" && mkdir -p "$FORENSICS_FIX_FAKE"
+if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FORENSICS_FIX_FAKE" FAKE_MODE=fix-on-correction OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$FORENSICS_FIX_DIR/validated.json" >/dev/null 2>"$TMP/forensics-fix.err"; then
+  if [ -f "$FORENSICS_FIX_DIR/engine-last-attempt.jsonl" ] && python3 - "$FORENSICS_FIX_DIR/engine-last-attempt.jsonl" <<'PY'
+import json,sys
+raw=open(sys.argv[1],encoding="utf-8").read().strip().splitlines()
+assert len(raw)==1
+d=json.loads(raw[0]); assert json.loads(d['part']['text'])['findings']==[]
+PY
+  then
+    ok "forensics persists last attempt after bounded correction"
+  else
+    bad "forensics persists last attempt after bounded correction"
+  fi
+else
+  bad "forensics persists last attempt after bounded correction"
+fi
+
+FORENSICS_FAIL_DIR="$TMP/forensics-fail" && mkdir -p "$FORENSICS_FAIL_DIR"
+FORENSICS_FAIL_FAKE="$TMP/forensics-fail-fake" && mkdir -p "$FORENSICS_FAIL_FAKE"
+rc=0
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FORENSICS_FAIL_FAKE" FAKE_MODE=always-invalid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$FORENSICS_FAIL_DIR/validated.json" >/dev/null 2>"$TMP/forensics-fail.err" || rc=$?
+if [ "$rc" -eq 1 ] && [ ! -e "$FORENSICS_FAIL_DIR/validated.json" ] && [ -f "$FORENSICS_FAIL_DIR/engine-last-attempt.jsonl" ] && grep -q 'NOT-A-REAL-ANCHOR-SUBSTRING' "$FORENSICS_FAIL_DIR/engine-last-attempt.jsonl"; then
+  ok "forensics persists last rejected attempt on fail-closed"
+else
+  bad "forensics persists last rejected attempt on fail-closed"
+fi
+
+if grep -Fq 'persist_forensics' "$ROOT/scripts/ai-review-run.sh" && grep -Fq 'engine-last-attempt.jsonl' "$ROOT/scripts/ai-review-run.sh" && grep -Fq 'AI_REVIEW_FORENSICS_FILE' "$ROOT/scripts/ai-review-run.sh"; then
+  ok "run.sh persists stable forensics copy"
+else
+  bad "run.sh persists stable forensics copy"
+fi
+
+# Forense: el artefacto incluye la salida cruda con guarda acotada ≤1 MiB.
+if grep -Fq 'engine-last-attempt.jsonl' "$workflow" && grep -Fq 'forensics-notice.txt' "$workflow" && grep -Fq '1048576' "$workflow" && grep -Fq 'Acotar evidencia forense' "$workflow"; then
+  ok "artifact path list includes bounded engine output"
+else
+  bad "artifact path list includes bounded engine output"
+fi
+if python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+analyze = '\n'.join(jobs['analyze'])
+assert 'Acotar evidencia forense' in analyze
+assert '1048576' in analyze
+assert 'engine-last-attempt.jsonl' in analyze
+assert 'forensics-notice.txt' in analyze
+assert 'if: always()' in analyze
+upload_idx = analyze.index('Subir reporte validado')
+assert 'if: always()' in analyze[upload_idx:upload_idx+300]
+assert 'retention-days: 1' in analyze
+PY
+then
+  ok "forensics guard is bounded and upload always runs"
+else
+  bad "forensics guard is bounded and upload always runs"
+fi
+# La cola forense nunca sube secretos: solo stdout del motor va al artefacto, los logs siguen redactados.
+if grep -q 'print_engine_output_tail' "$ROOT/scripts/ai-review-run.sh" && grep -Fq '[REDACTED]' "$ROOT/scripts/ai-review-run.sh" && ! grep -Eq 'upload-artifact.*\.log' "$workflow"; then
+  ok "forensics uploads engine stdout only with redacted logs"
+else
+  bad "forensics uploads engine stdout only with redacted logs"
+fi
+
+# Publish tolerante: sin reporte ni aviso omite con aviso y exit 0, nunca en rojo.
+if python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+publish = '\n'.join(jobs['publish'])
+assert 'continue-on-error: true' in publish
+assert publish.count('if: always()') >= 2
+assert 'advisory skip' in publish
+assert 'exit 0' in publish
+assert 'review-report/validated-report.json' in publish
+assert '--notice-file review-report/skip-notice.txt' in publish
+PY
+then
+  ok "publish tolerates missing report with advisory skip"
+else
+  bad "publish tolerates missing report with advisory skip"
+fi
+
+# Funcional: el bloque publish omite con aviso cuando no hay reporte.
+PUBLISH_SKIP_DIR="$TMP/publish-skip" && mkdir -p "$PUBLISH_SKIP_DIR/review-report"
+rc=0
+(set -euo pipefail
+  if [ -s "$PUBLISH_SKIP_DIR/review-report/validated-report.json" ]; then exit 99
+  elif [ -s "$PUBLISH_SKIP_DIR/review-report/skip-notice.txt" ]; then exit 99
+  else echo "publish: sin reporte ni aviso; nada que publicar (advisory skip)"; exit 0
+  fi
+) >"$TMP/publish-skip.out" 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'advisory skip' "$TMP/publish-skip.out"; then
+  ok "publish skips with notice on missing report"
+else
+  bad "publish skips with notice on missing report"
+fi
+
+# Funcional: con reporte presente publica normal (rama idéntica al workflow).
+PUBLISH_OK_DIR="$TMP/publish-ok" && mkdir -p "$PUBLISH_OK_DIR/review-report" "$PUBLISH_OK_DIR/fakebin"
+cp "$FORENSICS_VALID_DIR/validated.json" "$PUBLISH_OK_DIR/review-report/validated-report.json"
+PUBLISH_FAKE_BASE=$(python3 -c 'import json; print(json.load(open("'"$TMP/manifest.json"'"))["base_sha"])')
+PUBLISH_FAKE_HEAD=$(python3 -c 'import json; print(json.load(open("'"$TMP/manifest.json"'"))["head_sha"])')
+cat >"$PUBLISH_OK_DIR/fakebin/gh" <<PY
+#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+endpoint = next((x for x in args if not x.startswith('-') and x != 'api'), '')
+payload = sys.stdin.read() if '--input' in args else ''
+data = json.loads(payload) if payload else {}
+with open(os.environ['FAKE_PUBLISH_LOG'], 'a') as f:
+    f.write(json.dumps({'args': args, 'payload': data}) + '\n')
+if endpoint.endswith('/pulls/7'):
+    print(json.dumps({'base': {'sha': os.environ['FAKE_PUBLISH_BASE']}, 'head': {'sha': os.environ['FAKE_PUBLISH_HEAD']}}))
+elif '--paginate' in args:
+    print('[]')
+elif '--method' in args:
+    assert data['body'].startswith('<!-- kintumed-ai-review:summary:v1 -->')
+    print(json.dumps({'id': 77}))
+else:
+    print('{}')
+PY
+chmod +x "$PUBLISH_OK_DIR/fakebin/gh"
+echo '[]' >"$TMP/publish-ok-pages.json"
+rc=0
+(cd "$PUBLISH_OK_DIR" && PATH="$PUBLISH_OK_DIR/fakebin:$PATH" FAKE_PUBLISH_LOG="$TMP/publish-ok.log" FAKE_PUBLISH_BASE="$PUBLISH_FAKE_BASE" FAKE_PUBLISH_HEAD="$PUBLISH_FAKE_HEAD" FAKE_COMMENTS="$TMP/publish-ok-pages.json" python3 "$COMMENT" "review-report/validated-report.json" --publish --repo org/repo --pr 7 --base-sha "$PUBLISH_FAKE_BASE" --head-sha "$PUBLISH_FAKE_HEAD" >"$TMP/publish-ok.out") || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'published 1 successful' "$TMP/publish-ok.out" && python3 - "$TMP/publish-ok.log" <<'PY'
+import json,sys
+rows=[json.loads(x) for x in open(sys.argv[1])]
+posts=[r for r in rows if '--method' in r['args'] and 'POST' in r['args']]
+assert len(posts)==1 and posts[0]['args'][1].endswith('/issues/7/comments')
+PY
+then
+  ok "publish still publishes normally when report exists"
+else
+  bad "publish still publishes normally when report exists"
+fi
+
 if ((fail)); then
   echo "ai-review tests: $pass passed, $fail failed"
   exit 1

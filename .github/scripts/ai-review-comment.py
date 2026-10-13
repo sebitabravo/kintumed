@@ -61,11 +61,22 @@ def render_notice(base, head, reason):
     lines += ["", f"Revisión omitida: {reason}", "Aviso: esta revisión es solo advisory y nunca bloquea merges."]
     return "\n".join(lines) + "\n"
 
+def render_unreviewed(base, head):
+    short = head[:7] if head and len(head) >= 7 else (head or "desconocido")
+    lines = [SUMMARY, "", "## Revisión automática: no revisado", ""]
+    if base: lines.append(f"Base: `{base}`")
+    if head: lines.append(f"Head: `{head}`")
+    lines += ["", f"Head `{short}` no pudo ser revisado automáticamente (motor/validador sin veredicto); revisión advisory pendiente.",
+              "Los hallazgos anteriores, si los hay, corresponden a un head anterior y no aplican a este head.",
+              "Aviso: esta revisión es solo advisory y nunca bloquea merges."]
+    return "\n".join(lines) + "\n"
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("report", nargs="?")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--notice-file", default=None)
+    ap.add_argument("--unreviewed", action="store_true")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
     ap.add_argument("--pr", default=os.environ.get("PR_NUMBER"))
     ap.add_argument("--head-sha", default=os.environ.get("HEAD_SHA"))
@@ -77,8 +88,14 @@ def main():
         summary = render_notice(ns.base_sha, ns.head_sha, reason)
         inline = {}
         report = {"base_sha": ns.base_sha, "head_sha": ns.head_sha, "findings": []}
+    elif ns.unreviewed:
+        if not ns.base_sha or not ns.head_sha:
+            print("base/head requeridos para publicar el estado no revisado", file=sys.stderr); return 2
+        summary = render_unreviewed(ns.base_sha, ns.head_sha)
+        inline = {}
+        report = {"base_sha": ns.base_sha, "head_sha": ns.head_sha, "findings": []}
     else:
-        if not ns.report: print("se requiere un reporte validado o --notice-file", file=sys.stderr); return 2
+        if not ns.report: print("se requiere un reporte validado, --notice-file o --unreviewed", file=sys.stderr); return 2
         with open(ns.report, encoding="utf-8") as f: report=json.load(f)
         if (ns.head_sha and report.get("head_sha") != ns.head_sha) or (ns.base_sha and report.get("base_sha") != ns.base_sha):
             print("report identity does not match workflow SHAs", file=sys.stderr); return 1
@@ -89,7 +106,7 @@ def main():
     if not ns.repo or not ns.pr: print("repo and PR number are required", file=sys.stderr); return 2
     try:
         def assert_identity():
-            if ns.notice_file and (not ns.base_sha or not ns.head_sha):
+            if (ns.notice_file or ns.unreviewed) and (not ns.base_sha or not ns.head_sha):
                 raise ApiError("base/head requeridos para publicar el aviso")
             current = json.loads(gh([f"repos/{ns.repo}/pulls/{ns.pr}"]))
             if current.get("head", {}).get("sha") != report["head_sha"] or current.get("base", {}).get("sha") != report["base_sha"]:
@@ -135,7 +152,7 @@ def main():
             for c in duplicate_owned:
                 mutation(f"repos/{ns.repo}/pulls/comments/{c['id']}", "DELETE", {}); successes += 1
         else:
-            # Notice mode upserts only the owned summary; finding comments from
+            # Notice/unreviewed mode upserts only the owned summary; finding comments from
             # previous runs are left untouched.
             for c in issue[1:]: mutation(f"repos/{ns.repo}/issues/comments/{c['id']}", "DELETE", {}); successes += 1
         assert_identity()

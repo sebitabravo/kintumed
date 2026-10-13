@@ -1047,6 +1047,150 @@ else
   bad "publish still publishes normally when report exists"
 fi
 
+# Sin reporte validado para el head actual: publish refresca el resumen como no revisado (nunca deja un aprobado stale).
+if grep -Fq -- '--unreviewed' "$workflow" && python3 - "$workflow" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r'^  (prepare|analyze|publish|review-gate):\s*$', line)
+    if m:
+        current = m.group(1)
+        jobs[current] = []
+    elif current is not None:
+        jobs[current].append(line)
+publish = '\n'.join(jobs['publish'])
+assert '--unreviewed --publish' in publish
+assert 'advisory skip' in publish
+assert 'exit 0' in publish
+assert 'continue-on-error: true' in publish
+PY
+then
+  ok "publish refreshes summary as unreviewed on missing report"
+else
+  bad "publish refreshes summary as unreviewed on missing report"
+fi
+
+UNREVIEWED_BASE=5555555555555555555555555555555555555555
+UNREVIEWED_HEAD=6666666666666666666666666666666666666666
+UNREVIEWED_SHORT=$(printf '%s' "$UNREVIEWED_HEAD" | cut -c1-7)
+UNREVIEWED_DIR="$TMP/publish-unreviewed" && mkdir -p "$UNREVIEWED_DIR"
+(cd "$UNREVIEWED_DIR" && python3 "$COMMENT" --unreviewed --base-sha "$UNREVIEWED_BASE" --head-sha "$UNREVIEWED_HEAD" >/dev/null)
+if head -n 1 "$UNREVIEWED_DIR/comment.md" | grep -q 'kintumed-ai-review:summary:v1' &&
+  grep -Fq "$UNREVIEWED_HEAD" "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq "$UNREVIEWED_SHORT" "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq 'no pudo ser revisado automáticamente' "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq 'sin veredicto' "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq 'advisory pendiente' "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq 'head anterior' "$UNREVIEWED_DIR/comment.md" &&
+  grep -Fq 'advisory y nunca bloquea' "$UNREVIEWED_DIR/comment.md" &&
+  ! grep -Fq 'aprobada' "$UNREVIEWED_DIR/comment.md"; then
+  ok "missing report renders unreviewed summary with head SHA and advisory note"
+else
+  bad "missing report renders unreviewed summary with head SHA and advisory note"
+fi
+
+mkdir -p "$TMP/unreviewed-bin"
+cat >"$TMP/unreviewed-bin/gh" <<'PY'
+#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+endpoint = next((x for x in args if not x.startswith('-') and x != 'api'), '')
+payload = sys.stdin.read() if '--input' in args else ''
+data = json.loads(payload) if payload else {}
+with open(os.environ['FAKE_GH_LOG'], 'a') as f:
+    f.write(json.dumps({'args': args, 'payload': data}) + '\n')
+if '/pulls/7/comments' in endpoint or '/pulls/comments/' in endpoint:
+    sys.stdout.write('UNEXPECTED-FINDING-CALL\n')
+    raise SystemExit(3)
+if endpoint.endswith('/pulls/7'):
+    print(json.dumps({'base': {'sha': os.environ['FAKE_BASE']}, 'head': {'sha': os.environ['FAKE_HEAD']}}))
+elif '--paginate' in args:
+    print(open(os.environ['FAKE_COMMENTS']).read())
+elif '--method' in args:
+    assert data['body'].startswith('<!-- kintumed-ai-review:summary:v1 -->')
+    assert 'no pudo ser revisado' in data['body']
+    assert os.environ['FAKE_HEAD'] in data['body']
+    assert 'advisory' in data['body']
+    print(json.dumps({'id': 77}))
+else:
+    print('{}')
+PY
+chmod +x "$TMP/unreviewed-bin/gh"
+echo '[]' >"$TMP/unreviewed-pages.json"
+rc=0
+(cd "$UNREVIEWED_DIR" && PATH="$TMP/unreviewed-bin:$PATH" FAKE_GH_LOG="$TMP/unreviewed-create.log" FAKE_BASE="$UNREVIEWED_BASE" FAKE_HEAD="$UNREVIEWED_HEAD" FAKE_COMMENTS="$TMP/unreviewed-pages.json" python3 "$COMMENT" --unreviewed --publish --repo org/repo --pr 7 --base-sha "$UNREVIEWED_BASE" --head-sha "$UNREVIEWED_HEAD" >"$TMP/unreviewed-create.out") || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'published 1 successful' "$TMP/unreviewed-create.out" &&
+  head -n 1 "$UNREVIEWED_DIR/comment.md" | grep -q 'kintumed-ai-review:summary:v1' &&
+  python3 - "$TMP/unreviewed-create.log" <<'PY'
+import json,sys
+rows=[json.loads(x) for x in open(sys.argv[1])]
+posts=[r for r in rows if '--method' in r['args'] and 'POST' in r['args']]
+assert len(posts)==1 and posts[0]['args'][1].endswith('/issues/7/comments')
+assert not any('/pulls/' in a and 'comments' in a for r in rows for a in r['args'])
+PY
+then
+  ok "unreviewed publish creates owned summary without touching findings"
+else
+  bad "unreviewed publish creates owned summary without touching findings"
+fi
+cat >"$TMP/unreviewed-stale.json" <<PY
+[[{"id": 99, "user": {"login": "github-actions[bot]"}, "body": "<!-- kintumed-ai-review:summary:v1 -->\n## Revisión automática: aprobada\nHead: \`old\`"}]]
+PY
+rc=0
+(cd "$UNREVIEWED_DIR" && PATH="$TMP/unreviewed-bin:$PATH" FAKE_GH_LOG="$TMP/unreviewed-update.log" FAKE_BASE="$UNREVIEWED_BASE" FAKE_HEAD="$UNREVIEWED_HEAD" FAKE_COMMENTS="$TMP/unreviewed-stale.json" python3 "$COMMENT" --unreviewed --publish --repo org/repo --pr 7 --base-sha "$UNREVIEWED_BASE" --head-sha "$UNREVIEWED_HEAD" >"$TMP/unreviewed-update.out") || rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'published 1 successful' "$TMP/unreviewed-update.out" &&
+  grep -Fq 'no pudo ser revisado' "$UNREVIEWED_DIR/comment.md" &&
+  ! grep -Fq 'aprobada' "$UNREVIEWED_DIR/comment.md" &&
+  python3 - "$TMP/unreviewed-update.log" <<'PY'
+import json,sys
+rows=[json.loads(x) for x in open(sys.argv[1])]
+patches=[r for r in rows if '--method' in r['args'] and 'PATCH' in r['args']]
+posts=[r for r in rows if '--method' in r['args'] and 'POST' in r['args']]
+assert len(patches)==1 and patches[0]['args'][1].endswith('/issues/comments/99')
+assert posts==[]
+assert not any('/pulls/' in a and 'comments' in a for r in rows for a in r['args'])
+PY
+then
+  ok "unreviewed publish overwrites stale aprobada summary without duplicates"
+else
+  bad "unreviewed publish overwrites stale aprobada summary without duplicates"
+fi
+
+# Ruta validada intacta: el mismo reporte con hallazgos rinde igual que antes (tabla + advisory).
+python3 - "$TMP/manifest.json" "$REPORT" "$TMP" <<'PY'
+import json, subprocess, sys
+manifest_path, report_script, tmp = sys.argv[1:4]
+m = json.load(open(manifest_path))
+f = next(x for x in m['files'] if x['path'] == 'a.sh')
+a = next(x for x in f['anchors'] if x['side'] == 'RIGHT')
+r = {'version': 'kintumed.ai-review/v1', 'base_sha': m['base_sha'], 'head_sha': m['head_sha'],
+     'merge_base': m['merge_base'], 'policy_sha256': m['policy_sha256'],
+     'manifest_sha256': m['manifest_sha256'], 'conclusion': 'PASS',
+     'findings': [{'id': 'F001', 'rule_id': 'CORRECTNESS', 'severity': 'WARNING', 'confidence': 'HIGH',
+                   'path': 'a.sh', 'side': 'RIGHT', 'line': a['line'], 'evidence': a['text'],
+                   'title': 'titulo-hallazgo', 'trigger': 'trigger', 'impact': 'impact', 'fix': 'fix'}]}
+open(tmp + '/findings-raw.jsonl', 'w').write(json.dumps({'type': 'text', 'part': {'text': json.dumps(r)}}) + '\n')
+p = subprocess.run(['python3', report_script, '--input', tmp + '/findings-raw.jsonl',
+                    '--manifest', manifest_path, '--output', tmp + '/findings-validated.json'])
+assert p.returncode == 0, p.stderr
+PY
+VALIDATED_RENDER_DIR="$TMP/validated-render" && mkdir -p "$VALIDATED_RENDER_DIR"
+FINDINGS_BASE=$(python3 -c 'import json; print(json.load(open("'"$TMP/findings-validated.json"'"))["base_sha"])')
+FINDINGS_HEAD=$(python3 -c 'import json; print(json.load(open("'"$TMP/findings-validated.json"'"))["head_sha"])')
+(cd "$VALIDATED_RENDER_DIR" && python3 "$COMMENT" "$TMP/findings-validated.json" --base-sha "$FINDINGS_BASE" --head-sha "$FINDINGS_HEAD" >/dev/null)
+if head -n 1 "$VALIDATED_RENDER_DIR/comment.md" | grep -q 'kintumed-ai-review:summary:v1' &&
+  grep -Fq '## Revisión automática: aprobada' "$VALIDATED_RENDER_DIR/comment.md" &&
+  grep -Fq '| Severidad | Ubicación | Hallazgo |' "$VALIDATED_RENDER_DIR/comment.md" &&
+  grep -Fq 'titulo-hallazgo' "$VALIDATED_RENDER_DIR/comment.md" &&
+  grep -Fq 'a.sh' "$VALIDATED_RENDER_DIR/comment.md" &&
+  grep -Fq 'advisory y nunca bloquea' "$VALIDATED_RENDER_DIR/comment.md"; then
+  ok "validated report rendering unchanged including findings"
+else
+  bad "validated report rendering unchanged including findings"
+fi
+
 if ((fail)); then
   echo "ai-review tests: $pass passed, $fail failed"
   exit 1

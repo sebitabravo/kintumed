@@ -283,7 +283,10 @@ jobs:
               --notice-file review-report/skip-notice.txt --publish \
               --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
           else
-            echo "publish: sin reporte ni aviso; nada que publicar (advisory skip)"
+            echo "publish: sin reporte para el head actual; se refresca el resumen como no revisado (advisory skip)"
+            python3 .github/scripts/ai-review-comment.py \
+              --unreviewed --publish \
+              --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
             exit 0
           fi
 

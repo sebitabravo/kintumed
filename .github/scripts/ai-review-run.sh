@@ -79,7 +79,7 @@ max_output_bytes="${AI_REVIEW_MAX_OUTPUT_BYTES:-600000}"
 # con el mismo modo no interactivo; pasarlo como
 # argumento rompería con prompts grandes porque Linux limita cada argumento a
 # 128 KiB (MAX_ARG_STRLEN) y el manifiesto permite hasta 600 KB.
-ENGINE_ARGV=(run --format json --variant high --agent review)
+ENGINE_ARGV=(run --format json --agent review)
 
 runner=()
 if [ "$timeout_seconds" != 0 ]; then

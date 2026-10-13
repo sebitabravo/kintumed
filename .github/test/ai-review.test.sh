@@ -184,10 +184,10 @@ report={"version":"kintumed.ai-review/v1","base_sha":m["base_sha"],"head_sha":m[
 print(json.dumps({"type":"text","part":{"text":json.dumps(report)}}))
 PY
 chmod +x "$TMP/fake-opencode.py"
-env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_LOG="$TMP/fake.log" OPENCODE_API_KEY=provider-secret "$TMP/fake-opencode.py" run --format json --variant high --agent review <"$TMP/prompt.txt" >"$TMP/fake.jsonl"
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_LOG="$TMP/fake.log" OPENCODE_API_KEY=provider-secret "$TMP/fake-opencode.py" run --format json --agent review <"$TMP/prompt.txt" >"$TMP/fake.jsonl"
 python3 - "$TMP/fake.log" "$TMP/fake.jsonl" <<'PY'
 import json,sys
-x=json.load(open(sys.argv[1])); assert x['argv']==['run','--format','json','--variant','high','--agent','review']; assert x['opencode_key'] and not x['anthropic'] and not x['base_url_env'] and not x['zhipu'] and not x['zai']; d=json.load(open(sys.argv[2])); assert d['type']=='text' and json.loads(d['part']['text'])['conclusion']=='PASS'
+x=json.load(open(sys.argv[1])); assert x['argv']==['run','--format','json','--agent','review']; assert x['opencode_key'] and not x['anthropic'] and not x['base_url_env'] and not x['zhipu'] and not x['zai']; d=json.load(open(sys.argv[2])); assert d['type']=='text' and json.loads(d['part']['text'])['conclusion']=='PASS'
 PY
 ok "isolated OpenCode argv, stdin prompt and provider env contract"
 
@@ -230,14 +230,14 @@ print(json.dumps({"type": "text", "part": {"text": json.dumps(report)}}))
 PY
 chmod +x "$TMP/fake-engine.py"
 
-OPENCODE_ARGV="['run','--format','json','--variant','high','--agent','review']"
+OPENCODE_ARGV="['run','--format','json','--agent','review']"
 FAKE_DIR="$TMP/run-valid" && mkdir -p "$FAKE_DIR"
 if env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL -u ZHIPU_API_KEY -u ZAI_CODING_PLAN_KEY FAKE_DIR="$FAKE_DIR" FAKE_MODE=valid OPENCODE_API_KEY=provider-secret AI_REVIEW_TIMEOUT=0 "$RUN" "$TMP/fake-engine.py" "$TMP/prompt.txt" "$TMP/manifest.json" "$TMP/run-valid-out.json" >/dev/null; then
   python3 - "$FAKE_DIR" "$TMP/prompt.txt" "$TMP/run-valid-out.json" <<'PY'
 import json, os, sys
 fake_dir, prompt_file, out_file = sys.argv[1:4]
 call1 = json.load(open(os.path.join(fake_dir, "call-1.json")))
-assert call1["argv"] == ['run', '--format', 'json', '--variant', 'high', '--agent', 'review']
+assert call1["argv"] == ['run', '--format', 'json', '--agent', 'review']
 assert call1["opencode_key"] and not call1["anthropic"] and not call1["base_url_env"] and not call1["zhipu"] and not call1["zai"]
 assert call1["cwd"].endswith("empty-cwd")
 stdin1 = open(os.path.join(fake_dir, "stdin-1.txt"), encoding="utf-8").read()
@@ -258,7 +258,7 @@ import json, os, sys
 fake_dir, prompt_file, out_file = sys.argv[1:4]
 call1 = json.load(open(os.path.join(fake_dir, "call-1.json")))
 call2 = json.load(open(os.path.join(fake_dir, "call-2.json")))
-argv = ['run', '--format', 'json', '--variant', 'high', '--agent', 'review']
+argv = ['run', '--format', 'json', '--agent', 'review']
 assert call1["argv"] == argv and call2["argv"] == argv
 assert call1["opencode_key"] and call2["opencode_key"]
 assert not call1["anthropic"] and not call2["anthropic"] and not call1["zhipu"] and not call2["zai"]
@@ -673,8 +673,8 @@ assert "OPENCODE_API_KEY" not in raw and "opencode/step-5" not in raw
 PY
 grep -Fq 'opencode-go/step-5-preview-free' "$config" && ! grep -q 'zen/go' "$config" && ! grep -q 'baseURL' "$config" && ! grep -q 'opencode/step-5' "$config" && ok "opencode config uses builtin opencode-go provider with pinned model" || bad "opencode config assertions"
 runner="$ROOT/scripts/ai-review-run.sh"
-if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
-  grep -q -- 'run --format json' "$runner" &&
+# Sin --variant: retirado tras UnknownError/500 en vivo con step-5-preview-free; reintroducir solo con prueba en vivo.
+if grep -q -- 'run --format json' "$runner" &&
   grep -q -- '--agent review' "$runner" &&
   grep -q 'OPENCODE_API_KEY' "$runner" &&
   ! grep -q 'ANTHROPIC_' "$runner" &&
@@ -682,7 +682,7 @@ if [ "$(grep -c -- '--variant high' "$runner")" -eq 1 ] &&
   ! grep -q 'anthropic-ai/claude-code' "$workflow" &&
   ! grep -q 'command -v claude' "$workflow" &&
   ! grep -q -- '-p --output-format' "$runner" &&
-  ! grep -rq -- '--variant low' "$ROOT/scripts" "$ROOT/workflows" &&
+  ! grep -rq -- '--variant' "$ROOT/scripts" "$ROOT/workflows" &&
   ! grep -q 'opencode run' "$workflow" &&
   ! grep -rq -- 'ZHIPU' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&
   ! grep -rq -- 'ZAI_CODING' "$ROOT/scripts" "$ROOT/workflows" "$ROOT/code-review" &&

@@ -651,6 +651,11 @@ else
 fi
 grep -Eq 'actions/checkout@[0-9a-f]{40}' "$workflow" && ok "ai-review checkouts are SHA pinned" || bad "ai-review checkout not pinned"
 grep -Eq 'actions/checkout@[0-9a-f]{40}' "$ROOT/workflows/ci.yml" && ok "ci checkout is SHA pinned" || bad "ci checkout not pinned"
+grep -Fq 'git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"' "$workflow" && ok "bind authenticates origin via GH_TOKEN env" || bad "bind authenticated origin missing"
+grep -Fq 'fetch --no-tags origin "$BASE_SHA"' "$workflow" && grep -Fq 'fetch --no-tags origin "$HEAD_SHA"' "$workflow" && ok "bind fetches both SHAs from authenticated origin" || bad "bind origin fetches missing"
+! grep -Fq 'fetch --no-tags "https://github.com/' "$workflow" && ok "no anonymous explicit-URL fetch in bind" || bad "anonymous explicit-URL fetch still present"
+! grep -Fq 'x-access-token:${{' "$workflow" && ! grep -Eq 'x-access-token:[^$]' "$workflow" && ok "no literal token in workflow" || bad "literal token in workflow"
+grep -q 'persist-credentials: false' "$workflow" && ok "checkout stays credentialless" || bad "persist-credentials changed"
 
 cat >"$TMP/gh" <<'PY'
 #!/usr/bin/env python3

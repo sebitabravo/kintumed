@@ -61,9 +61,12 @@ jobs:
           [[ "$BASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "invalid base SHA" >&2; exit 1; }
           [[ "$HEAD_SHA" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "invalid head SHA" >&2; exit 1; }
           [[ "$HEAD_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "invalid head repository" >&2; exit 1; }
+          [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "invalid repository" >&2; exit 1; }
+          [[ "$HEAD_REPO" == "$REPOSITORY" ]] || { echo "fork PRs not supported" >&2; exit 1; }
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
           git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags origin "$BASE_SHA"
           git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags --unshallow origin
-          git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags "https://github.com/${HEAD_REPO}.git" "$HEAD_SHA"
+          git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags origin "$HEAD_SHA"
           git -c core.hooksPath=/dev/null cat-file -e "${BASE_SHA}^{commit}"
           git -c core.hooksPath=/dev/null cat-file -e "${HEAD_SHA}^{commit}"
           MERGE_BASE=$(git -c core.hooksPath=/dev/null merge-base "$BASE_SHA" "$HEAD_SHA")

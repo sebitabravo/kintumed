@@ -4,7 +4,7 @@ name: AI Code Review (advisory)
 # El check `ai-review-advisory` no es requerido y este workflow siempre termina en éxito.
 # Sin `OPENCODE_API_KEY` se omite con un comentario de aviso (sin fallar).
 # Motor OpenCode con proveedor integrado `opencode-go`: el binario es `opencode`
-# y el modelo sale de `REVIEW_MODEL` (por defecto opencode-go/step-5-preview-free).
+# y el modelo sale de `REVIEW_MODEL` (por defecto opencode-go/minimax-m3).
 
 on:
   pull_request:
@@ -27,7 +27,7 @@ env:
   OPENCODE_VERSION: 1.18.23
   OPENCODE_ASSET: opencode-linux-x64.tar.gz
   OPENCODE_SHA256: ab7015cd8113e011a461f30a0c2b77d8299a144ff688cb62e93e8802835d7288
-  REVIEW_MODEL: opencode-go/step-5-preview-free
+  REVIEW_MODEL: opencode-go/minimax-m3
 
 jobs:
   prepare:

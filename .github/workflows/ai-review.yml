@@ -1,0 +1,263 @@
+name: AI Code Review (advisory)
+
+# Revisión automática con Claude, solo advisory: informa pero nunca bloquea merges.
+# El check `ai-review-advisory` no es requerido y este workflow siempre termina en éxito.
+# Sin `ANTHROPIC_API_KEY` se omite con un comentario de aviso (sin fallar).
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.296
+
+jobs:
+  prepare:
+    name: prepare
+    continue-on-error: true
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+    outputs:
+      base_sha: ${{ steps.bind.outputs.base_sha }}
+      head_sha: ${{ steps.bind.outputs.head_sha }}
+      check_run_id: ${{ steps.bind.outputs.check_run_id }}
+    steps:
+      - name: Checkout PR head (mismo repo, sin forks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - id: bind
+        name: Fijar objetos inmutables del PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "invalid base SHA" >&2; exit 1; }
+          [[ "$HEAD_SHA" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "invalid head SHA" >&2; exit 1; }
+          [[ "$HEAD_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "invalid head repository" >&2; exit 1; }
+          git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags origin "$BASE_SHA"
+          git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags --unshallow origin
+          git -c core.hooksPath=/dev/null -c protocol.version=2 fetch --no-tags "https://github.com/${HEAD_REPO}.git" "$HEAD_SHA"
+          git -c core.hooksPath=/dev/null cat-file -e "${BASE_SHA}^{commit}"
+          git -c core.hooksPath=/dev/null cat-file -e "${HEAD_SHA}^{commit}"
+          MERGE_BASE=$(git -c core.hooksPath=/dev/null merge-base "$BASE_SHA" "$HEAD_SHA")
+          git -c core.hooksPath=/dev/null merge-base --is-ancestor "$MERGE_BASE" "$HEAD_SHA"
+          test -n "$MERGE_BASE"
+          check_run_id=$(REPOSITORY="$REPOSITORY" PR_NUMBER="$PR_NUMBER" BASE_SHA="$BASE_SHA" HEAD_SHA="$HEAD_SHA" RUN_ID="$RUN_ID" RUN_ATTEMPT="$RUN_ATTEMPT" .github/scripts/ai-review-check-run.sh create)
+          [[ "$check_run_id" =~ ^[0-9]+$ ]] || { echo "invalid check run id" >&2; exit 1; }
+          python3 .github/scripts/ai-review-manifest.py --repo . --base "$BASE_SHA" --head "$HEAD_SHA" --policy .github/code-review/AGENTS.md --manifest "$RUNNER_TEMP/review-manifest.json" --prompt "$RUNNER_TEMP/review-prompt.txt"
+          cp "$RUNNER_TEMP/review-manifest.json" .
+          cp "$RUNNER_TEMP/review-prompt.txt" .
+          {
+            echo "base_sha=$BASE_SHA"
+            echo "head_sha=$HEAD_SHA"
+            echo "check_run_id=$check_run_id"
+          } >> "$GITHUB_OUTPUT"
+      - name: Subir entrada inmutable de revisión
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ai-review-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            review-manifest.json
+            review-prompt.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  analyze:
+    name: analyze
+    continue-on-error: true
+    needs: prepare
+    if: >-
+      always() &&
+      needs.prepare.outcome == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR head (mismo repo, sin forks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.prepare.outputs.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Descargar entrada inmutable de revisión
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ai-review-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-input
+      - id: key
+        name: Revisar disponibilidad de la clave API
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Instalar Claude Code fijado
+        if: steps.key.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          npm i -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          claude --version
+      - name: Ejecutar revisión aislada y validar reporte
+        if: steps.key.outputs.present == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+          AI_REVIEW_TMPDIR: ${{ runner.temp }}/ai-review-work
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/isolated-home"
+          export XDG_CONFIG_HOME="$HOME/config"
+          export XDG_DATA_HOME="$HOME/data"
+          export XDG_CACHE_HOME="$HOME/cache"
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+          .github/scripts/ai-review-run.sh \
+            "$(command -v claude)" \
+            review-input/review-prompt.txt \
+            review-input/review-manifest.json \
+            "$RUNNER_TEMP/validated-report.json"
+      - name: Registrar omisión sin clave (advisory)
+        if: steps.key.outputs.present != 'true'
+        run: |
+          set -euo pipefail
+          printf '%s' "falta el secreto ANTHROPIC_API_KEY en el repositorio." > "$RUNNER_TEMP/skip-notice.txt"
+      - name: Subir reporte validado u omisión
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ai-review-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/validated-report.json
+            ${{ runner.temp }}/skip-notice.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish
+    continue-on-error: true
+    needs: [prepare, analyze]
+    if: >-
+      always() &&
+      needs.prepare.outcome == 'success' &&
+      needs.analyze.outcome == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout PR head (mismo repo, sin forks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.prepare.outputs.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ai-review-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-report
+      - name: Publicar comentarios propios
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -s review-report/validated-report.json ]; then
+            python3 .github/scripts/ai-review-comment.py \
+              review-report/validated-report.json --publish \
+              --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+          elif [ -s review-report/skip-notice.txt ]; then
+            python3 .github/scripts/ai-review-comment.py \
+              --notice-file review-report/skip-notice.txt --publish \
+              --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+          else
+            echo "publish: sin reporte ni aviso; nada que publicar"
+          fi
+
+  review-gate:
+    name: review-gate
+    continue-on-error: true
+    if: always()
+    needs: [prepare, analyze, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout PR head (mismo repo, sin forks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Descargar reporte validado cuando exista
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ai-review-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-report
+      - name: Finalizar check advisory (nunca bloquea)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK_RUN_ID: ${{ needs.prepare.outputs.check_run_id }}
+          ANALYZE_RESULT: ${{ needs.analyze.outcome }}
+          PUBLISH_RESULT: ${{ needs.publish.outcome }}
+        run: |
+          set -euo pipefail
+          gate_status=success
+          if [[ "$ANALYZE_RESULT" != success || "$PUBLISH_RESULT" != success || \
+            ! -s review-report/validated-report.json ]]; then
+            gate_status=failure
+          elif ! UPSTREAM_STATUS=success .github/scripts/ai-review-gate.sh review-report/validated-report.json; then
+            gate_status=failure
+          fi
+          if [ -n "${CHECK_RUN_ID:-}" ]; then
+            REPOSITORY="$REPOSITORY" PR_NUMBER="$PR_NUMBER" BASE_SHA="$BASE_SHA" HEAD_SHA="$HEAD_SHA" \
+              CHECK_RUN_ID="$CHECK_RUN_ID" GATE_CONCLUSION="$gate_status" \
+              .github/scripts/ai-review-check-run.sh finalize
+          else
+            echo "review-gate: sin check-run (prepare omitido o fallido); nada que finalizar"
+          fi
+          echo "review-gate: $gate_status (advisory: este job siempre termina en éxito)"
+          exit 0

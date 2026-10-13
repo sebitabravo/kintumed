@@ -33,10 +33,6 @@ jobs:
   prepare:
     name: prepare
     continue-on-error: true
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.user.login == 'TheLouisXD' &&
-      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -47,6 +43,8 @@ jobs:
       base_sha: ${{ steps.bind.outputs.base_sha }}
       head_sha: ${{ steps.bind.outputs.head_sha }}
       check_run_id: ${{ steps.bind.outputs.check_run_id }}
+      run_review: ${{ steps.bind.outputs.run_review }}
+      run_reason: ${{ steps.bind.outputs.run_reason }}
     steps:
       - name: Checkout PR head (mismo repo, sin forks)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +69,10 @@ jobs:
           INPUT_PR_NUMBER: ${{ inputs.pr_number }}
         run: |
           set -euo pipefail
+          # Centralized run/no-run decision: default to no-run; only the valid
+          # path below overwrites with true. Downstream jobs gate on run_review.
+          echo "run_review=false" >> "$GITHUB_OUTPUT"
+          echo "run_reason=not eligible" >> "$GITHUB_OUTPUT"
           if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
             [[ "${INPUT_PR_NUMBER:-}" =~ ^[0-9]+$ ]] || { echo "invalid pr_number input" >&2; exit 1; }
             PR_NUMBER="${INPUT_PR_NUMBER}"
@@ -106,6 +108,12 @@ jobs:
             echo "base_sha=$BASE_SHA"
             echo "head_sha=$HEAD_SHA"
             echo "check_run_id=$check_run_id"
+            echo "run_review=true"
+            if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+              echo "run_reason=dispatch same-repo PR #${PR_NUMBER}"
+            else
+              echo "run_reason=pull_request by allowed author"
+            fi
           } >> "$GITHUB_OUTPUT"
       - name: Subir entrada inmutable de revisión
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -124,9 +132,7 @@ jobs:
     if: >-
       always() &&
       needs.prepare.outcome == 'success' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.user.login == 'TheLouisXD' &&
-      github.event.pull_request.head.repo.full_name == github.repository))
+      needs.prepare.outputs.run_review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -220,9 +226,7 @@ jobs:
       always() &&
       needs.prepare.outcome == 'success' &&
       needs.analyze.outcome == 'success' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.user.login == 'TheLouisXD' &&
-      github.event.pull_request.head.repo.full_name == github.repository))
+      needs.prepare.outputs.run_review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -267,8 +271,7 @@ jobs:
     continue-on-error: true
     if: >-
       always() &&
-      (github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.user.login == 'TheLouisXD')
+      needs.prepare.outputs.run_review == 'true'
     needs: [prepare, analyze, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5

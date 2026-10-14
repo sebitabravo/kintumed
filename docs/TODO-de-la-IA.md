@@ -98,7 +98,6 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 ## Pendientes de KIN-002
 
-- **Base local `postgres` con tablas de un prototipo previo.** Chocan con el DDL (`evento`, `atencion_traslado`, `movil`, `auditoria_acceso`). Para KIN-002 se usa `kintumed_dev`. Resetear `postgres` borra datos: confirmar antes.
 - **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
 - **Trigger append-only de `evento`.** Corresponde a KIN-005, no a KIN-002. Hasta entonces `evento` acepta UPDATE y DELETE.
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.

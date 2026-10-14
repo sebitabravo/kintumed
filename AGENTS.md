@@ -36,6 +36,20 @@ pnpm db:start     # Supabase local en Docker (ver docs/configuracion-supabase.md
 pnpm db:stop      # detiene el stack local
 ```
 
+## Docker y base local (prechequeo obligatorio)
+
+Antes de cualquier comando que toque la BD (`db:migrate`, `db:start`, tests con BD)
+o de diagnosticar un fallo de conexión, verifica el entorno en este orden y detente
+con aviso en el primer fallo — sin rodeos ni base remota:
+
+1. `docker info` responde (Docker instalado y corriendo). Si no: informa al usuario
+   que instale/inicie Docker (u OrbStack) y se detiene ahí.
+2. `pnpm exec supabase status` muestra el stack corriendo. Si no: `pnpm db:start`.
+3. `DATABASE_URL` sale de `pnpm exec supabase status -o json` (campo `DB_URL`);
+   nunca a un `.env` versionado, nunca la URL de producción.
+4. Si `db:migrate` falla por tablas existentes: ofrece crear otra base o borrar
+   el volumen (destructivo → pide confirmación diciendo contra qué base apunta).
+
 El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`. Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
 
 ## Stack
@@ -79,6 +93,26 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 
 - Identificadores, ramas, commits y labels en inglés; docs, issues y UI en español. Comentarios en español solo para el porqué (workaround con referencia, TODO con contexto); nada que repita el código.
 - 120 caracteres por línea; más de 4 parámetros → objeto. Diff mínimo, sin refactors de paso. Nada de `eval`, `Function()` ni SQL concatenado; valida toda entrada en el servidor.
+
+## Skills (usar siempre)
+
+Skills de proyecto en `.agents/skills/` (espejo en `.claude/skills`; índice
+auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
+
+| Skill | Cuándo usarla |
+|---|---|
+| `test-driven-development` | features y bugfixes: test que falle antes del fix |
+| `systematic-debugging` | bugs y tests que fallan: causa raíz antes de parchar |
+| `verification-before-completion` | antes de declarar listo, commitear o abrir PR |
+| `vitest` | detalles del runner (`pnpm test`), mocks y cobertura |
+| `astro-framework` | componentes Astro, islas, SSR y content collections |
+| `docs-alignment` | cambios de arquitectura/stack: docs al día, nada inventado |
+| `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
+| `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
+
+Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
+la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues
+skills ni dependencias sin que el issue lo pida.
 
 ## Git y PR
 

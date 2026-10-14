@@ -9,6 +9,7 @@ Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INA
 Violarlas rechaza el proyecto. No hay excepciones sin aprobación escrita del usuario.
 
 - **Solo datos sintéticos.** Nunca almacenes, muestres ni pidas nombre, RUT ni datos reales de pacientes. El paciente existe solo como código sintético (`es_sintetico = true`). Inventa códigos como `PAC-0001`, nunca un RUT con formato real.
+  - Excepción escrita del usuario (14-oct-2026, `docs/decisiones.md` D-14): `receptor_nombre` y `receptor_cargo` del personal receptor según el Informe 2 (P2), con dato sintético. La prohibición sigue intacta para pacientes.
 - **El Excel manda.** Fuente de verdad para datos y formato: el Excel de la unidad; lo que no aparezca ahí se rige por el Informe; nada se inventa (el Informe puede tener typos).
 - **Sin conexión al hospital.** Nada se integra con HIS, ficha clínica ni sistemas institucionales (gate G0 pendiente).
 - **Sin secretos en el repo.** `.env.example` lleva solo nombres de variables. Nunca leas ni imprimas un `.env` real.

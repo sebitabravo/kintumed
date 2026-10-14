@@ -175,6 +175,22 @@ python3 "$REPORT" --input "$TMP/raw.jsonl" --manifest "$TMP/manifest.json" --out
 UPSTREAM_STATUS=success bash "$GATE" "$TMP/valid.json" >/dev/null
 ok "valid bound report passes trusted gate"
 
+# OpenCode emite un evento JSON por línea (step_start, text, step_finish) y puede repetir el reporte.
+python3 - "$TMP/manifest.json" "$TMP/events.jsonl" "$TMP/events-split.jsonl" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1])); f=next(x for x in m['files'] if x['path']=='a.sh'); a=next(x for x in f['anchors'] if x['side']=='RIGHT')
+r={'version':'kintumed.ai-review/v1','base_sha':m['base_sha'],'head_sha':m['head_sha'],'merge_base':m['merge_base'],'policy_sha256':m['policy_sha256'],'manifest_sha256':m['manifest_sha256'],'conclusion':'PASS','findings':[]}
+otro=dict(r,findings=[{'id':'F001','rule_id':'CORRECTNESS','severity':'WARNING','confidence':'HIGH','path':'a.sh','side':'RIGHT','line':a['line'],'evidence':a['text'],'title':'title','trigger':'trigger','impact':'impact','fix':'fix'}])
+def texto(s): return {'type':'text','part':{'type':'text','text':s}}
+def paso(t): return {'type':t,'part':{'type':t.replace('_','-')}}
+def escribir(ruta, eventos):
+    with open(ruta,'w') as fh: fh.write(''.join(json.dumps(e)+'\n' for e in eventos))
+escribir(sys.argv[2], [paso('step_start'), texto('## Objective\n- nota previa'), paso('step_finish'), paso('step_start'), texto(json.dumps(r)), texto('Continue if you have next steps'), texto(json.dumps(r)), paso('step_finish')])
+escribir(sys.argv[3], [paso('step_start'), texto(json.dumps(r)), paso('step_finish'), paso('step_start'), texto(json.dumps(otro)), paso('step_finish')])
+PY
+if python3 "$REPORT" --input "$TMP/events.jsonl" --manifest "$TMP/manifest.json" --output "$TMP/events-valid.json" >/dev/null; then ok "opencode step events with repeated report validate"; else bad "opencode step events with repeated report validate"; fi
+if python3 "$REPORT" --input "$TMP/events-split.jsonl" --manifest "$TMP/manifest.json" --output "$TMP/events-split-out.json" >/dev/null 2>&1; then bad "two different assistant reports are rejected"; else ok "two different assistant reports are rejected"; fi
+
 cat >"$TMP/fake-opencode.py" <<'PY'
 #!/usr/bin/env python3
 import json, os, re, sys

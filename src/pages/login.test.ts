@@ -391,13 +391,14 @@ describe("/api/auth/logout", () => {
     expect(json.ok).toBe(true);
   });
 
-  it("GET cierra sesión y redirige a /login", async () => {
+  it("GET rechaza la mutación con HTTP 405 Method Not Allowed, cabecera Allow: POST y NO invoca signOut", async () => {
     const ctx = crearContextoLogout("GET", false);
     const res = await logoutGet(ctx);
 
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(res.status).toBe(302);
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(res.status).toBe(405);
+    expect(res.headers.get("Allow")).toBe("POST");
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 });
 

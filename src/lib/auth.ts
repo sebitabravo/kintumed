@@ -22,8 +22,9 @@ export function validarRolUsuario(rol: unknown): rol is UserRole {
 
 /**
  * Extrae y valida el rol de usuario a partir de los claims del token JWT.
- * Por motivos de seguridad, prioriza `app_metadata` (gestionado por el servidor)
- * por encima de `user_metadata` (que podría ser modificado por el usuario si la política lo permite).
+ * Por motivos de seguridad, la fuente exclusiva y no editable por el cliente es `app_metadata`
+ * (controlado por el servidor). NUNCA se utiliza `user_metadata` para prevenir escaladas de privilegios.
+ * Si no hay un rol válido en `app_metadata`, retorna `null`.
  */
 export function obtenerRolDesdeClaims(
   claims: Record<string, unknown> | null | undefined,
@@ -37,19 +38,7 @@ export function obtenerRolDesdeClaims(
       ? (claims.app_metadata as Record<string, unknown>)
       : undefined;
 
-  const userMeta =
-    typeof claims.user_metadata === "object" && claims.user_metadata !== null
-      ? (claims.user_metadata as Record<string, unknown>)
-      : undefined;
-
-  const candidatos = [
-    appMeta?.role,
-    appMeta?.user_role,
-    claims.user_role,
-    claims.role,
-    userMeta?.role,
-    userMeta?.user_role,
-  ];
+  const candidatos = [appMeta?.role, appMeta?.user_role];
 
   for (const candidato of candidatos) {
     if (validarRolUsuario(candidato)) {
@@ -62,6 +51,9 @@ export function obtenerRolDesdeClaims(
 
 /**
  * Extrae y valida el rol a partir de una instancia de User de Supabase.
+ * La fuente exclusiva y no editable por el cliente es `app_metadata` (controlado por el servidor).
+ * NUNCA se utiliza `user_metadata` como respaldo.
+ * Si no hay un rol válido en `app_metadata`, retorna `null`.
  */
 export function obtenerRolDesdeUsuario(
   user: User | null | undefined,
@@ -73,11 +65,6 @@ export function obtenerRolDesdeUsuario(
   const appRole = user.app_metadata?.role ?? user.app_metadata?.user_role;
   if (validarRolUsuario(appRole)) {
     return appRole;
-  }
-
-  const userRole = user.user_metadata?.role ?? user.user_metadata?.user_role;
-  if (validarRolUsuario(userRole)) {
-    return userRole;
   }
 
   return null;

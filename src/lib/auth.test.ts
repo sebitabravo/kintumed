@@ -34,28 +34,39 @@ describe("validarRolUsuario", () => {
 });
 
 describe("obtenerRolDesdeClaims", () => {
-  it("extrae el rol cuando viene directamente en user_role", () => {
-    expect(obtenerRolDesdeClaims({ user_role: "tripulacion" })).toBe("tripulacion");
-  });
-
-  it("extrae el rol cuando viene directamente en role", () => {
-    expect(obtenerRolDesdeClaims({ role: "admin" })).toBe("admin");
-  });
-
-  it("extrae el rol anidado en app_metadata", () => {
+  it("extrae el rol anidado en app_metadata.role", () => {
     expect(obtenerRolDesdeClaims({ app_metadata: { role: "operadora" } })).toBe("operadora");
   });
 
-  it("extrae el rol anidado en user_metadata como respaldo", () => {
-    expect(obtenerRolDesdeClaims({ user_metadata: { role: "gestor_cama" } })).toBe("gestor_cama");
+  it("extrae el rol anidado en app_metadata.user_role", () => {
+    expect(obtenerRolDesdeClaims({ app_metadata: { user_role: "tripulacion" } })).toBe("tripulacion");
   });
 
-  it("prioriza app_metadata.role sobre user_metadata.role por seguridad", () => {
-    const claims = {
-      app_metadata: { role: "admin" },
-      user_metadata: { role: "tripulacion" },
+  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.role = 'admin'", () => {
+    const claimsAtaque = {
+      user_metadata: { role: "admin" },
     };
-    expect(obtenerRolDesdeClaims(claims)).toBe("admin");
+    expect(obtenerRolDesdeClaims(claimsAtaque)).toBeNull();
+  });
+
+  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.user_role = 'admin'", () => {
+    const claimsAtaque = {
+      user_metadata: { user_role: "admin" },
+    };
+    expect(obtenerRolDesdeClaims(claimsAtaque)).toBeNull();
+  });
+
+  it("ignora user_metadata y utiliza exclusivamente app_metadata si ambos están presentes", () => {
+    const claims = {
+      app_metadata: { role: "tripulacion" },
+      user_metadata: { role: "admin" },
+    };
+    expect(obtenerRolDesdeClaims(claims)).toBe("tripulacion");
+  });
+
+  it("ignora claims directos fuera de app_metadata para garantizar control exclusivo del servidor", () => {
+    expect(obtenerRolDesdeClaims({ role: "admin" })).toBeNull();
+    expect(obtenerRolDesdeClaims({ user_role: "tripulacion" })).toBeNull();
   });
 
   it("retorna null si claims es nulo, indefinido o vacío", () => {
@@ -64,9 +75,10 @@ describe("obtenerRolDesdeClaims", () => {
     expect(obtenerRolDesdeClaims({})).toBeNull();
   });
 
-  it("retorna null si el rol encontrado no pertenece a USER_ROLES", () => {
-    expect(obtenerRolDesdeClaims({ user_role: "rol_invalido" })).toBeNull();
+  it("retorna null si app_metadata no contiene un rol válido en USER_ROLES", () => {
     expect(obtenerRolDesdeClaims({ app_metadata: { role: "hacker" } })).toBeNull();
+    expect(obtenerRolDesdeClaims({ app_metadata: { role: "" } })).toBeNull();
+    expect(obtenerRolDesdeClaims({ app_metadata: {} })).toBeNull();
   });
 });
 
@@ -92,16 +104,6 @@ describe("obtenerRolDesdeUsuario", () => {
     expect(obtenerRolDesdeUsuario(user)).toBe("jefatura");
   });
 
-  it("extrae el rol desde user_metadata.role si no está en app_metadata", () => {
-    const user = crearUsuarioMock(undefined, "auditor");
-    expect(obtenerRolDesdeUsuario(user)).toBe("auditor");
-  });
-
-  it("prioriza app_metadata sobre user_metadata", () => {
-    const user = crearUsuarioMock("admin", "operadora");
-    expect(obtenerRolDesdeUsuario(user)).toBe("admin");
-  });
-
   it("soporta propiedad app_metadata.user_role", () => {
     const user: User = {
       id: "u1",
@@ -113,7 +115,28 @@ describe("obtenerRolDesdeUsuario", () => {
     expect(obtenerRolDesdeUsuario(user)).toBe("operadora");
   });
 
-  it("retorna null si el rol en metadata es inválido", () => {
+  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.role = 'admin'", () => {
+    const user = crearUsuarioMock(undefined, "admin");
+    expect(obtenerRolDesdeUsuario(user)).toBeNull();
+  });
+
+  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta user_metadata.user_role = 'admin'", () => {
+    const user: User = {
+      id: "u-hack",
+      app_metadata: {},
+      user_metadata: { user_role: "admin" },
+      aud: "authenticated",
+      created_at: "",
+    };
+    expect(obtenerRolDesdeUsuario(user)).toBeNull();
+  });
+
+  it("ignora user_metadata y respeta únicamente app_metadata cuando ambos están presentes", () => {
+    const user = crearUsuarioMock("tripulacion", "admin");
+    expect(obtenerRolDesdeUsuario(user)).toBe("tripulacion");
+  });
+
+  it("retorna null si el rol en app_metadata es inválido", () => {
     const user = crearUsuarioMock("rol_desconocido");
     expect(obtenerRolDesdeUsuario(user)).toBeNull();
   });

@@ -37,7 +37,42 @@ propia variable.
 
 Nunca se crea ni se cambia esquema desde el dashboard de Supabase, y no se edita una migración ya aplicada: se agrega otra.
 
-Pendiente: en local, `supabase start` aplica `supabase/migrations/` antes que el DDL de `drizzle/` y las políticas RLS necesitan las tablas. Se resuelve en KIN-002 (aclaración 3 de `docs/decisiones.md`).
+## Desarrollo local (Supabase CLI en Docker)
+
+Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fijada en 2.120.0.
+
+1. `pnpm db:start`: levanta el stack local. Excluye storage, realtime, studio, edge, analytics, vector y pooler para
+   caber en Docker de 4 GB. Imprime claves locales de demo: no las copies a docs ni a commits.
+2. Exportar `DATABASE_URL` desde `pnpm exec supabase status -o json` (campo `DB_URL`). No va a un `.env` versionado.
+3. `pnpm db:migrate`: aplica `drizzle/` primero, igual que en producción.
+4. `pnpm exec supabase migration up --db-url "$DATABASE_URL"`: aplica `supabase/migrations/` pendientes.
+5. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
+
+Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla por tablas existentes. Opciones: crear
+otra base con `CREATE DATABASE` y apuntar `DATABASE_URL` a ella, o borrar el volumen (`pnpm exec supabase stop --no-backup`).
+Borrar el volumen destruye datos locales: confirmar antes.
+
+Orden de migraciones: `supabase db reset` aplica `supabase/migrations/` sobre una base vacía, antes del DDL de `drizzle/`.
+No usarlo mientras RLS o triggers dependan de tablas (aclaración 3 de `docs/decisiones.md`).
+
+## Producción (trabajo humano)
+
+Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protocolo de operaciones destructivas.
+
+1. Crear `kintumed-staging` y después `kintumed-prod` en el panel de Supabase.
+2. Copiar la cadena de conexión directa (puerto 5432) desde el panel. Exportarla solo en la shell. Si la contraseña
+   tiene caracteres especiales, codificarla en formato URL.
+3. `pnpm db:migrate`: aplica `drizzle/` primero.
+4. `pnpm exec supabase db push --db-url "$DATABASE_URL" --dry-run`: revisar qué se aplicaría.
+5. Confirmar contra qué base apunta la URL. Después, `pnpm exec supabase db push --db-url "$DATABASE_URL"`.
+6. Verificar: 29 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
+
+Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`anon`, `authenticated`, `service_role`).
+Local omite servicios (storage, realtime, studio, etc.). `supabase/config.toml` rige el stack local; los ajustes de Auth
+de producción se cargan en el panel.
+
+Prueba del esquema: `pnpm test` incluye `src/db/esquema.test.ts`. Levanta `postgres:17` en un contenedor
+`kintumed-esquema-test`, aplica `drizzle/` y comprueba los rechazos. Requiere Docker corriendo; sin Docker, la suite falla.
 
 ## Variables de entorno (solo nombres; los valores van en la plataforma)
 

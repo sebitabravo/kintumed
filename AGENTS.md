@@ -30,7 +30,8 @@ pnpm lint         # eslint, incluye la regla de imports del dominio
 pnpm build        # build de producción (adaptador Vercel)
 pnpm db:generate  # SQL desde src/db/schema.ts
 pnpm db:migrate   # aplica el DDL (exige DATABASE_URL exportada)
-supabase start    # previsto en KIN-002: Postgres local en Docker
+pnpm db:start     # Supabase local en Docker (ver docs/configuracion-supabase.md)
+pnpm db:stop      # detiene el stack local
 ```
 
 El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`. Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.

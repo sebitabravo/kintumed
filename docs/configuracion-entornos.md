@@ -19,7 +19,7 @@ Todo lo que no es público se trata como secreto: no se imprime, no se commitea 
 
 | Entorno | Código | Base de datos | Dónde viven los valores |
 |---|---|---|---|
-| Local | Rama de trabajo | Supabase CLI en Docker (previsto en KIN-002) | `.env` local, ignorado por git |
+| Local | Rama de trabajo | Supabase CLI en Docker (`pnpm db:start`) | `.env` local, ignorado por git |
 | Staging | `develop` y previews de PR | Proyecto `kintumed-staging` | Variables de Vercel (Preview) |
 | Producción | `main` | Proyecto `kintumed-prod` | Variables de Vercel (Production) |
 

@@ -15,10 +15,15 @@ Elemento de configuración EC-07. Crear los proyectos es trabajo humano: el repo
 - El plan Free no incluye respaldos: el respaldo es un `pg_dump` nocturno desde GitHub Actions (KIN-033).
 - Un proyecto Free se pausa tras una semana sin actividad: lo mitiga el monitor de UptimeRobot sobre `/api/health` (KIN-030).
 
-## Configuración de Auth
+## Configuración de Auth (KIN-003)
 
-# TODO (KIN-003)
-La guía fija Supabase Auth con `@supabase/ssr` y el rol cargado del JWT, pero no define los ajustes del panel (proveedor, confirmación de correo, duración de sesión). Se decide y se documenta al implementar KIN-003.
+La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones basadas en cookies seguras en el servidor Astro:
+
+- **Proveedor:** Email y contraseña (cuentas sintéticas de prueba).
+- **Confirmación de correo:** Desactivada en desarrollo y staging para permitir el inicio inmediato de usuarios operativos sintéticos sin servicio SMTP externo.
+- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`).
+- **Roles en JWT:** El rol institucional del usuario se almacena en los metadatos del token (`app_metadata.role`, con fallback a `user_metadata.role`) y se valida estrictamente contra `USER_ROLES` (`operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin`, `auditor`).
+- **Middleware y RBAC:** `src/middleware.ts` intercepta las solicitudes SSR, verifica la validez del usuario contra `supabase.auth.getUser()`, e inyecta la sesión en `Astro.locals.user`. Rutas protegidas (`/consola`, `/pwa`, `/admin`) exigen autenticación previa y restringen accesos según matriz de roles; cualquier solicitud no autorizada es redirigida a `/login`.
 
 ## Aplicar migraciones (drizzle/ y luego supabase/migrations/)
 

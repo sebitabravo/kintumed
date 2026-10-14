@@ -285,17 +285,21 @@ export const incidente = pgTable("incidente", {
   detalle: text("detalle").notNull(),
 });
 
-export const entregaPaciente = pgTable("entrega_paciente", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  atencionId: uuid("atencion_id")
-    .notNull()
-    .unique()
-    .references(() => atencionTraslado.id),
-  // Etiquetas operativas sintéticas, nunca identidad real.
-  receptorNombre: text("receptor_nombre").notNull(),
-  receptorCargo: text("receptor_cargo").notNull(),
-  entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
-});
+export const entregaPaciente = pgTable(
+  "entrega_paciente",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    atencionId: uuid("atencion_id")
+      .notNull()
+      .unique()
+      .references(() => atencionTraslado.id),
+    // Código sintético del receptor (REC-n); nunca nombre ni RUT.
+    receptorCodigo: text("receptor_codigo").notNull(),
+    receptorCargo: text("receptor_cargo").notNull(),
+    entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
+  },
+  () => [check("entrega_paciente_receptor_codigo_formato", sql`receptor_codigo ~ '^REC-[0-9]+$'`)],
+);
 
 export const auditoriaAcceso = pgTable("auditoria_acceso", {
   id: uuid("id").primaryKey().defaultRandom(),

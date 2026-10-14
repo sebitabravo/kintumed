@@ -94,6 +94,26 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 - Identificadores, ramas, commits y labels en inglés; docs, issues y UI en español. Comentarios en español solo para el porqué (workaround con referencia, TODO con contexto); nada que repita el código.
 - 120 caracteres por línea; más de 4 parámetros → objeto. Diff mínimo, sin refactors de paso. Nada de `eval`, `Function()` ni SQL concatenado; valida toda entrada en el servidor.
 
+## Skills (usar siempre)
+
+Skills de proyecto en `.agents/skills/` (espejo en `.claude/skills`; índice
+auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
+
+| Skill | Cuándo usarla |
+|---|---|
+| `test-driven-development` | features y bugfixes: test que falle antes del fix |
+| `systematic-debugging` | bugs y tests que fallan: causa raíz antes de parchar |
+| `verification-before-completion` | antes de declarar listo, commitear o abrir PR |
+| `vitest` | detalles del runner (`pnpm test`), mocks y cobertura |
+| `astro-framework` | componentes Astro, islas, SSR y content collections |
+| `docs-alignment` | cambios de arquitectura/stack: docs al día, nada inventado |
+| `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
+| `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
+
+Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
+la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues
+skills ni dependencias sin que el issue lo pida.
+
 ## Git y PR
 
 - `main` y `develop` protegidas, sin push directo. Rama `feat/<nombre>` o `fix/<nombre>` desde `develop` → PR a `develop`; a `main` solo valida el docente.

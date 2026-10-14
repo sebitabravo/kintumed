@@ -45,3 +45,12 @@ export type MilestoneType = (typeof MILESTONE_TYPES)[number];
 
 export const CREW_DUTIES = ["tango", "charly", "otro"] as const;
 export type CrewDuty = (typeof CREW_DUTIES)[number];
+
+export const ATTEMPT_RESULTS = ["aceptada", "rechazada", "sin_respuesta"] as const;
+export type AttemptResult = (typeof ATTEMPT_RESULTS)[number];
+
+export const MOVIL_STATES = ["disponible", "despachado", "en_ruta", "fuera_servicio"] as const;
+export type MovilState = (typeof MOVIL_STATES)[number];
+
+export const CLAVE_TYPES = ["destino", "resultado"] as const;
+export type ClaveType = (typeof CLAVE_TYPES)[number];

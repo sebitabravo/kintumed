@@ -11,10 +11,7 @@ const DRIZZLE = new URL("../../drizzle/", import.meta.url);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const ID = {
-  recintoOrigen: uuid(1),
-  recintoDestino: uuid(2),
   servicio: uuid(3),
-  via: uuid(4),
   usuario: uuid(5),
   paciente: uuid(6),
   pacienteNoSintetico: uuid(7),
@@ -28,6 +25,20 @@ const ID = {
   hito: uuid(15),
   hitoDuplicado: uuid(16),
   entrega: uuid(17),
+};
+
+// Catálogos con PK smallint según el diccionario.
+const CAT = {
+  rol: 1,
+  via: 1,
+  servicio: 1,
+  recintoOrigen: 1,
+  recintoDestino: 2,
+  base: 1,
+  tipoMovil: 1,
+  movil: 1,
+  tipoHito: 1,
+  clave: 4,
 };
 
 const ejecutarSql = (sql: string) =>
@@ -59,56 +70,67 @@ const aplicarMigraciones = () => {
   return ejecutarSql(`BEGIN;\n${sql}\nCOMMIT;\n`);
 };
 
-const solicitudSql = (id: string, folio: string, estado: string) => `
-INSERT INTO solicitud_traslado (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_traslado_id,
-  servicio_origen_id, paciente_id, destino_solicitado_id, estado)
-VALUES ('${id}', '${folio}', '2026-10-14T03:00:00Z', '${ID.via}', '${ID.usuario}', 4,
-  '${ID.servicio}', '${ID.paciente}', '${ID.recintoDestino}', '${estado}');`;
+const solicitudSql = (id: string, folio: number, estado: string) => `
+INSERT INTO solicitud_traslado (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id,
+  servicio_origen_id, paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, creada_en)
+VALUES ('${id}', ${folio}, '2026-10-14T03:00:00Z', ${CAT.via}, '${ID.usuario}', ${CAT.clave},
+  ${CAT.servicio}, '${ID.paciente}', ${CAT.recintoDestino}, ${CAT.tipoMovil}, '${estado}',
+  '2026-10-14T03:00:00Z');`;
 
-const atencionSql = (id: string, solicitudId: string, numeroFat: string, estado: string) => `
-INSERT INTO atencion_traslado (id, solicitud_id, numero_fat, estado)
-VALUES ('${id}', '${solicitudId}', '${numeroFat}', '${estado}');`;
+const atencionSql = (id: string, solicitudId: string, numeroFat: number, estado: string) => `
+INSERT INTO atencion_traslado (id, solicitud_id, numero_fat, movil_id, despachador_id, estado)
+VALUES ('${id}', '${solicitudId}', ${numeroFat}, ${CAT.movil}, '${ID.usuario}', '${estado}');`;
 
 const tripulanteSql = (funcion: string) => `
 INSERT INTO tripulante_atencion (atencion_id, usuario_id, funcion)
 VALUES ('${ID.atencion}', '${ID.usuario}', '${funcion}');`;
 
-const entregaSql = (receptorCodigo: string) => `
-INSERT INTO entrega_paciente (id, atencion_id, receptor_codigo, receptor_cargo, entregado_en)
-VALUES ('${ID.entrega}', '${ID.atencion}', '${receptorCodigo}', 'tens', '2026-10-14T03:07:00Z');`;
+const entregaSql = (receptorNombre: string) => `
+INSERT INTO entrega_paciente (id, atencion_id, recinto_id, receptor_nombre, receptor_cargo,
+  entregado_en, conforme)
+VALUES ('${ID.entrega}', '${ID.atencion}', ${CAT.recintoDestino}, '${receptorNombre}', 'tens',
+  '2026-10-14T03:07:00Z', true);`;
 
-const signosSql = (signos: { glasgow: number; satO2: number; fc: number }) => `
-INSERT INTO control_signos (id, atencion_id, glasgow, sat_o2, fc, registrado_en)
-VALUES ('${ID.controlSignos}', '${ID.atencion}', ${signos.glasgow}, ${signos.satO2}, ${signos.fc},
-  '2026-10-14T03:04:00Z');`;
+const signosSql = (signos: { glasgow: number; sat: number; fc: number }) => `
+INSERT INTO control_signos (id, atencion_id, medido_en, glasgow, sat, fc, registrado_por)
+VALUES ('${ID.controlSignos}', '${ID.atencion}', '2026-10-14T03:04:00Z', ${signos.glasgow},
+  ${signos.sat}, ${signos.fc}, '${ID.usuario}');`;
 
 const eventoSql = (id: string) => `
-INSERT INTO evento (id, agregado, agregado_id, ocurrido_en, recibido_en)
-VALUES ('${id}', 'atencion_traslado', '${ID.atencion}', '2026-10-14T03:05:00Z', '2026-10-14T03:05:02Z');`;
+INSERT INTO evento (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
+VALUES ('${id}', 'atencion_traslado', '${ID.atencion}', 'hito_registrado', '${ID.usuario}', 'web',
+  '2026-10-14T03:05:00Z', '2026-10-14T03:05:02Z');`;
 
 const hitoSql = (id: string) => `
-INSERT INTO hito_atencion (id, atencion_id, tipo_hito_id, evento_id, registrado_en)
-VALUES ('${id}', '${ID.atencion}', 'despacho', '${ID.evento}', '2026-10-14T03:06:00Z');`;
+INSERT INTO hito_atencion (id, atencion_id, tipo_hito_id, ocurrido_en, registrado_por, evento_id)
+VALUES ('${id}', '${ID.atencion}', ${CAT.tipoHito}, '2026-10-14T03:06:00Z', '${ID.usuario}',
+  '${ID.evento}');`;
 
 // Catálogos mínimos y una solicitud válida. Cada prueba la corre en su propia transacción.
 const BASE = `
-INSERT INTO rol (code) VALUES ('operadora');
-INSERT INTO tipo_hito (code) VALUES ('despacho');
-INSERT INTO clave_traslado (numero) VALUES (4);
-INSERT INTO recinto (id, nombre, tipo) VALUES
-  ('${ID.recintoOrigen}', 'recinto-origen-sintetico', 'hospital'),
-  ('${ID.recintoDestino}', 'recinto-destino-sintetico', 'hospital');
+INSERT INTO rol (id, codigo, nombre) VALUES (${CAT.rol}, 'operadora', 'Operadora');
+INSERT INTO base (id, codigo, nombre) VALUES (${CAT.base}, 'B1', 'base-sintetica');
+INSERT INTO tipo_movil (id, codigo, nombre) VALUES (${CAT.tipoMovil}, 'ATS', 'Transporte simple');
+INSERT INTO movil (id, numero, tipo_movil_id, base_id, estado)
+VALUES (${CAT.movil}, 'M-01', ${CAT.tipoMovil}, ${CAT.base}, 'disponible');
+INSERT INTO tipo_hito (id, codigo, orden) VALUES (${CAT.tipoHito}, 'despacho', 1);
+INSERT INTO clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
+VALUES (${CAT.clave}, 'clave-sintetica', 'destino', true, true);
+INSERT INTO recinto (id, codigo, nombre, tipo) VALUES
+  (${CAT.recintoOrigen}, 'R1', 'recinto-origen-sintetico', 'hospital'),
+  (${CAT.recintoDestino}, 'R2', 'recinto-destino-sintetico', 'hospital');
 INSERT INTO servicio (id, recinto_id, nombre)
-VALUES ('${ID.servicio}', '${ID.recintoOrigen}', 'servicio-sintetico');
-INSERT INTO via_ingreso (id, nombre) VALUES ('${ID.via}', 'via-sintetica');
-INSERT INTO usuario (id, rol_id) VALUES ('${ID.usuario}', 'operadora');
+VALUES (${CAT.servicio}, ${CAT.recintoOrigen}, 'servicio-sintetico');
+INSERT INTO via_ingreso (id, nombre) VALUES (${CAT.via}, 'via-sintetica');
+INSERT INTO usuario (id, rol_id, nombre_visible, activo, creado_en)
+VALUES ('${ID.usuario}', ${CAT.rol}, 'OP-001', true, '2026-10-14T03:00:00Z');
 INSERT INTO paciente (id, codigo_sintetico) VALUES ('${ID.paciente}', 'PAC-0001');
-${solicitudSql(ID.solicitud, "SOL-0001", "registrada")}
+${solicitudSql(ID.solicitud, 1, "registrada")}
 `;
 
 const enTransaccion = (cuerpo: string) => `BEGIN;\n${BASE}${cuerpo}\nROLLBACK;\n`;
 
-const atencionValida = atencionSql(ID.atencion, ID.solicitud, "FAT-0001", "despachada");
+const atencionValida = atencionSql(ID.atencion, ID.solicitud, 1, "despachada");
 
 const RECHAZOS = [
   {
@@ -118,7 +140,7 @@ const RECHAZOS = [
   },
   {
     caso: "estado de atención fuera del catálogo",
-    cuerpo: atencionSql(ID.atencion, ID.solicitud, "FAT-0001", "registrada"),
+    cuerpo: atencionSql(ID.atencion, ID.solicitud, 1, "registrada"),
     restriccion: "atencion_traslado_estado",
   },
   {
@@ -128,17 +150,17 @@ const RECHAZOS = [
   },
   {
     caso: "glasgow bajo el rango válido",
-    cuerpo: atencionValida + signosSql({ glasgow: 2, satO2: 98, fc: 80 }),
+    cuerpo: atencionValida + signosSql({ glasgow: 2, sat: 98, fc: 80 }),
     restriccion: "control_signos_glasgow",
   },
   {
     caso: "saturación de O2 fuera del rango válido",
-    cuerpo: atencionValida + signosSql({ glasgow: 15, satO2: 49, fc: 80 }),
-    restriccion: "control_signos_sat_o2",
+    cuerpo: atencionValida + signosSql({ glasgow: 15, sat: 49, fc: 80 }),
+    restriccion: "control_signos_sat",
   },
   {
     caso: "frecuencia cardiaca fuera del rango válido",
-    cuerpo: atencionValida + signosSql({ glasgow: 15, satO2: 98, fc: 251 }),
+    cuerpo: atencionValida + signosSql({ glasgow: 15, sat: 98, fc: 251 }),
     restriccion: "control_signos_fc",
   },
   {
@@ -154,22 +176,35 @@ VALUES ('${ID.pacienteNoSintetico}', 'PAC-0002', false);`,
   },
   {
     caso: "folio de solicitud repetido",
-    cuerpo: solicitudSql(ID.solicitudDuplicada, "SOL-0001", "registrada"),
+    cuerpo: solicitudSql(ID.solicitudDuplicada, 1, "registrada"),
     restriccion: "solicitud_traslado_folio_unique",
   },
   {
-    caso: "receptor identificado por nombre en lugar de código",
-    cuerpo: atencionValida + entregaSql("Nombre Apellido"),
-    restriccion: "entrega_paciente_receptor_codigo_formato",
+    caso: "resultado de intento fuera del catálogo",
+    cuerpo: `INSERT INTO intento_cama (solicitud_id, recinto_id, consultado_en, resultado, gestor_id)
+VALUES ('${ID.solicitud}', ${CAT.recintoDestino}, '2026-10-14T03:01:00Z', 'pendiente', '${ID.usuario}');`,
+    restriccion: "intento_cama_resultado",
+  },
+  {
+    caso: "estado de móvil fuera del catálogo",
+    cuerpo: `INSERT INTO movil (id, numero, tipo_movil_id, base_id, estado)
+VALUES (2, 'M-02', ${CAT.tipoMovil}, ${CAT.base}, 'volando');`,
+    restriccion: "movil_estado",
+  },
+  {
+    caso: "tipo de clave fuera del catálogo",
+    cuerpo: `INSERT INTO clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
+VALUES (6, 'clave-sintetica', 'otro', false, true);`,
+    restriccion: "clave_traslado_tipo",
   },
   {
     caso: "segunda atención para la misma solicitud",
-    cuerpo: atencionValida + atencionSql(ID.atencionDuplicada, ID.solicitud, "FAT-0002", "despachada"),
+    cuerpo: atencionValida + atencionSql(ID.atencionDuplicada, ID.solicitud, 2, "despachada"),
     restriccion: "atencion_traslado_solicitud_id_unique",
   },
   {
     caso: "atención que apunta a una solicitud inexistente",
-    cuerpo: atencionSql(ID.atencion, ID.solicitudInexistente, "FAT-0001", "despachada"),
+    cuerpo: atencionSql(ID.atencion, ID.solicitudInexistente, 1, "despachada"),
     restriccion: "atencion_traslado_solicitud_id_solicitud_traslado_id_fk",
   },
   {
@@ -213,10 +248,10 @@ describe("esquema drizzle contra Postgres real", () => {
     const cadena = [
       atencionValida,
       tripulanteSql("tango"),
-      signosSql({ glasgow: 15, satO2: 98, fc: 80 }),
+      signosSql({ glasgow: 15, sat: 98, fc: 80 }),
       eventoSql(ID.evento),
       hitoSql(ID.hito),
-      entregaSql("REC-0001"),
+      entregaSql("Receptor Sintetico"),
     ].join("\n");
     const r = ejecutarSql(enTransaccion(cadena));
     expect(r.status, r.stderr).toBe(0);

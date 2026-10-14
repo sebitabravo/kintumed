@@ -1,93 +1,136 @@
 import { sql, type SQL } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
+  date,
+  inet,
   integer,
+  jsonb,
+  numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { CARE_STATES, CREW_DUTIES, REQUEST_STATES } from "./enums";
+import {
+  ATTEMPT_RESULTS,
+  CARE_STATES,
+  CLAVE_TYPES,
+  CREW_DUTIES,
+  MOVIL_STATES,
+  REQUEST_STATES,
+} from "./enums";
 
 // CHECK `columna IN (...)` built from enums.ts so the DDL never drifts from the TS source.
 const inValues = (column: string, values: readonly string[]): SQL =>
   sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
 
+// PK smallint en catálogos y bigint en auditoría según el diccionario; uuid en el resto.
 export const rol = pgTable("rol", {
-  code: text("code").primaryKey(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  nombre: text("nombre").notNull(),
+  descripcion: text("descripcion"),
 });
 
 export const tipoMovil = pgTable("tipo_movil", {
-  code: text("code").primaryKey(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  nombre: text("nombre").notNull(),
+  dotacionMinima: text("dotacion_minima"),
 });
 
 export const tipoHito = pgTable("tipo_hito", {
-  code: text("code").primaryKey(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  orden: smallint("orden").notNull(),
 });
 
-export const claveTraslado = pgTable("clave_traslado", {
-  // Seeds live in KIN-006; claves 8 y 11 pendientes de KIN-042.
-  numero: integer("numero").primaryKey(),
-});
+export const claveTraslado = pgTable(
+  "clave_traslado",
+  {
+    // El id es el número de clave usado por la unidad; seeds en KIN-006 y claves 8 y 11
+    // pendientes de KIN-042.
+    id: smallint("id").primaryKey(),
+    descripcion: text("descripcion").notNull(),
+    tipo: text("tipo").notNull(),
+    requiereCama: boolean("requiere_cama").notNull(),
+    vigente: boolean("vigente").notNull(),
+  },
+  () => [check("clave_traslado_tipo", inValues("tipo", CLAVE_TYPES))],
+);
 
 export const base = pgTable("base", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
 });
 
 export const recinto = pgTable("recinto", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
   tipo: text("tipo").notNull(),
+  comuna: text("comuna"),
 });
 
 export const viaIngreso = pgTable("via_ingreso", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
 });
 
 export const motivoSuspension = pgTable("motivo_suspension", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
 });
 
 export const requerimiento = pgTable("requerimiento", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
+  categoria: text("categoria").notNull(),
 });
 
 export const documentoTipo = pgTable("documento_tipo", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
 });
 
 export const tipoIncidente = pgTable("tipo_incidente", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
+  impideContinuarDef: boolean("impide_continuar_def").notNull(),
 });
 
 export const servicio = pgTable("servicio", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  recintoId: uuid("recinto_id")
+  id: smallint("id").primaryKey(),
+  recintoId: smallint("recinto_id")
     .notNull()
     .references(() => recinto.id),
   nombre: text("nombre").notNull(),
+  anexo: text("anexo"),
 });
 
-export const movil = pgTable("movil", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  numero: text("numero").notNull().unique(),
-  tipo: text("tipo")
-    .notNull()
-    .references(() => tipoMovil.code),
-  baseId: uuid("base_id")
-    .notNull()
-    .references(() => base.id),
-});
+export const movil = pgTable(
+  "movil",
+  {
+    id: smallint("id").primaryKey(),
+    numero: text("numero").notNull().unique(),
+    tipoMovilId: smallint("tipo_movil_id")
+      .notNull()
+      .references(() => tipoMovil.id),
+    baseId: smallint("base_id")
+      .notNull()
+      .references(() => base.id),
+    estado: text("estado").notNull(),
+  },
+  () => [check("movil_estado", inValues("estado", MOVIL_STATES))],
+);
 
 export const paciente = pgTable(
   "paciente",
@@ -97,7 +140,7 @@ export const paciente = pgTable(
     // Solo sintético por diseño: sin columnas de nombre/RUT/apellidos en el DDL.
     esSintetico: boolean("es_sintetico").notNull().default(true),
     prevision: text("prevision"),
-    edad: integer("edad"),
+    edad: smallint("edad"),
   },
   () => [
     check("paciente_codigo_formato", sql`codigo_sintetico ~ '^PAC-[0-9]+$'`),
@@ -107,49 +150,67 @@ export const paciente = pgTable(
 
 export const usuario = pgTable("usuario", {
   // El id replica auth.users.id por convención; sin FK entre esquemas.
-  id: uuid("id").primaryKey().defaultRandom(),
-  rolId: text("rol_id")
+  id: uuid("id").primaryKey(),
+  rolId: smallint("rol_id")
     .notNull()
-    .references(() => rol.code),
-  baseId: uuid("base_id").references(() => base.id),
+    .references(() => rol.id),
+  nombreVisible: text("nombre_visible").notNull(),
+  cargo: text("cargo"),
+  baseId: smallint("base_id").references(() => base.id),
+  activo: boolean("activo").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull(),
 });
 
 export const dispositivo = pgTable("dispositivo", {
   id: uuid("id").primaryKey().defaultRandom(),
-  nombre: text("nombre").notNull(),
+  usuarioId: uuid("usuario_id")
+    .notNull()
+    .references(() => usuario.id),
+  etiqueta: text("etiqueta"),
+  ultimoSyncEn: timestamp("ultimo_sync_en", { withTimezone: true }),
 });
 
 export const solicitudTraslado = pgTable(
   "solicitud_traslado",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    folio: text("folio").notNull().unique(),
+    folio: integer("folio").notNull().unique(),
     recibidaEn: timestamp("recibida_en", { withTimezone: true }).notNull(),
-    viaIngresoId: uuid("via_ingreso_id")
+    viaIngresoId: smallint("via_ingreso_id")
       .notNull()
       .references(() => viaIngreso.id),
     operadoraId: uuid("operadora_id")
       .notNull()
       .references(() => usuario.id),
-    claveTrasladoId: integer("clave_traslado_id")
+    claveId: smallint("clave_id")
       .notNull()
-      .references(() => claveTraslado.numero),
-    servicioOrigenId: uuid("servicio_origen_id")
+      .references(() => claveTraslado.id),
+    servicioOrigenId: smallint("servicio_origen_id")
       .notNull()
       .references(() => servicio.id),
+    salaCamaOrigen: text("sala_cama_origen"),
+    solicitanteCargo: text("solicitante_cargo"),
     pacienteId: uuid("paciente_id")
       .notNull()
       .references(() => paciente.id),
-    destinoSolicitadoId: uuid("destino_solicitado_id")
+    diagnosticoResumen: text("diagnostico_resumen"),
+    destinoSolicitadoId: smallint("destino_solicitado_id")
       .notNull()
       .references(() => recinto.id),
-    destinoFinalId: uuid("destino_final_id").references(() => recinto.id),
-    tipoMovilReq: text("tipo_movil_req").references(() => tipoMovil.code),
+    destinoFinalId: smallint("destino_final_id").references(() => recinto.id),
+    servicioSalaCamaDestino: text("servicio_sala_cama_destino"),
+    diasEspera: smallint("dias_espera"),
+    programadaPara: timestamp("programada_para", { withTimezone: true }),
+    tipoMovilReqId: smallint("tipo_movil_req_id")
+      .notNull()
+      .references(() => tipoMovil.id),
     estado: text("estado").notNull(),
-    claveFinalId: integer("clave_final_id").references(() => claveTraslado.numero),
-    motivoSuspensionId: uuid("motivo_suspension_id").references(() => motivoSuspension.id),
+    claveFinalId: smallint("clave_final_id").references(() => claveTraslado.id),
+    motivoSuspensionId: smallint("motivo_suspension_id").references(() => motivoSuspension.id),
     // Return type breaks the circular inference of the self reference.
     solicitudOrigenId: uuid("solicitud_origen_id").references((): AnyPgColumn => solicitudTraslado.id),
+    observaciones: text("observaciones"),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
   },
   () => [check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES))],
 );
@@ -160,27 +221,33 @@ export const solicitudRequerimiento = pgTable(
     solicitudId: uuid("solicitud_id")
       .notNull()
       .references(() => solicitudTraslado.id),
-    requerimientoId: uuid("requerimiento_id")
+    requerimientoId: smallint("requerimiento_id")
       .notNull()
       .references(() => requerimiento.id),
+    detalle: text("detalle"),
   },
   (t) => [primaryKey({ columns: [t.solicitudId, t.requerimientoId] })],
 );
 
-export const intentoCama = pgTable("intento_cama", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  solicitudId: uuid("solicitud_id")
-    .notNull()
-    .references(() => solicitudTraslado.id),
-  recintoId: uuid("recinto_id")
-    .notNull()
-    .references(() => recinto.id),
-  gestorId: uuid("gestor_id")
-    .notNull()
-    .references(() => usuario.id),
-  resultado: text("resultado").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-});
+export const intentoCama = pgTable(
+  "intento_cama",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    solicitudId: uuid("solicitud_id")
+      .notNull()
+      .references(() => solicitudTraslado.id),
+    recintoId: smallint("recinto_id")
+      .notNull()
+      .references(() => recinto.id),
+    consultadoEn: timestamp("consultado_en", { withTimezone: true }).notNull(),
+    receptorCargo: text("receptor_cargo"),
+    resultado: text("resultado").notNull(),
+    gestorId: uuid("gestor_id")
+      .notNull()
+      .references(() => usuario.id),
+  },
+  () => [check("intento_cama_resultado", inValues("resultado", ATTEMPT_RESULTS))],
+);
 
 export const atencionTraslado = pgTable(
   "atencion_traslado",
@@ -190,10 +257,16 @@ export const atencionTraslado = pgTable(
       .notNull()
       .unique()
       .references(() => solicitudTraslado.id),
-    numeroFat: text("numero_fat").notNull().unique(),
-    movilId: uuid("movil_id").references(() => movil.id),
-    despachadorId: uuid("despachador_id").references(() => usuario.id),
+    numeroFat: integer("numero_fat").notNull().unique(),
+    movilId: smallint("movil_id")
+      .notNull()
+      .references(() => movil.id),
+    despachadorId: uuid("despachador_id")
+      .notNull()
+      .references(() => usuario.id),
     estado: text("estado").notNull(),
+    observacionesTraslado: text("observaciones_traslado"),
+    cerradaEn: timestamp("cerrada_en", { withTimezone: true }),
   },
   () => [check("atencion_traslado_estado", inValues("estado", CARE_STATES))],
 );
@@ -221,7 +294,7 @@ export const documentoAtencion = pgTable(
     atencionId: uuid("atencion_id")
       .notNull()
       .references(() => atencionTraslado.id),
-    documentoTipoId: uuid("documento_tipo_id")
+    documentoTipoId: smallint("documento_tipo_id")
       .notNull()
       .references(() => documentoTipo.id),
   },
@@ -234,6 +307,15 @@ export const evento = pgTable("evento", {
   agregado: text("agregado").notNull(),
   // Referencia lógica al agregado; sin FK deliberadamente.
   agregadoId: uuid("agregado_id").notNull(),
+  tipo: text("tipo").notNull(),
+  estadoAnterior: text("estado_anterior"),
+  estadoNuevo: text("estado_nuevo"),
+  datos: jsonb("datos"),
+  actorId: uuid("actor_id")
+    .notNull()
+    .references(() => usuario.id),
+  dispositivoId: uuid("dispositivo_id").references(() => dispositivo.id),
+  origen: text("origen").notNull(),
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
   recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull(),
 });
@@ -245,11 +327,16 @@ export const hitoAtencion = pgTable(
     atencionId: uuid("atencion_id")
       .notNull()
       .references(() => atencionTraslado.id),
-    tipoHitoId: text("tipo_hito_id")
+    tipoHitoId: smallint("tipo_hito_id")
       .notNull()
-      .references(() => tipoHito.code),
-    eventoId: uuid("evento_id").references(() => evento.id),
-    registradoEn: timestamp("registrado_en", { withTimezone: true }).notNull(),
+      .references(() => tipoHito.id),
+    ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
+    registradoPor: uuid("registrado_por")
+      .notNull()
+      .references(() => usuario.id),
+    eventoId: uuid("evento_id")
+      .notNull()
+      .references(() => evento.id),
   },
   (t) => [unique("hito_atencion_atencion_tipo_uk").on(t.atencionId, t.tipoHitoId)],
 );
@@ -261,14 +348,22 @@ export const controlSignos = pgTable(
     atencionId: uuid("atencion_id")
       .notNull()
       .references(() => atencionTraslado.id),
-    glasgow: integer("glasgow").notNull(),
-    satO2: integer("sat_o2").notNull(),
-    fc: integer("fc").notNull(),
-    registradoEn: timestamp("registrado_en", { withTimezone: true }).notNull(),
+    medidoEn: timestamp("medido_en", { withTimezone: true }).notNull(),
+    fc: smallint("fc"),
+    sat: smallint("sat"),
+    paSistolica: smallint("pa_sistolica"),
+    paDiastolica: smallint("pa_diastolica"),
+    fr: smallint("fr"),
+    temperatura: numeric("temperatura", { precision: 3, scale: 1 }),
+    hgt: smallint("hgt"),
+    glasgow: smallint("glasgow"),
+    registradoPor: uuid("registrado_por")
+      .notNull()
+      .references(() => usuario.id),
   },
   () => [
     check("control_signos_glasgow", sql`glasgow BETWEEN 3 AND 15`),
-    check("control_signos_sat_o2", sql`sat_o2 BETWEEN 50 AND 100`),
+    check("control_signos_sat", sql`sat BETWEEN 50 AND 100`),
     check("control_signos_fc", sql`fc BETWEEN 20 AND 250`),
   ],
 );
@@ -278,41 +373,49 @@ export const incidente = pgTable("incidente", {
   atencionId: uuid("atencion_id")
     .notNull()
     .references(() => atencionTraslado.id),
-  tipoIncidenteId: uuid("tipo_incidente_id")
+  tipoIncidenteId: smallint("tipo_incidente_id")
     .notNull()
     .references(() => tipoIncidente.id),
+  ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
+  descripcion: text("descripcion").notNull(),
   impideContinuar: boolean("impide_continuar").notNull(),
-  detalle: text("detalle").notNull(),
 });
 
-export const entregaPaciente = pgTable(
-  "entrega_paciente",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    atencionId: uuid("atencion_id")
-      .notNull()
-      .unique()
-      .references(() => atencionTraslado.id),
-    // Código sintético del receptor (REC-n); nunca nombre ni RUT.
-    receptorCodigo: text("receptor_codigo").notNull(),
-    receptorCargo: text("receptor_cargo").notNull(),
-    entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
-  },
-  () => [check("entrega_paciente_receptor_codigo_formato", sql`receptor_codigo ~ '^REC-[0-9]+$'`)],
-);
+export const entregaPaciente = pgTable("entrega_paciente", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  atencionId: uuid("atencion_id")
+    .notNull()
+    .unique()
+    .references(() => atencionTraslado.id),
+  recintoId: smallint("recinto_id")
+    .notNull()
+    .references(() => recinto.id),
+  receptorNombre: text("receptor_nombre").notNull(),
+  receptorCargo: text("receptor_cargo").notNull(),
+  entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
+  conforme: boolean("conforme").notNull(),
+});
 
 export const auditoriaAcceso = pgTable("auditoria_acceso", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  usuarioId: uuid("usuario_id")
-    .notNull()
-    .references(() => usuario.id),
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  usuarioId: uuid("usuario_id").references(() => usuario.id),
   accion: text("accion").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  recurso: text("recurso"),
+  resultado: text("resultado").notNull(),
+  ip: inet("ip"),
+  userAgent: text("user_agent"),
+  ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
 });
 
 export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   id: uuid("id").primaryKey().defaultRandom(),
-  periodo: text("periodo").notNull(),
+  desde: date("desde").notNull(),
+  hasta: date("hasta").notNull(),
+  formato: text("formato").notNull(),
+  filas: integer("filas").notNull(),
   hashSha256: text("hash_sha256").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  generadoPor: uuid("generado_por")
+    .notNull()
+    .references(() => usuario.id),
+  generadoEn: timestamp("generado_en", { withTimezone: true }).notNull(),
 });

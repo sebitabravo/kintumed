@@ -36,6 +36,20 @@ pnpm db:start     # Supabase local en Docker (ver docs/configuracion-supabase.md
 pnpm db:stop      # detiene el stack local
 ```
 
+## Docker y base local (prechequeo obligatorio)
+
+Antes de cualquier comando que toque la BD (`db:migrate`, `db:start`, tests con BD)
+o de diagnosticar un fallo de conexión, verifica el entorno en este orden y detente
+con aviso en el primer fallo — sin rodeos ni base remota:
+
+1. `docker info` responde (Docker instalado y corriendo). Si no: informa al usuario
+   que instale/inicie Docker (u OrbStack) y se detiene ahí.
+2. `pnpm exec supabase status` muestra el stack corriendo. Si no: `pnpm db:start`.
+3. `DATABASE_URL` sale de `pnpm exec supabase status -o json` (campo `DB_URL`);
+   nunca a un `.env` versionado, nunca la URL de producción.
+4. Si `db:migrate` falla por tablas existentes: ofrece crear otra base o borrar
+   el volumen (destructivo → pide confirmación diciendo contra qué base apunta).
+
 El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`. Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
 
 ## Stack

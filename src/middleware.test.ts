@@ -1,0 +1,282 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { APIContext, MiddlewareNext } from "astro";
+import type { User } from "@supabase/supabase-js";
+import {
+  onRequest,
+  esRutaPublica,
+  obtenerRutaInicioPorRol,
+  tienePermisoRuta,
+  obtenerRolesPermitidos,
+} from "./middleware";
+import * as serverSupabase from "./lib/supabase/server";
+
+describe("middleware helpers", () => {
+  describe("esRutaPublica", () => {
+    it("reconoce rutas públicas exactas", () => {
+      expect(esRutaPublica("/")).toBe(true);
+      expect(esRutaPublica("/login")).toBe(true);
+      expect(esRutaPublica("/login/")).toBe(true);
+      expect(esRutaPublica("/api/auth/login")).toBe(true);
+      expect(esRutaPublica("/api/auth/callback")).toBe(true);
+      expect(esRutaPublica("/api/auth/logout")).toBe(true);
+    });
+
+    it("reconoce activos estáticos y rutas internas de Astro", () => {
+      expect(esRutaPublica("/favicon.ico")).toBe(true);
+      expect(esRutaPublica("/robots.txt")).toBe(true);
+      expect(esRutaPublica("/manifest.webmanifest")).toBe(true);
+      expect(esRutaPublica("/_astro/main.css")).toBe(true);
+      expect(esRutaPublica("/_astro/hoisted.js")).toBe(true);
+      expect(esRutaPublica("/_image?href=foo")).toBe(true);
+      expect(esRutaPublica("/logo.png")).toBe(true);
+      expect(esRutaPublica("/icon.svg")).toBe(true);
+    });
+
+    it("identifica rutas privadas que requieren protección", () => {
+      expect(esRutaPublica("/consola")).toBe(false);
+      expect(esRutaPublica("/consola/solicitudes")).toBe(false);
+      expect(esRutaPublica("/pwa")).toBe(false);
+      expect(esRutaPublica("/pwa/traslado")).toBe(false);
+      expect(esRutaPublica("/admin")).toBe(false);
+      expect(esRutaPublica("/admin/usuarios")).toBe(false);
+    });
+  });
+
+  describe("obtenerRutaInicioPorRol", () => {
+    it("devuelve la ruta de inicio adecuada para cada rol", () => {
+      expect(obtenerRutaInicioPorRol("tripulacion")).toBe("/pwa");
+      expect(obtenerRutaInicioPorRol("operadora")).toBe("/consola");
+      expect(obtenerRutaInicioPorRol("gestor_cama")).toBe("/consola");
+      expect(obtenerRutaInicioPorRol("jefatura")).toBe("/consola");
+      expect(obtenerRutaInicioPorRol("auditor")).toBe("/consola");
+      expect(obtenerRutaInicioPorRol("admin")).toBe("/admin");
+    });
+  });
+
+  describe("obtenerRolesPermitidos y tienePermisoRuta", () => {
+    it("aplica restricciones correctas por módulo", () => {
+      expect(obtenerRolesPermitidos("/admin")).toEqual(["admin"]);
+      expect(obtenerRolesPermitidos("/admin/usuarios")).toEqual(["admin"]);
+      expect(obtenerRolesPermitidos("/pwa")).toEqual(["tripulacion", "admin"]);
+      expect(obtenerRolesPermitidos("/pwa/traslados")).toEqual(["tripulacion", "admin"]);
+      expect(obtenerRolesPermitidos("/consola")).toEqual([
+        "operadora",
+        "gestor_cama",
+        "jefatura",
+        "admin",
+        "auditor",
+      ]);
+    });
+
+    it("evalúa correctamente tienePermisoRuta para roles autorizados", () => {
+      expect(tienePermisoRuta("/consola", "operadora")).toBe(true);
+      expect(tienePermisoRuta("/consola/123", "gestor_cama")).toBe(true);
+      expect(tienePermisoRuta("/consola", "jefatura")).toBe(true);
+      expect(tienePermisoRuta("/consola", "auditor")).toBe(true);
+      expect(tienePermisoRuta("/consola", "admin")).toBe(true);
+      expect(tienePermisoRuta("/pwa", "tripulacion")).toBe(true);
+      expect(tienePermisoRuta("/pwa", "admin")).toBe(true);
+      expect(tienePermisoRuta("/admin", "admin")).toBe(true);
+    });
+
+    it("rechaza roles no autorizados para rutas restringidas", () => {
+      expect(tienePermisoRuta("/admin", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/admin", "tripulacion")).toBe(false);
+      expect(tienePermisoRuta("/consola", "tripulacion")).toBe(false);
+      expect(tienePermisoRuta("/pwa", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/pwa", "gestor_cama")).toBe(false);
+    });
+
+    it("permite acceso a rutas no restringidas si no tienen regla explícita", () => {
+      expect(tienePermisoRuta("/otra-ruta-protegida", "operadora")).toBe(true);
+    });
+  });
+});
+
+describe("onRequest middleware", () => {
+  let mockNext: MiddlewareNext;
+  let mockRedirect: ReturnType<typeof vi.fn>;
+  let mockGetUser: ReturnType<typeof vi.fn>;
+
+  const crearUsuario = (id: string, rol?: string): User => ({
+    id,
+    app_metadata: rol ? { role: rol } : {},
+    user_metadata: {},
+    aud: "authenticated",
+    created_at: new Date().toISOString(),
+    email: `${rol ?? "test"}@kintumed.local`,
+  });
+
+  const crearContexto = (pathname: string): APIContext => {
+    const url = new URL(`http://localhost:4321${pathname}`);
+    mockRedirect = vi.fn((destino: string, status = 302) => {
+      return new Response(null, {
+        status,
+        headers: { Location: destino },
+      });
+    });
+
+    const context = {
+      url,
+      request: new Request(url),
+      cookies: {
+        get: vi.fn(),
+        set: vi.fn(),
+        delete: vi.fn(),
+      },
+      locals: {} as App.Locals,
+      redirect: mockRedirect,
+    } as unknown as APIContext;
+
+    return context;
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
+    mockGetUser = vi.fn().mockResolvedValue({ data: { user: null }, error: null });
+
+    vi.spyOn(serverSupabase, "crearClienteServidor").mockReturnValue({
+      auth: {
+        getUser: mockGetUser,
+      },
+    } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>);
+  });
+
+  it("permite acceso a ruta pública sin autenticación e inyecta supabase y user: null", async () => {
+    const context = crearContexto("/");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(context.locals.supabase).toBeDefined();
+    expect(context.locals.user).toBeNull();
+  });
+
+  it("permite acceso a activos estáticos sin autenticación", async () => {
+    const context = crearContexto("/_astro/bundle.js");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("redirige a /login cuando se accede a ruta protegida sin sesión", async () => {
+    const context = crearContexto("/consola");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("redirige a /login cuando se accede a /pwa sin sesión", async () => {
+    const context = crearContexto("/pwa");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("permite acceso a ruta protegida y pobla locals.user con sesión válida", async () => {
+    const user = crearUsuario("user-1", "operadora");
+    mockGetUser.mockResolvedValueOnce({ data: { user }, error: null });
+
+    const context = crearContexto("/consola");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(context.locals.user).not.toBeNull();
+    expect(context.locals.user?.id).toBe("user-1");
+    expect(context.locals.user?.rol).toBe("operadora");
+    expect(context.locals.user?.email).toBe("operadora@kintumed.local");
+  });
+
+  it("redirige a vista inicial del rol cuando usuario autenticado visita /login", async () => {
+    const user = crearUsuario("user-trip", "tripulacion");
+    mockGetUser.mockResolvedValueOnce({ data: { user }, error: null });
+
+    const context = crearContexto("/login");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/pwa");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("redirige a vista inicial del rol cuando usuario intenta acceder a módulo no autorizado", async () => {
+    // tripulacion intentando entrar a /consola
+    const userTripulacion = crearUsuario("user-trip", "tripulacion");
+    mockGetUser.mockResolvedValueOnce({ data: { user: userTripulacion }, error: null });
+
+    const context = crearContexto("/consola");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/pwa");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("redirige a /consola cuando operadora intenta acceder a /admin", async () => {
+    const userOperadora = crearUsuario("user-op", "operadora");
+    mockGetUser.mockResolvedValueOnce({ data: { user: userOperadora }, error: null });
+
+    const context = crearContexto("/admin");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/consola");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("permite acceso a /admin únicamente a rol admin", async () => {
+    const userAdmin = crearUsuario("user-adm", "admin");
+    mockGetUser.mockResolvedValueOnce({ data: { user: userAdmin }, error: null });
+
+    const context = crearContexto("/admin");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("trata usuario con rol inválido o no reconocido como no autenticado y redirige", async () => {
+    const userInvalido = crearUsuario("user-fake", "rol_inexistente");
+    mockGetUser.mockResolvedValueOnce({ data: { user: userInvalido }, error: null });
+
+    const context = crearContexto("/consola");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(context.locals.user).toBeNull();
+  });
+
+  it("maneja fallo o excepción en getUser manteniendo locals.user en null", async () => {
+    mockGetUser.mockRejectedValueOnce(new Error("Supabase network error"));
+
+    const context = crearContexto("/consola");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(context.locals.user).toBeNull();
+  });
+});

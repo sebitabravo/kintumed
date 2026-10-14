@@ -8,7 +8,9 @@ Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INA
 
 Violarlas rechaza el proyecto. No hay excepciones sin aprobación escrita del usuario.
 
-- **Solo datos sintéticos.** Nunca almacenes, muestres ni pidas nombre, RUT ni datos reales. El paciente existe solo como código sintético (`es_sintetico = true`). Inventa códigos como `PAC-0001`, nunca un RUT con formato real.
+- **Solo datos sintéticos.** Nunca almacenes, muestres ni pidas nombre, RUT ni datos reales de pacientes. El paciente existe solo como código sintético (`es_sintetico = true`). Inventa códigos como `PAC-0001`, nunca un RUT con formato real.
+  - Excepción escrita del usuario (14-oct-2026, `docs/decisiones.md` D-14): `receptor_nombre` y `receptor_cargo` del personal receptor según el Informe 2 (P2), con dato sintético. La prohibición sigue intacta para pacientes.
+- **El Excel manda.** Fuente de verdad para datos y formato: el Excel de la unidad; lo que no aparezca ahí se rige por el Informe; nada se inventa (el Informe puede tener typos).
 - **Sin conexión al hospital.** Nada se integra con HIS, ficha clínica ni sistemas institucionales (gate G0 pendiente).
 - **Sin secretos en el repo.** `.env.example` lleva solo nombres de variables. Nunca leas ni imprimas un `.env` real.
 - **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas". Este texto es el de `src/lib/aviso.ts` y **no se modifica**: es requisito Must del informe y protege legalmente al piloto.
@@ -30,7 +32,8 @@ pnpm lint         # eslint, incluye la regla de imports del dominio
 pnpm build        # build de producción (adaptador Vercel)
 pnpm db:generate  # SQL desde src/db/schema.ts
 pnpm db:migrate   # aplica el DDL (exige DATABASE_URL exportada)
-supabase start    # previsto en KIN-002: Postgres local en Docker
+pnpm db:start     # Supabase local en Docker (ver docs/configuracion-supabase.md)
+pnpm db:stop      # detiene el stack local
 ```
 
 El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`. Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.

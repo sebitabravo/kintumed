@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle de las 29 tablas no se copia aquí: `src/db/schema.ts` es la única fuente de verdad del esquema y KIN-002 decide cuántas tablas cubre (ver `docs/decisiones.md`).
+Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle de las 29 tablas no se copia aquí: `src/db/schema.ts` es la única fuente de verdad del esquema y KIN-002 cubre las 29 tablas (ver `docs/decisiones.md`).
 
 ## Agregados: solicitud_traslado y atencion_traslado
 

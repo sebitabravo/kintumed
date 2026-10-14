@@ -1,0 +1,272 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// El DDL solo se prueba de verdad contra un motor real. Sin driver nuevo: psql corre dentro del
+// contenedor con `docker exec`. `trust` no usa credenciales porque el contenedor es descartable.
+// Sin skips: si Docker no corre, la suite falla.
+const CONTENEDOR = "kintumed-esquema-test";
+const IMAGEN = "postgres:17";
+const DRIZZLE = new URL("../../drizzle/", import.meta.url);
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+const ID = {
+  servicio: uuid(3),
+  usuario: uuid(5),
+  paciente: uuid(6),
+  pacienteNoSintetico: uuid(7),
+  solicitud: uuid(8),
+  solicitudDuplicada: uuid(9),
+  solicitudInexistente: uuid(10),
+  atencion: uuid(11),
+  atencionDuplicada: uuid(12),
+  controlSignos: uuid(13),
+  evento: uuid(14),
+  hito: uuid(15),
+  hitoDuplicado: uuid(16),
+  entrega: uuid(17),
+};
+
+// Catálogos con PK smallint según el diccionario.
+const CAT = {
+  rol: 1,
+  via: 1,
+  servicio: 1,
+  recintoOrigen: 1,
+  recintoDestino: 2,
+  base: 1,
+  tipoMovil: 1,
+  movil: 1,
+  tipoHito: 1,
+  clave: 4,
+};
+
+const ejecutarSql = (sql: string) =>
+  spawnSync(
+    "docker",
+    [
+      "exec", "-i", CONTENEDOR,
+      "psql", "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres",
+    ],
+    { encoding: "utf8", input: sql },
+  );
+
+const esperarPostgres = async () => {
+  for (let intento = 0; intento < 60; intento++) {
+    const listo = spawnSync("docker", ["exec", CONTENEDOR, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
+    if (listo.status === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`Postgres no quedó listo en ${CONTENEDOR}`);
+};
+
+const aplicarMigraciones = () => {
+  const journal = JSON.parse(readFileSync(new URL("meta/_journal.json", DRIZZLE), "utf8")) as {
+    entries: { tag: string }[];
+  };
+  const sql = journal.entries
+    .map(({ tag }) => readFileSync(new URL(`${tag}.sql`, DRIZZLE), "utf8"))
+    .join("\n");
+  return ejecutarSql(`BEGIN;\n${sql}\nCOMMIT;\n`);
+};
+
+const solicitudSql = (id: string, folio: number, estado: string) => `
+INSERT INTO solicitud_traslado (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id,
+  servicio_origen_id, paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, creada_en)
+VALUES ('${id}', ${folio}, '2026-10-14T03:00:00Z', ${CAT.via}, '${ID.usuario}', ${CAT.clave},
+  ${CAT.servicio}, '${ID.paciente}', ${CAT.recintoDestino}, ${CAT.tipoMovil}, '${estado}',
+  '2026-10-14T03:00:00Z');`;
+
+const atencionSql = (id: string, solicitudId: string, numeroFat: number, estado: string) => `
+INSERT INTO atencion_traslado (id, solicitud_id, numero_fat, movil_id, despachador_id, estado)
+VALUES ('${id}', '${solicitudId}', ${numeroFat}, ${CAT.movil}, '${ID.usuario}', '${estado}');`;
+
+const tripulanteSql = (funcion: string) => `
+INSERT INTO tripulante_atencion (atencion_id, usuario_id, funcion)
+VALUES ('${ID.atencion}', '${ID.usuario}', '${funcion}');`;
+
+const entregaSql = (receptorNombre: string) => `
+INSERT INTO entrega_paciente (id, atencion_id, recinto_id, receptor_nombre, receptor_cargo,
+  entregado_en, conforme)
+VALUES ('${ID.entrega}', '${ID.atencion}', ${CAT.recintoDestino}, '${receptorNombre}', 'tens',
+  '2026-10-14T03:07:00Z', true);`;
+
+const signosSql = (signos: { glasgow: number; sat: number; fc: number }) => `
+INSERT INTO control_signos (id, atencion_id, medido_en, glasgow, sat, fc, registrado_por)
+VALUES ('${ID.controlSignos}', '${ID.atencion}', '2026-10-14T03:04:00Z', ${signos.glasgow},
+  ${signos.sat}, ${signos.fc}, '${ID.usuario}');`;
+
+const eventoSql = (id: string) => `
+INSERT INTO evento (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
+VALUES ('${id}', 'atencion_traslado', '${ID.atencion}', 'hito_registrado', '${ID.usuario}', 'web',
+  '2026-10-14T03:05:00Z', '2026-10-14T03:05:02Z');`;
+
+const hitoSql = (id: string) => `
+INSERT INTO hito_atencion (id, atencion_id, tipo_hito_id, ocurrido_en, registrado_por, evento_id)
+VALUES ('${id}', '${ID.atencion}', ${CAT.tipoHito}, '2026-10-14T03:06:00Z', '${ID.usuario}',
+  '${ID.evento}');`;
+
+// Catálogos mínimos y una solicitud válida. Cada prueba la corre en su propia transacción.
+const BASE = `
+INSERT INTO rol (id, codigo, nombre) VALUES (${CAT.rol}, 'operadora', 'Operadora');
+INSERT INTO base (id, codigo, nombre) VALUES (${CAT.base}, 'B1', 'base-sintetica');
+INSERT INTO tipo_movil (id, codigo, nombre) VALUES (${CAT.tipoMovil}, 'ATS', 'Transporte simple');
+INSERT INTO movil (id, numero, tipo_movil_id, base_id, estado)
+VALUES (${CAT.movil}, 'M-01', ${CAT.tipoMovil}, ${CAT.base}, 'disponible');
+INSERT INTO tipo_hito (id, codigo, orden) VALUES (${CAT.tipoHito}, 'despacho', 1);
+INSERT INTO clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
+VALUES (${CAT.clave}, 'clave-sintetica', 'destino', true, true);
+INSERT INTO recinto (id, codigo, nombre, tipo) VALUES
+  (${CAT.recintoOrigen}, 'R1', 'recinto-origen-sintetico', 'hospital'),
+  (${CAT.recintoDestino}, 'R2', 'recinto-destino-sintetico', 'hospital');
+INSERT INTO servicio (id, recinto_id, nombre)
+VALUES (${CAT.servicio}, ${CAT.recintoOrigen}, 'servicio-sintetico');
+INSERT INTO via_ingreso (id, nombre) VALUES (${CAT.via}, 'via-sintetica');
+INSERT INTO usuario (id, rol_id, nombre_visible, activo, creado_en)
+VALUES ('${ID.usuario}', ${CAT.rol}, 'OP-001', true, '2026-10-14T03:00:00Z');
+INSERT INTO paciente (id, codigo_sintetico) VALUES ('${ID.paciente}', 'PAC-0001');
+${solicitudSql(ID.solicitud, 1, "registrada")}
+`;
+
+const enTransaccion = (cuerpo: string) => `BEGIN;\n${BASE}${cuerpo}\nROLLBACK;\n`;
+
+const atencionValida = atencionSql(ID.atencion, ID.solicitud, 1, "despachada");
+
+const RECHAZOS = [
+  {
+    caso: "estado de solicitud fuera del catálogo",
+    cuerpo: `UPDATE solicitud_traslado SET estado = 'inventada' WHERE id = '${ID.solicitud}';`,
+    restriccion: "solicitud_traslado_estado",
+  },
+  {
+    caso: "estado de atención fuera del catálogo",
+    cuerpo: atencionSql(ID.atencion, ID.solicitud, 1, "registrada"),
+    restriccion: "atencion_traslado_estado",
+  },
+  {
+    caso: "función de tripulante fuera del catálogo",
+    cuerpo: atencionValida + tripulanteSql("capitan"),
+    restriccion: "tripulante_atencion_funcion",
+  },
+  {
+    caso: "glasgow bajo el rango válido",
+    cuerpo: atencionValida + signosSql({ glasgow: 2, sat: 98, fc: 80 }),
+    restriccion: "control_signos_glasgow",
+  },
+  {
+    caso: "saturación de O2 fuera del rango válido",
+    cuerpo: atencionValida + signosSql({ glasgow: 15, sat: 49, fc: 80 }),
+    restriccion: "control_signos_sat",
+  },
+  {
+    caso: "frecuencia cardiaca fuera del rango válido",
+    cuerpo: atencionValida + signosSql({ glasgow: 15, sat: 98, fc: 251 }),
+    restriccion: "control_signos_fc",
+  },
+  {
+    caso: "código de paciente que no sigue el formato sintético",
+    cuerpo: `INSERT INTO paciente (id, codigo_sintetico) VALUES ('${ID.pacienteNoSintetico}', 'PAC-ABC');`,
+    restriccion: "paciente_codigo_formato",
+  },
+  {
+    caso: "paciente marcado como no sintético",
+    cuerpo: `INSERT INTO paciente (id, codigo_sintetico, es_sintetico)
+VALUES ('${ID.pacienteNoSintetico}', 'PAC-0002', false);`,
+    restriccion: "paciente_sintetico",
+  },
+  {
+    caso: "folio de solicitud repetido",
+    cuerpo: solicitudSql(ID.solicitudDuplicada, 1, "registrada"),
+    restriccion: "solicitud_traslado_folio_unique",
+  },
+  {
+    caso: "resultado de intento fuera del catálogo",
+    cuerpo: `INSERT INTO intento_cama (solicitud_id, recinto_id, consultado_en, resultado, gestor_id)
+VALUES ('${ID.solicitud}', ${CAT.recintoDestino}, '2026-10-14T03:01:00Z', 'pendiente', '${ID.usuario}');`,
+    restriccion: "intento_cama_resultado",
+  },
+  {
+    caso: "estado de móvil fuera del catálogo",
+    cuerpo: `INSERT INTO movil (id, numero, tipo_movil_id, base_id, estado)
+VALUES (2, 'M-02', ${CAT.tipoMovil}, ${CAT.base}, 'volando');`,
+    restriccion: "movil_estado",
+  },
+  {
+    caso: "tipo de clave fuera del catálogo",
+    cuerpo: `INSERT INTO clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
+VALUES (6, 'clave-sintetica', 'otro', false, true);`,
+    restriccion: "clave_traslado_tipo",
+  },
+  {
+    caso: "segunda atención para la misma solicitud",
+    cuerpo: atencionValida + atencionSql(ID.atencionDuplicada, ID.solicitud, 2, "despachada"),
+    restriccion: "atencion_traslado_solicitud_id_unique",
+  },
+  {
+    caso: "atención que apunta a una solicitud inexistente",
+    cuerpo: atencionSql(ID.atencion, ID.solicitudInexistente, 1, "despachada"),
+    restriccion: "atencion_traslado_solicitud_id_solicitud_traslado_id_fk",
+  },
+  {
+    caso: "evento con UUID ya recibido",
+    cuerpo: eventoSql(ID.evento) + eventoSql(ID.evento),
+    restriccion: "evento_pkey",
+  },
+  {
+    caso: "hito repetido para la misma atención",
+    cuerpo: atencionValida + eventoSql(ID.evento) + hitoSql(ID.hito) + hitoSql(ID.hitoDuplicado),
+    restriccion: "hito_atencion_atencion_tipo_uk",
+  },
+];
+
+describe("esquema drizzle contra Postgres real", () => {
+  beforeAll(async () => {
+    spawnSync("docker", ["rm", "-f", CONTENEDOR]);
+    const arranque = spawnSync(
+      "docker",
+      ["run", "-d", "--rm", "--name", CONTENEDOR, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGEN],
+      { encoding: "utf8" },
+    );
+    if (arranque.status !== 0) throw new Error(arranque.stderr);
+    await esperarPostgres();
+    const migracion = aplicarMigraciones();
+    if (migracion.status !== 0) throw new Error(migracion.stderr);
+  }, 180_000);
+
+  afterAll(() => {
+    spawnSync("docker", ["rm", "-f", CONTENEDOR]);
+  });
+
+  it("crea las 29 tablas del modelo lógico", () => {
+    const r = ejecutarSql(
+      "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
+    );
+    expect(r.stdout.trim()).toBe("29");
+  });
+
+  it("acepta la cadena solicitud, atención, signos, evento e hito con valores válidos", () => {
+    const cadena = [
+      atencionValida,
+      tripulanteSql("tango"),
+      signosSql({ glasgow: 15, sat: 98, fc: 80 }),
+      eventoSql(ID.evento),
+      hitoSql(ID.hito),
+      entregaSql("Receptor Sintetico"),
+    ].join("\n");
+    const r = ejecutarSql(enTransaccion(cadena));
+    expect(r.status, r.stderr).toBe(0);
+  });
+
+  it("un ROLLBACK no deja filas en las tablas del agregado", () => {
+    const r = ejecutarSql(enTransaccion(""));
+    expect(r.status, r.stderr).toBe(0);
+    const filas = ejecutarSql("SELECT count(*) FROM solicitud_traslado;");
+    expect(filas.stdout.trim()).toBe("0");
+  });
+
+  it.each(RECHAZOS)("rechaza $caso", ({ cuerpo, restriccion }) => {
+    const r = ejecutarSql(enTransaccion(cuerpo));
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain(restriccion);
+  });
+});

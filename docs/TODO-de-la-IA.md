@@ -95,3 +95,9 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
+
+## Pendientes de KIN-002
+
+- **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
+- **Trigger append-only de `evento`.** Corresponde a KIN-005, no a KIN-002. Hasta entonces `evento` acepta UPDATE y DELETE.
+- **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.

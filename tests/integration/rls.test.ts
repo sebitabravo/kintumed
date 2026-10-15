@@ -460,17 +460,33 @@ async function expectPgCode(
   expect(actualCode, label).toBe(code);
 }
 
-describe("RLS positive matrix: all 81 declared policies have an allowed path", () => {
+describe("RLS positive matrix: all 80 declared policies have an allowed path", () => {
   test("all six roles read every catalog row", async () => {
     for (const role of USER_ROLES) {
       await asRole(role, async (db) => {
-        for (const catalog of catalogs) {
+        for (const catalog of catalogs.filter(({ table }) => table !== "rol")) {
           const result = await db.query(
             `SELECT id FROM public.${catalog.table} WHERE id = $1`,
             [catalog.readKey ?? 30001],
           );
           expect(result.rowCount, `${role} SELECT ${catalog.table}`).toBe(1);
         }
+      });
+    }
+  });
+
+  test("operational roles read only their own rol row while supervision reads every rol row", async () => {
+    const roleIds = { operadora: 1, gestor_cama: 2, tripulacion: 3 } as const;
+    for (const [role, ownRoleId] of Object.entries(roleIds) as [UserRole, number][]) {
+      await asRole(role, async (db) => {
+        const visible = await db.query<{ id: number }>("SELECT id FROM public.rol WHERE id BETWEEN 1 AND 6");
+        expect(visible.rows, `${role} sees only its own rol`).toEqual([{ id: ownRoleId }]);
+      });
+    }
+    for (const role of ["jefatura", "admin", "auditor"] as const) {
+      await asRole(role, async (db) => {
+        const visible = await db.query("SELECT id FROM public.rol WHERE id BETWEEN 1 AND 6");
+        expect(visible.rowCount, `${role} reads every rol`).toBe(6);
       });
     }
   });
@@ -526,7 +542,18 @@ describe("RLS positive matrix: all 81 declared policies have an allowed path", (
       expect(inserted.rowCount).toBe(1);
       expect((await db.query("SELECT id FROM public.usuario WHERE id = $1", [userId])).rowCount).toBe(1);
       expect((await db.query("UPDATE public.usuario SET activo = FALSE WHERE id = $1", [userId])).rowCount).toBe(1);
-      expect((await db.query("DELETE FROM public.usuario WHERE id = $1", [userId])).rowCount).toBe(1);
+    });
+  });
+
+  test("assigned tripulacion updates only the care columns of its attention", async () => {
+    await asRole("tripulacion", async (db) => {
+      const updated = await db.query(
+        `UPDATE public.atencion_traslado
+         SET estado = 'en_curso', observaciones_traslado = 'Observación sintética', cerrada_en = $2
+         WHERE id = $1`,
+        [fixtures.attentionIds[0], timestamp],
+      );
+      expect(updated.rowCount).toBe(1);
     });
   });
 
@@ -1019,6 +1046,35 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
       );
     },
   );
+
+  test("admin cannot delete usuario rows because deactivation is logical", async () => {
+    const existingId = fixtures.users.operadora;
+    await expectZeroRowsUnchanged(
+      "admin",
+      "DELETE FROM public.usuario WHERE id = $1",
+      [existingId],
+      "SELECT to_jsonb(u) AS row_value FROM public.usuario AS u WHERE id = $1",
+      [existingId],
+      "admin DELETE usuario",
+    );
+  });
+
+  test.each([
+    ["numero_fat", 4999],
+    ["movil_id", 30001],
+    ["despachador_id", "00000000-0000-4000-8000-000000000702"],
+  ] as const)("assigned tripulacion cannot change dispatch field %s", async (column, value) => {
+    const attentionId = fixtures.attentionIds[0];
+    await expectErrorUnchanged(
+      "tripulacion",
+      `UPDATE public.atencion_traslado SET ${column} = $2 WHERE id = $1`,
+      [attentionId, value],
+      "SELECT to_jsonb(a) AS row_value FROM public.atencion_traslado AS a WHERE id = $1",
+      [attentionId],
+      "42501",
+      `tripulacion UPDATE atencion_traslado.${column}`,
+    );
+  });
 
   test.each(USER_ROLES)("%s cannot update or delete evento", async (role) => {
     await asRole(role, async (db) => {

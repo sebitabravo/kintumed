@@ -11,8 +11,8 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- `evento` admite lectura e inserción según rol; no admite `UPDATE` ni `DELETE` por política y
-  privilegios PostgreSQL. El trigger append-only corresponde a KIN-005 y no forma parte de KIN-004.
+- `evento` admite lectura e inserción según rol; un trigger de `00005` rechaza `UPDATE` y `DELETE`
+  y audita el intento. `authenticated` cae en `42501` por privilegios antes de llegar al trigger.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 

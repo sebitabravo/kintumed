@@ -53,6 +53,7 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 4. **Conjunto de checks del CI (KIN-001). Resuelta (D-08).** La guía pide Vitest + Playwright + `astro check`; el issue pide typecheck + tests unitarios + build. KIN-001 fija `typecheck`, `lint`, `test` y `build`; Playwright se suma cuando existan las pruebas E2E.
 5. **Bandeja con Realtime en la I1 (KIN-011).** La guía la describe sin Realtime en la I1; el issue la exige con Realtime (≤ 5 s).
 6. **Prueba de concepto de sincronización (KIN-017, KIN-018).** La guía pide empezar la I2 con ella; el orden actual de los issues la deja después de KIN-014 a KIN-016.
+7. **Intento de UPDATE o DELETE de administrador sobre `evento` (KIN-005, CP-11). Abierta.** CP-11 pide que el intento quede «rechazado por trigger, intento auditado». El administrador es `authenticated`, y `REVOKE UPDATE, DELETE ON evento` (00001) corta antes que el trigger con `42501`, sin auditoría. KIN-005 deja el trigger para roles con privilegio (`postgres`, `service_role`) y conserva el `REVOKE`. Para auditar el intento de administrador hay que elegir: (A) mantener el `REVOKE` y registrar el intento desde la app, que es la opción de mínimo privilegio y la recomendada; (B) reabrir `UPDATE, DELETE` a `authenticated` con políticas que dejen pasar la fila al trigger, lo que amplía la superficie de privilegios. Responsable: jefe de proyecto, con el docente si CP-11 debe leerse literal.
 
 ## Decisiones pendientes (blocked-decision)
 

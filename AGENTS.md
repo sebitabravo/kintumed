@@ -122,7 +122,7 @@ skills ni dependencias sin que el issue lo pida.
 ## Nunca hagas esto
 
 - Crear servicios externos (Supabase, Vercel, UptimeRobot) ni tocar credenciales o dashboards: trabajo humano, solo documenta pasos en `docs/`.
-- Agregar LICENSE (KIN-000) ni resolver `blocked-decision`. Quitar o esconder el aviso no clínico.
+- Cambiar `LICENSE` o `NOTICE` sin una decisión nueva en `docs/decisiones.md` (D-16, KIN-000), ni resolver `blocked-decision`. Quitar o esconder el aviso no clínico.
 - Afirmar que algo funciona sin haber corrido la verificación y visto la salida. "Terminado" no significa "apto para producción" ni "clínicamente validado".
 
 ## Documentación

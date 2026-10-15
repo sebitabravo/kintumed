@@ -8,7 +8,7 @@ Pendientes y observaciones del montaje del repositorio. No son issues del tabler
 
 ## Licencia
 
-El repo no incluye LICENSE. La decisión queda en el issue KIN-000, a definir con el docente según las normas INACAP.
+El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 sigue abierto: faltan la conformidad escrita de Luis, la validación del académico guía y la comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (`docs/decisiones.md`).
 
 ## Protección de ramas
 

@@ -45,10 +45,10 @@ Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 1
   usuario propio para roles operativos y a supervisión/admin; `tripulante_atencion` y
   `documento_atencion` siguen el ámbito de atención; `exportacion_estadistica` queda para Jefatura,
   admin y auditor. No se les conceden escrituras.
-- La suite de RLS se ejecuta contra PostgreSQL real con `pnpm test:integration`. Vitest también incluye
-  `tests/integration/` en `pnpm test`, que ejecuta el workflow actual de CI; por tanto, también requiere
-  la base local disponible. La configuración específica de CI sigue fuera de alcance de KIN-004
-  (EC-08 de KIN-013).
+- `pnpm test:integration` reúne la prueba de esquema en un contenedor PostgreSQL descartable y las
+  pruebas RLS contra la base local de Supabase; requiere Docker y Supabase local. `pnpm test`
+  selecciona solo el proyecto unitario (`src/**/*.test.ts`) y es el comando de CI. La separación no
+  cambia el alcance de CI de KIN-013 (EC-08).
 
 ## Minimización de datos
 

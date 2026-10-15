@@ -101,3 +101,25 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 - **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
 - **Trigger append-only de `evento`.** Corresponde a KIN-005, no a KIN-002. Hasta entonces `evento` acepta UPDATE y DELETE.
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.
+
+## Pregunta abierta para el docente: alcance de `evento`
+
+La fila 5 de la Tabla 20 define para `tripulacion` “Crear y leer propios”. KIN-004 interpreta “propios” por
+actor (`evento.actor_id = auth.uid()`). La fila 4 usa otra formulación: “Crear en sus atenciones”.
+
+**Pregunta:** ¿Debe limitarse también el agregado de un evento al agregado de una atención asignada a la
+tripulación?
+Si la respuesta es sí, hace falta una fila nueva en la Tabla 20. Eso sería un cambio de requisito del Informe 2, no un
+ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la política actual.
+
+## Pendientes de integración de KIN-004
+
+- **Fuente del rol entre RLS y middleware (KIN-003, PR #69).** RLS obtiene el rol de `usuario.rol_id` y
+  exige `usuario.activo` (Tabla 59: `usuario` es el perfil de negocio y `activo` habilita el inicio de
+  sesión). La PR #69 lo lee de `app_metadata.role` del JWT. Nada sincroniza ambas fuentes: una cuenta
+  desactivada o con rol cambiado pasa el middleware y RLS le devuelve filas vacías. Falta acordar una
+  sola fuente y registrarla en `docs/decisiones.md`.
+- **Escrituras en tablas derivadas.** La Tabla 20 no tiene fila para `paciente`, `solicitud_requerimiento`,
+  `tripulante_atencion`, `documento_atencion` ni `dispositivo`, y KIN-004 no les concede escrituras.
+  CU-02 (registrar solicitud) y CU-07 (despacho) las necesitan; el issue que implemente cada caso de uso
+  define si escribe con la sesión del usuario (nueva política) o desde el servidor.

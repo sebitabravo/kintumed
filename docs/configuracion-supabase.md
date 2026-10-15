@@ -60,9 +60,12 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla por tablas existentes. Opciones: crear
 otra base con `CREATE DATABASE` y apuntar `DATABASE_URL` a ella, o borrar el volumen (`pnpm exec supabase stop --no-backup`).
 
-Regenerar el Docker desde cero: `pnpm exec supabase stop --no-backup` borra los volúmenes y luego se repiten los pasos 1
-a 4. `supabase start` no aplica `supabase/migrations/` porque `[db.migrations] enabled = false` en `supabase/config.toml`.
-Si esa opción vuelve a `true`, la migración 00001 falla en un volumen vacío: `public.rol` lo crea el DDL de drizzle.
+Regenerar el Docker desde cero: `pnpm exec supabase stop --no-backup` borra los volúmenes; luego se repiten los
+pasos 1 a 4. `pnpm db:start` pasa `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo a ese comando. Sin eso,
+`supabase/migrations/` se aplicaría antes del DDL de drizzle y `00001` fallaría: `public.rol` aún no existe.
+No se cambia `supabase/config.toml`: con `[db.migrations] enabled = false`, `supabase db push` omitiría las
+migraciones de producción. En Windows, el equivalente en PowerShell
+(`$env:SUPABASE_DB_MIGRATIONS_ENABLED = "false"`) no está verificado.
 Borrar el volumen destruye datos locales: confirmar antes.
 
 Orden de migraciones: `supabase db reset` aplica `supabase/migrations/` sobre una base vacía, antes del DDL de `drizzle/`.

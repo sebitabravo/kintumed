@@ -52,6 +52,8 @@ const roleIds: Record<UserRole, number> = {
 
 const stack = resolveLocalStack();
 export const DATABASE_URL = stack.databaseUrl;
+export const LOCAL_API_URL = stack.apiUrl;
+export const LOCAL_SERVICE_ROLE_KEY = stack.serviceRoleKey;
 export const pool = new Pool({ connectionString: DATABASE_URL });
 
 export const fixtures = {

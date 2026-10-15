@@ -15,10 +15,19 @@ Elemento de configuración EC-07. Crear los proyectos es trabajo humano: el repo
 - El plan Free no incluye respaldos: el respaldo es un `pg_dump` nocturno desde GitHub Actions (KIN-033).
 - Un proyecto Free se pausa tras una semana sin actividad: lo mitiga el monitor de UptimeRobot sobre `/api/health` (KIN-030).
 
-## Configuración de Auth
+## Configuración de Auth (KIN-003)
 
-# TODO (KIN-003)
-La guía fija Supabase Auth con `@supabase/ssr` y el rol cargado del JWT, pero no define los ajustes del panel (proveedor, confirmación de correo, duración de sesión). Se decide y se documenta al implementar KIN-003.
+La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones basadas en cookies seguras en el servidor Astro:
+
+- **Proveedor:** Email y contraseña (cuentas sintéticas de prueba).
+- **Confirmación de correo:** Desactivada en desarrollo y staging para permitir el inicio inmediato de usuarios operativos sintéticos sin servicio SMTP externo.
+- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`).
+  El cliente de servidor usa los métodos `getAll`/`setAll` de `@supabase/ssr` (los métodos `get`/`set`/`remove` están deprecados y pierden refrescos de sesión) y el middleware copia a cada respuesta las cabeceras anticaché que la librería entrega al escribir la sesión.
+- **Roles en JWT y prevención de escalada de privilegios:** La fuente exclusiva y no editable por el cliente para el rol institucional del usuario es `app_metadata.role` (controlado estrictamente por el servidor). Por motivos de seguridad y control de acceso, `user_metadata` NUNCA se utiliza como fuente de rol; cualquier intento de inyectar o alterar el rol vía `user_metadata` es rechazado retornando `null`. El rol se valida exhaustivamente contra `USER_ROLES` (`operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin`, `auditor`).
+- **Fuente del rol y cuentas inactivas:** `app_metadata.role` no se edita a mano. El trigger `usuario_sincronizar_rol_jwt` (`supabase/migrations/00004_sincronizar_rol_jwt.sql`) lo escribe desde `usuario.rol_id` y lo elimina cuando `usuario.activo = false`. Así el middleware (JWT) y RLS (`rol_actual()`) leen el mismo rol, y una cuenta inactiva no inicia sesión (CU-01, Tabla 76 del Informe 2). Para crear una cuenta: crear el usuario en Supabase Auth y luego su fila en `usuario`.
+- **Auditoría y bloqueo temporal (CU-01):** `/api/auth/login` registra cada intento en `auditoria_acceso` (`accion` `login` o `login_bloqueado`, `resultado` `exito` o `rechazo`, IP y navegador) con el cliente `service_role` de `src/lib/supabase/admin.ts`, que solo se usa en el servidor. La cuenta se identifica en `recurso` como `cuenta:<SHA-256 del correo>`, sin guardar el correo. Tras 5 rechazos consecutivos la cuenta queda bloqueada 15 minutos (HTTP 429). Si la bitácora no responde, el login devuelve 503 y no autentica. Requiere `SUPABASE_SERVICE_ROLE_KEY` en el servidor.
+- **Cierre de sesión seguro y salvaguarda offline (KIN-044):** El endpoint `/api/auth/logout` es exclusivo mediante método HTTP POST. Las solicitudes GET son rechazadas inmediatamente con HTTP 405 (Method Not Allowed) y cabecera `Allow: POST`, sin ejecutar `signOut()`. Además exige confirmación explícita (`confirmar=si` en formulario o `{"confirmar": true}` en JSON): sin ella no cierra la sesión y lleva a `/logout`, que muestra el aviso de registros sin sincronizar (HTTP 409 con el aviso en JSON). Así se cumple la salvaguarda de #9 («avisar y exigir acción explícita») mientras KIN-044 (#50) siga abierto. Esta medida previene cierres de sesión involuntarios inducidos por prefetching de navegadores, extensiones o peticiones CSRF embebidas, y actúa como salvaguarda crítica para KIN-044 mientras permanezca abierta la decisión arquitectónica sobre la cola y sincronización de eventos offline (#50), protegiendo la persistencia del estado y los eventos pendientes de despacho.
+- **Middleware y RBAC:** `src/middleware.ts` intercepta las solicitudes SSR, verifica la validez del usuario contra `supabase.auth.getUser()`, e inyecta la sesión en `Astro.locals.user`. Rutas protegidas (`/consola`, `/pwa`, `/admin`) exigen autenticación previa y restringen accesos según matriz de roles; cualquier solicitud no autorizada es redirigida a `/login`.
 
 ## Aplicar migraciones (drizzle/ y luego supabase/migrations/)
 

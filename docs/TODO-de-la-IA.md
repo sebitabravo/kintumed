@@ -114,12 +114,20 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 
 ## Pendientes de integración de KIN-004
 
-- **Fuente del rol entre RLS y middleware (KIN-003, PR #69).** RLS obtiene el rol de `usuario.rol_id` y
-  exige `usuario.activo` (Tabla 59: `usuario` es el perfil de negocio y `activo` habilita el inicio de
-  sesión). La PR #69 lo lee de `app_metadata.role` del JWT. Nada sincroniza ambas fuentes: una cuenta
-  desactivada o con rol cambiado pasa el middleware y RLS le devuelve filas vacías. Falta acordar una
-  sola fuente y registrarla en `docs/decisiones.md`.
+- **Fuente del rol entre RLS y middleware. Resuelta en KIN-003.** El trigger de
+  `supabase/migrations/00004_sincronizar_rol_jwt.sql` publica `usuario.rol_id` como `app_metadata.role`
+  y lo quita al desactivar la cuenta; middleware y RLS leen el mismo rol.
 - **Escrituras en tablas derivadas.** La Tabla 20 no tiene fila para `paciente`, `solicitud_requerimiento`,
   `tripulante_atencion`, `documento_atencion` ni `dispositivo`, y KIN-004 no les concede escrituras.
   CU-02 (registrar solicitud) y CU-07 (despacho) las necesitan; el issue que implemente cada caso de uso
   define si escribe con la sesión del usuario (nueva política) o desde el servidor.
+
+## Pendientes de KIN-003
+
+- **Duración del bloqueo temporal.** El Informe 2 (Tabla 76, CU-01) exige bloqueo tras 5 intentos fallidos, pero no
+  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); falta confirmarlo con el docente.
+  El bloqueo por cuenta permite que un tercero bloquee una cuenta ajena con 5 intentos: es el costo conocido de este
+  control y queda acotado a esa ventana.
+- **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
+  (`crearClienteBrowser`) no ve la sesión. Las islas que lean datos protegidos por RLS (por ejemplo la bandeja con
+  Realtime de KIN-011) deben pedirlos a un endpoint del servidor o recibir el token por otra vía; se decide en ese issue.

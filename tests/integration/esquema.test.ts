@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { formatProcessFailure } from "./process-error.js";
 
 // El DDL solo se prueba de verdad contra un motor real. Sin driver nuevo: psql corre dentro del
 // contenedor con `docker exec`. `trust` no usa credenciales porque el contenedor es descartable.
@@ -264,11 +265,15 @@ describe("esquema drizzle contra Postgres real", () => {
         ["run", "-d", "--rm", "--name", CONTENEDOR, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGEN],
         { encoding: "utf8" },
       );
-      if (arranque.status !== 0) throw new Error("Docker no pudo iniciar el contenedor de prueba.");
+      if (arranque.status !== 0) {
+        throw new Error(formatProcessFailure("Falló el arranque del contenedor de prueba", arranque.stderr));
+      }
       containerCreated = true;
       await esperarPostgres();
       const migracion = aplicarMigraciones();
-      if (migracion.status !== 0) throw new Error("Falló la aplicación de migraciones al contenedor.");
+      if (migracion.status !== 0) {
+        throw new Error(formatProcessFailure("Falló la aplicación de migraciones", migracion.stderr));
+      }
     } catch (error) {
       setupError = error;
     }
@@ -277,7 +282,9 @@ describe("esquema drizzle contra Postgres real", () => {
   afterAll(() => {
     if (!containerCreated) return;
     const cleanup = spawnSync("docker", ["rm", "-f", CONTENEDOR], { encoding: "utf8" });
-    if (cleanup.status !== 0) throw new Error("No se pudo retirar el contenedor propio de la suite.");
+    if (cleanup.status !== 0) {
+      throw new Error(formatProcessFailure("Falló el retiro del contenedor de prueba", cleanup.stderr));
+    }
   });
 
   it("crea las 29 tablas del modelo lógico", () => {

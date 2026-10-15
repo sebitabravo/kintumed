@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatProcessFailure } from "./process-error.js";
+import { opcionesSpawn } from "./_procesos";
 
 // El DDL solo se prueba de verdad contra un motor real. Sin driver nuevo: psql corre dentro del
 // contenedor con `docker exec`. `trust` no usa credenciales porque el contenedor es descartable.
@@ -87,6 +88,7 @@ const precheckLocalServices = (): void => {
 
   const result = spawnSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
     encoding: "utf8",
+    ...opcionesSpawn(),
   });
   if (result.status !== 0) {
     throw new Error("Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.");

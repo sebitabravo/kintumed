@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import { USER_ROLES, type UserRole } from "../../src/db/enums";
+import { opcionesSpawn } from "./_procesos";
 
 type LocalStack = {
   apiUrl: string;
@@ -273,6 +274,7 @@ function resolveLocalStack(): LocalStack {
 
   const status = spawnSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
     encoding: "utf8",
+    ...opcionesSpawn(),
   });
   if (status.status !== 0) {
     throw new Error("Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.");
@@ -304,6 +306,7 @@ function runCommand(command: string, args: string[], extraEnv: NodeJS.ProcessEnv
     cwd: process.cwd(),
     env: { ...process.env, ...extraEnv },
     stdio: "inherit",
+    ...opcionesSpawn(),
   });
   if (result.status !== 0) {
     throw new Error(`Falló ${command} ${args.join(" ")} (código ${result.status ?? "desconocido"}).`);

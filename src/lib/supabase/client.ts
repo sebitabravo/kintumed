@@ -1,20 +1,22 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const DEFAULT_URL = "http://127.0.0.1:54321";
-const DEFAULT_ANON_KEY = "test-anon-key-placeholder";
+function leerVariablePublica(nombre: "PUBLIC_SUPABASE_URL" | "PUBLIC_SUPABASE_ANON_KEY"): string {
+  const valor =
+    (typeof import.meta !== "undefined" && import.meta.env?.[nombre]) ||
+    (typeof process !== "undefined" && process.env?.[nombre]) ||
+    "";
+  if (!valor) {
+    throw new Error(`Falta la variable de entorno ${nombre}; ver docs/configuracion-entornos.md.`);
+  }
+  return valor;
+}
 
 export function obtenerConfiguracionSupabase(): { url: string; anonKey: string } {
-  const url =
-    (typeof import.meta !== "undefined" && import.meta.env?.PUBLIC_SUPABASE_URL) ||
-    (typeof process !== "undefined" && process.env?.PUBLIC_SUPABASE_URL) ||
-    DEFAULT_URL;
-  const anonKey =
-    (typeof import.meta !== "undefined" && import.meta.env?.PUBLIC_SUPABASE_ANON_KEY) ||
-    (typeof process !== "undefined" && process.env?.PUBLIC_SUPABASE_ANON_KEY) ||
-    DEFAULT_ANON_KEY;
-
-  return { url, anonKey };
+  return {
+    url: leerVariablePublica("PUBLIC_SUPABASE_URL"),
+    anonKey: leerVariablePublica("PUBLIC_SUPABASE_ANON_KEY"),
+  };
 }
 
 export function crearClienteBrowser(

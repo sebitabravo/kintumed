@@ -54,5 +54,3 @@ export function crearClienteServidor(
     cookies: crearOpcionesCookies(cookies),
   });
 }
-
-export const crearClienteServer = crearClienteServidor;

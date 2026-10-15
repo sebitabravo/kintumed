@@ -1,26 +1,40 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AstroCookies } from "astro";
 import { crearClienteBrowser, obtenerConfiguracionSupabase } from "./client";
-import {
-  crearClienteServidor,
-  crearClienteServer,
-  crearOpcionesCookies,
-} from "./server";
+import { crearClienteServidor, crearOpcionesCookies } from "./server";
 
 type CookiesAdapter = Pick<AstroCookies, "get" | "set" | "delete">;
 
+const URL_SINTETICA = "http://127.0.0.1:54321";
+const ANON_SINTETICA = "<anon-key-de-prueba>";
+
+beforeEach(() => {
+  vi.stubEnv("PUBLIC_SUPABASE_URL", URL_SINTETICA);
+  vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", ANON_SINTETICA);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("obtenerConfiguracionSupabase", () => {
-  it("retorna una URL y anonKey por defecto cuando no hay variables de entorno", () => {
-    const config = obtenerConfiguracionSupabase();
-    expect(config.url).toBeDefined();
-    expect(config.anonKey).toBeDefined();
-    expect(config.url.length).toBeGreaterThan(0);
-    expect(config.anonKey.length).toBeGreaterThan(0);
+  it("lee la URL y la clave anon desde las variables de entorno públicas", () => {
+    expect(obtenerConfiguracionSupabase()).toEqual({ url: URL_SINTETICA, anonKey: ANON_SINTETICA });
+  });
+
+  it("falla con un mensaje explícito si falta PUBLIC_SUPABASE_URL en vez de usar un valor por defecto", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_URL", "");
+    expect(() => obtenerConfiguracionSupabase()).toThrow("PUBLIC_SUPABASE_URL");
+  });
+
+  it("falla con un mensaje explícito si falta PUBLIC_SUPABASE_ANON_KEY en vez de usar un valor por defecto", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(() => obtenerConfiguracionSupabase()).toThrow("PUBLIC_SUPABASE_ANON_KEY");
   });
 });
 
 describe("crearClienteBrowser", () => {
-  it("crea una instancia de cliente Supabase con la configuración pública o fallback", () => {
+  it("crea una instancia de cliente Supabase con la configuración pública", () => {
     const cliente = crearClienteBrowser();
     expect(cliente).toBeDefined();
     expect(cliente.auth).toBeDefined();
@@ -29,7 +43,7 @@ describe("crearClienteBrowser", () => {
 
   it("permite especificar url y anonKey personalizadas opcionales", () => {
     const customUrl = "https://custom-project.supabase.co";
-    const customKey = "custom-anon-key-12345";
+    const customKey = "<anon-key-personalizada>";
     const cliente = crearClienteBrowser(customUrl, customKey);
     expect(cliente).toBeDefined();
     expect(cliente.auth).toBeDefined();
@@ -48,10 +62,6 @@ describe("crearClienteServidor", () => {
     expect(cliente).toBeDefined();
     expect(cliente.auth).toBeDefined();
     expect(typeof cliente.auth.getUser).toBe("function");
-  });
-
-  it("exporta crearClienteServer como alias de crearClienteServidor", () => {
-    expect(crearClienteServer).toBe(crearClienteServidor);
   });
 });
 

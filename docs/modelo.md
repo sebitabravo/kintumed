@@ -11,7 +11,8 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- Toda acción se registra en la tabla `evento`, que es append-only: un trigger rechaza UPDATE y DELETE (KIN-005).
+- `evento` admite lectura e inserción según rol; no admite `UPDATE` ni `DELETE` por política y
+  privilegios PostgreSQL. El trigger append-only corresponde a KIN-005 y no forma parte de KIN-004.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 
@@ -22,8 +23,32 @@ Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 1
 ## Roles y políticas de acceso (RBAC + RLS)
 
 - Dos defensas de autorización: RBAC en el middleware y RLS en PostgreSQL. Se prueban por separado.
-- Roles: Operadora, Gestor de cama, Tripulación, Jefatura y Administrador, más el evaluador académico cuando corresponda.
-- La matriz de acceso por tabla está en el Informe 2 (Tabla 20) y se implementa en KIN-004.
+- Roles de aplicación: `operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin` y `auditor`.
+  `auditor` hereda los permisos de solo lectura de Jefatura, incluida `auditoria_acceso` (D-15).
+- `rol_actual()` resuelve `usuario.rol_id → rol.codigo` para `auth.uid()` y solo devuelve el rol si la
+  cuenta está activa. Es `SECURITY DEFINER` con `search_path` fijado para evitar recursión al consultar
+  tablas protegidas por RLS.
+- Las 29 tablas de `public` tienen RLS habilitado y forzado; `00001_rls_por_roles.sql` declara 81
+  políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
+  asignadas, y sus inserciones deben corresponder a esas atenciones.
+- Las cuentas de aplicación comparten el rol PostgreSQL `authenticated`; el rol de aplicación se
+  obtiene de `usuario`, no de un rol PostgreSQL distinto por perfil. Los privilegios de tabla permiten
+  llegar a RLS y las políticas implementan la matriz. Restricciones adicionales: `solicitud_traslado`
+  solo admite `UPDATE` de `estado`; `atencion_traslado` no permite cambiar `solicitud_id`; cliente no
+  escribe en `auditoria_acceso`; y `evento` no admite `UPDATE` ni `DELETE`.
+- En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
+  lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios
+  eventos y crea hitos en esas atenciones. Jefatura y `auditor` leen las tablas operativas y la
+  auditoría, sin escrituras. `admin` lee y administra catálogos y usuarios, no escrituras operativas.
+- Las seis tablas sin fila propia en la Tabla 20 reciben solo lectura derivada: `paciente` y
+  `solicitud_requerimiento` siguen la visibilidad de la solicitud; `dispositivo` queda acotado al
+  usuario propio para roles operativos y a supervisión/admin; `tripulante_atencion` y
+  `documento_atencion` siguen el ámbito de atención; `exportacion_estadistica` queda para Jefatura,
+  admin y auditor. No se les conceden escrituras.
+- La suite de RLS se ejecuta contra PostgreSQL real con `pnpm test:integration`. Vitest también incluye
+  `tests/integration/` en `pnpm test`, que ejecuta el workflow actual de CI; por tanto, también requiere
+  la base local disponible. La configuración específica de CI sigue fuera de alcance de KIN-004
+  (EC-08 de KIN-013).
 
 ## Minimización de datos
 

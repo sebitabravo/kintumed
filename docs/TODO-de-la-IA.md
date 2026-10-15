@@ -8,7 +8,9 @@ Pendientes y observaciones del montaje del repositorio. No son issues del tabler
 
 ## Licencia
 
-El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 sigue abierto: faltan la conformidad escrita de Luis, la validación del académico guía y la comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (`docs/decisiones.md`).
+El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 cerrada el 15-oct-2026: conformidad de Luis
+por WhatsApp y confirmación de los profesores sobre la titularidad. Antes de publicar el repositorio, confirmar por
+escrito si corresponde avisar a la Dirección de Transferencia Tecnológica de INACAP (`docs/decisiones.md`).
 
 ## Protección de ramas
 

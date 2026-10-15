@@ -79,5 +79,5 @@ entornos, despliegue y ADRs.
 
 ## Licencia
 
-Apache License 2.0: ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). La decisión, sus fuentes y lo que
-falta validar están en [`docs/decisiones.md`](docs/decisiones.md) (D-16, KIN-000).
+Apache License 2.0: ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). La decisión, sus fuentes y su
+cierre están en [`docs/decisiones.md`](docs/decisiones.md) (D-16, KIN-000).

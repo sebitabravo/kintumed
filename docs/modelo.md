@@ -28,13 +28,17 @@ Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 1
 - `rol_actual()` resuelve `usuario.rol_id → rol.codigo` para `auth.uid()` y solo devuelve el rol si la
   cuenta está activa. Es `SECURITY DEFINER` con `search_path` fijado para evitar recursión al consultar
   tablas protegidas por RLS.
-- Las 29 tablas de `public` tienen RLS habilitado y forzado; `00001_rls_por_roles.sql` declara 81
-  políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
+- Las 29 tablas de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
+  dejan 80 políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
   asignadas, y sus inserciones deben corresponder a esas atenciones.
+- `rol` sigue la fila «usuario, rol» de la Tabla 20, no la de catálogos: Operadora, Gestor de cama y
+  Tripulación leen solo su propio rol; Jefatura, admin y `auditor` leen todos; `admin` modifica.
+- `usuario` no admite `DELETE` para ningún rol: la baja es lógica con `activo` (Tabla 59).
 - Las cuentas de aplicación comparten el rol PostgreSQL `authenticated`; el rol de aplicación se
   obtiene de `usuario`, no de un rol PostgreSQL distinto por perfil. Los privilegios de tabla permiten
   llegar a RLS y las políticas implementan la matriz. Restricciones adicionales: `solicitud_traslado`
-  solo admite `UPDATE` de `estado`; `atencion_traslado` no permite cambiar `solicitud_id`; cliente no
+  solo admite `UPDATE` de `estado`; en `atencion_traslado` la tripulación solo actualiza `estado`,
+  `observaciones_traslado` y `cerrada_en` (folio FAT, móvil y despachador se fijan al despachar); cliente no
   escribe en `auditoria_acceso`; y `evento` no admite `UPDATE` ni `DELETE`.
 - En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
   lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios

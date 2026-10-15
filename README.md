@@ -23,15 +23,24 @@ Astro en modo servidor + islas Preact, Tailwind CSS, PostgreSQL en Supabase, Sup
 
 ## Entorno local
 
-Requisitos: Node.js 22 (≥ 22.22.3) y pnpm 12 (`corepack enable` usa la versión fijada en `package.json`). Docker y Supabase CLI se necesitan más adelante, cuando exista la base local. El scaffold vive dentro de este repositorio, sin `git init` nuevo.
+Requisitos: Node.js 22 (≥ 22.22.3), pnpm 12 (`corepack enable`) y Docker (Docker Desktop u OrbStack).
+Supabase CLI ya viene como devDependency (`pnpm exec supabase`).
 
 ```bash
 pnpm install
+pnpm db:start
+export DATABASE_URL="<DB_URL de pnpm exec supabase status>"
+pnpm db:migrate
+pnpm exec supabase migration up --db-url "$DATABASE_URL"
 cp .env.example .env
 pnpm dev
 ```
 
-El servidor queda en http://localhost:4321. `.env.example` lista solo nombres de variables; los valores propios van en `.env`, que no se versiona.
+El servidor queda en http://localhost:4321. `.env` se completa con los valores locales de
+`pnpm exec supabase status` (`PUBLIC_SUPABASE_URL` = `API_URL`, `PUBLIC_SUPABASE_ANON_KEY` = `ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY` = `SERVICE_ROLE_KEY`, `DATABASE_URL` = `DB_URL`). Son claves de demo locales: no se
+versionan ni se copian a docs. Sin esas variables, `/` responde 500 a propósito. Detalle en
+`docs/configuracion-supabase.md`.
 
 ## Pruebas y verificación
 

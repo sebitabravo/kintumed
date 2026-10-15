@@ -98,7 +98,6 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 ## Pendientes de KIN-002
 
-- **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.
 
 ## Pregunta abierta para el docente: alcance de `evento`

@@ -1,7 +1,16 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient, parseCookieHeader, type CookieMethodsServer } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AstroCookies } from "astro";
 import { obtenerConfiguracionSupabase } from "./client";
+
+export interface EntornoCookies {
+  request: Request;
+  cookies: Pick<AstroCookies, "set">;
+  // Cabeceras que @supabase/ssr exige en la respuesta al escribir la sesión (anticaché); las aplica el middleware.
+  cabeceras: Headers;
+}
+
+type MetodosCookies = Required<Pick<CookieMethodsServer, "getAll" | "setAll">>;
 
 export function esProduccion(): boolean {
   if (typeof import.meta !== "undefined" && import.meta.env?.PROD) {
@@ -13,44 +22,30 @@ export function esProduccion(): boolean {
   return false;
 }
 
-export function crearOpcionesCookies(
-  cookies: Pick<AstroCookies, "get" | "set" | "delete">,
-) {
+// getAll/setAll: get/set/remove están deprecados en @supabase/ssr y pierden refrescos de sesión.
+export function crearOpcionesCookies({ request, cookies, cabeceras }: EntornoCookies): MetodosCookies {
   return {
-    get(key: string) {
-      return cookies.get(key)?.value;
+    getAll() {
+      return parseCookieHeader(request.headers.get("cookie") ?? "");
     },
-    set(key: string, value: string, options: CookieOptions) {
-      cookies.set(key, value, {
-        ...options,
-        httpOnly: true,
-        secure: esProduccion(),
-        sameSite: "lax",
-        path: options?.path ?? "/",
-      });
-    },
-    remove(key: string, options: CookieOptions) {
-      cookies.delete(key, {
-        ...options,
-        httpOnly: true,
-        secure: esProduccion(),
-        sameSite: "lax",
-        path: options?.path ?? "/",
-      });
+    setAll(cookiesToSet, headers) {
+      for (const { name, value, options } of cookiesToSet) {
+        cookies.set(name, value, {
+          ...options,
+          httpOnly: true,
+          secure: esProduccion(),
+          sameSite: "lax",
+          path: options?.path ?? "/",
+        });
+      }
+      for (const [nombre, valor] of Object.entries(headers ?? {})) {
+        cabeceras.set(nombre, valor);
+      }
     },
   };
 }
 
-export function crearClienteServidor(
-  cookies: Pick<AstroCookies, "get" | "set" | "delete">,
-  supabaseUrl?: string,
-  supabaseAnonKey?: string,
-): SupabaseClient {
-  const config = obtenerConfiguracionSupabase();
-  const url = supabaseUrl || config.url;
-  const anonKey = supabaseAnonKey || config.anonKey;
-
-  return createServerClient(url, anonKey, {
-    cookies: crearOpcionesCookies(cookies),
-  });
+export function crearClienteServidor(entorno: EntornoCookies): SupabaseClient {
+  const { url, anonKey } = obtenerConfiguracionSupabase();
+  return createServerClient(url, anonKey, { cookies: crearOpcionesCookies(entorno) });
 }

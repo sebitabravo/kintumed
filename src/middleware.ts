@@ -1,3 +1,4 @@
+import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 import type { UserRole } from "@/db/enums";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -22,31 +23,41 @@ export function normalizarRuta(pathname: string): string {
   return pathname;
 }
 
-/**
- * Comprueba si una ruta o recurso estático es público y no requiere autenticación.
- */
-export function esRutaPublica(pathname: string): boolean {
-  const normalizada = normalizarRuta(pathname);
-
-  // Si la ruta pertenece a un módulo protegido por roles, nunca es pública
-  const esProtegida = Object.keys(REGLAS_RUTAS_ROLES).some(
+function esRutaProtegida(normalizada: string): boolean {
+  return Object.keys(REGLAS_RUTAS_ROLES).some(
     (prefijo) => normalizada === prefijo || normalizada.startsWith(`${prefijo}/`),
   );
-  if (esProtegida) {
+}
+
+/**
+ * Activos estáticos de Astro y archivos web estándar: no requieren sesión ni consultan Supabase Auth.
+ * Los módulos protegidos y los endpoints /api nunca califican, aunque terminen en una extensión estática.
+ */
+export function esRecursoEstatico(pathname: string): boolean {
+  const normalizada = normalizarRuta(pathname);
+  if (esRutaProtegida(normalizada) || normalizada.startsWith("/api/")) {
     return false;
   }
-
-  // Activos estáticos de Astro y archivos web estándar
-  if (
+  return (
     pathname.startsWith("/_astro/") ||
     pathname.startsWith("/_image") ||
     pathname === "/favicon.ico" ||
     pathname === "/robots.txt" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sitemap-index.xml" ||
-    (!normalizada.startsWith("/api/") &&
-      /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff|woff2|ttf|map)$/i.test(pathname))
-  ) {
+    /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff|woff2|ttf|map)$/i.test(pathname)
+  );
+}
+
+/**
+ * Comprueba si una ruta o recurso estático es público y no requiere autenticación.
+ */
+export function esRutaPublica(pathname: string): boolean {
+  const normalizada = normalizarRuta(pathname);
+  if (esRutaProtegida(normalizada)) {
+    return false;
+  }
+  if (esRecursoEstatico(pathname)) {
     return true;
   }
 
@@ -103,12 +114,41 @@ export function tienePermisoRuta(pathname: string, rol: UserRole): boolean {
   return rolesPermitidos.includes(rol);
 }
 
+async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promise<Response> {
+  const rutaNormalizada = normalizarRuta(context.url.pathname);
+
+  // Redirigir a usuario autenticado fuera de /login a su vista de inicio
+  if (rutaNormalizada === "/login" && context.locals.user) {
+    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
+  }
+
+  if (esRutaPublica(context.url.pathname)) {
+    return next();
+  }
+
+  if (!context.locals.user) {
+    return context.redirect("/login");
+  }
+
+  // Control de autorización por roles (RBAC)
+  if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol)) {
+    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
+  }
+
+  return next();
+}
+
 /**
  * Middleware central de Astro para autenticación Supabase SSR,
  * inyección de sesión en locals y control de acceso basado en roles (RBAC).
  */
 export const onRequest = defineMiddleware(async (context, next) => {
-  const supabase = crearClienteServidor(context.cookies);
+  if (esRecursoEstatico(context.url.pathname)) {
+    return next();
+  }
+
+  const cabeceras = new Headers();
+  const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
   context.locals.supabase = supabase;
   context.locals.user = null;
 
@@ -128,28 +168,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.user = null;
   }
 
-  const pathname = context.url.pathname;
-  const rutaNormalizada = normalizarRuta(pathname);
-
-  // Redirigir a usuario autenticado fuera de /login a su vista de inicio
-  if (rutaNormalizada === "/login" && context.locals.user) {
-    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
-  }
-
-  // Rutas públicas y recursos estáticos
-  if (esRutaPublica(pathname)) {
-    return next();
-  }
-
-  // Rutas protegidas sin autenticación
-  if (!context.locals.user) {
-    return context.redirect("/login");
-  }
-
-  // Control de autorización por roles (RBAC)
-  if (!tienePermisoRuta(pathname, context.locals.user.rol)) {
-    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
-  }
-
-  return next();
+  const respuesta = await resolverAcceso(context, next);
+  cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
+  return respuesta;
 });

@@ -3,7 +3,7 @@ import type { AstroCookies } from "astro";
 import { crearClienteBrowser, obtenerConfiguracionSupabase } from "./client";
 import { crearClienteServidor, crearOpcionesCookies } from "./server";
 
-type CookiesAdapter = Pick<AstroCookies, "get" | "set" | "delete">;
+type CookiesAdapter = Pick<AstroCookies, "set">;
 
 const URL_SINTETICA = "http://127.0.0.1:54321";
 const ANON_SINTETICA = "<anon-key-de-prueba>";
@@ -50,98 +50,72 @@ describe("crearClienteBrowser", () => {
   });
 });
 
-describe("crearClienteServidor", () => {
-  it("crea una instancia de cliente Supabase para SSR utilizando AstroCookies", () => {
-    const mockCookies: CookiesAdapter = {
-      get: vi.fn().mockReturnValue({ value: "test-cookie-value" }),
-      set: vi.fn(),
-      delete: vi.fn(),
-    };
+function crearEntorno(cookieHeader?: string) {
+  const headers = new Headers(cookieHeader ? { cookie: cookieHeader } : {});
+  return {
+    request: new Request("http://localhost:4321/consola", { headers }),
+    cookies: { set: vi.fn() } satisfies CookiesAdapter,
+    cabeceras: new Headers(),
+  };
+}
 
-    const cliente = crearClienteServidor(mockCookies);
+describe("crearClienteServidor", () => {
+  it("crea una instancia de cliente Supabase para SSR a partir de la petición", () => {
+    const cliente = crearClienteServidor(crearEntorno("sb-test=valor"));
     expect(cliente).toBeDefined();
-    expect(cliente.auth).toBeDefined();
     expect(typeof cliente.auth.getUser).toBe("function");
   });
 });
 
-describe("crearOpcionesCookies", () => {
-  it("obtiene el valor de la cookie extrayendo .value", () => {
-    const mockCookies: CookiesAdapter = {
-      get: vi.fn((key: string) =>
-        key === "mi-cookie"
-          ? {
-              value: "mi-valor",
-              json: () => ({}),
-              number: () => 0,
-              boolean: () => true,
-            }
-          : undefined,
-      ),
-      set: vi.fn(),
-      delete: vi.fn(),
-    };
-
-    const adapter = crearOpcionesCookies(mockCookies);
-    expect(adapter.get("mi-cookie")).toBe("mi-valor");
-    expect(adapter.get("inexistente")).toBeUndefined();
-    expect(mockCookies.get).toHaveBeenCalledWith("mi-cookie");
+describe("crearOpcionesCookies (API getAll/setAll de @supabase/ssr)", () => {
+  it("getAll lee todas las cookies desde la cabecera Cookie de la petición", () => {
+    const adapter = crearOpcionesCookies(crearEntorno("sb-a=uno; sb-b=dos%20tres"));
+    expect(adapter.getAll()).toEqual([
+      { name: "sb-a", value: "uno" },
+      { name: "sb-b", value: "dos tres" },
+    ]);
   });
 
-  it("aplica opciones seguras obligatorias al fijar una cookie (httpOnly, sameSite lax, path /)", () => {
-    const mockCookies: CookiesAdapter = {
-      get: vi.fn(),
-      set: vi.fn(),
-      delete: vi.fn(),
-    };
+  it("getAll devuelve una lista vacía sin cabecera Cookie", () => {
+    expect(crearOpcionesCookies(crearEntorno()).getAll()).toEqual([]);
+  });
 
-    const adapter = crearOpcionesCookies(mockCookies);
-    adapter.set("auth-token", "jwt-token-123", { maxAge: 3600 });
+  it("setAll fija cada cookie con opciones seguras obligatorias (httpOnly, sameSite lax, path /)", () => {
+    const entorno = crearEntorno();
+    crearOpcionesCookies(entorno).setAll(
+      [
+        { name: "sb-token", value: "jwt", options: { maxAge: 3600, httpOnly: false, sameSite: "none" } },
+        { name: "sb-token.1", value: "", options: { maxAge: 0, path: "/custom" } },
+      ],
+      {},
+    );
 
-    expect(mockCookies.set).toHaveBeenCalledTimes(1);
-    expect(mockCookies.set).toHaveBeenCalledWith("auth-token", "jwt-token-123", {
+    expect(entorno.cookies.set).toHaveBeenNthCalledWith(1, "sb-token", "jwt", {
       maxAge: 3600,
       httpOnly: true,
       secure: false, // en test no es PROD
       sameSite: "lax",
       path: "/",
     });
-  });
-
-  it("elimina la cookie delegando en cookies.delete con opciones seguras (httpOnly, sameSite lax, path /)", () => {
-    const mockCookies: CookiesAdapter = {
-      get: vi.fn(),
-      set: vi.fn(),
-      delete: vi.fn(),
-    };
-
-    const adapter = crearOpcionesCookies(mockCookies);
-    adapter.remove("auth-token", {});
-
-    expect(mockCookies.delete).toHaveBeenCalledTimes(1);
-    expect(mockCookies.delete).toHaveBeenCalledWith("auth-token", {
-      httpOnly: true,
-      secure: false, // en test no es PROD
-      sameSite: "lax",
-      path: "/",
-    });
-  });
-
-  it("elimina la cookie respetando un path personalizado si es proporcionado", () => {
-    const mockCookies: CookiesAdapter = {
-      get: vi.fn(),
-      set: vi.fn(),
-      delete: vi.fn(),
-    };
-
-    const adapter = crearOpcionesCookies(mockCookies);
-    adapter.remove("auth-token", { path: "/custom" });
-
-    expect(mockCookies.delete).toHaveBeenCalledWith("auth-token", {
+    expect(entorno.cookies.set).toHaveBeenNthCalledWith(2, "sb-token.1", "", {
+      maxAge: 0,
       httpOnly: true,
       secure: false,
       sameSite: "lax",
       path: "/custom",
     });
+  });
+
+  it("setAll reenvía las cabeceras anticaché que exige @supabase/ssr al escribir la sesión", () => {
+    const entorno = crearEntorno();
+    crearOpcionesCookies(entorno).setAll([], {
+      "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+      Expires: "0",
+      Pragma: "no-cache",
+    });
+
+    expect(entorno.cabeceras.get("cache-control")).toBe("private, no-cache, no-store, must-revalidate, max-age=0");
+    expect(entorno.cabeceras.get("expires")).toBe("0");
+    expect(entorno.cabeceras.get("pragma")).toBe("no-cache");
   });
 });

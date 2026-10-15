@@ -180,6 +180,41 @@ describe("onRequest middleware", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
+  it("no consulta Supabase Auth para activos estáticos", async () => {
+    await onRequest(crearContexto("/_astro/bundle.js"), mockNext);
+
+    expect(serverSupabase.crearClienteServidor).not.toHaveBeenCalled();
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
+  it("crea el cliente con la petición y las cookies del contexto", async () => {
+    const context = crearContexto("/");
+    await onRequest(context, mockNext);
+
+    expect(serverSupabase.crearClienteServidor).toHaveBeenCalledWith(
+      expect.objectContaining({ request: context.request, cookies: context.cookies }),
+    );
+  });
+
+  it.each([
+    ["/consola", "operadora", 200],
+    ["/consola", undefined, 302],
+  ] as const)(
+    "aplica a la respuesta de %s las cabeceras anticaché que @supabase/ssr entrega al refrescar la sesión",
+    async (ruta, rol, status) => {
+      mockGetUser.mockResolvedValueOnce({ data: { user: rol ? crearUsuario("u", rol) : null }, error: null });
+      vi.mocked(serverSupabase.crearClienteServidor).mockImplementationOnce(({ cabeceras }) => {
+        cabeceras.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
+        return { auth: { getUser: mockGetUser } } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>;
+      });
+
+      const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+
+      expect(res.status).toBe(status);
+      expect(res.headers.get("cache-control")).toBe("private, no-cache, no-store, must-revalidate, max-age=0");
+    },
+  );
+
   it("redirige a /login cuando se accede a ruta protegida sin sesión", async () => {
     const context = crearContexto("/consola");
     const res = await onRequest(context, mockNext);

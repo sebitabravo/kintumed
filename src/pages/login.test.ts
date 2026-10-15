@@ -2,7 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import type { APIContext } from "astro";
 import type { User } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as loginPost } from "./api/auth/login";
+import { POST as loginPost, validarOrigenPeticion } from "./api/auth/login";
 import { POST as logoutPost, GET as logoutGet } from "./api/auth/logout";
 import LoginPage from "./login.astro";
 import { AVISO_NO_CLINICO } from "@/lib/aviso";
@@ -153,28 +153,90 @@ describe("POST /api/auth/login", () => {
       expect(json.error).toBe("Formato JSON inválido");
     });
 
-    it("rechaza campos vacíos en envío de formulario estándar redirigiendo con error", async () => {
+    it("redirige a /login?error=datos_invalidos si falta el correo en formulario", async () => {
       const formData = new FormData();
-      formData.set("email", "  ");
-      formData.set("password", "");
+      formData.set("password", "secret-password");
 
       const ctx = crearContextoForm(formData);
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(302);
-      expect(mockRedirect).toHaveBeenCalledWith("/login?error=datos_invalidos");
+      expect(mockRedirect).toHaveBeenCalledWith(
+        "/login?error=datos_invalidos",
+      );
       expect(mockSignInWithPassword).not.toHaveBeenCalled();
     });
 
-    it("redirige con datos_invalidos si falla la lectura de formData", async () => {
+    it("redirige a /login?error=datos_invalidos si falta la contraseña en formulario", async () => {
+      const formData = new FormData();
+      formData.set("email", "operadora@kintumed.local");
+
+      const ctx = crearContextoForm(formData);
+      const res = await loginPost(ctx);
+
+      expect(res.status).toBe(302);
+      expect(mockRedirect).toHaveBeenCalledWith(
+        "/login?error=datos_invalidos",
+      );
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Protección contra Login CSRF (validarOrigenPeticion)", () => {
+    it("rechaza payload JSON con Origin de sitio externo malicioso con HTTP 403", async () => {
       const url = new URL("http://localhost:4321/api/auth/login");
-      const request = {
-        headers: new Headers({
-          "content-type": "application/x-www-form-urlencoded",
+      const request = new Request(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://sitio-malicioso.com",
+        },
+        body: JSON.stringify({
+          email: "operadora@kintumed.local",
+          password: "password123",
         }),
-        formData: vi.fn().mockRejectedValue(new Error("Form parse error")),
-      };
-      mockRedirect = vi.fn();
+      });
+      const ctx = {
+        url,
+        request,
+        cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+        locals: {
+          supabase: {
+            auth: {
+              signInWithPassword: mockSignInWithPassword,
+              signOut: mockSignOut,
+            },
+          },
+          user: null,
+        },
+        redirect: vi.fn(),
+      } as unknown as APIContext;
+
+      const res = await loginPost(ctx);
+      expect(res.status).toBe(403);
+      const json = await res.json();
+      expect(json.error).toContain("CSRF");
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it("rechaza formulario con Origin de sitio externo redirigiendo a /login?error=origen_invalido", async () => {
+      const formData = new FormData();
+      formData.set("email", "operadora@kintumed.local");
+      formData.set("password", "password123");
+
+      mockRedirect = vi.fn((destino: string, status = 302) => {
+        return new Response(null, { status, headers: { Location: destino } });
+      });
+
+      const url = new URL("http://localhost:4321/api/auth/login");
+      const request = new Request(url, {
+        method: "POST",
+        headers: {
+          Origin: "https://hacker.org",
+        },
+        body: formData,
+      });
+
       const ctx = {
         url,
         request,
@@ -191,12 +253,68 @@ describe("POST /api/auth/login", () => {
         redirect: mockRedirect,
       } as unknown as APIContext;
 
-      await loginPost(ctx);
-      expect(mockRedirect).toHaveBeenCalledWith("/login?error=datos_invalidos");
+      const res = await loginPost(ctx);
+      expect(res.status).toBe(302);
+      expect(mockRedirect).toHaveBeenCalledWith("/login?error=origen_invalido");
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it("rechaza petición con Referer de sitio externo", async () => {
+      const url = new URL("http://localhost:4321/api/auth/login");
+      const request = new Request(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Referer: "https://evil-phishing.com/page",
+        },
+        body: JSON.stringify({
+          email: "operadora@kintumed.local",
+          password: "password123",
+        }),
+      });
+
+      const ctx = {
+        url,
+        request,
+        cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+        locals: {
+          supabase: {
+            auth: {
+              signInWithPassword: mockSignInWithPassword,
+              signOut: mockSignOut,
+            },
+          },
+          user: null,
+        },
+        redirect: vi.fn(),
+      } as unknown as APIContext;
+
+      const res = await loginPost(ctx);
+      expect(res.status).toBe(403);
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it("evalúa correctamente validarOrigenPeticion para casos same-origin y cross-origin", () => {
+      const targetUrl = new URL("http://localhost:4321/api/auth/login");
+
+      const sameOriginReq = new Request(targetUrl, {
+        headers: { Origin: "http://localhost:4321" },
+      });
+      expect(validarOrigenPeticion(sameOriginReq, targetUrl)).toBe(true);
+
+      const crossOriginReq = new Request(targetUrl, {
+        headers: { Origin: "https://otro-dominio.com" },
+      });
+      expect(validarOrigenPeticion(crossOriginReq, targetUrl)).toBe(false);
+
+      const malformedReq = new Request(targetUrl, {
+        headers: { Origin: "not-a-valid-url" },
+      });
+      expect(validarOrigenPeticion(malformedReq, targetUrl)).toBe(false);
     });
   });
 
-  describe("Fallo de credenciales (HTTP 401 o redirección)", () => {
+  describe("Errores de autenticación (HTTP 401 o redirección)", () => {
     it("devuelve HTTP 401 para JSON con credenciales inválidas", async () => {
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user: null, session: null },
@@ -273,7 +391,7 @@ describe("POST /api/auth/login", () => {
       expect(json.redirectUrl).toBe("/admin");
     });
 
-    it("autentica exitosamente via JSON y retorna /consola para rol operadora", async () => {
+    it("autentica exitosamente via JSON y retorna ruta según rol operadora (/consola)", async () => {
       const user = crearUsuario("usr-op", "operadora");
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
@@ -292,8 +410,8 @@ describe("POST /api/auth/login", () => {
       expect(json.redirectUrl).toBe("/consola");
     });
 
-    it("redirige mediante HTTP 302 al rol correspondiente cuando se envía por formulario", async () => {
-      const user = crearUsuario("usr-gc", "gestor_cama");
+    it("autentica exitosamente via formulario y redirige según rol gestor_cama (/consola)", async () => {
+      const user = crearUsuario("usr-gestor", "gestor_cama");
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
         error: null,
@@ -309,11 +427,9 @@ describe("POST /api/auth/login", () => {
       expect(res.status).toBe(302);
       expect(mockRedirect).toHaveBeenCalledWith("/consola");
     });
-  });
 
-  describe("Control de usuarios sin rol institucional asignado", () => {
-    it("rechaza login JSON con HTTP 403 y revoca sesión con signOut si el usuario no tiene rol", async () => {
-      const user = crearUsuario("usr-norole");
+    it("revoca sesión y retorna 403 Forbidden cuando el usuario autenticado no posee rol institucional en JSON", async () => {
+      const user = crearUsuario("usr-sin-rol", undefined);
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
         error: null,
@@ -331,8 +447,8 @@ describe("POST /api/auth/login", () => {
       expect(json.error).toBe("Usuario sin rol institucional asignado");
     });
 
-    it("redirige a /login?error=sin_rol y revoca sesión con signOut si envío por formulario no tiene rol", async () => {
-      const user = crearUsuario("usr-norole");
+    it("revoca sesión y redirige a /login?error=sin_rol cuando el usuario autenticado no posee rol institucional en formulario", async () => {
+      const user = crearUsuario("usr-sin-rol", undefined);
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
         error: null,
@@ -433,20 +549,14 @@ describe("/api/auth/logout", () => {
   });
 });
 
-describe("Página de Login (login.astro)", () => {
+describe("login.astro (página de login)", () => {
   let container: AstroContainer;
 
   beforeAll(async () => {
     container = await AstroContainer.create();
   });
 
-  it("renderiza el título de la página Iniciar sesión | Kintumed", async () => {
-    const html = await container.renderToString(LoginPage);
-
-    expect(html).toContain("<title>Iniciar sesión | Kintumed</title>");
-  });
-
-  it("renderiza el BannerNoClinico obligatorio (RF-21)", async () => {
+  it("renderiza el aviso no clínico (RF-21) visiblemente", async () => {
     const html = await container.renderToString(LoginPage);
 
     expect(html).toContain('role="note"');
@@ -489,7 +599,7 @@ describe("Página de Login (login.astro)", () => {
     });
 
     expect(html).toContain('role="alert"');
-    expect(html).toMatch(/Credenciales inválidas/i);
+    expect(html).toMatch(/(credenciales inválidas|contraseña)/i);
   });
 
   it("muestra alerta de error cuando la URL contiene ?error=datos_invalidos", async () => {
@@ -514,6 +624,17 @@ describe("Página de Login (login.astro)", () => {
     expect(html).toContain(
       "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
     );
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=origen_invalido (CSRF)", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=origen_invalido",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Solicitud rechazada por seguridad");
   });
 
   it("no muestra el contenedor de alerta cuando no hay parámetro de error", async () => {

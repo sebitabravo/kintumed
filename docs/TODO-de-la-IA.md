@@ -101,3 +101,13 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 - **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
 - **Trigger append-only de `evento`.** Corresponde a KIN-005, no a KIN-002. Hasta entonces `evento` acepta UPDATE y DELETE.
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.
+
+## Pregunta abierta para el docente: alcance de `evento`
+
+La fila 5 de la Tabla 20 define para `tripulacion` “Crear y leer propios”. KIN-004 interpreta “propios” por
+actor (`evento.actor_id = auth.uid()`). La fila 4 usa otra formulación: “Crear en sus atenciones”.
+
+**Pregunta:** ¿Debe limitarse también el agregado de un evento al agregado de una atención asignada a la
+tripulación?
+Si la respuesta es sí, hace falta una fila nueva en la Tabla 20. Eso sería un cambio de requisito del Informe 2, no un
+ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la política actual.

@@ -17,7 +17,9 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/login")).toBe(true);
       expect(esRutaPublica("/login/")).toBe(true);
       expect(esRutaPublica("/api/auth/login")).toBe(true);
-      expect(esRutaPublica("/api/auth/callback")).toBe(true);
+      // Sin endpoint /api/auth/callback en src/pages/api/auth (solo login/logout):
+      // no debe quedar como ruta pública muerta.
+      expect(esRutaPublica("/api/auth/callback")).toBe(false);
       expect(esRutaPublica("/api/auth/logout")).toBe(true);
     });
 

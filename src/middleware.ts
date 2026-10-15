@@ -65,7 +65,6 @@ export function esRutaPublica(pathname: string): boolean {
     "/",
     "/login",
     "/api/auth/login",
-    "/api/auth/callback",
     "/api/auth/logout",
   ];
 

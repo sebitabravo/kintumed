@@ -26,10 +26,10 @@ const fixtureIds = {
   movil: 30001,
 } as const;
 const fixtureMarkers = {
-  base: "BASE-KIN004",
+  base: "B-KIN004",
   recinto: "REC-0001",
   mobile: "KIN004-ATS",
-  vehicleNumber: "KIN004-30001",
+  vehicleNumber: "K4-30001",
   milestone: "KIN004-DESPACHO",
   attentionObservation: "Fixture de integración KIN-004",
 } as const;

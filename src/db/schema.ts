@@ -36,20 +36,23 @@ export const rol = pgTable("rol", {
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull(),
   descripcion: text("descripcion"),
-});
+}, () => [
+  check("rol_codigo_largo", sql`char_length(codigo) <= 30`),
+  check("rol_nombre_largo", sql`char_length(nombre) <= 60`),
+]);
 
 export const tipoMovil = pgTable("tipo_movil", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull(),
   dotacionMinima: text("dotacion_minima"),
-});
+}, () => [check("tipo_movil_nombre_largo", sql`char_length(nombre) <= 40`)]);
 
 export const tipoHito = pgTable("tipo_hito", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   orden: smallint("orden").notNull(),
-});
+}, () => [check("tipo_hito_codigo_largo", sql`char_length(codigo) <= 15`)]);
 
 export const claveTraslado = pgTable(
   "clave_traslado",
@@ -62,14 +65,21 @@ export const claveTraslado = pgTable(
     requiereCama: boolean("requiere_cama").notNull(),
     vigente: boolean("vigente").notNull(),
   },
-  () => [check("clave_traslado_tipo", inValues("tipo", CLAVE_TYPES))],
+  () => [
+    check("clave_traslado_tipo", inValues("tipo", CLAVE_TYPES)),
+    check("clave_traslado_descripcion_largo", sql`char_length(descripcion) <= 80`),
+    check("clave_traslado_tipo_largo", sql`char_length(tipo) <= 15`),
+  ],
 );
 
 export const base = pgTable("base", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
-});
+}, () => [
+  check("base_codigo_largo", sql`char_length(codigo) <= 10`),
+  check("base_nombre_largo", sql`char_length(nombre) <= 60`),
+]);
 
 export const recinto = pgTable("recinto", {
   id: smallint("id").primaryKey(),
@@ -77,35 +87,44 @@ export const recinto = pgTable("recinto", {
   nombre: text("nombre").notNull().unique(),
   tipo: text("tipo").notNull(),
   comuna: text("comuna"),
-});
+}, () => [
+  check("recinto_codigo_largo", sql`char_length(codigo) <= 12`),
+  check("recinto_nombre_largo", sql`char_length(nombre) <= 120`),
+  check("recinto_tipo_largo", sql`char_length(tipo) <= 30`),
+  check("recinto_comuna_largo", sql`char_length(comuna) <= 60`),
+]);
 
 export const viaIngreso = pgTable("via_ingreso", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
-});
+}, () => [check("via_ingreso_nombre_largo", sql`char_length(nombre) <= 30`)]);
 
 export const motivoSuspension = pgTable("motivo_suspension", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
-});
+}, () => [check("motivo_suspension_nombre_largo", sql`char_length(nombre) <= 30`)]);
 
 export const requerimiento = pgTable("requerimiento", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
   categoria: text("categoria").notNull(),
-});
+}, () => [
+  check("requerimiento_codigo_largo", sql`char_length(codigo) <= 10`),
+  check("requerimiento_nombre_largo", sql`char_length(nombre) <= 60`),
+  check("requerimiento_categoria_largo", sql`char_length(categoria) <= 15`),
+]);
 
 export const documentoTipo = pgTable("documento_tipo", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
-});
+}, () => [check("documento_tipo_nombre_largo", sql`char_length(nombre) <= 60`)]);
 
 export const tipoIncidente = pgTable("tipo_incidente", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
   impideContinuarDef: boolean("impide_continuar_def").notNull(),
-});
+}, () => [check("tipo_incidente_nombre_largo", sql`char_length(nombre) <= 40`)]);
 
 export const servicio = pgTable("servicio", {
   id: smallint("id").primaryKey(),
@@ -114,7 +133,10 @@ export const servicio = pgTable("servicio", {
     .references(() => recinto.id),
   nombre: text("nombre").notNull(),
   anexo: text("anexo"),
-});
+}, () => [
+  check("servicio_nombre_largo", sql`char_length(nombre) <= 80`),
+  check("servicio_anexo_largo", sql`char_length(anexo) <= 10`),
+]);
 
 export const movil = pgTable(
   "movil",
@@ -129,7 +151,11 @@ export const movil = pgTable(
       .references(() => base.id),
     estado: text("estado").notNull(),
   },
-  () => [check("movil_estado", inValues("estado", MOVIL_STATES))],
+  () => [
+    check("movil_estado", inValues("estado", MOVIL_STATES)),
+    check("movil_numero_largo", sql`char_length(numero) <= 10`),
+    check("movil_estado_largo", sql`char_length(estado) <= 20`),
+  ],
 );
 
 export const paciente = pgTable(
@@ -145,6 +171,8 @@ export const paciente = pgTable(
   () => [
     check("paciente_codigo_formato", sql`codigo_sintetico ~ '^PAC-[0-9]+$'`),
     check("paciente_sintetico", sql`es_sintetico IS TRUE`),
+    check("paciente_codigo_sintetico_largo", sql`char_length(codigo_sintetico) <= 12`),
+    check("paciente_prevision_largo", sql`char_length(prevision) <= 20`),
   ],
 );
 
@@ -159,7 +187,10 @@ export const usuario = pgTable("usuario", {
   baseId: smallint("base_id").references(() => base.id),
   activo: boolean("activo").notNull(),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull(),
-});
+}, () => [
+  check("usuario_nombre_visible_largo", sql`char_length(nombre_visible) <= 80`),
+  check("usuario_cargo_largo", sql`char_length(cargo) <= 60`),
+]);
 
 export const dispositivo = pgTable("dispositivo", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -168,7 +199,7 @@ export const dispositivo = pgTable("dispositivo", {
     .references(() => usuario.id),
   etiqueta: text("etiqueta"),
   ultimoSyncEn: timestamp("ultimo_sync_en", { withTimezone: true }),
-});
+}, () => [check("dispositivo_etiqueta_largo", sql`char_length(etiqueta) <= 40`)]);
 
 export const solicitudTraslado = pgTable(
   "solicitud_traslado",
@@ -212,7 +243,16 @@ export const solicitudTraslado = pgTable(
     observaciones: text("observaciones"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
   },
-  () => [check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES))],
+  () => [
+    check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES)),
+    check("solicitud_traslado_estado_largo", sql`char_length(estado) <= 20`),
+    check("solicitud_traslado_sala_cama_origen_largo", sql`char_length(sala_cama_origen) <= 20`),
+    check("solicitud_traslado_solicitante_cargo_largo", sql`char_length(solicitante_cargo) <= 60`),
+    check(
+      "solicitud_traslado_servicio_sala_cama_destino_largo",
+      sql`char_length(servicio_sala_cama_destino) <= 80`,
+    ),
+  ],
 );
 
 export const solicitudRequerimiento = pgTable(
@@ -226,7 +266,10 @@ export const solicitudRequerimiento = pgTable(
       .references(() => requerimiento.id),
     detalle: text("detalle"),
   },
-  (t) => [primaryKey({ columns: [t.solicitudId, t.requerimientoId] })],
+  (t) => [
+    primaryKey({ columns: [t.solicitudId, t.requerimientoId] }),
+    check("solicitud_requerimiento_detalle_largo", sql`char_length(detalle) <= 40`),
+  ],
 );
 
 export const intentoCama = pgTable(
@@ -246,7 +289,11 @@ export const intentoCama = pgTable(
       .notNull()
       .references(() => usuario.id),
   },
-  () => [check("intento_cama_resultado", inValues("resultado", ATTEMPT_RESULTS))],
+  () => [
+    check("intento_cama_resultado", inValues("resultado", ATTEMPT_RESULTS)),
+    check("intento_cama_receptor_cargo_largo", sql`char_length(receptor_cargo) <= 60`),
+    check("intento_cama_resultado_largo", sql`char_length(resultado) <= 15`),
+  ],
 );
 
 export const atencionTraslado = pgTable(
@@ -268,7 +315,10 @@ export const atencionTraslado = pgTable(
     observacionesTraslado: text("observaciones_traslado"),
     cerradaEn: timestamp("cerrada_en", { withTimezone: true }),
   },
-  () => [check("atencion_traslado_estado", inValues("estado", CARE_STATES))],
+  () => [
+    check("atencion_traslado_estado", inValues("estado", CARE_STATES)),
+    check("atencion_traslado_estado_largo", sql`char_length(estado) <= 20`),
+  ],
 );
 
 export const tripulanteAtencion = pgTable(
@@ -285,6 +335,7 @@ export const tripulanteAtencion = pgTable(
   (t) => [
     primaryKey({ columns: [t.atencionId, t.usuarioId] }),
     check("tripulante_atencion_funcion", inValues("funcion", CREW_DUTIES)),
+    check("tripulante_atencion_funcion_largo", sql`char_length(funcion) <= 10`),
   ],
 );
 
@@ -318,7 +369,13 @@ export const evento = pgTable("evento", {
   origen: text("origen").notNull(),
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
   recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull(),
-});
+}, () => [
+  check("evento_agregado_largo", sql`char_length(agregado) <= 20`),
+  check("evento_estado_anterior_largo", sql`char_length(estado_anterior) <= 20`),
+  check("evento_estado_nuevo_largo", sql`char_length(estado_nuevo) <= 20`),
+  check("evento_origen_largo", sql`char_length(origen) <= 10`),
+  check("evento_tipo_largo", sql`char_length(tipo) <= 40`),
+]);
 
 export const hitoAtencion = pgTable(
   "hito_atencion",
@@ -394,7 +451,10 @@ export const entregaPaciente = pgTable("entrega_paciente", {
   receptorCargo: text("receptor_cargo").notNull(),
   entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
   conforme: boolean("conforme").notNull(),
-});
+}, () => [
+  check("entrega_paciente_receptor_nombre_largo", sql`char_length(receptor_nombre) <= 80`),
+  check("entrega_paciente_receptor_cargo_largo", sql`char_length(receptor_cargo) <= 60`),
+]);
 
 export const auditoriaAcceso = pgTable("auditoria_acceso", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
@@ -405,7 +465,10 @@ export const auditoriaAcceso = pgTable("auditoria_acceso", {
   ip: inet("ip"),
   userAgent: text("user_agent"),
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
-});
+}, () => [
+  check("auditoria_acceso_accion_largo", sql`char_length(accion) <= 30`),
+  check("auditoria_acceso_resultado_largo", sql`char_length(resultado) <= 10`),
+]);
 
 export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -418,4 +481,4 @@ export const exportacionEstadistica = pgTable("exportacion_estadistica", {
     .notNull()
     .references(() => usuario.id),
   generadoEn: timestamp("generado_en", { withTimezone: true }).notNull(),
-});
+}, () => [check("exportacion_estadistica_formato_largo", sql`char_length(formato) <= 4`)]);

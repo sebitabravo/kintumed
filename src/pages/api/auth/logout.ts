@@ -1,4 +1,18 @@
 import type { APIRoute } from "astro";
+import { AVISO_CIERRE_SESION } from "@/lib/auth";
+
+async function confirmoCierre(request: Request, esJsonBody: boolean): Promise<boolean> {
+  try {
+    if (esJsonBody) {
+      const body = await request.json();
+      return body?.confirmar === true;
+    }
+    const formData = await request.formData();
+    return formData.get("confirmar") === "si";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Endpoint de cierre de sesión (/api/auth/logout).
@@ -6,7 +20,7 @@ import type { APIRoute } from "astro";
  * Salvaguarda KIN-003 / KIN-044:
  * Mientras la decisión arquitectónica sobre la sincronización y la cola de eventos offline
  * esté pendiente (#50), el cierre de sesión debe ser estrictamente una acción explícita
- * y deliberada ejecutada exclusivamente mediante POST.
+ * y deliberada: solo POST y con `confirmar` explícito; sin él se muestra el aviso en /logout.
  *
  * Permitir el cierre de sesión mediante peticiones GET mutantes expondría el sistema a
  * logouts accidentales provocados por prefetching de navegadores, extensiones, indexadores o
@@ -17,9 +31,18 @@ import type { APIRoute } from "astro";
 export const POST: APIRoute = async (context) => {
   const contentType = context.request.headers.get("content-type") ?? "";
   const accept = context.request.headers.get("accept") ?? "";
-  const esJson =
-    contentType.includes("application/json") ||
-    accept.includes("application/json");
+  const esJsonBody = contentType.includes("application/json");
+  const esJson = esJsonBody || accept.includes("application/json");
+
+  if (!(await confirmoCierre(context.request, esJsonBody))) {
+    if (esJson) {
+      return new Response(JSON.stringify({ requiereConfirmacion: true, aviso: AVISO_CIERRE_SESION }), {
+        status: 409,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return context.redirect("/logout");
+  }
 
   await context.locals.supabase.auth.signOut();
 

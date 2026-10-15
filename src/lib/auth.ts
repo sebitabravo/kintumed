@@ -3,6 +3,12 @@ import { USER_ROLES, type UserRole } from "@/db/enums";
 
 export { USER_ROLES, type UserRole };
 
+// Salvaguarda de #9 mientras KIN-044 (#50) no decida la cola sin conexión: el cierre de sesión avisa y exige
+// una confirmación explícita.
+export const AVISO_CIERRE_SESION =
+  "Si este dispositivo tiene registros sin sincronizar, cerrar sesión puede impedir enviarlos. " +
+  "Confirme solo si no tiene registros pendientes.";
+
 export interface SesionUsuario {
   id: string;
   email: string | null;

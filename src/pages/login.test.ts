@@ -5,8 +5,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as loginPost, validarOrigenPeticion } from "./api/auth/login";
 import { POST as logoutPost, GET as logoutGet } from "./api/auth/logout";
 import LoginPage from "./login.astro";
+import LogoutPage from "./logout.astro";
 import { AVISO_NO_CLINICO } from "@/lib/aviso";
 import { claveCuenta } from "@/lib/login";
+import { AVISO_CIERRE_SESION } from "@/lib/auth";
 
 const auditoria = vi.hoisted(() => ({
   registrarAcceso: vi.fn(),
@@ -607,6 +609,7 @@ describe("/api/auth/logout", () => {
   const crearContextoLogout = (
     method = "POST",
     acceptJson = false,
+    confirmar = false,
   ): APIContext => {
     mockRedirect = vi.fn((destino: string, status = 302) => {
       return new Response(null, {
@@ -621,9 +624,22 @@ describe("/api/auth/logout", () => {
       headers.set("Accept", "application/json");
     }
 
+    let body: BodyInit | undefined;
+    if (method === "POST" && confirmar) {
+      if (acceptJson) {
+        headers.set("Content-Type", "application/json");
+        body = JSON.stringify({ confirmar: true });
+      } else {
+        const formData = new FormData();
+        formData.set("confirmar", "si");
+        body = formData;
+      }
+    }
+
     const request = new Request(url, {
       method,
       headers,
+      body,
     });
 
     return {
@@ -651,8 +667,28 @@ describe("/api/auth/logout", () => {
     mockSignOut = vi.fn().mockResolvedValue({ error: null });
   });
 
-  it("POST cierra sesión y redirige a /login para peticiones estándar de navegación", async () => {
+  it("POST sin confirmación explícita no cierra sesión y lleva a la página de aviso /logout (#9, KIN-044)", async () => {
     const ctx = crearContextoLogout("POST", false);
+    const res = await logoutPost(ctx);
+
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(res.status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/logout");
+  });
+
+  it("POST JSON sin confirmación responde HTTP 409 con el aviso y no cierra sesión", async () => {
+    const ctx = crearContextoLogout("POST", true);
+    const res = await logoutPost(ctx);
+
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.requiereConfirmacion).toBe(true);
+    expect(json.aviso).toBe(AVISO_CIERRE_SESION);
+  });
+
+  it("POST con confirmación explícita cierra sesión y redirige a /login", async () => {
+    const ctx = crearContextoLogout("POST", false, true);
     const res = await logoutPost(ctx);
 
     expect(mockSignOut).toHaveBeenCalledTimes(1);
@@ -660,8 +696,8 @@ describe("/api/auth/logout", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 
-  it("POST cierra sesión y retorna { ok: true } para peticiones JSON", async () => {
-    const ctx = crearContextoLogout("POST", true);
+  it("POST JSON con confirmación explícita cierra sesión y retorna { ok: true }", async () => {
+    const ctx = crearContextoLogout("POST", true, true);
     const res = await logoutPost(ctx);
 
     expect(mockSignOut).toHaveBeenCalledTimes(1);
@@ -790,5 +826,29 @@ describe("login.astro (página de login)", () => {
     });
 
     expect(html).not.toContain('role="alert"');
+  });
+});
+
+describe("logout.astro (confirmación de cierre de sesión)", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+  });
+
+  it("muestra el aviso no clínico y el aviso de registros sin sincronizar", async () => {
+    const html = await container.renderToString(LogoutPage);
+
+    expect(html).toContain(AVISO_NO_CLINICO);
+    expect(html).toContain(AVISO_CIERRE_SESION);
+  });
+
+  it("exige una acción explícita: formulario POST con confirmar=si y opción de volver", async () => {
+    const html = await container.renderToString(LogoutPage);
+
+    expect(html).toMatch(/<form[^>]*action="\/api\/auth\/logout"[^>]*method="POST"/);
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="confirmar"[^>]*value="si"/);
+    expect(html).toContain("Cerrar sesión");
+    expect(html).toContain('href="/"');
   });
 });

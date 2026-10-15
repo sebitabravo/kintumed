@@ -1076,10 +1076,51 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     );
   });
 
-  test.each(USER_ROLES)("%s cannot update or delete evento", async (role) => {
+  test.each(USER_ROLES)("%s update or delete on evento affects no rows and is audited when visible", async (role) => {
+    const eventoId = ids.events[0];
+    // Tabla 20: la tripulación solo lee sus propios eventos; su UPDATE no llega al trigger.
+    const llegaAlTrigger = role !== "tripulacion";
     await asRole(role, async (db) => {
-      await expectDenied(db, "UPDATE public.evento SET tipo = 'alterado' WHERE id = $1", [ids.events[0]]);
-      await expectDenied(db, "DELETE FROM public.evento WHERE id = $1", [ids.events[0]]);
+      const update = await db.query("UPDATE public.evento SET tipo = 'alterado' WHERE id = $1", [eventoId]);
+      const deletion = await db.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
+      expect(update.rowCount).toBe(0);
+      expect(deletion.rowCount).toBe(0);
+
+      await db.query("RESET ROLE");
+      const evento = await db.query("SELECT tipo FROM public.evento WHERE id = $1", [eventoId]);
+      const auditoria = await db.query<{ accion: string; usuario_id: string }>(
+        "SELECT accion, usuario_id FROM public.auditoria_acceso WHERE recurso = $1 ORDER BY id",
+        [`evento:${eventoId}`],
+      );
+      expect(evento.rows).toEqual([{ tipo: "fixture" }]);
+      expect(auditoria.rows).toEqual(
+        llegaAlTrigger
+          ? [
+              { accion: "evento_update", usuario_id: fixtures.users[role] },
+              { accion: "evento_delete", usuario_id: fixtures.users[role] },
+            ]
+          : [],
+      );
+    });
+  });
+
+  test("tripulacion update or delete on its own evento is audited", async () => {
+    const eventoId = ids.events[USER_ROLES.indexOf("tripulacion")];
+    await asRole("tripulacion", async (db) => {
+      const update = await db.query("UPDATE public.evento SET tipo = 'alterado' WHERE id = $1", [eventoId]);
+      const deletion = await db.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
+      expect(update.rowCount).toBe(0);
+      expect(deletion.rowCount).toBe(0);
+
+      await db.query("RESET ROLE");
+      const auditoria = await db.query<{ accion: string; usuario_id: string }>(
+        "SELECT accion, usuario_id FROM public.auditoria_acceso WHERE recurso = $1 ORDER BY id",
+        [`evento:${eventoId}`],
+      );
+      expect(auditoria.rows).toEqual([
+        { accion: "evento_update", usuario_id: fixtures.users.tripulacion },
+        { accion: "evento_delete", usuario_id: fixtures.users.tripulacion },
+      ]);
     });
   });
 

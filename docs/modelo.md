@@ -11,8 +11,10 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- `evento` admite lectura e inserción según rol; no admite `UPDATE` ni `DELETE` por política y
-  privilegios PostgreSQL. El trigger append-only corresponde a KIN-005 y no forma parte de KIN-004.
+- `evento` admite lectura e inserción según rol. Un trigger de `00005` rechaza `UPDATE` y `DELETE`
+  de cualquier rol y audita el intento. `00006` abre el camino de `authenticated` hasta ese trigger:
+  el trigger es la única barrera para modificar eventos. `00007` rechaza `TRUNCATE` con `42501`,
+  sin auditoría.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 
@@ -21,6 +23,9 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 15 y 16, recintos, tipos de móvil (ATS, BAS, AVA), motivos y requerimientos. El significado de las claves 8 y 11 está pendiente (KIN-042) y no se inventa.
 
 ## Roles y políticas de acceso (RBAC + RLS)
+
+- Supabase concede `TRUNCATE`, `REFERENCES` y `TRIGGER` a `anon` y `authenticated` por defecto. `00008` los revoca:
+  TRUNCATE no pasa por RLS y vaciaría `auditoria_acceso`.
 
 - Dos defensas de autorización: RBAC en el middleware y RLS en PostgreSQL. Se prueban por separado.
 - Roles de aplicación: `operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin` y `auditor`.

@@ -5,6 +5,7 @@ import {
   check,
   date,
   inet,
+  index,
   integer,
   jsonb,
   numeric,
@@ -243,7 +244,8 @@ export const solicitudTraslado = pgTable(
     observaciones: text("observaciones"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
   },
-  () => [
+  (t) => [
+    index("solicitud_traslado_estado_recibida_en_idx").on(t.estado, t.recibidaEn),
     check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES)),
     check("solicitud_traslado_estado_largo", sql`char_length(estado) <= 20`),
     check("solicitud_traslado_sala_cama_origen_largo", sql`char_length(sala_cama_origen) <= 20`),
@@ -369,7 +371,12 @@ export const evento = pgTable("evento", {
   origen: text("origen").notNull(),
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
   recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull(),
-}, () => [
+}, (t) => [
+  index("evento_agregado_agregado_id_ocurrido_en_idx").on(
+    t.agregado,
+    t.agregadoId,
+    t.ocurridoEn,
+  ),
   check("evento_agregado_largo", sql`char_length(agregado) <= 20`),
   check("evento_estado_anterior_largo", sql`char_length(estado_anterior) <= 20`),
   check("evento_estado_nuevo_largo", sql`char_length(estado_nuevo) <= 20`),
@@ -418,7 +425,8 @@ export const controlSignos = pgTable(
       .notNull()
       .references(() => usuario.id),
   },
-  () => [
+  (t) => [
+    index("control_signos_atencion_id_medido_en_idx").on(t.atencionId, t.medidoEn),
     check("control_signos_glasgow", sql`glasgow BETWEEN 3 AND 15`),
     check("control_signos_sat", sql`sat BETWEEN 50 AND 100`),
     check("control_signos_fc", sql`fc BETWEEN 20 AND 250`),

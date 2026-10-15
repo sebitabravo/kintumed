@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { MINUTOS_BLOQUEO } from "@/lib/login";
 
 const errorParam = Astro.url.searchParams.get("error");
 
@@ -14,6 +15,10 @@ const MENSAJES_ERROR: Record<string, string> = {
     "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
   origen_invalido:
     "Solicitud rechazada por seguridad (origen no autorizado o posible intento CSRF).",
+  bloqueo_temporal:
+    `Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en ${MINUTOS_BLOQUEO} minutos.`,
+  servicio_no_disponible:
+    "No se pudo registrar el acceso. Intente nuevamente en unos minutos.",
 };
 
 const mensajeError = errorParam

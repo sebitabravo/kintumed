@@ -67,3 +67,8 @@ Para comenzar sin confundir el scaffold con funciones futuras, lee la
 [guía de incorporación](docs/incorporacion.md).
 Ver también [`docs/`](docs/): requisitos, decisiones, modelo, configuración de Supabase y de
 entornos, despliegue y ADRs.
+
+## Licencia
+
+Apache License 2.0: ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). La decisión, sus fuentes y lo que
+falta validar están en [`docs/decisiones.md`](docs/decisiones.md) (D-16, KIN-000).

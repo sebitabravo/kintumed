@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 // El guard revisa force-add de `datos-reales/` y planillas (ES3, AGENTS.md).
 const PLANILLA = /\.(xlsx|xlsm|xls|ods)$/i;
@@ -84,5 +86,27 @@ describe("guardas del repositorio contra datos reales", () => {
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
+  });
+});
+
+// D-16: texto canónico de https://www.apache.org/licenses/LICENSE-2.0.txt
+const SHA256_APACHE_2_0 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30";
+const leerRaiz = (archivo: string) => readFileSync(new URL(`../${archivo}`, import.meta.url), "utf8");
+
+describe("licencia del repositorio (D-16)", () => {
+  it("conserva el texto canónico de Apache-2.0 y su identificador SPDX en package.json", () => {
+    // Un checkout con core.autocrlf=true cambia los saltos de línea, no el texto de la licencia.
+    const licencia = leerRaiz("LICENSE").replaceAll("\r\n", "\n");
+
+    expect(createHash("sha256").update(licencia).digest("hex")).toBe(SHA256_APACHE_2_0);
+    expect(JSON.parse(leerRaiz("package.json")).license).toBe("Apache-2.0");
+  });
+
+  it("conserva en NOTICE la autoría y el aviso no clínico", () => {
+    const aviso = leerRaiz("NOTICE");
+
+    expect(aviso).toContain("Sebastián Bravo");
+    expect(aviso).toContain("Luis Huiriqueo");
+    expect(aviso).toContain(AVISO_NO_CLINICO);
   });
 });

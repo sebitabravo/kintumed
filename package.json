@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes. Desarrollo final del proyecto de título; piloto con datos sintéticos.",
+  "license": "Apache-2.0",
   "packageManager": "pnpm@12.5.1",
   "engines": {
     "node": ">=22.22.3 <23",

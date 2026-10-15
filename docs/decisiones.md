@@ -21,6 +21,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-13 | La recepción del paciente registra `receptor_nombre` + `receptor_cargo` según el Informe 2 (personal de recepción, no paciente). Los identificadores reales de pacientes (nombre, RUT) nunca entran: el paciente existe solo como código sintético. | Proceso P2 del Informe 2 + regla de datos sintéticos. Se evaluó código `REC-n` y se descartó por perder el quién operativo. | KIN-002 |
 | D-14 | Excepción explícita del usuario: se autoriza `receptor_nombre` y `receptor_cargo` del personal receptor según el Informe 2 (P2), con dato sintético. La prohibición sigue intacta para pacientes. | Texto literal del usuario, 14-oct-2026: «Excepción explícita: autorizo receptor_nombre + receptor_cargo según Informe 2 P2 (personal receptor, dato sintético). La prohibición sigue intacta para pacientes.» AGENTS.md exige aprobación escrita del usuario para cualquier excepción a sus restricciones inquebrantables. Complementa D-13. | KIN-002 |
 | D-15 | `auditor` hereda la columna de Jefatura: solo lectura en todas las tablas, incluida la auditoría. | Se cubren los seis roles definidos sin inventar una columna de permisos. | Decisión escrita de Sebastián Bravo, 14-oct-2026 |
+| D-16 | Licencia del repositorio: Apache-2.0, con `LICENSE` canónico y `NOTICE` de autoría. Faltan la conformidad escrita de Luis Huiriqueo y la validación del académico guía; KIN-000 sigue abierto. | Los titulares son los estudiantes autores (Política de Propiedad Intelectual INACAP, §5.2; Reglamento Académico General 2026, art. 82). Es permisiva, concede licencia de patentes y excluye garantías; el HHHA puede adoptarla sin contrato y cubre la licencia a INACAP de §5.5. Detalle en «Licencia del repositorio (KIN-000)». | Encargo escrito de Sebastián Bravo, 14-oct-2026 |
 
 D-11 — `.gitignore` excluye `datos-reales/` en cualquier nivel y las extensiones de planillas.
 La guarda Vitest inspecciona `git ls-files` y rechaza rutas versionadas en ese directorio y
@@ -57,7 +58,7 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 
 | Issue | Decisión | Responsable |
 |---|---|---|
-| KIN-000 | Licencia del repositorio | Docente (normas INACAP) |
+| KIN-000 | Validación de la licencia Apache-2.0 (D-16) | Académico guía (normas INACAP); conformidad escrita de Luis Huiriqueo como coautor |
 | KIN-035 | Protocolo de evaluación y consentimiento | Docente / unidad |
 | KIN-041 | Ampliación de alcance RFC-001 | Docente y contraparte |
 | KIN-042 | Significado de las claves 8 y 11 | Operadora |
@@ -74,4 +75,55 @@ cierra la política final.
 
 ## Licencia del repositorio (KIN-000)
 
-# TODO (sprint I1)
+Estado: Apache-2.0 adoptada en el repositorio (D-16) y pendiente de validación. KIN-000 sigue abierto
+hasta cerrar los pendientes de abajo. El repositorio es privado: hoy la licencia alcanza solo a quien
+tiene acceso, y publicarlo es una decisión aparte.
+
+### Normas aplicables (consultadas el 14-oct-2026)
+
+| Norma | Qué dice | Efecto en Kintumed |
+|---|---|---|
+| Política de Propiedad Intelectual INACAP v1.0 (mayo 2018), §4 j y §5.2 | Incluye los programas computacionales. El titular de los derechos de autor de lo que crean los Estudiantes son los Estudiantes autores. | Sebastián Bravo y Luis Huiriqueo eligen la licencia; INACAP no es titular. |
+| Misma política, §5.2, casos especiales | Los derechos patrimoniales pasan a INACAP o a un tercero si hubo contratación expresa, un régimen convenido o un convenio de INACAP con un tercero que lo regule. | El académico guía confirma que ninguno aplica. En la búsqueda no apareció un convenio público de INACAP con el HHHA ni con el Servicio de Salud Araucanía Sur. |
+| Misma política, §5.4 y §5.5 | Los Estudiantes comunican la creación a la Dirección de Transferencia Tecnológica dentro de 60 días corridos. Si usaron recursos de INACAP en forma sustantiva, le otorgan una licencia indefinida, gratuita y no exclusiva para uso interno, académico y de investigación. | Los Informes declaran equipos, conectividad y planes propios o gratuitos; la Dirección decide si el uso fue sustantivo. Apache-2.0 ya concede esa licencia a cualquier persona, INACAP incluida. Plazo conservador: 7-dic-2026, contado desde el primer commit (8-oct-2026). |
+| Reglamento Académico General 2026 de la UTC INACAP y del IP INACAP, art. 82 | Repite la titularidad de los Estudiantes autores, reconoce sus derechos morales y permite que INACAP difunda memorias o tesis con fines bibliográficos. | Compatible con una licencia abierta. |
+| Ley 17.336, arts. 3 N° 16, 5 b y 23 | Protege los programas computacionales y su documentación. En una obra en colaboración, las facultades patrimoniales corresponden al conjunto de los coautores. | La licencia necesita la conformidad escrita de ambos coautores. |
+| Ley 17.336, art. 8, incisos 2 y 3 | Los programas hechos por dependientes en sus funciones laborales, o por encargo de un tercero, son del empleador o del tercero, salvo estipulación escrita en contrario. | No hay encargo ni contrato con el HHHA: el Informe 1 declara que el proyecto no le representa «costo ni compromiso contractual». Conviene dejarlo por escrito al tramitar G0 (KIN-043). |
+
+### Opciones evaluadas
+
+| Opción | A favor | En contra | Resultado |
+|---|---|---|---|
+| Apache-2.0 | Permisiva. Concede licencia de patentes (§3) y no concede uso de marcas (§6). Exige conservar los avisos y `NOTICE` (§4), lo que preserva la autoría. Las contribuciones entran con la misma licencia (§5). Excluye garantías y responsabilidad (§7 y §8). Es la licencia de TypeScript, Drizzle y Playwright (Informe 2, Tabla 9). | Texto largo. Quien modifique archivos debe indicarlo (§4 b). | Elegida |
+| MIT | La más breve y conocida, también permisiva. | Sin licencia de patentes explícita, sin cláusula de marcas y sin `NOTICE`. | Alternativa si el académico guía prefiere simplicidad |
+| AGPL-3.0 | Obliga a ofrecer el código de las versiones modificadas a quienes las usan en red (§13). | Agrega obligaciones de cumplimiento a un hospital público o a su proveedor. La Política INACAP (§5.1) orienta la transferencia a privilegiar la utilización. | Descartada |
+| Sin licencia (todos los derechos reservados) | Máxima reserva. | Ni el HHHA ni terceros pueden usar el código sin un permiso aparte. Contradice el paquete «Cierre y transferencia» (F7, Informe 1, Tabla 10) y el escenario en que el HHHA adopta la solución (Informe 2). | Descartada |
+
+### Decisión y consecuencias
+
+- Todo el repositorio queda bajo Apache-2.0, salvo `.agents/skills/` (espejo en `.claude/skills/`), que
+  conserva la autoría y la licencia de origen del material de terceros.
+- `LICENSE` es el texto de apache.org sin cambios. `NOTICE` registra la autoría, el contexto académico, el
+  aviso no clínico y que ni INACAP ni el HHHA respaldan el software. `package.json` declara `Apache-2.0`.
+- `src/repo-guardas.test.ts` falla si cambia el texto de la licencia, el identificador SPDX, la autoría o
+  el aviso de `NOTICE`. Cambiar la licencia exige una decisión nueva en este registro.
+- Una licencia abierta ya concedida no se revoca para las copias entregadas. Antes de publicar el
+  repositorio hay que cerrar los pendientes y repetir la revisión de datos reales (D-11).
+- La licencia cubre el código y la documentación del repositorio. No cubre los Informes, el Excel ni los
+  formularios de la unidad, que no están versionados.
+- La licencia no autoriza uso clínico ni datos reales: siguen rigiendo G0 (KIN-043), la Ley 21.719 y el
+  aviso no clínico.
+
+### Pendientes para cerrar KIN-000
+
+1. Conformidad escrita de Luis Huiriqueo como coautor (Ley 17.336, art. 23), por ejemplo en el PR.
+2. Validación del académico guía: Apache-2.0 cumple las normas INACAP y no aplica un caso especial de §5.2.
+3. Comunicación a la Dirección de Transferencia Tecnológica de INACAP (§5.4) antes del 7-dic-2026; el
+   académico guía puede indicar si corresponde y por qué vía.
+4. Si el académico guía pide otra licencia, se reemplazan `LICENSE`, `NOTICE`, `package.json` y la
+   guarda, y se registra una decisión nueva.
+
+Fuentes: [Política de Propiedad Intelectual INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf),
+[Reglamento Académico General UTC INACAP 2026](https://portal.inacap.cl/documents/47032/3309715/Reglamento+Acade%CC%81mico+General+UTC+INACAP+2026.pdf),
+[Ley 17.336 en la BCN](https://www.bcn.cl/leychile/navegar?idNorma=28933) y
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).

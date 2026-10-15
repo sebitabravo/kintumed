@@ -362,7 +362,8 @@ async function insertCatalogs(client: import("pg").PoolClient): Promise<void> {
     [fixtureIds.recinto, fixtureMarkers.recinto],
   );
   await client.query(
-    "INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES ($1, $2, 'Móvil sintético KIN-004', '2')",
+    `INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima)
+     VALUES ($1, $2, 'Móvil sintético KIN-004', '2')`,
     [fixtureIds.tipoMovil, fixtureMarkers.mobile],
   );
   await client.query(

@@ -88,7 +88,7 @@ const catalogs: CatalogFixture[] = [
   {
     table: "base",
     insert: "INSERT INTO public.base (id, codigo, nombre) VALUES ($1, $2, $3)",
-    values: [301, "BASE-KIN004-TEST", "Base de prueba KIN-004"],
+    values: [301, "B-KIN004-T", "Base de prueba KIN-004"],
     key: 301,
     update: "UPDATE public.base SET nombre = $2 WHERE id = $1",
     updateValues: [301, "Base actualizada KIN-004"],
@@ -99,7 +99,7 @@ const catalogs: CatalogFixture[] = [
     table: "recinto",
     insert: `INSERT INTO public.recinto (id, codigo, nombre, tipo, comuna)
       VALUES ($1, $2, $3, 'hospital', 'Comuna de prueba')`,
-    values: [301, "REC-KIN004-TEST", "Recinto de prueba KIN-004"],
+    values: [301, "R-KIN004-T", "Recinto de prueba KIN-004"],
     key: 301,
     update: "UPDATE public.recinto SET nombre = $2 WHERE id = $1",
     updateValues: [301, "Recinto actualizado KIN-004"],
@@ -129,7 +129,7 @@ const catalogs: CatalogFixture[] = [
   {
     table: "requerimiento",
     insert: "INSERT INTO public.requerimiento (id, codigo, nombre, categoria) VALUES ($1, $2, $3, $4)",
-    values: [301, "KIN004-TEST-REQ", "Requerimiento de prueba", "sintética"],
+    values: [301, "K4-REQ-T", "Requerimiento de prueba", "sintética"],
     key: 301,
     update: "UPDATE public.requerimiento SET nombre = $2 WHERE id = $1",
     updateValues: [301, "Requerimiento actualizado KIN-004"],
@@ -170,12 +170,12 @@ const catalogs: CatalogFixture[] = [
     table: "movil",
     insert: `INSERT INTO public.movil (id, numero, tipo_movil_id, base_id, estado)
       VALUES ($1, $2, $3, $4, 'disponible')`,
-    values: [301, "KIN004-TEST-301", 30001, 30001],
+    values: [301, "K4-T-301", 30001, 30001],
     key: 301,
     update: "UPDATE public.movil SET numero = $2 WHERE id = $1",
-    updateValues: [301, "KIN004-UPDATED-301"],
+    updateValues: [301, "K4-UP-301"],
     readUpdated: "SELECT numero FROM public.movil WHERE id = $1",
-    expectedUpdated: "KIN004-UPDATED-301",
+    expectedUpdated: "K4-UP-301",
   },
 ];
 
@@ -221,7 +221,7 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
   await db.query("INSERT INTO public.documento_tipo (id, nombre) VALUES (30002, 'Documento auxiliar KIN-004')");
   await db.query(
     `INSERT INTO public.requerimiento (id, codigo, nombre, categoria)
-     VALUES (30002, 'KIN004-REQ-AUX', 'Requerimiento auxiliar', 'sintética')`,
+     VALUES (30002, 'K4-REQ-A', 'Requerimiento auxiliar', 'sintética')`,
   );
   await db.query(
     `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)

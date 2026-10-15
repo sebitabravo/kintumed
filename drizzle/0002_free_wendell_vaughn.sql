@@ -1,0 +1,3 @@
+CREATE INDEX "control_signos_atencion_id_medido_en_idx" ON "control_signos" USING btree ("atencion_id","medido_en");--> statement-breakpoint
+CREATE INDEX "evento_agregado_agregado_id_ocurrido_en_idx" ON "evento" USING btree ("agregado","agregado_id","ocurrido_en");--> statement-breakpoint
+CREATE INDEX "solicitud_traslado_estado_recibida_en_idx" ON "solicitud_traslado" USING btree ("estado","recibida_en");

@@ -21,7 +21,9 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-13 | La recepción del paciente registra `receptor_nombre` + `receptor_cargo` según el Informe 2 (personal de recepción, no paciente). Los identificadores reales de pacientes (nombre, RUT) nunca entran: el paciente existe solo como código sintético. | Proceso P2 del Informe 2 + regla de datos sintéticos. Se evaluó código `REC-n` y se descartó por perder el quién operativo. | KIN-002 |
 | D-14 | Excepción explícita del usuario: se autoriza `receptor_nombre` y `receptor_cargo` del personal receptor según el Informe 2 (P2), con dato sintético. La prohibición sigue intacta para pacientes. | Texto literal del usuario, 14-oct-2026: «Excepción explícita: autorizo receptor_nombre + receptor_cargo según Informe 2 P2 (personal receptor, dato sintético). La prohibición sigue intacta para pacientes.» AGENTS.md exige aprobación escrita del usuario para cualquier excepción a sus restricciones inquebrantables. Complementa D-13. | KIN-002 |
 | D-15 | `auditor` hereda la columna de Jefatura: solo lectura en todas las tablas, incluida la auditoría. | Se cubren los seis roles definidos sin inventar una columna de permisos. | Decisión escrita de Sebastián Bravo, 14-oct-2026 |
-| D-16 | Licencia del repositorio: Apache-2.0, con `LICENSE` canónico y `NOTICE` de autoría. Faltan la conformidad escrita de Luis Huiriqueo y la validación del académico guía; KIN-000 sigue abierto. | Los titulares son los estudiantes autores (Política de Propiedad Intelectual INACAP, §5.2; Reglamento Académico General 2026, art. 82). Es permisiva, concede licencia de patentes y excluye garantías; el HHHA puede adoptarla sin contrato y cubre la licencia a INACAP de §5.5. Detalle en «Licencia del repositorio (KIN-000)». | Encargo escrito de Sebastián Bravo, 14-oct-2026 |
+| D-16 | Licencia del repositorio: Apache-2.0, con `LICENSE` canónico y `NOTICE` de autoría. Conformidad de Luis Huiriqueo por escrito (WhatsApp, 15-oct-2026) y confirmación de los profesores de que el proyecto es de los estudiantes; KIN-000 cerrada. | Los titulares son los estudiantes autores (Política de Propiedad Intelectual INACAP, §5.2; Reglamento Académico General 2026, art. 82). Es permisiva, concede licencia de patentes y excluye garantías; el HHHA puede adoptarla sin contrato y cubre la licencia a INACAP de §5.5. Detalle en «Licencia del repositorio (KIN-000)». | Encargo escrito de Sebastián Bravo, 14-oct-2026 |
+| D-17 | Columnas de texto: tipo `text` con `CHECK (char_length(col) <= n)` según los largos `varchar(n)` del diccionario del Informe 2 (47 columnas, `drizzle/0001`). Excepción: `auditoria_acceso.recurso` sin límite. | PostgreSQL no distingue rendimiento entre `text` y `varchar(n)` y recomienda `text`; su wiki desaconseja `varchar(n)` por defecto y sugiere CHECK para limitar. `recurso` guarda `cuenta:` + SHA-256 (71 caracteres), más que los 60 del diccionario. | [PostgreSQL, tipos de caracteres](https://www.postgresql.org/docs/current/datatype-character.html); [wiki «Don't Do This»](https://wiki.postgresql.org/wiki/Don't_Do_This); aprobado por Sebastián Bravo, 15-oct-2026 |
+| D-18 | La BD cumple `supabase db advisors` sin advertencias: las políticas RLS evalúan `auth.uid()` y `rol_actual()` una vez por consulta (`(SELECT ...)`, `00009`), las políticas de intento sobre `evento` exigen rol activo en vez de `USING (true)`, toda función de `public` fija `search_path`, y cada FK tiene un índice que la encabeza (`drizzle/0003`). | Reglas `security-rls-performance` y `schema-foreign-key-indexes` de la skill `supabase-postgres-best-practices`; el linter oficial las marcaba (10 políticas, 2 políticas siempre verdaderas, 1 función, 36 FK). `tests/integration/buenas-practicas-bd.test.ts` lo vigila. | [Supabase, RLS performance](https://supabase.com/docs/guides/database/postgres/row-level-security); auditoría de deuda, 15-oct-2026 |
 
 D-11 — `.gitignore` excluye `datos-reales/` en cualquier nivel y las extensiones de planillas.
 La guarda Vitest inspecciona `git ls-files` y rechaza rutas versionadas en ese directorio y
@@ -58,14 +60,13 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 5. **Bandeja con Realtime en la I1 (KIN-011).** La guía la describe sin Realtime en la I1; el issue la exige con Realtime (≤ 5 s).
 6. **Prueba de concepto de sincronización (KIN-017, KIN-018).** La guía pide empezar la I2 con ella; el orden actual de los issues la deja después de KIN-014 a KIN-016.
 7. **Intento de UPDATE, DELETE o TRUNCATE sobre `evento` por cualquier rol (KIN-005, CP-11). Resuelta.** CP-11 del Informe 2 dice «Rechazado por trigger; intento registrado en la auditoría». Autorizado el 15-oct-2026 para cumplir KIN-005 al 100 %. `00006` quita el `REVOKE` de `UPDATE, DELETE` para `authenticated` y agrega políticas `USING (true)`: la fila llega al trigger, que rechaza y audita (`accion` `evento_update` o `evento_delete`, `resultado` `rechazo`). Costo: el trigger es la única barrera para `authenticated`; la prueba de integración verifica que siga habilitado. La matriz de `rls.test.ts` (KIN-004) pasó de exigir `42501` a exigir 0 filas, y auditoría cuando el rol ve la fila. La tripulación solo lee sus propios eventos: su intento sobre un evento ajeno no llega al trigger y no se audita. `00007` rechaza `TRUNCATE` con `42501`, sin auditoría, porque un `RAISE` revierte la sentencia. Revertir: migración nueva que quite las políticas y restaure el `REVOKE`, con el costo de dejar de auditar al administrador.
-8. **Divergencias entre el Informe 2 y el repositorio (KIN-002, KIN-005). Abierta.** La Figura 18 (modelo lógico de seguridad y trazabilidad) omite `evento.origen`, y `auditoria_acceso.ip` y `user_agent`. Los tres están en el diccionario de datos (Tabla 62 para `auditoria_acceso`) y en `schema.ts`, así que el diagrama está incompleto. Además, el diccionario y la figura dan longitudes `varchar(n)` (por ejemplo `origen` varchar(10), `accion` varchar(30), `resultado` varchar(10)), y `schema.ts` usa `text` sin CHECK de longitud. No se cambió el esquema: alinear tipos exige una migración de Drizzle (DDL) y una decisión del equipo.
+8. **Divergencias entre el Informe 2 y el repositorio (KIN-002, KIN-005). Resuelta (D-17).** La Figura 18 (modelo lógico de seguridad y trazabilidad) omite `evento.origen`, y `auditoria_acceso.ip` y `user_agent`. Los tres están en el diccionario de datos (Tabla 62 para `auditoria_acceso`) y en `schema.ts`: el repositorio sigue el diccionario y la figura se corrige en el Informe. Los largos `varchar(n)` del diccionario se aplican como CHECK sobre `text` (D-17, `drizzle/0001`).
 9. **Privilegios de TRUNCATE, REFERENCES y TRIGGER para anon y authenticated (KIN-005). Resuelta con `00008`.** Supabase los concede por defecto en cada tabla de `public`; `00001` dejó a `authenticated` con SELECT, INSERT, UPDATE y DELETE, y quitó todo a `anon` en las tablas existentes. TRUNCATE no pasa por RLS: `authenticated` podía vaciar `auditoria_acceso`, comprobado en la BD local con `SET ROLE` dentro de una transacción revertida. `00008` revoca los tres privilegios en tablas existentes y en `ALTER DEFAULT PRIVILEGES`. Probado en `tests/integration/privilegios-authenticated.test.ts`. PostgREST no expone TRUNCATE, así que el riesgo principal es de defensa en profundidad.
 
 ## Decisiones pendientes (blocked-decision)
 
 | Issue | Decisión | Responsable |
 |---|---|---|
-| KIN-000 | Validación de la licencia Apache-2.0 (D-16) | Académico guía (normas INACAP); conformidad escrita de Luis Huiriqueo como coautor |
 | KIN-035 | Protocolo de evaluación y consentimiento | Docente / unidad |
 | KIN-041 | Ampliación de alcance RFC-001 | Docente y contraparte |
 | KIN-042 | Significado de las claves 8 y 11 | Operadora |
@@ -82,8 +83,8 @@ cierra la política final.
 
 ## Licencia del repositorio (KIN-000)
 
-Estado: Apache-2.0 adoptada en el repositorio (D-16) y pendiente de validación. KIN-000 sigue abierto
-hasta cerrar los pendientes de abajo. El repositorio es privado: hoy la licencia alcanza solo a quien
+Estado: Apache-2.0 adoptada en el repositorio (D-16). KIN-000 se cerró el 15-oct-2026 con lo registrado en
+«Cierre de KIN-000». El repositorio es privado: hoy la licencia alcanza solo a quien
 tiene acceso, y publicarlo es una decisión aparte.
 
 ### Normas aplicables (consultadas el 14-oct-2026)
@@ -121,14 +122,17 @@ tiene acceso, y publicarlo es una decisión aparte.
 - La licencia no autoriza uso clínico ni datos reales: siguen rigiendo G0 (KIN-043), la Ley 21.719 y el
   aviso no clínico.
 
-### Pendientes para cerrar KIN-000
+### Cierre de KIN-000
 
-1. Conformidad escrita de Luis Huiriqueo como coautor (Ley 17.336, art. 23), por ejemplo en el PR.
-2. Validación del académico guía: Apache-2.0 cumple las normas INACAP y no aplica un caso especial de §5.2.
-3. Comunicación a la Dirección de Transferencia Tecnológica de INACAP (§5.4) antes del 7-dic-2026; el
-   académico guía puede indicar si corresponde y por qué vía.
-4. Si el académico guía pide otra licencia, se reemplazan `LICENSE`, `NOTICE`, `package.json` y la
-   guarda, y se registra una decisión nueva.
+Registrado el 15-oct-2026 según lo informado por Sebastián Bravo:
+
+1. Conformidad de Luis Huiriqueo como coautor (Ley 17.336, art. 23): la dio por escrito por WhatsApp, sin objeción.
+2. Profesores: indicaron que el proyecto pertenece a los estudiantes y que INACAP no se queda con derechos
+   (Política, §5.2). No pidieron otra licencia.
+3. Comunicación a la Dirección de Transferencia Tecnológica de INACAP (§5.4): no se hizo. Antes de publicar o
+   transferir el repositorio, conviene confirmar por escrito si corresponde.
+4. Si en el futuro se pide otra licencia, se reemplazan `LICENSE`, `NOTICE`, `package.json` y la guarda, y se
+   registra una decisión nueva.
 
 Fuentes: [Política de Propiedad Intelectual INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf),
 [Reglamento Académico General UTC INACAP 2026](https://portal.inacap.cl/documents/47032/3309715/Reglamento+Acade%CC%81mico+General+UTC+INACAP+2026.pdf),

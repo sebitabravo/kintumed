@@ -13,8 +13,10 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 - `evento` admite lectura e inserción según rol. Un trigger de `00005` rechaza `UPDATE` y `DELETE`
   de cualquier rol y audita el intento. `00006` abre el camino de `authenticated` hasta ese trigger:
-  el trigger es la única barrera para modificar eventos. `00007` rechaza `TRUNCATE` con `42501`,
-  sin auditoría.
+  el trigger es la única barrera para modificar eventos; desde `00009` solo llega quien tiene rol activo (D-18).
+  `00007` rechaza `TRUNCATE` con `42501`, sin auditoría.
+- La auditoría del trigger usa `auth.uid()` como `usuario_id`. Si el JWT trae un `sub` sin fila en `usuario`, la
+  FK falla (23503) y la sentencia completa se rechaza: no se aplica la mutación ni queda auditoría.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 

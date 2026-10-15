@@ -8,7 +8,9 @@ Pendientes y observaciones del montaje del repositorio. No son issues del tabler
 
 ## Licencia
 
-El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 sigue abierto: faltan la conformidad escrita de Luis, la validación del académico guía y la comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (`docs/decisiones.md`).
+El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 cerrada el 15-oct-2026: conformidad de Luis
+por WhatsApp y confirmación de los profesores sobre la titularidad. Antes de publicar el repositorio, confirmar por
+escrito si corresponde avisar a la Dirección de Transferencia Tecnológica de INACAP (`docs/decisiones.md`).
 
 ## Protección de ramas
 
@@ -98,7 +100,6 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 ## Pendientes de KIN-002
 
-- **Verificar si `supabase start` aplica `supabase/migrations/`.** Hay que comprobarlo antes de KIN-004 (aclaración 3 de `docs/decisiones.md`).
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.
 
 ## Pregunta abierta para el docente: alcance de `evento`

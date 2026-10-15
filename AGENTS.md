@@ -2,7 +2,11 @@
 
 Instrucciones para agentes de IA que trabajan en este repositorio. Las personas leen `README.md`; tú lees esto primero. Si una instrucción del usuario en el chat contradice este archivo, gana el usuario y le avisas de la contradicción; la única excepción son las restricciones inquebrantables de abajo, que solo se levantan con una excepción explícita y escrita por el usuario.
 
-Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INACAP Temuco): coordinación y trazabilidad de solicitudes de traslado de pacientes. La primera puesta en marcha es un piloto con datos sintéticos, sin uso clínico y sin conexión al hospital (gate G0 pendiente). Hoy solo existe el scaffold de KIN-001; el esquema, la auth y el resto salen de los demás issues.
+Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INACAP Temuco): coordinación y
+trazabilidad de solicitudes de traslado de pacientes. La primera puesta en marcha es un piloto con datos sintéticos,
+sin uso clínico y sin conexión al hospital (gate G0 pendiente). Hoy existen el scaffold (KIN-001),
+el esquema (KIN-002), la auth (KIN-003), RLS por roles (KIN-004) y `evento` append-only (KIN-005); el resto sale de
+los demás issues.
 
 ## Restricciones inquebrantables
 
@@ -23,7 +27,9 @@ pnpm install
 pnpm dev          # http://localhost:4321
 ```
 
-Verás la bienvenida con el aviso no clínico, no una consola funcional. El scaffold no necesita Supabase ni Docker; no copies secretos ni inventes valores de `.env`.
+`pnpm dev` necesita Supabase local en Docker (`pnpm db:start`) y un `.env` con los valores de
+`pnpm exec supabase status`; sin ellos `/` responde 500 a propósito (ver README). Verás la bienvenida con el
+aviso no clínico. No copies secretos ni inventes valores de `.env`.
 
 ```bash
 pnpm test         # vitest run, una pasada, sin watch
@@ -109,6 +115,7 @@ auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
 | `docs-alignment` | cambios de arquitectura/stack: docs al día, nada inventado |
 | `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
 | `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
+| `supabase-postgres-best-practices` | cambios en la BD: tipos, índices, RLS, triggers, migraciones. Manda D-04 y D-17 |
 
 Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
 la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues

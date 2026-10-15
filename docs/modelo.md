@@ -11,8 +11,10 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- `evento` admite lectura e inserción según rol; un trigger de `00005` rechaza `UPDATE` y `DELETE`
-  y audita el intento. `authenticated` cae en `42501` por privilegios antes de llegar al trigger.
+- `evento` admite lectura e inserción según rol. Un trigger de `00005` rechaza `UPDATE` y `DELETE`
+  de cualquier rol y audita el intento. `00006` abre el camino de `authenticated` hasta ese trigger:
+  el trigger es la única barrera para modificar eventos. `00007` rechaza `TRUNCATE` con `42501`,
+  sin auditoría.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 

@@ -112,31 +112,75 @@ test("INSERT remains allowed for a new event", async () => {
   }
 });
 
-test("authenticated admin UPDATE and DELETE remain denied by privileges", async () => {
+test("authenticated admin UPDATE and DELETE reach the trigger: rejected and audited", async () => {
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
     await insertarEvento(client);
     await client.query("SET LOCAL ROLE authenticated");
     await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [fixtures.users.admin]);
+    const update = await client.query("UPDATE public.evento SET tipo = 'modificado' WHERE id = $1", [eventoId]);
+    const deletion = await client.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
+    await client.query("RESET ROLE");
+    const evento = await client.query("SELECT tipo FROM public.evento WHERE id = $1", [eventoId]);
+    const auditoria = await client.query(
+      `SELECT accion, resultado, usuario_id FROM public.auditoria_acceso
+       WHERE recurso = $1 ORDER BY id`,
+      [`evento:${eventoId}`],
+    );
 
-    const errors: string[] = [];
-    for (const statement of [
-      "UPDATE public.evento SET tipo = 'modificado' WHERE id = $1",
-      "DELETE FROM public.evento WHERE id = $1",
-    ]) {
-      await client.query("SAVEPOINT evento_mutation_attempt");
-      try {
-        await client.query(statement, [eventoId]);
-        await client.query("RELEASE SAVEPOINT evento_mutation_attempt");
-      } catch (error) {
-        errors.push((error as { code?: string }).code ?? "");
-        await client.query("ROLLBACK TO SAVEPOINT evento_mutation_attempt");
-        await client.query("RELEASE SAVEPOINT evento_mutation_attempt");
-      }
+    expect(update.rowCount).toBe(0);
+    expect(deletion.rowCount).toBe(0);
+    expect(evento.rows).toEqual([{ tipo: "estado_cambiado" }]);
+    expect(auditoria.rows).toEqual([
+      { accion: "evento_update", resultado: "rechazo", usuario_id: fixtures.users.admin },
+      { accion: "evento_delete", resultado: "rechazo", usuario_id: fixtures.users.admin },
+    ]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("the append-only triggers stay enabled for evento", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const triggers = await client.query(
+      `SELECT tgname, tgenabled FROM pg_trigger
+       WHERE tgrelid = 'public.evento'::regclass
+         AND tgname IN ('evento_rechazar_update', 'evento_rechazar_delete', 'evento_rechazar_truncate')
+       ORDER BY tgname`,
+    );
+
+    expect(triggers.rows).toEqual([
+      { tgname: "evento_rechazar_delete", tgenabled: "O" },
+      { tgname: "evento_rechazar_truncate", tgenabled: "O" },
+      { tgname: "evento_rechazar_update", tgenabled: "O" },
+    ]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("TRUNCATE CASCADE on evento is rejected by the append-only trigger", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    await insertarEvento(client);
+    await client.query("SAVEPOINT truncate_attempt");
+    let code: string | undefined;
+    try {
+      await client.query("TRUNCATE public.evento CASCADE");
+    } catch (error) {
+      code = (error as { code?: string }).code;
     }
+    await client.query("ROLLBACK TO SAVEPOINT truncate_attempt");
 
-    expect(errors).toEqual(["42501", "42501"]);
+    const evento = await client.query("SELECT id FROM public.evento WHERE id = $1", [eventoId]);
+    expect(code).toBe("42501");
+    expect(evento.rows).toEqual([{ id: eventoId }]);
   } finally {
     await client.query("ROLLBACK");
     client.release();

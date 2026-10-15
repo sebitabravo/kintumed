@@ -41,6 +41,12 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/admin/usuarios")).toBe(false);
     });
 
+    it("nunca considera públicos los endpoints /api aunque terminen en una extensión estática", () => {
+      expect(esRutaPublica("/api/sync.js")).toBe(false);
+      expect(esRutaPublica("/api/export/reporte.svg")).toBe(false);
+      expect(esRutaPublica("/api/auth/login")).toBe(true);
+    });
+
     it("nunca considera públicas las rutas protegidas con extensiones estáticas (prevención de bypass)", () => {
       expect(esRutaPublica("/admin/test.js")).toBe(false);
       expect(esRutaPublica("/admin/secret.png")).toBe(false);

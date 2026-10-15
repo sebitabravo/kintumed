@@ -44,7 +44,8 @@ export function esRutaPublica(pathname: string): boolean {
     pathname === "/robots.txt" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sitemap-index.xml" ||
-    /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff|woff2|ttf|map)$/i.test(pathname)
+    (!normalizada.startsWith("/api/") &&
+      /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff|woff2|ttf|map)$/i.test(pathname))
   ) {
     return true;
   }

@@ -115,6 +115,7 @@ auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
 | `docs-alignment` | cambios de arquitectura/stack: docs al día, nada inventado |
 | `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
 | `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
+| `supabase-postgres-best-practices` | cambios en la BD: tipos, índices, RLS, triggers, migraciones. Manda D-04 y D-17 |
 
 Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
 la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues

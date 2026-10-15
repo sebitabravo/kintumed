@@ -1,8 +1,8 @@
 -- KIN-005 · Issue #11 · evento es append-only: UPDATE y DELETE se rechazan y quedan auditados.
 -- Informe 2, CP-11: el intento sobre evento queda rechazado por trigger y auditado.
 -- El rechazo devuelve NULL en vez de RAISE: un RAISE revertiría la fila de auditoría de la misma
--- sentencia. Como la denegación de RLS, la sentencia afecta 0 filas. authenticated no llega aquí:
--- los REVOKE de 00001 cortan antes con 42501.
+-- sentencia. Como la denegación de RLS, la sentencia afecta 0 filas. Desde 00006, authenticated
+-- también llega aquí; antes, los REVOKE de 00001 lo cortaban con 42501.
 
 BEGIN;
 

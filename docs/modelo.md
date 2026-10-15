@@ -24,6 +24,9 @@ Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 1
 
 ## Roles y políticas de acceso (RBAC + RLS)
 
+- Supabase concede `TRUNCATE`, `REFERENCES` y `TRIGGER` a `anon` y `authenticated` por defecto. `00008` los revoca:
+  TRUNCATE no pasa por RLS y vaciaría `auditoria_acceso`.
+
 - Dos defensas de autorización: RBAC en el middleware y RLS en PostgreSQL. Se prueban por separado.
 - Roles de aplicación: `operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin` y `auditor`.
   `auditor` hereda los permisos de solo lectura de Jefatura, incluida `auditoria_acceso` (D-15).

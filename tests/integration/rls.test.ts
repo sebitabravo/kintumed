@@ -1104,6 +1104,26 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     });
   });
 
+  test("tripulacion update or delete on its own evento is audited", async () => {
+    const eventoId = ids.events[USER_ROLES.indexOf("tripulacion")];
+    await asRole("tripulacion", async (db) => {
+      const update = await db.query("UPDATE public.evento SET tipo = 'alterado' WHERE id = $1", [eventoId]);
+      const deletion = await db.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
+      expect(update.rowCount).toBe(0);
+      expect(deletion.rowCount).toBe(0);
+
+      await db.query("RESET ROLE");
+      const auditoria = await db.query<{ accion: string; usuario_id: string }>(
+        "SELECT accion, usuario_id FROM public.auditoria_acceso WHERE recurso = $1 ORDER BY id",
+        [`evento:${eventoId}`],
+      );
+      expect(auditoria.rows).toEqual([
+        { accion: "evento_update", usuario_id: fixtures.users.tripulacion },
+        { accion: "evento_delete", usuario_id: fixtures.users.tripulacion },
+      ]);
+    });
+  });
+
   test.each(USER_ROLES)("%s cannot insert, update, or delete auditoria_acceso", async (role) => {
     await asRole(role, async (db) => {
       await expectDenied(db,

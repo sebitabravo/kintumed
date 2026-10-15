@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { formatProcessFailure } from "./process-error.js";
 
 // El DDL solo se prueba de verdad contra un motor real. Sin driver nuevo: psql corre dentro del
 // contenedor con `docker exec`. `trust` no usa credenciales porque el contenedor es descartable.
 // Sin skips: si Docker no corre, la suite falla.
-const CONTENEDOR = "kintumed-esquema-test";
+const CONTENEDOR = `kintumed-esquema-test-${process.pid}`;
 const IMAGEN = "postgres:17";
 const DRIZZLE = new URL("../../drizzle/", import.meta.url);
+let containerCreated = false;
+let setupError: unknown;
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const ID = {
@@ -68,6 +71,40 @@ const aplicarMigraciones = () => {
     .map(({ tag }) => readFileSync(new URL(`${tag}.sql`, DRIZZLE), "utf8"))
     .join("\n");
   return ejecutarSql(`BEGIN;\n${sql}\nCOMMIT;\n`);
+};
+
+const assertSetupReady = (error: unknown): void => {
+  if (error === undefined) return;
+  const reason = error instanceof Error ? error.message : String(error);
+  throw new Error(`No se pudo preparar Postgres de esquema: ${reason}`, { cause: error });
+};
+
+const precheckLocalServices = (): void => {
+  const docker = spawnSync("docker", ["info"], { stdio: "ignore" });
+  if (docker.status !== 0) {
+    throw new Error("Docker no está disponible. Inicia Docker u OrbStack antes de ejecutar la suite.");
+  }
+
+  const result = spawnSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error("Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.");
+  }
+
+  try {
+    const status = JSON.parse(result.stdout) as Record<string, unknown>;
+    const serviceRoleKey = status.SERVICE_ROLE_KEY ?? status.service_role_key;
+    if (
+      typeof status.API_URL !== "string" ||
+      typeof status.DB_URL !== "string" ||
+      typeof serviceRoleKey !== "string"
+    ) {
+      throw new Error();
+    }
+  } catch {
+    throw new Error("Supabase local no devolvió el estado requerido; no se imprimieron credenciales.");
+  }
 };
 
 const solicitudSql = (id: string, folio: number, estado: string) => `
@@ -221,23 +258,37 @@ VALUES (6, 'clave-sintetica', 'otro', false, true);`,
 
 describe("esquema drizzle contra Postgres real", () => {
   beforeAll(async () => {
-    spawnSync("docker", ["rm", "-f", CONTENEDOR]);
-    const arranque = spawnSync(
-      "docker",
-      ["run", "-d", "--rm", "--name", CONTENEDOR, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGEN],
-      { encoding: "utf8" },
-    );
-    if (arranque.status !== 0) throw new Error(arranque.stderr);
-    await esperarPostgres();
-    const migracion = aplicarMigraciones();
-    if (migracion.status !== 0) throw new Error(migracion.stderr);
+    try {
+      precheckLocalServices();
+      const arranque = spawnSync(
+        "docker",
+        ["run", "-d", "--rm", "--name", CONTENEDOR, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGEN],
+        { encoding: "utf8" },
+      );
+      if (arranque.status !== 0) {
+        throw new Error(formatProcessFailure("Falló el arranque del contenedor de prueba", arranque.stderr));
+      }
+      containerCreated = true;
+      await esperarPostgres();
+      const migracion = aplicarMigraciones();
+      if (migracion.status !== 0) {
+        throw new Error(formatProcessFailure("Falló la aplicación de migraciones", migracion.stderr));
+      }
+    } catch (error) {
+      setupError = error;
+    }
   }, 180_000);
 
   afterAll(() => {
-    spawnSync("docker", ["rm", "-f", CONTENEDOR]);
+    if (!containerCreated) return;
+    const cleanup = spawnSync("docker", ["rm", "-f", CONTENEDOR], { encoding: "utf8" });
+    if (cleanup.status !== 0) {
+      throw new Error(formatProcessFailure("Falló el retiro del contenedor de prueba", cleanup.stderr));
+    }
   });
 
   it("crea las 29 tablas del modelo lógico", () => {
+    assertSetupReady(setupError);
     const r = ejecutarSql(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
     );
@@ -245,6 +296,7 @@ describe("esquema drizzle contra Postgres real", () => {
   });
 
   it("acepta la cadena solicitud, atención, signos, evento e hito con valores válidos", () => {
+    assertSetupReady(setupError);
     const cadena = [
       atencionValida,
       tripulanteSql("tango"),
@@ -258,6 +310,7 @@ describe("esquema drizzle contra Postgres real", () => {
   });
 
   it("un ROLLBACK no deja filas en las tablas del agregado", () => {
+    assertSetupReady(setupError);
     const r = ejecutarSql(enTransaccion(""));
     expect(r.status, r.stderr).toBe(0);
     const filas = ejecutarSql("SELECT count(*) FROM solicitud_traslado;");
@@ -265,6 +318,7 @@ describe("esquema drizzle contra Postgres real", () => {
   });
 
   it.each(RECHAZOS)("rechaza $caso", ({ cuerpo, restriccion }) => {
+    assertSetupReady(setupError);
     const r = ejecutarSql(enTransaccion(cuerpo));
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain(restriccion);

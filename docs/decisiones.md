@@ -20,6 +20,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-12 | Usar `doc` como único label de documentación. | Evitar filtros duplicados. | Plan de cierre, 8-oct-2026 |
 | D-13 | La recepción del paciente registra `receptor_nombre` + `receptor_cargo` según el Informe 2 (personal de recepción, no paciente). Los identificadores reales de pacientes (nombre, RUT) nunca entran: el paciente existe solo como código sintético. | Proceso P2 del Informe 2 + regla de datos sintéticos. Se evaluó código `REC-n` y se descartó por perder el quién operativo. | KIN-002 |
 | D-14 | Excepción explícita del usuario: se autoriza `receptor_nombre` y `receptor_cargo` del personal receptor según el Informe 2 (P2), con dato sintético. La prohibición sigue intacta para pacientes. | Texto literal del usuario, 14-oct-2026: «Excepción explícita: autorizo receptor_nombre + receptor_cargo según Informe 2 P2 (personal receptor, dato sintético). La prohibición sigue intacta para pacientes.» AGENTS.md exige aprobación escrita del usuario para cualquier excepción a sus restricciones inquebrantables. Complementa D-13. | KIN-002 |
+| D-15 | `auditor` hereda la columna de Jefatura: solo lectura en todas las tablas, incluida la auditoría. | Se cubren los seis roles definidos sin inventar una columna de permisos. | Decisión escrita de Sebastián Bravo, 14-oct-2026 |
 
 D-11 — `.gitignore` excluye `datos-reales/` en cualquier nivel y las extensiones de planillas.
 La guarda Vitest inspecciona `git ls-files` y rechaza rutas versionadas en ese directorio y
@@ -44,7 +45,10 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 
 1. **Regla de imports de `src/lib/` (KIN-001, KIN-003). Resuelta (D-07).** La guía prohíbe que `src/lib/` importe `@supabase/*`, pero su propio árbol pone `src/lib/supabase/` y `src/lib/auth.ts` dentro de `src/lib/`. Se aplica la regla ESLint solo al dominio y se exentan los adaptadores.
 2. **Esquema de 29 tablas (KIN-002). Resuelta.** `schema.ts` define las 29 tablas del modelo lógico. Fuente: instrucción del usuario de cubrir lo que dice el Informe 2. Los criterios del issue nombran un subconjunto; el DDL completo cubre el informe.
-3. **Orden de migraciones (KIN-002, KIN-004). Local resuelto para KIN-002; abierto antes de KIN-004.** Local: `pnpm db:migrate` y después `supabase migration up`, en ese orden. `supabase/migrations/` está vacío, así que no hay conflicto todavía. Antes del primer archivo de RLS o trigger: verificar si `supabase start` aplica `supabase/migrations/` (el config dice que lo hacen `db push` y `db reset`). Luego elegir entre (a) RLS y triggers como migración custom de `drizzle/` (cambia D-04) o (b) otro orden documentado.
+3. **Orden de migraciones (KIN-002, KIN-004). Resuelta (opción b; D-04 intacto).** En local, aplicar primero
+   el DDL con `pnpm db:migrate` y después `supabase migration up --local` en `supabase/migrations/`.
+   En producción, aplicar `drizzle/` primero y después `supabase db push`. RLS, triggers y vistas
+   permanecen en `supabase/migrations/`; no se cambia D-04 ni se aplica el esquema desde el dashboard.
 4. **Conjunto de checks del CI (KIN-001). Resuelta (D-08).** La guía pide Vitest + Playwright + `astro check`; el issue pide typecheck + tests unitarios + build. KIN-001 fija `typecheck`, `lint`, `test` y `build`; Playwright se suma cuando existan las pruebas E2E.
 5. **Bandeja con Realtime en la I1 (KIN-011).** La guía la describe sin Realtime en la I1; el issue la exige con Realtime (≤ 5 s).
 6. **Prueba de concepto de sincronización (KIN-017, KIN-018).** La guía pide empezar la I2 con ella; el orden actual de los issues la deja después de KIN-014 a KIN-016.

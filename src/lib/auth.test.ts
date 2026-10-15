@@ -38,8 +38,8 @@ describe("obtenerRolDesdeClaims", () => {
     expect(obtenerRolDesdeClaims({ app_metadata: { role: "operadora" } })).toBe("operadora");
   });
 
-  it("extrae el rol anidado en app_metadata.user_role", () => {
-    expect(obtenerRolDesdeClaims({ app_metadata: { user_role: "tripulacion" } })).toBe("tripulacion");
+  it("ignora app_metadata.user_role: la única clave sincronizada desde usuario es role", () => {
+    expect(obtenerRolDesdeClaims({ app_metadata: { user_role: "tripulacion" } })).toBeNull();
   });
 
   it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.role = 'admin'", () => {
@@ -104,7 +104,7 @@ describe("obtenerRolDesdeUsuario", () => {
     expect(obtenerRolDesdeUsuario(user)).toBe("jefatura");
   });
 
-  it("soporta propiedad app_metadata.user_role", () => {
+  it("ignora app_metadata.user_role para que una cuenta desactivada no conserve acceso", () => {
     const user: User = {
       id: "u1",
       app_metadata: { user_role: "operadora" },
@@ -112,7 +112,7 @@ describe("obtenerRolDesdeUsuario", () => {
       aud: "authenticated",
       created_at: "",
     };
-    expect(obtenerRolDesdeUsuario(user)).toBe("operadora");
+    expect(obtenerRolDesdeUsuario(user)).toBeNull();
   });
 
   it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.role = 'admin'", () => {

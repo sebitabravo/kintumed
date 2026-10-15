@@ -9,6 +9,7 @@ import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 describe("POST /api/auth/login", () => {
   let mockSignInWithPassword: ReturnType<typeof vi.fn>;
+  let mockSignOut: ReturnType<typeof vi.fn>;
   let mockRedirect: ReturnType<typeof vi.fn>;
 
   const crearUsuario = (id: string, rol?: string): User => ({
@@ -50,6 +51,7 @@ describe("POST /api/auth/login", () => {
         supabase: {
           auth: {
             signInWithPassword: mockSignInWithPassword,
+            signOut: mockSignOut,
           },
         },
         user: null,
@@ -84,6 +86,7 @@ describe("POST /api/auth/login", () => {
         supabase: {
           auth: {
             signInWithPassword: mockSignInWithPassword,
+            signOut: mockSignOut,
           },
         },
         user: null,
@@ -95,6 +98,7 @@ describe("POST /api/auth/login", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mockSignInWithPassword = vi.fn();
+    mockSignOut = vi.fn().mockResolvedValue({ error: null });
   });
 
   describe("Validación de entradas (HTTP 400 o redirección)", () => {
@@ -133,7 +137,10 @@ describe("POST /api/auth/login", () => {
         cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
         locals: {
           supabase: {
-            auth: { signInWithPassword: mockSignInWithPassword },
+            auth: {
+              signInWithPassword: mockSignInWithPassword,
+              signOut: mockSignOut,
+            },
           },
           user: null,
         },
@@ -174,7 +181,10 @@ describe("POST /api/auth/login", () => {
         cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
         locals: {
           supabase: {
-            auth: { signInWithPassword: mockSignInWithPassword },
+            auth: {
+              signInWithPassword: mockSignInWithPassword,
+              signOut: mockSignOut,
+            },
           },
           user: null,
         },
@@ -282,25 +292,6 @@ describe("POST /api/auth/login", () => {
       expect(json.redirectUrl).toBe("/consola");
     });
 
-    it("redirige a /consola por defecto si el usuario autenticado no tiene rol asignado", async () => {
-      const user = crearUsuario("usr-norole");
-      mockSignInWithPassword.mockResolvedValueOnce({
-        data: { user, session: { access_token: "tok" } },
-        error: null,
-      });
-
-      const ctx = crearContextoJson({
-        email: "norole@kintumed.local",
-        password: "valid-password",
-      });
-      const res = await loginPost(ctx);
-
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.ok).toBe(true);
-      expect(json.redirectUrl).toBe("/consola");
-    });
-
     it("redirige mediante HTTP 302 al rol correspondiente cuando se envía por formulario", async () => {
       const user = crearUsuario("usr-gc", "gestor_cama");
       mockSignInWithPassword.mockResolvedValueOnce({
@@ -317,6 +308,46 @@ describe("POST /api/auth/login", () => {
 
       expect(res.status).toBe(302);
       expect(mockRedirect).toHaveBeenCalledWith("/consola");
+    });
+  });
+
+  describe("Control de usuarios sin rol institucional asignado", () => {
+    it("rechaza login JSON con HTTP 403 y revoca sesión con signOut si el usuario no tiene rol", async () => {
+      const user = crearUsuario("usr-norole");
+      mockSignInWithPassword.mockResolvedValueOnce({
+        data: { user, session: { access_token: "tok" } },
+        error: null,
+      });
+
+      const ctx = crearContextoJson({
+        email: "norole@kintumed.local",
+        password: "valid-password",
+      });
+      const res = await loginPost(ctx);
+
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe(403);
+      const json = await res.json();
+      expect(json.error).toBe("Usuario sin rol institucional asignado");
+    });
+
+    it("redirige a /login?error=sin_rol y revoca sesión con signOut si envío por formulario no tiene rol", async () => {
+      const user = crearUsuario("usr-norole");
+      mockSignInWithPassword.mockResolvedValueOnce({
+        data: { user, session: { access_token: "tok" } },
+        error: null,
+      });
+
+      const formData = new FormData();
+      formData.set("email", "norole@kintumed.local");
+      formData.set("password", "valid-password");
+
+      const ctx = crearContextoForm(formData);
+      const res = await loginPost(ctx);
+
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe(302);
+      expect(mockRedirect).toHaveBeenCalledWith("/login?error=sin_rol");
     });
   });
 });
@@ -470,6 +501,19 @@ describe("Página de Login (login.astro)", () => {
 
     expect(html).toContain('role="alert"');
     expect(html).toMatch(/(correo|contraseña|datos)/i);
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=sin_rol", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=sin_rol",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(
+      "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
+    );
   });
 
   it("no muestra el contenedor de alerta cuando no hay parámetro de error", async () => {

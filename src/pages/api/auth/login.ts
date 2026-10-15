@@ -59,7 +59,18 @@ export const POST: APIRoute = async (context) => {
   }
 
   const rol = obtenerRolDesdeUsuario(data.user);
-  const redirectUrl = rol ? obtenerRutaInicioPorRol(rol) : "/consola";
+  if (!rol) {
+    await context.locals.supabase.auth.signOut();
+    if (esJson) {
+      return new Response(
+        JSON.stringify({ error: "Usuario sin rol institucional asignado" }),
+        { status: 403, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return context.redirect("/login?error=sin_rol");
+  }
+
+  const redirectUrl = obtenerRutaInicioPorRol(rol);
 
   if (esJson) {
     return new Response(

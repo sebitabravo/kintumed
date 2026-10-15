@@ -98,7 +98,7 @@ describe("crearOpcionesCookies", () => {
     });
   });
 
-  it("elimina la cookie delegando en cookies.delete con path por defecto", () => {
+  it("elimina la cookie delegando en cookies.delete con opciones seguras (httpOnly, sameSite lax, path /)", () => {
     const mockCookies: CookiesAdapter = {
       get: vi.fn(),
       set: vi.fn(),
@@ -110,7 +110,28 @@ describe("crearOpcionesCookies", () => {
 
     expect(mockCookies.delete).toHaveBeenCalledTimes(1);
     expect(mockCookies.delete).toHaveBeenCalledWith("auth-token", {
+      httpOnly: true,
+      secure: false, // en test no es PROD
+      sameSite: "lax",
       path: "/",
+    });
+  });
+
+  it("elimina la cookie respetando un path personalizado si es proporcionado", () => {
+    const mockCookies: CookiesAdapter = {
+      get: vi.fn(),
+      set: vi.fn(),
+      delete: vi.fn(),
+    };
+
+    const adapter = crearOpcionesCookies(mockCookies);
+    adapter.remove("auth-token", { path: "/custom" });
+
+    expect(mockCookies.delete).toHaveBeenCalledWith("auth-token", {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      path: "/custom",
     });
   });
 });

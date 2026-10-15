@@ -32,6 +32,9 @@ export function crearOpcionesCookies(
     remove(key: string, options: CookieOptions) {
       cookies.delete(key, {
         ...options,
+        httpOnly: true,
+        secure: esProduccion(),
+        sameSite: "lax",
         path: options?.path ?? "/",
       });
     },

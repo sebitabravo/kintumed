@@ -26,6 +26,16 @@ export function normalizarRuta(pathname: string): string {
  * Comprueba si una ruta o recurso estático es público y no requiere autenticación.
  */
 export function esRutaPublica(pathname: string): boolean {
+  const normalizada = normalizarRuta(pathname);
+
+  // Si la ruta pertenece a un módulo protegido por roles, nunca es pública
+  const esProtegida = Object.keys(REGLAS_RUTAS_ROLES).some(
+    (prefijo) => normalizada === prefijo || normalizada.startsWith(`${prefijo}/`),
+  );
+  if (esProtegida) {
+    return false;
+  }
+
   // Activos estáticos de Astro y archivos web estándar
   if (
     pathname.startsWith("/_astro/") ||
@@ -39,7 +49,6 @@ export function esRutaPublica(pathname: string): boolean {
     return true;
   }
 
-  const normalizada = normalizarRuta(pathname);
   const rutasPublicas = [
     "/",
     "/login",

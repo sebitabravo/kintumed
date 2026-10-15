@@ -40,6 +40,15 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/admin")).toBe(false);
       expect(esRutaPublica("/admin/usuarios")).toBe(false);
     });
+
+    it("nunca considera públicas las rutas protegidas con extensiones estáticas (prevención de bypass)", () => {
+      expect(esRutaPublica("/admin/test.js")).toBe(false);
+      expect(esRutaPublica("/admin/secret.png")).toBe(false);
+      expect(esRutaPublica("/consola/asset.png")).toBe(false);
+      expect(esRutaPublica("/consola/estilo.css")).toBe(false);
+      expect(esRutaPublica("/pwa/style.css")).toBe(false);
+      expect(esRutaPublica("/pwa/script.js")).toBe(false);
+    });
   });
 
   describe("obtenerRutaInicioPorRol", () => {
@@ -182,6 +191,28 @@ describe("onRequest middleware", () => {
     expect(res).toBeInstanceOf(Response);
     expect((res as Response).status).toBe(302);
     expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("exige autenticación y redirige a /login para rutas protegidas con extensiones de archivo", async () => {
+    const contextAdmin = crearContexto("/admin/test.js");
+    const resAdmin = await onRequest(contextAdmin, mockNext);
+    expect(resAdmin).toBeInstanceOf(Response);
+    expect((resAdmin as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+
+    const contextConsola = crearContexto("/consola/asset.png");
+    const resConsola = await onRequest(contextConsola, mockNext);
+    expect(resConsola).toBeInstanceOf(Response);
+    expect((resConsola as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+
+    const contextPwa = crearContexto("/pwa/style.css");
+    const resPwa = await onRequest(contextPwa, mockNext);
+    expect(resPwa).toBeInstanceOf(Response);
+    expect((resPwa as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+
     expect(mockNext).not.toHaveBeenCalled();
   });
 

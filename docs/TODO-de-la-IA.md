@@ -131,3 +131,63 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
   (`crearClienteBrowser`) no ve la sesión. Las islas que lean datos protegidos por RLS (por ejemplo la bandeja con
   Realtime de KIN-011) deben pedirlos a un endpoint del servidor o recibir el token por otra vía; se decide en ese issue.
+
+## Suite de integración en Windows: causa y arreglo aplicado
+
+Encontrado al ejecutar KIN-006 (15-oct-2026). Es previo a ese issue: lo redacta el bootstrap de `tests/integration/`
+de KIN-002/KIN-004, nunca ejecutado en una máquina Windows. En Linux, macOS y en el CI (`ubuntu-latest`) no se
+reproduce.
+
+**Síntoma (resuelto).** Cualquier `pnpm test:integration` fallaba al importar, con un mensaje engañoso:
+
+```
+Error: Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.
+```
+
+El stack estaba arriba: fallaba la invocación de `pnpm`.
+
+**Causa raíz.** En Windows `pnpm` no es un ejecutable: existe como `pnpm`, `pnpm.cmd` y `pnpm.ps1`. `spawnSync` sin
+`shell` no resuelve las extensiones de `PATHEXT`, y devuelve `ENOENT`; como el status llega en `null`, el chequeo lo
+reportaba como stack caído. Medido: `pnpm` → ENOENT, `pnpm.cmd` → EINVAL (es un archivo batch), ambos con `shell:
+true` → 0.
+
+**Arreglo aplicado.** `tests/integration/_procesos.ts` expone `opcionesSpawn(plataforma)`, que devuelve
+`{ shell: plataforma === "win32" }`, y se usa en las tres llamadas afectadas: `resolveLocalStack()` y `runCommand()`
+en `tests/integration/_bootstrap.ts`, y `precheckLocalServices()` en `tests/integration/esquema.test.ts`.
+`tests/integration/_procesos.test.ts` fija el contrato: en `darwin` y `linux` `shell` es `false`, así que el
+comportamiento en macOS y Linux queda idéntico al anterior. `scripts/seed/entorno.ts` lleva su propia versión del mismo
+criterio para el CLI de la semilla.
+
+**Verificación pendiente.** Al aplicar el arreglo, la suite ya dejó de fallar en la importación, pero el daemon de
+Docker se había apagado en la máquina de trabajo y no se pudo correr `pnpm test:integration` completo. Queda correrlo y
+anotar el resultado en el issue #12.
+
+**Bug hermano, mismo origen.** `package.json` → `"db:start": "SUPABASE_DB_MIGRATIONS_ENABLED=false supabase start ..."`
+usa sintaxis POSIX de variable en línea, que `cmd.exe` no entiende, y falla con
+`'SUPABASE_DB_MIGRATIONS_ENABLED' is not recognized as an internal or external command`. **No corregido**: cambiarlo
+afecta a todos los entornos y requiere decisión del equipo. Rodeo verificado, sin tocar el repo:
+`$env:SUPABASE_DB_MIGRATIONS_ENABLED="false"` y luego
+`pnpm exec supabase start -x storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime`.
+
+**Test intermitente observado.** En dos corridas de `pnpm test` sobre 20 se vio fallar una prueba (20 s de duración,
+frente a 5 s habituales) y no se reprodujo en 6 corridas posteriores. El candidato es `src/repo-guardas.test.ts`, que
+crea un repositorio git temporal y ejecuta `git add`. Sin causa confirmada: queda anotado para reproducirlo con
+varias corridas seguidas en CI.
+
+## Semilla sintética (KIN-006)
+
+- El seed usa `evento.origen = 'pwa'`. El repositorio no tiene catálogo de valores para `origen` (solo el CHECK de
+  largo ≤ 10): si el Informe 2 define otros valores, se ajustan en `scripts/seed/semilla.ts` (`ORIGEN_EVENTO`).
+- **Los eventos de hito no llevan estados.** `estado_anterior` y `estado_nuevo` quedan en `null` en los eventos de
+  hito, porque un hito no es un estado de la atención: el hito viaja en `tipo` (`hito_entrega`) y en `datos`. Cada
+  solicitud tiene solo su evento `solicitud_registrada`. Emitir un evento por transición exige la máquina de estados
+  canónica `src/lib/estados.ts`, que todavía no existe en el repo; hasta entonces el seed no puede fabricar
+  transiciones sin inventar vocabulario.
+- El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth: la API
+  admin no permite fijar el id con certeza. Para entrar a la consola con esos usuarios hace falta un paso propio; queda
+  anotado en el issue #12 y no se decide aquí.
+- Los catálogos del seed usan el rango de ids `9001+` y están marcados `KIN-006`. KIN-008 carga los catálogos de la
+  unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
+- Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar, y los `usuario` quedan
+  mientras esos eventos los referencien. Las pruebas de integración se anclan a los ids que genera el semillero, así
+  que no los ven; una prueba futura que cuente esas tablas de forma global sí los verá.

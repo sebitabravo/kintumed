@@ -18,6 +18,7 @@ export type ResumenSeed = {
   entregas: number;
   requerimientos: number;
   tripulantes: number;
+  controlSignos: number;
 };
 
 const MAXIMO_PARAMETROS = 3000;
@@ -463,6 +464,42 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await insertar(
     cliente,
     {
+      tabla: "control_signos",
+      columnas: [
+        "id",
+        "atencion_id",
+        "medido_en",
+        "fc",
+        "sat",
+        "pa_sistolica",
+        "pa_diastolica",
+        "fr",
+        "temperatura",
+        "hgt",
+        "glasgow",
+        "registrado_por",
+      ],
+      filas: casos.controlSignos.map((control) =>
+        fila([
+          ["id", control.id],
+          ["atencion_id", control.atencionId],
+          ["medido_en", control.medidoEn],
+          ["fc", control.fc],
+          ["sat", control.sat],
+          ["pa_sistolica", control.paSistolica],
+          ["pa_diastolica", control.paDiastolica],
+          ["fr", control.fr],
+          ["temperatura", control.temperatura],
+          ["hgt", control.hgt],
+          ["glasgow", control.glasgow],
+          ["registrado_por", control.registradoPor],
+        ]),
+      ),
+    },
+  );
+  await insertar(
+    cliente,
+    {
       tabla: "evento",
       columnas: [
         "id",
@@ -593,6 +630,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
     entregas: casos.entregas.length,
     requerimientos: casos.requerimientos.length,
     tripulantes: casos.tripulantes.length,
+    controlSignos: casos.controlSignos.length,
   };
 }
 

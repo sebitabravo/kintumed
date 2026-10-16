@@ -197,6 +197,20 @@ export type EntregaSeed = {
 };
 export type RequerimientoSeed = { solicitudId: string; requerimientoId: number; detalle: string | null };
 export type TripulanteSeed = { atencionId: string; usuarioId: string; funcion: "tango" | "charly" };
+export type ControlSignosSeed = {
+  id: string;
+  atencionId: string;
+  medidoEn: string;
+  fc: number;
+  sat: number;
+  paSistolica: null;
+  paDiastolica: null;
+  fr: null;
+  temperatura: null;
+  hgt: null;
+  glasgow: number;
+  registradoPor: string;
+};
 
 export type CasosSeed = {
   catalogos: CatalogosSeed;
@@ -212,6 +226,7 @@ export type CasosSeed = {
   entregas: EntregaSeed[];
   requerimientos: RequerimientoSeed[];
   tripulantes: TripulanteSeed[];
+  controlSignos: ControlSignosSeed[];
 };
 
 type Contexto = {
@@ -233,6 +248,7 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
   aplicarReprogramaciones(solicitudes);
   const atenciones = generarAtenciones(rng, contexto, solicitudes);
   const { eventos, hitos } = generarEventosYHitos(rng, contexto, solicitudes, atenciones);
+  const tripulantes = generarTripulantes(contexto, atenciones);
 
   return {
     catalogos,
@@ -247,7 +263,8 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
     incidentes: generarIncidentes(rng, contexto, atenciones),
     entregas: generarEntregas(rng, contexto, atenciones, solicitudes),
     requerimientos: generarRequerimientos(catalogos, solicitudes),
-    tripulantes: generarTripulantes(contexto, atenciones),
+    tripulantes,
+    controlSignos: generarControlSignos(rng, atenciones, hitos, tripulantes),
   };
 }
 
@@ -620,4 +637,50 @@ function generarTripulantes(contexto: Contexto, atenciones: AtencionSeed[]): Tri
   });
 
   return salida;
+}
+
+function generarControlSignos(
+  rng: Rng,
+  atenciones: AtencionSeed[],
+  hitos: HitoSeed[],
+  tripulantes: TripulanteSeed[],
+): ControlSignosSeed[] {
+  const hitosPorAtencion = new Map<string, Map<number, HitoSeed>>();
+  for (const hito of hitos) {
+    const hitosAtencion = hitosPorAtencion.get(hito.atencionId) ?? new Map<number, HitoSeed>();
+    hitosAtencion.set(hito.tipoHitoId, hito);
+    hitosPorAtencion.set(hito.atencionId, hitosAtencion);
+  }
+
+  return atenciones.flatMap((atencion) => {
+    if (atencion.estado !== "entregada" && atencion.estado !== "cerrada") return [];
+
+    const hitosAtencion = hitosPorAtencion.get(atencion.id);
+    const transporte = hitosAtencion?.get(IDS_TIPO_HITO.transporte);
+    const llegada = hitosAtencion?.get(IDS_TIPO_HITO.llegada);
+    if (!transporte || !llegada) {
+      throw new Error(`No hay ventana de transporte para los signos vitales de la atención ${atencion.id}.`);
+    }
+
+    const tripulante = tripulantes.find((fila) => fila.atencionId === atencion.id);
+    if (!tripulante) throw new Error(`No hay tripulante asignado a la atención ${atencion.id}.`);
+
+    const inicioMs = Date.parse(transporte.ocurridoEn);
+    const llegadaMs = Date.parse(llegada.ocurridoEn);
+    const medidoEn = new Date(inicioMs + Math.floor((llegadaMs - inicioMs) / 2)).toISOString();
+    return [{
+      id: crearUuid(rng),
+      atencionId: atencion.id,
+      medidoEn,
+      fc: enteroEnRango(rng, 20, 250),
+      sat: enteroEnRango(rng, 50, 100),
+      paSistolica: null,
+      paDiastolica: null,
+      fr: null,
+      temperatura: null,
+      hgt: null,
+      glasgow: enteroEnRango(rng, 3, 15),
+      registradoPor: tripulante.usuarioId,
+    }];
+  });
 }

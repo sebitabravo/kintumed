@@ -80,6 +80,43 @@ describe("aplicarEnTransaccion", () => {
     expect(lotesDeSolicitud).toBeGreaterThan(1);
   });
 
+  it("persists controls after attention and crew assignment rows", async () => {
+    const cliente = clienteFalso();
+    const casos = generarCasos();
+    const controles = casos.controlSignos;
+    await aplicarEnTransaccion(cliente, casos);
+
+    expect(controles.length).toBeGreaterThan(0);
+    if (controles.length === 0) return;
+
+    const tablas = cliente.statements
+      .filter((sql) => sql.startsWith("INSERT INTO"))
+      .map((sql) => /INSERT INTO public\.([a-z_]+)/.exec(sql)?.[1]);
+    const atenciones = tablas.indexOf("atencion_traslado");
+    const tripulantes = tablas.indexOf("tripulante_atencion");
+    const controlesIndex = tablas.indexOf("control_signos");
+    const controlStatementIndex = cliente.statements.findIndex((sql) => sql.includes("INSERT INTO public.control_signos"));
+
+    expect(atenciones).toBeGreaterThanOrEqual(0);
+    expect(tripulantes).toBeGreaterThan(atenciones);
+    expect(controlesIndex).toBeGreaterThan(tripulantes);
+    expect(cliente.statements[controlStatementIndex]).toContain("ON CONFLICT (id) DO UPDATE");
+    expect(cliente.parametros[controlStatementIndex]).toEqual(controles.flatMap((control) => [
+      control.id,
+      control.atencionId,
+      control.medidoEn,
+      control.fc,
+      control.sat,
+      control.paSistolica,
+      control.paDiastolica,
+      control.fr,
+      control.temperatura,
+      control.hgt,
+      control.glasgow,
+      control.registradoPor,
+    ]));
+  });
+
   it("numera los parámetros una vez por fila del lote", async () => {
     const cliente = clienteFalso();
     await aplicarEnTransaccion(cliente, generarCasos());

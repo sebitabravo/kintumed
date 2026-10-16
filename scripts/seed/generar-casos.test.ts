@@ -364,6 +364,71 @@ describe("generarCasos", () => {
     }
   });
 
+  it("genera controles solo tras entrega y los mide entre transporte y llegada", () => {
+    type ControlEsperado = {
+      atencionId: string;
+      medidoEn: string;
+      fc: number | null;
+      sat: number | null;
+      paSistolica: number | null;
+      paDiastolica: number | null;
+      fr: number | null;
+      temperatura: string | number | null;
+      hgt: number | null;
+      glasgow: number | null;
+      registradoPor: string;
+    };
+    const controls: ControlEsperado[] = CASOS.controlSignos;
+    const transportePorAtencion = new Map(
+      CASOS.hitos
+        .filter((hito) => hito.tipoHitoId === IDS_TIPO_HITO.transporte)
+        .map((hito) => [hito.atencionId, hito.ocurridoEn]),
+    );
+    const llegadaPorAtencion = new Map(
+      CASOS.hitos
+        .filter((hito) => hito.tipoHitoId === IDS_TIPO_HITO.llegada)
+        .map((hito) => [hito.atencionId, hito.ocurridoEn]),
+    );
+    const elegibles = CASOS.atenciones.filter((atencion) =>
+      ["entregada", "cerrada"].includes(atencion.estado),
+    );
+
+    expect(controls).toHaveLength(elegibles.length);
+    for (const atencion of CASOS.atenciones) {
+      const controles = controls.filter((control) => control.atencionId === atencion.id);
+      expect(controles).toHaveLength(elegibles.includes(atencion) ? 1 : 0);
+    }
+
+    for (const control of controls) {
+      expect(control.fc).toBeGreaterThanOrEqual(20);
+      expect(control.fc).toBeLessThanOrEqual(250);
+      expect(control.sat).toBeGreaterThanOrEqual(50);
+      expect(control.sat).toBeLessThanOrEqual(100);
+      expect(control.glasgow).toBeGreaterThanOrEqual(3);
+      expect(control.glasgow).toBeLessThanOrEqual(15);
+      expect(control.paSistolica).toBeNull();
+      expect(control.paDiastolica).toBeNull();
+      expect(control.fr).toBeNull();
+      expect(control.temperatura).toBeNull();
+      expect(control.hgt).toBeNull();
+
+      const atencion = CASOS.atenciones.find((item) => item.id === control.atencionId)!;
+      const transporte = Date.parse(transportePorAtencion.get(atencion.id)!);
+      const llegada = Date.parse(llegadaPorAtencion.get(atencion.id)!);
+      const medido = Date.parse(control.medidoEn);
+
+      expect(medido).toBeGreaterThan(transporte);
+      expect(medido).toBeLessThan(llegada);
+      expect(CASOS.tripulantes).toContainEqual({
+        atencionId: atencion.id,
+        usuarioId: control.registradoPor,
+        funcion: expect.any(String),
+      });
+      expect(CASOS.usuarios.find((usuario) => usuario.id === control.registradoPor)?.rolId)
+        .toBe(ID_ROLES.tripulacion);
+    }
+  });
+
   it("el rechazo registra un motivo de texto, no un id del catálogo de suspensión", () => {
     const rechazos = CASOS.eventos.filter((evento) => evento.tipo === "rechazar");
     expect(rechazos.length).toBeGreaterThan(0);

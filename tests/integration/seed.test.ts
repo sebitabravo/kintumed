@@ -141,7 +141,19 @@ describe("semilla sintética contra Postgres real", () => {
     expect(await contarEventosDeSolicitud()).toBe(
       CASOS.eventos.filter((event) => event.agregado === "solicitud_traslado").length,
     );
-    expect(await contarDeSolicitud("intento_cama")).toBe(60);
+    expect(await contarDeSolicitud("intento_cama")).toBe(CASOS.intentos.length);
+    const intentosSinEvaluar = await cliente.query<{ intento_id: string }>(
+      `SELECT i.id AS intento_id
+       FROM public.intento_cama i
+       JOIN public.solicitud_traslado s ON s.id = i.solicitud_id
+       LEFT JOIN public.evento e
+         ON e.agregado = 'solicitud_traslado'
+        AND e.agregado_id = s.id
+        AND e.tipo = 'evaluar'
+       WHERE s.id = ANY($1::uuid[]) AND e.id IS NULL`,
+      [IDS_SOLICITUD],
+    );
+    expect(intentosSinEvaluar.rows).toHaveLength(0);
     expect(await contarDeAtencion("incidente")).toBe(6);
     expect(await contarDeAtencion("entrega_paciente")).toBe(40);
     expect(await contarDeSolicitud("solicitud_requerimiento")).toBe(90);

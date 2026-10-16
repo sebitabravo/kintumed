@@ -32,9 +32,13 @@ pnpm db:start
 export DATABASE_URL="<DB_URL de pnpm exec supabase status>"
 pnpm db:migrate
 pnpm exec supabase migration up --db-url "$DATABASE_URL"
+pnpm db:seed       # opcional: 200 casos sintéticos deterministas
 cp .env.example .env
 pnpm dev
 ```
+
+`pnpm db:seed` carga 200 casos de traslado sintéticos con semilla fija: la segunda corrida produce exactamente los
+mismos datos. No contiene datos reales (D-11) y solo acepta la base local.
 
 El servidor queda en http://localhost:4321. `.env` se completa con los valores locales de
 `pnpm exec supabase status` (`PUBLIC_SUPABASE_URL` = `API_URL`, `PUBLIC_SUPABASE_ANON_KEY` = `ANON_KEY`,

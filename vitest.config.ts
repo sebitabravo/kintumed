@@ -8,7 +8,8 @@ export default getViteConfig({
       {
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts"],
+          // `scripts/` entra porque el generador de la semilla es puro y no abre conexión.
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
           environment: "node",
         },
       },

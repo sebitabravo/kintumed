@@ -36,7 +36,7 @@ El CI (`typecheck`, `lint`, `test`, `build`) debe estar en verde para mergear. A
 ## Checklist previa a demo (gate G6)
 
 # TODO (KIN-034)
-La checklist se define y se archiva al cerrar KIN-034. Debe incluir como mínimo: sin secretos en el repositorio, `service_role` fuera del cliente, aviso no clínico visible y datos solo sintéticos.
+La checklist se define y se archiva al cerrar KIN-034. Debe incluir como mínimo: sin secretos en el repositorio, `service_role` fuera del cliente y datos solo sintéticos.
 
 ## Ruta a la implementación institucional
 

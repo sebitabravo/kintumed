@@ -57,15 +57,17 @@ mismos datos. No contiene datos reales (D-11) y solo acepta la base local.
 
 El servidor queda en http://localhost:4321. `.env` se completa con los valores locales de
 `pnpm exec supabase status` (`PUBLIC_SUPABASE_URL` = `API_URL`, `PUBLIC_SUPABASE_ANON_KEY` = `ANON_KEY`,
-`SUPABASE_SERVICE_ROLE_KEY` = `SERVICE_ROLE_KEY`, `DATABASE_URL` = `DB_URL`). Son claves de demo locales: no se
-versionan ni se copian a docs. Sin esas variables, `/` responde 500 a propósito. Detalle en
-`docs/configuracion-supabase.md`.
+`SUPABASE_SERVICE_ROLE_KEY` = `SERVICE_ROLE_KEY`, `DATABASE_URL` = `DB_URL`). Configura además
+`AUDIT_HMAC_KEY` como secreto del servidor: el login responde HTTP 503 si falta. Son valores locales
+de demo: no se versionan ni se copian a docs. Sin las variables de Supabase, `/` responde 500 a
+propósito. Detalle en `docs/configuracion-supabase.md`.
 
 ## Pruebas y verificación
 
 | Comando | Qué hace |
 |---|---|
 | `pnpm test` | Pruebas unitarias con Vitest (una pasada, sin modo watch) |
+| `pnpm test:integration` | Pruebas de integración; requiere Docker y Supabase local en ejecución (`pnpm db:start`) |
 | `pnpm lint` | ESLint; impide que el dominio de `src/lib/` importe `astro`, `@astrojs/*` o `@supabase/*` |
 | `pnpm check` | Typecheck con `astro check` |
 | `pnpm build` | Build de producción (adaptador de Vercel) |
@@ -77,7 +79,7 @@ Pendientes de issues posteriores: E2E con Playwright y carga con k6.
 ## Cómo abrir un PR
 
 1. Crear una rama desde `develop`: `feat/<nombre>` o `fix/<nombre>`.
-2. Usar Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `ci:`, `migrate:`.
+2. Usar Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:` o `ci:`.
 3. Abrir el PR hacia `develop` con la plantilla; el CI (`typecheck`, `lint`, `test` y `build`) debe estar en verde.
 4. El PR hacia `main` solo se abre cuando el docente valida la iteración.
 

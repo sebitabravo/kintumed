@@ -1,16 +1,22 @@
 # TODO de la IA
 
-Pendientes y observaciones del montaje del repositorio. No son issues del tablero.
+Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 16-oct-2026: lo que
+sigue abierto aparece en «Deuda técnica abierta» (lo cierra la IA) o en «Pendientes humanos» (no se cierra con código).
 
-## Handle de Luis Huiriqueo
+## Colaboradores y CODEOWNERS
 
-`.github/CODEOWNERS` usa el placeholder `@LUIS_HANDLE_PLACEHOLDER`. Reemplazarlo por el handle real de GitHub, y luego invitarlo como colaborador y asignarle sus issues. Mientras sea un placeholder, GitHub marca la línea como propietario desconocido.
+Hecho. Luis Huiriqueo (`TheLouisXD`) es colaborador. `.github/CODEOWNERS` usa `* @sebitabravo` y deja a Luis fuera a
+propósito: sus PR le piden review a Sebastián automáticamente.
 
-## Licencia
+## Licencia (pendiente humano)
 
-El repo incluye `LICENSE` (Apache-2.0) y `NOTICE` (D-16). KIN-000 cerrada el 15-oct-2026: conformidad de Luis
-por WhatsApp y confirmación de los profesores sobre la titularidad. Antes de publicar el repositorio, confirmar por
-escrito si corresponde avisar a la Dirección de Transferencia Tecnológica de INACAP (`docs/decisiones.md`).
+KIN-000 está cerrada, pero su propia verificación deja pendientes que no se cierran con código (ver #6):
+
+1. Validación del académico guía de Apache-2.0 (D-16).
+2. Conformidad escrita de Luis como coautor, Ley 17.336, art. 23. Hoy consta por WhatsApp (D-16).
+3. Comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (Política de PI, §5.4).
+
+Riesgo: el repositorio no debe publicarse ni transferirse (KIN-040) antes de cerrar estos puntos.
 
 ## Protección de ramas
 
@@ -19,11 +25,11 @@ Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integra
 - `main`: exige PR, sin force-push ni borrado, también para administradores (sin push directo).
 - `develop`: exige PR, sin force-push ni borrado.
 - Solo se permite merge con squash y se borra la rama tras el merge.
-- Ninguna de las dos exige aprobaciones de revisión todavía (equipo de 2, y quien abre el PR no puede aprobarlo).
+- Ninguna de las dos exige aprobaciones de revisión todavía.
 
-`develop` exige los checks `typecheck`, `lint`, `test` y `build` del workflow `.github/workflows/ci.yml` (sin exigir rama al día con `develop`).
+`develop` exige los checks `typecheck`, `lint`, `test` y `build` del workflow `.github/workflows/ci.yml` (sin exigir rama al día con `develop`). El job `windows` no es check requerido.
 
-`main` exige los mismos 4 checks (guía §4), y conserva el resto de la regla: incluye administradores, sin force-push ni borrado. TODO: al sumar a Luis, evaluar exigir 1 aprobación. Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
+`main` exige los mismos 4 checks (guía §4), y conserva el resto de la regla: incluye administradores, sin force-push ni borrado. Pendiente humano: decidir si se exige 1 aprobación ahora que Luis es colaborador, y si `windows` debe ser check requerido (Settings de GitHub). Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
 
 ## Tablero (GitHub Projects)
 
@@ -64,7 +70,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Dependencias nativas y sub-issues de épica | Prompt §6 | hecho | `blocked by` y sub-issues |
 | Tablero con columnas, Carril y Ola | Prompt §4 | hecho | proyecto #4 |
 | Automatizaciones del tablero | Prompt §4 | humano | Project → Workflows |
-| Plantillas de issue y PR, `CODEOWNERS` | Prompt §1 | hecho (Luis pendiente) | `.github/` |
+| Plantillas de issue y PR, `CODEOWNERS` | Prompt §1 | hecho | `.github/` |
 | 6 ADR y docs sin contenido inventado | Prompt §1 | hecho | `docs/` |
 | Scaffold: Astro servidor, Preact, Tailwind, TS estricto, alias `@/` | Guía §3.2, §6 | hecho | KIN-001, PR #53 |
 | Tailwind registrado en `vite.plugins` (error de la guía §6) | KIN-001 | hecho | `astro.config.mjs` |
@@ -131,63 +137,67 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
   (`crearClienteBrowser`) no ve la sesión. Las islas que lean datos protegidos por RLS (por ejemplo la bandeja con
   Realtime de KIN-011) deben pedirlos a un endpoint del servidor o recibir el token por otra vía; se decide en ese issue.
+- **Hash del correo en la bitácora.** `auditoria_acceso` guarda `cuenta:` + SHA-256 plano del correo. Se cambiará a
+  HMAC con clave de servidor (D-22). Ver «Deuda técnica abierta».
 
-## Suite de integración en Windows: causa y arreglo aplicado
+## Suite de integración en Windows: estado
 
-Encontrado al ejecutar KIN-006 (15-oct-2026). Es previo a ese issue: lo redacta el bootstrap de `tests/integration/`
-de KIN-002/KIN-004, nunca ejecutado en una máquina Windows. En Linux, macOS y en el CI (`ubuntu-latest`) no se
-reproduce.
+Historia: `pnpm test:integration` fallaba en Windows porque `pnpm` es un shim (`pnpm.cmd`) y `spawnSync` sin shell
+devuelve `ENOENT`. `opcionesSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
 
-**Síntoma (resuelto).** Cualquier `pnpm test:integration` fallaba al importar, con un mensaje engañoso:
+Estado actual:
 
-```
-Error: Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.
-```
-
-El stack estaba arriba: fallaba la invocación de `pnpm`.
-
-**Causa raíz.** En Windows `pnpm` no es un ejecutable: existe como `pnpm`, `pnpm.cmd` y `pnpm.ps1`. `spawnSync` sin
-`shell` no resuelve las extensiones de `PATHEXT`, y devuelve `ENOENT`; como el status llega en `null`, el chequeo lo
-reportaba como stack caído. Medido: `pnpm` → ENOENT, `pnpm.cmd` → EINVAL (es un archivo batch), ambos con `shell:
-true` → 0.
-
-**Arreglo aplicado.** `scripts/plataforma.ts` expone `opcionesSpawn(plataforma)`, que devuelve
-`{ shell: plataforma === "win32" }`, y se usa en las tres llamadas afectadas: `resolveLocalStack()` y `runCommand()`
-en `tests/integration/_bootstrap.ts`, y `precheckLocalServices()` en `tests/integration/esquema.test.ts`.
-`scripts/plataforma.test.ts` fija el contrato y vive en el proyecto `unit`, que es el que corre `pnpm test` en el CI:
-en `darwin` y `linux` `shell` es `false`, así que el comportamiento en macOS y Linux queda idéntico al anterior.
-`scripts/seed/entorno.ts` usa la misma función para su consulta al stack.
-
-**Verificación pendiente.** Al aplicar el arreglo, la suite ya dejó de fallar en la importación, pero el daemon de
-Docker se había apagado en la máquina de trabajo y no se pudo correr `pnpm test:integration` completo. Queda correrlo y
-anotar el resultado en el issue #12.
-
-**Bug hermano, mismo origen.** `package.json` → `"db:start": "SUPABASE_DB_MIGRATIONS_ENABLED=false supabase start ..."`
-usa sintaxis POSIX de variable en línea, que `cmd.exe` no entiende, y falla con
-`'SUPABASE_DB_MIGRATIONS_ENABLED' is not recognized as an internal or external command`. **No corregido**: cambiarlo
-afecta a todos los entornos y requiere decisión del equipo. Rodeo verificado, sin tocar el repo:
-`$env:SUPABASE_DB_MIGRATIONS_ENABLED="false"` y luego
-`pnpm exec supabase start -x storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime`.
-
-**Test intermitente observado.** En dos corridas de `pnpm test` sobre 20 se vio fallar una prueba (20 s de duración,
-frente a 5 s habituales) y no se reprodujo en 6 corridas posteriores. El candidato es `src/repo-guardas.test.ts`, que
-crea un repositorio git temporal y ejecuta `git add`. Sin causa confirmada: queda anotado para reproducirlo con
-varias corridas seguidas en CI.
+- `db:start` en Windows: resuelto en #76 (`"db:start": "node scripts/db/start.ts"`, sin sintaxis POSIX).
+- Job `windows` de CI: corre solo `scripts/db/start-spawn.test.ts` en `windows-latest`. La suite completa en
+  Windows queda como deuda abierta.
+- Verificado en macOS (16-oct-2026): `pnpm test:integration` 125/125 con Docker y Supabase local.
 
 ## Semilla sintética (KIN-006)
 
 - El seed usa `evento.origen = 'pwa'`. El repositorio no tiene catálogo de valores para `origen` (solo el CHECK de
   largo ≤ 10): si el Informe 2 define otros valores, se ajustan en `scripts/seed/semilla.ts` (`ORIGEN_EVENTO`).
-- **Los eventos de hito no llevan estados.** `estado_anterior` y `estado_nuevo` quedan en `null` en los eventos de
-  hito, porque un hito no es un estado de la atención: el hito viaja en `tipo` (`hito_entrega`) y en `datos`. Cada
-  solicitud tiene solo su evento `solicitud_registrada`. Emitir un evento por transición exige la máquina de estados
-  canónica `src/lib/estados.ts`, que todavía no existe en el repo; hasta entonces el seed no puede fabricar
-  transiciones sin inventar vocabulario.
-- El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth: la API
-  admin no permite fijar el id con certeza. Para entrar a la consola con esos usuarios hace falta un paso propio; queda
-  anotado en el issue #12 y no se decide aquí.
-- Los catálogos del seed usan el rango de ids `9001+` y están marcados `KIN-006`. KIN-008 carga los catálogos de la
-  unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
+- **Deuda abierta: transiciones.** La semilla emite un evento `solicitud_registrada` por solicitud y no emite eventos
+  de transición. Emitir uno por transición exige `src/lib/estados.ts`, que todavía no existe (ver «Deuda técnica abierta»).
+- El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
+  a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
+- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. KIN-008 carga
+  los catálogos de la unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar, y los `usuario` quedan
   mientras esos eventos los referencien. Las pruebas de integración se anclan a los ids que genera el semillero, así
   que no los ven; una prueba futura que cuente esas tablas de forma global sí los verá.
+
+## Deuda técnica abierta (la IA la cierra)
+
+| # | Deuda | Dónde | Plan |
+|---|---|---|---|
+| 1 | No existe la máquina de estados `src/lib/estados.ts`. Bloquea KIN-007, 009, 010, 014 y 021. | `src/lib/` | PR de dominio puro, con tests sobre la figura 17 del Informe 2 |
+| 2 | La semilla no emite eventos de transición. | `scripts/seed/` | Después del punto 1 |
+| 3 | El helper de spawn en win32 pasa `args` con `shell: true` (DEP0190). | `scripts/plataforma.ts` y sus llamadas | Una sola regla de spawn en Windows, reutilizada por `scripts/db/start.ts` |
+| 4 | La suite completa no corre en Windows; el job `windows` solo corre el test de spawn. | `.github/workflows/ci.yml` | Job con `pnpm test` completo y corrección de lo que falle |
+| 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s en 2 de 20 corridas). | `src/repo-guardas.test.ts` | Reproducir con corridas repetidas y corregir la causa |
+| 6 | Hash plano del correo en la bitácora de login. | `src/lib/login.ts`, `auditoria_acceso` | D-22: HMAC con clave de servidor |
+| 7 | Tests RLS incompletos: falta la denegación SELECT de `intento_cama` para tripulación y de `auditoria_acceso` para gestor, y la lectura cruzada de `evento`. | `tests/integration/rls.test.ts` | Asserts nuevos contra la Tabla 20 |
+| 8 | Cifras obsoletas en el issue #12 (184/126 frente a 185/125), banner `BLOQUEADA` con #8 ya cerrada, md5 sin recalcular. | issue #12 | Actualizar el cuerpo del issue |
+| 9 | Criterios cambiados sin dejarlo en el issue: #11 («rechaza») y #7 («README en 3 comandos»). | issues #7 y #11 | Comentario que enlaza D-20 y el README |
+
+Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
+fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
+
+## Pendientes humanos (no se cierran con código)
+
+1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
+2. Tipo de móvil: el Informe 2 usa ATS/BAS/AVA (RF-30, fig 21: `tipo_movil.codigo char(3)`); el Excel usa BÁSICO,
+   AVANZADO y AVIÓN/AERO. El mapeo lo define el dueño del proceso. Mientras tanto el catálogo usa ATS/BAS/AVA.
+3. Claves: significado de 3, 5, 7 y 8 (KIN-042 cubre 8 y 11); la 16 no aparece en el Excel.
+4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
+5. Teléfono institucional y base por traslado (D-24): confirmar.
+6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el
+   Informe 2 los incluye.
+7. Bloqueo de 15 minutos (KIN-003): confirmar con el docente.
+8. Acceso demo al seed: mecanismo para entrar a la consola con usuarios sintéticos (contraseña demo en `.env` local o
+   magic link). Sin contraseñas en el repo.
+9. Realtime y cookie `HttpOnly`: decidir antes de KIN-011.
+10. Cronograma: el plan ajustado (Informe 2, fig 26) ubica F5·I1 entre el 7 y el 14 de octubre; a hoy quedan KIN-007 a
+    KIN-011 abiertas. Replanificar con el dueño.
+11. Protección de ramas: aprobaciones y check `windows` (Settings de GitHub).
+12. Validación real de `db:start` y del flujo completo en Windows 11. Luis tiene equipo con Windows 11 (Informe 2, fig 24).

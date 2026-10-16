@@ -162,12 +162,13 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
     cliente,
     {
       tabla: "base",
-      columnas: ["id", "codigo", "nombre"],
+      columnas: ["id", "codigo", "nombre", "vigente"],
       filas: catalogos.base.map((base) =>
         fila([
           ["id", base.id],
           ["codigo", base.codigo],
           ["nombre", base.nombre],
+          ["vigente", base.vigente],
         ]),
       ),
     });

@@ -77,6 +77,7 @@ export const base = pgTable("base", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
+  vigente: boolean("vigente").notNull().default(false),
 }, () => [
   check("base_codigo_largo", sql`char_length(codigo) <= 10`),
   check("base_nombre_largo", sql`char_length(nombre) <= 60`),

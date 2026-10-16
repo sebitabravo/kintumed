@@ -80,6 +80,20 @@ describe("aplicarEnTransaccion", () => {
     expect(lotesDeSolicitud).toBeGreaterThan(1);
   });
 
+  it("persists each base as inactive", async () => {
+    const cliente = clienteFalso();
+    const casos = generarCasos();
+    await aplicarEnTransaccion(cliente, casos);
+
+    const insertIndex = cliente.statements.findIndex((sql) => sql.startsWith("INSERT INTO public.base"));
+    expect(insertIndex).toBeGreaterThanOrEqual(0);
+    expect(cliente.statements[insertIndex]).toContain("(id, codigo, nombre, vigente)");
+    expect(cliente.parametros[insertIndex]).toEqual(
+      casos.catalogos.base.flatMap(({ id, codigo, nombre, vigente }) => [id, codigo, nombre, vigente]),
+    );
+    expect(casos.catalogos.base.every((base) => base.vigente === false)).toBe(true);
+  });
+
   it("persists controls after attention and crew assignment rows", async () => {
     const cliente = clienteFalso();
     const casos = generarCasos();

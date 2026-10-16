@@ -43,6 +43,13 @@
       "when": 1792181212460,
       "tag": "0005_overconfident_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792185240387,
+      "tag": "0006_bored_nightcrawler",
+      "breakpoints": true
     }
   ]
 }

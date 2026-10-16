@@ -16,13 +16,13 @@ const RUT_GUION = /\b\d{7,8}-[0-9Kk]\b/;
 const FORMAS_ESTRUCTURALES = [
   /^PAC-\d{4}$/,
   /^KIN006-[A-Z0-9-]+$/,
-  /^B-KIN006$/,
-  /^REC-KIN006-[AB]$/,
+  /^(3|9|13|15|18|20|ASA)$/,
+  /^(HHHA|HCUM|CAT|CONAC|DIALISIS|DOMICILIO)$/,
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
   /^(Sala \d+ Cama \d+|Cama \d+|\d{1,2})$/,
   /^Rol [a-z_]+$/,
-  /^Móvil (ATS|BAS|AVA)$/,
+  /^(Transporte simple|Básico|Avanzado)$/,
   /^(ATS|BAS|AVA)$/,
   /^(despacho|salida|recepcion|transporte|llegada|entrega|regreso|en_base|disponible)$/,
   /^(tango|charly)$/,
@@ -32,7 +32,7 @@ const FORMAS_ESTRUCTURALES = [
   /^(solicitud_traslado|atencion)$/,
   /^(registrada|en_gestion_cama|programada|despachada|en_curso|entregada|cerrada|rechazada|suspendida)$/,
   /^(despachado|en_ruta|disponible|fuera_servicio)$/,
-  /^(hospital)$/,
+  /^(hospital_red|clinica|otro|dialisis|domicilio)$/,
   /^(sintetica)$/,
   /^(pwa)$/,
   /^(web)$/,
@@ -41,6 +41,7 @@ const FORMAS_ESTRUCTURALES = [
   /^hito_[a-z_]+$/,
   /^Usuario sintético KIN-006 [\w ]+$/,
   /^Dispositivo KIN-006 [\w ]+$/,
+  /^(Hospital Dr\. Hernán Henríquez Aravena|Hospital Clínico Universidad Mayor|Sin nombre en Informe 2 \(sigla CAT; pendiente KIN-008\)|Corporación Nacional del Cáncer|Centros de diálisis|Domicilio|correo|teléfono|presencial|cupo|clínico|administrativo|paciente|móvil|camilla|oxígeno|vía venosa|sonda|inmovilización|contención|Traslado a otro centro hospitalario|Traslado a domicilio|Otros trámites|Traslado suspendido)$/,
   /^Receptor sintético \d+$/,
   /.*sintético KIN-006$/,
 ];
@@ -60,6 +61,22 @@ const recolectarTextos = (valor: unknown, ruta: string, salida: [string, string]
 };
 
 describe("generarCasos", () => {
+  it("uses active destination keys for requests and result keys for closed outcomes", () => {
+    const keys = new Map(CASOS.catalogos.claveTraslado.map((key) => [key.id, key]));
+    for (const request of CASOS.solicitudes) {
+      const key = keys.get(request.claveId)!;
+      expect(key.vigente).toBe(true);
+      expect(key.tipo).toBe("destino");
+      if (request.estado === "cerrada") {
+        const finalKey = keys.get(request.claveFinalId!)!;
+        expect(finalKey.vigente).toBe(true);
+        expect(finalKey.tipo).toBe("resultado");
+      } else {
+        expect(request.claveFinalId).toBeNull();
+      }
+    }
+  });
+
   it("genera 200 solicitudes con folios únicos y correlativos desde 6001", () => {
     expect(CASOS.solicitudes).toHaveLength(200);
     expect(CASOS.solicitudes.map((solicitud) => solicitud.folio)).toEqual(

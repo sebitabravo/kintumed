@@ -380,7 +380,7 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       recibidaEn,
       viaIngresoId: elegir(rng, catalogos.viaIngreso).id,
       operadoraId: contexto.operativa.id,
-      claveId: elegir(rng, catalogos.claveTraslado).id,
+      claveId: elegir(rng, catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "destino")).id,
       servicioOrigenId: servicio.id,
       salaCamaOrigen: `Sala ${enteroEnRango(rng, 1, 4)} Cama ${enteroEnRango(rng, 1, 12)}`,
       solicitanteCargo: elegir(rng, CARGOS),
@@ -394,7 +394,9 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       programadaPara,
       tipoMovilReqId: elegir(rng, catalogos.tipoMovil).id,
       estado,
-      claveFinalId: estado === "cerrada" ? elegir(rng, catalogos.claveTraslado).id : null,
+      claveFinalId: estado === "cerrada"
+        ? elegir(rng, catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "resultado")).id
+        : null,
       motivoSuspensionId: estado === "suspendida" ? elegir(rng, catalogos.motivoSuspension).id : null,
       solicitudOrigenId: null,
       observaciones: elegir(rng, OBSERVACIONES),

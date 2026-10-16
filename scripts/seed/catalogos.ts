@@ -37,7 +37,7 @@ export type CatalogosSeed = {
     requiereCama: boolean;
     vigente: boolean;
   }[];
-  base: { id: number; codigo: string; nombre: string }[];
+  base: { id: number; codigo: string; nombre: string; vigente: boolean }[];
   recinto: { id: number; codigo: string; nombre: string; tipo: string; comuna: string | null }[];
   servicio: { id: number; recintoId: number; nombre: string; anexo: string | null }[];
   viaIngreso: { id: number; nombre: string }[];
@@ -61,7 +61,7 @@ export function catalogosSinteticos(): CatalogosSeed {
     tipoMovil: VEHICLE_TYPES.map((codigo) => ({
       id: IDS_TIPO_MOVIL[codigo],
       codigo,
-      nombre: `Móvil ${codigo}`,
+      nombre: ({ ATS: "Transporte simple", BAS: "Básico", AVA: "Avanzado" })[codigo],
       dotacionMinima: "2",
     })),
     tipoHito: MILESTONE_TYPES.map((codigo, indice) => ({
@@ -69,27 +69,59 @@ export function catalogosSinteticos(): CatalogosSeed {
       codigo,
       orden: indice + 1,
     })),
-    claveTraslado: [0, 1, 2, 3].map((indice) => ({
+    claveTraslado: [
+      { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
+      { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
+      { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
+      { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
+    ],
+    base: ["3", "9", "13", "15", "18", "20", "ASA"].map((codigo, indice) => ({
       id: ID_CATALOGO_BASE + indice,
-      descripcion: nombreCatalogo(`Clave ${indice + 1}`),
-      tipo: indice % 2 === 0 ? ("destino" as const) : ("resultado" as const),
-      requiereCama: indice % 2 === 0,
-      vigente: true,
+      codigo,
+      nombre: codigo,
+      vigente: false,
     })),
-    base: [{ id: ID_CATALOGO_BASE, codigo: "B-KIN006", nombre: nombreCatalogo("Base") }],
     recinto: [
       {
         id: ID_CATALOGO_BASE,
-        codigo: "REC-KIN006-A",
-        nombre: nombreCatalogo("Recinto A"),
-        tipo: "hospital",
+        codigo: "HHHA",
+        nombre: "Hospital Dr. Hernán Henríquez Aravena",
+        tipo: "hospital_red",
         comuna: null,
       },
       {
         id: ID_CATALOGO_BASE + 1,
-        codigo: "REC-KIN006-B",
-        nombre: nombreCatalogo("Recinto B"),
-        tipo: "hospital",
+        codigo: "HCUM",
+        nombre: "Hospital Clínico Universidad Mayor",
+        tipo: "clinica",
+        comuna: null,
+      },
+      {
+        id: ID_CATALOGO_BASE + 2,
+        codigo: "CAT",
+        nombre: "Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)",
+        tipo: "otro",
+        comuna: null,
+      },
+      {
+        id: ID_CATALOGO_BASE + 3,
+        codigo: "CONAC",
+        nombre: "Corporación Nacional del Cáncer",
+        tipo: "otro",
+        comuna: null,
+      },
+      {
+        id: ID_CATALOGO_BASE + 4,
+        codigo: "DIALISIS",
+        nombre: "Centros de diálisis",
+        tipo: "dialisis",
+        comuna: null,
+      },
+      {
+        id: ID_CATALOGO_BASE + 5,
+        codigo: "DOMICILIO",
+        nombre: "Domicilio",
+        tipo: "domicilio",
         comuna: null,
       },
     ],
@@ -103,29 +135,22 @@ export function catalogosSinteticos(): CatalogosSeed {
         anexo: null,
       },
     ],
-    viaIngreso: [
-      { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Vía A") },
-      { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Vía B") },
-    ],
-    motivoSuspension: [
-      { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Motivo A") },
-      { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Motivo B") },
-    ],
+    viaIngreso: ["correo", "teléfono", "presencial"].map((nombre, indice) => ({
+      id: ID_CATALOGO_BASE + indice,
+      nombre,
+    })),
+    motivoSuspension: ["cupo", "clínico", "administrativo", "paciente", "móvil"].map((nombre, indice) => ({
+      id: ID_CATALOGO_BASE + indice,
+      nombre,
+    })),
     requerimiento: [
-      { id: ID_CATALOGO_BASE, codigo: "KIN006-A", nombre: nombreCatalogo("Requerimiento A"), categoria: "sintetica" },
-      {
-        id: ID_CATALOGO_BASE + 1,
-        codigo: "KIN006-B",
-        nombre: nombreCatalogo("Requerimiento B"),
-        categoria: "sintetica",
-      },
-      {
-        id: ID_CATALOGO_BASE + 2,
-        codigo: "KIN006-C",
-        nombre: nombreCatalogo("Requerimiento C"),
-        categoria: "sintetica",
-      },
-    ],
+      "camilla", "oxígeno", "vía venosa", "sonda", "inmovilización", "contención",
+    ].map((nombre, indice) => ({
+      id: ID_CATALOGO_BASE + indice,
+      codigo: `KIN006-${String.fromCharCode(65 + indice)}`,
+      nombre,
+      categoria: "sintetica",
+    })),
     tipoIncidente: [
       { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Incidente A"), impideContinuarDef: false },
       { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Incidente B"), impideContinuarDef: true },

@@ -118,6 +118,17 @@ afterAll(async () => {
 });
 
 describe("semilla sintética contra Postgres real", () => {
+  it("keeps key 4 as the only bed-required seeded transfer key", async () => {
+    await aplicarCasos(cliente, CASOS);
+    const claves = await cliente.query<{ id: number; requiere_cama: boolean }>(
+      `SELECT id, requiere_cama FROM public.clave_traslado
+       WHERE id = ANY($1::smallint[]) AND requiere_cama ORDER BY id`,
+      [[4, 6, 15, 16]],
+    );
+
+    expect(claves.rows).toEqual([{ id: 4, requiere_cama: true }]);
+  });
+
   it("carga los conteos esperados", async () => {
     await aplicarCasos(cliente, generarCasos());
 

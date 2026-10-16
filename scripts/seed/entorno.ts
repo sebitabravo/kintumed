@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { opcionesSpawn } from "../plataforma.ts";
+import { comandoSpawn } from "../plataforma.ts";
 
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "host.docker.internal"]);
 
@@ -11,7 +11,8 @@ export type RunnerPnpm = (comando: string, args: string[]) => ResultadoPnpm;
 export const COMANDO_PNPM = "pnpm";
 
 const runnerPorDefecto: RunnerPnpm = (comando, args) => {
-  const resultado = spawnSync(comando, args, { encoding: "utf8", ...opcionesSpawn() });
+  const spawn = comandoSpawn(comando, args);
+  const resultado = spawnSync(spawn.command, spawn.args, { encoding: "utf8", shell: spawn.shell });
   return {
     status: resultado.status,
     stdout: resultado.stdout ?? "",

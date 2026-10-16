@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import { USER_ROLES, type UserRole } from "../../src/db/enums";
-import { opcionesSpawn } from "../../scripts/plataforma";
+import { comandoSpawn } from "../../scripts/plataforma";
 
 type LocalStack = {
   apiUrl: string;
@@ -272,9 +272,10 @@ function resolveLocalStack(): LocalStack {
     throw new Error("Docker no está disponible. Inicia Docker u OrbStack antes de ejecutar la suite.");
   }
 
-  const status = spawnSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
+  const spawn = comandoSpawn("pnpm", ["exec", "supabase", "status", "-o", "json"]);
+  const status = spawnSync(spawn.command, spawn.args, {
     encoding: "utf8",
-    ...opcionesSpawn(),
+    shell: spawn.shell,
   });
   if (status.status !== 0) {
     throw new Error("Supabase local no está disponible. Ejecuta `pnpm db:start` antes de la suite.");
@@ -302,11 +303,12 @@ function resolveLocalStack(): LocalStack {
 }
 
 function runCommand(command: string, args: string[], extraEnv: NodeJS.ProcessEnv = {}): void {
-  const result = spawnSync(command, args, {
+  const spawn = comandoSpawn(command, args);
+  const result = spawnSync(spawn.command, spawn.args, {
     cwd: process.cwd(),
     env: { ...process.env, ...extraEnv },
     stdio: "inherit",
-    ...opcionesSpawn(),
+    shell: spawn.shell,
   });
   if (result.status !== 0) {
     throw new Error(`Falló ${command} ${args.join(" ")} (código ${result.status ?? "desconocido"}).`);

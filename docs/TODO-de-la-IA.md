@@ -141,7 +141,7 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Suite de integración en Windows: estado
 
 Historia: `pnpm test:integration` fallaba en Windows porque `pnpm` es un shim (`pnpm.cmd`) y `spawnSync` sin shell
-devuelve `ENOENT`. `opcionesSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
+devuelve `ENOENT`. `comandoSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
 
 Estado actual:
 

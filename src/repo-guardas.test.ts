@@ -4,7 +4,6 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 // El guard revisa force-add de `datos-reales/` y planillas (ES3, AGENTS.md).
 const PLANILLA = /\.(xlsx|xlsm|xls|ods)$/i;
@@ -102,11 +101,11 @@ describe("licencia del repositorio (D-16)", () => {
     expect(JSON.parse(leerRaiz("package.json")).license).toBe("Apache-2.0");
   });
 
-  it("conserva en NOTICE la autoría y el aviso no clínico", () => {
+  it("conserva en NOTICE la autoría (aviso retirado con D-26)", () => {
     const aviso = leerRaiz("NOTICE");
 
     expect(aviso).toContain("Sebastián Bravo");
     expect(aviso).toContain("Luis Huiriqueo");
-    expect(aviso).toContain(AVISO_NO_CLINICO);
+    expect(aviso).not.toContain("Prototipo académico");
   });
 });

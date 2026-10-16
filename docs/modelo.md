@@ -22,7 +22,13 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Catálogos
 
-Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 15 y 16, recintos, tipos de móvil (ATS, BAS, AVA), motivos y requerimientos. El significado de las claves 8 y 11 está pendiente (KIN-042) y no se inventa.
+Catálogos cargados según Informe 2 y decisión del owner:
+
+- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), todas vigentes. No se cargan 3, 5, 7/1, 8 ni 11 hasta que KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
+- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
+- `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; todos inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
+- `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
+- Motivos de suspensión y requerimientos corresponden a RF-42 y RF-31; los valores se administran como catálogos y no se fijan en la lógica de dominio.
 
 ## Roles y políticas de acceso (RBAC + RLS)
 
@@ -43,19 +49,23 @@ Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 1
 - `usuario` no admite `DELETE` para ningún rol: la baja es lógica con `activo` (Tabla 59).
 - Las cuentas de aplicación comparten el rol PostgreSQL `authenticated`; el rol de aplicación se
   obtiene de `usuario`, no de un rol PostgreSQL distinto por perfil. Los privilegios de tabla permiten
-  llegar a RLS y las políticas implementan la matriz. Restricciones adicionales: `solicitud_traslado`
-  solo admite `UPDATE` de `estado`; en `atencion_traslado` la tripulación solo actualiza `estado`,
-  `observaciones_traslado` y `cerrada_en` (folio FAT, móvil y despachador se fijan al despachar); cliente no
-  escribe en `auditoria_acceso`; y `evento` no admite `UPDATE` ni `DELETE`.
+  llegar a RLS y las políticas implementan la matriz. La migración `00012` agrega escrituras acotadas
+  por CU/SP (D-32): la operadora inserta requerimientos de solicitudes propias y asigna tripulantes a
+  atenciones que despachó; actualiza estado, programación, motivo de suspensión y clave final, pero no
+  destino ni cama. El gestor de cama actualiza destino final y servicio/sala/cama solo desde
+  `en_gestion_cama`, y puede pasar esa solicitud a `programada` o `suspendida`; no cambia otras columnas.
+  La tripulación conserva su actualización acotada de atenciones asignadas. Cliente no escribe en
+  `auditoria_acceso`; `evento` no admite `UPDATE` ni `DELETE`.
 - En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
   lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios
   eventos y crea hitos en esas atenciones. Jefatura y `auditor` leen las tablas operativas y la
   auditoría, sin escrituras. `admin` lee y administra catálogos y usuarios, no escrituras operativas.
-- Las seis tablas sin fila propia en la Tabla 20 reciben solo lectura derivada: `paciente` y
-  `solicitud_requerimiento` siguen la visibilidad de la solicitud; `dispositivo` queda acotado al
+- Las seis tablas sin fila propia en la Tabla 20 reciben lectura derivada, salvo las escrituras
+  expresamente autorizadas para CU-02 y SP 2.1 por D-32: `paciente` y `solicitud_requerimiento` siguen
+  la visibilidad de la solicitud; `dispositivo` queda acotado al
   usuario propio para roles operativos y a supervisión/admin; `tripulante_atencion` y
   `documento_atencion` siguen el ámbito de atención; `exportacion_estadistica` queda para Jefatura,
-  admin y auditor. No se les conceden escrituras.
+  admin y auditor. No se conceden otras escrituras.
 - `pnpm test:integration` reúne la prueba de esquema en un contenedor PostgreSQL descartable y las
   pruebas RLS contra la base local de Supabase; requiere Docker y Supabase local. `pnpm test`
   selecciona solo el proyecto unitario (`src/**/*.test.ts`) y es el comando de CI. La separación no

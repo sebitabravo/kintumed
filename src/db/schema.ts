@@ -233,7 +233,6 @@ export const solicitudTraslado = pgTable(
     pacienteId: uuid("paciente_id")
       .notNull()
       .references(() => paciente.id),
-    diagnosticoResumen: text("diagnostico_resumen"),
     destinoSolicitadoId: smallint("destino_solicitado_id")
       .notNull()
       .references(() => recinto.id),

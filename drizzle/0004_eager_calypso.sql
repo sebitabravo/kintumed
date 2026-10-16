@@ -1,0 +1,1 @@
+ALTER TABLE "solicitud_traslado" DROP COLUMN "diagnostico_resumen";

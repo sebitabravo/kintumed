@@ -69,7 +69,7 @@ describe("aplicarEnTransaccion", () => {
     expect(tablas.indexOf("rol")).toBeLessThan(tablas.indexOf("solicitud_traslado")!);
     expect(tablas.indexOf("solicitud_traslado")).toBeLessThan(tablas.indexOf("evento")!);
     expect(tablas.indexOf("evento")).toBeLessThan(tablas.indexOf("hito_atencion")!);
-    // 200 solicitudes × 23 columnas excede el tope por lote: al menos dos sentencias.
+    // 200 solicitudes × 22 columnas excede el tope por lote: al menos dos sentencias.
     const lotesDeSolicitud = tablas.filter((tabla) => tabla === "solicitud_traslado").length;
     expect(lotesDeSolicitud).toBeGreaterThan(1);
   });

@@ -53,8 +53,11 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 1. `pnpm db:start`: levanta el stack local. Excluye storage, realtime, studio, edge, analytics, vector y pooler para
    caber en Docker de 4 GB. Imprime claves locales de demo: no las copies a docs ni a commits.
 2. Exportar `DATABASE_URL` desde `pnpm exec supabase status -o json` (campo `DB_URL`). No va a un `.env` versionado.
+   En PowerShell: `$env:DATABASE_URL = "<DB_URL>"`. En cmd: `set DATABASE_URL=<DB_URL>`.
 3. `pnpm db:migrate`: aplica `drizzle/` primero, igual que en producción.
 4. `pnpm exec supabase migration up --db-url "$DATABASE_URL"`: aplica `supabase/migrations/` pendientes.
+   En PowerShell usa `pnpm exec supabase migration up --db-url $env:DATABASE_URL`; en cmd, usa
+   `pnpm exec supabase migration up --db-url %DATABASE_URL%`.
 5. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
 
 Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla por tablas existentes. Opciones: crear

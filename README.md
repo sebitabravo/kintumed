@@ -36,6 +36,20 @@ cp .env.example .env
 pnpm dev
 ```
 
+En Windows (PowerShell):
+
+```powershell
+pnpm install
+pnpm db:start
+$env:DATABASE_URL = "<DB_URL de pnpm exec supabase status>"
+pnpm db:migrate
+pnpm exec supabase migration up --db-url $env:DATABASE_URL
+Copy-Item .env.example .env
+pnpm dev
+```
+
+En cmd: set DATABASE_URL=<DB_URL>, usa --db-url %DATABASE_URL% y copy .env.example .env.
+
 El servidor queda en http://localhost:4321. `.env` se completa con los valores locales de
 `pnpm exec supabase status` (`PUBLIC_SUPABASE_URL` = `API_URL`, `PUBLIC_SUPABASE_ANON_KEY` = `ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY` = `SERVICE_ROLE_KEY`, `DATABASE_URL` = `DB_URL`). Son claves de demo locales: no se

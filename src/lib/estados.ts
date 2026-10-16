@@ -54,7 +54,8 @@ const reglasTransicion = new Map<EstadoSolicitud | null, readonly ReglaTransicio
       {
         accion: "programar",
         estadoNuevo: "programada",
-        permite: (contexto) => contexto?.clave !== undefined,
+        permite: (contexto) =>
+          contexto?.clave !== undefined && contexto.clave !== CLAVE_EVALUACION_CAMA,
       },
       {
         accion: "rechazar",

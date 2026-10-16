@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 // Informe 2, Tabla 76 (CU-01): «5 intentos fallidos: bloqueo temporal». El informe no fija la duración;
@@ -16,9 +16,9 @@ export const esquemaLogin = z.object({
 export type DatosLogin = z.infer<typeof esquemaLogin>;
 
 // La bitácora identifica la cuenta intentada sin guardar el correo en claro.
-export function claveCuenta(email: string): string {
+export function claveCuenta(email: string, claveHmac: string): string {
   const normalizado = email.trim().toLowerCase();
-  return `cuenta:${createHash("sha256").update(normalizado).digest("hex")}`;
+  return `cuenta:${createHmac("sha256", claveHmac).update(normalizado).digest("hex")}`;
 }
 
 export function fallosConsecutivos(resultadosRecientesPrimero: readonly ResultadoAcceso[]): number {

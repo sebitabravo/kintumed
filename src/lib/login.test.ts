@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import {
   MAX_INTENTOS_FALLIDOS,
   MINUTOS_BLOQUEO,
@@ -27,18 +28,37 @@ describe("esquemaLogin", () => {
 });
 
 describe("claveCuenta", () => {
-  it("es determinista e independiente de mayúsculas y espacios", () => {
-    expect(claveCuenta(" Operadora@Kintumed.Local")).toBe(claveCuenta("operadora@kintumed.local"));
+  // Es una clave de prueba explícita, no una credencial.
+  const clave = "<clave-hmac-de-prueba>";
+
+  it("produce el mismo HMAC para el mismo correo y clave", () => {
+    expect(claveCuenta("operadora@kintumed.local", clave)).toBe(
+      claveCuenta("operadora@kintumed.local", clave),
+    );
   });
 
-  it("no expone el correo en la bitácora: guarda un SHA-256 con prefijo", () => {
-    const clave = claveCuenta("operadora@kintumed.local");
-    expect(clave).toMatch(/^cuenta:[0-9a-f]{64}$/);
-    expect(clave).not.toContain("operadora");
+  it("normaliza el correo con trim y minúsculas antes de calcular el HMAC", () => {
+    expect(claveCuenta(" Operadora@Kintumed.Local ", clave)).toBe(
+      claveCuenta("operadora@kintumed.local", clave),
+    );
   });
 
-  it("distingue cuentas distintas", () => {
-    expect(claveCuenta("a@kintumed.local")).not.toBe(claveCuenta("b@kintumed.local"));
+  it("produce distintos identificadores con claves diferentes", () => {
+    expect(claveCuenta("operadora@kintumed.local", clave)).not.toBe(
+      claveCuenta("operadora@kintumed.local", "otra-clave-de-prueba"),
+    );
+  });
+
+  it("usa el vector HMAC-SHA256 esperado y conserva el prefijo sin revelar el correo", () => {
+    expect(claveCuenta("operadora@kintumed.local", clave)).toBe(
+      "cuenta:a6c3a529721a7186075aa0c1669cb77e774b3bc0f3d4ab759c082348a614856a",
+    );
+    expect(claveCuenta("operadora@kintumed.local", clave)).not.toContain("operadora");
+  });
+
+  it("no coincide con el SHA-256 plano del correo normalizado", () => {
+    const sha256Plano = createHash("sha256").update("operadora@kintumed.local").digest("hex");
+    expect(claveCuenta("operadora@kintumed.local", clave)).not.toBe(`cuenta:${sha256Plano}`);
   });
 });
 

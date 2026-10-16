@@ -137,8 +137,6 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
   (`crearClienteBrowser`) no ve la sesión. Las islas que lean datos protegidos por RLS (por ejemplo la bandeja con
   Realtime de KIN-011) deben pedirlos a un endpoint del servidor o recibir el token por otra vía; se decide en ese issue.
-- **Hash del correo en la bitácora.** `auditoria_acceso` guarda `cuenta:` + SHA-256 plano del correo. Se cambiará a
-  HMAC con clave de servidor (D-22). Ver «Deuda técnica abierta».
 
 ## Suite de integración en Windows: estado
 
@@ -177,7 +175,6 @@ Estado actual:
 | 3 | El helper de spawn en win32 pasa `args` con `shell: true` (DEP0190). | `scripts/plataforma.ts` y sus llamadas | Una sola regla de spawn en Windows, reutilizada por `scripts/db/start.ts` |
 | 4 | La suite completa no corre en Windows; el job `windows` solo corre el test de spawn. | `.github/workflows/ci.yml` | Job con `pnpm test` completo y corrección de lo que falle |
 | 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s en 2 de 20 corridas). | `src/repo-guardas.test.ts` | Reproducir con corridas repetidas y corregir la causa |
-| 6 | Hash plano del correo en la bitácora de login. | `src/lib/login.ts`, `auditoria_acceso` | D-22: HMAC con clave de servidor |
 | 7 | Tests RLS incompletos: falta la denegación SELECT de `intento_cama` para tripulación y de `auditoria_acceso` para gestor, y la lectura cruzada de `evento`. | `tests/integration/rls.test.ts` | Asserts nuevos contra la Tabla 20 |
 | 8 | Cifras obsoletas en el issue #12 (184/126 frente a 185/125), banner `BLOQUEADA` con #8 ya cerrada, md5 sin recalcular. | issue #12 | Actualizar el cuerpo del issue |
 | 9 | Criterios cambiados sin dejarlo en el issue: #11 («rechaza») y #7 («README en 3 comandos»). | issues #7 y #11 | Comentario que enlaza D-20 y el README |

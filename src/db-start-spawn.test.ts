@@ -42,11 +42,12 @@ afterAll(() => {
 
 describe("db:start", () => {
   it("runs pnpm through the platform shell with the migration override in the child env", () => {
+    const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
     const result = spawnSync(process.execPath, [scriptPath], {
       encoding: "utf8",
       env: {
         ...process.env,
-        PATH: `${stubDir}${delimiter}${process.env.PATH}`,
+        [pathKey]: `${stubDir}${delimiter}${process.env[pathKey] ?? ""}`,
         SUPABASE_DB_MIGRATIONS_ENABLED: "true",
       },
     });

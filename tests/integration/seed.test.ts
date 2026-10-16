@@ -135,7 +135,9 @@ describe("semilla sintética contra Postgres real", () => {
     expect(await contarSolicitudes()).toBe(200);
     expect(await contarDePaciente("AND t.es_sintetico")).toBe(150);
     expect(await contarDeSolicitud("atencion_traslado")).toBe(80);
-    expect(await contarDeAtencion("hito_atencion")).toBe(440);
+    // Informe 2 P3: regreso, en_base y disponible van tras entrega; cierre suma 9 hitos.
+    // 20×1 (despachada) + 20×3 (en_curso) + 20×6 (entregada) + 20×9 (cerrada) = 380.
+    expect(await contarDeAtencion("hito_atencion")).toBe(380);
     expect(await contarEventosDeSolicitud()).toBe(
       CASOS.eventos.filter((event) => event.agregado === "solicitud_traslado").length,
     );

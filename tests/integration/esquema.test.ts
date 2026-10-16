@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatProcessFailure } from "./process-error.js";
-import { opcionesSpawn } from "./_procesos";
+import { opcionesSpawn } from "../../scripts/plataforma";
 
 // El DDL solo se prueba de verdad contra un motor real. Sin driver nuevo: psql corre dentro del
 // contenedor con `docker exec`. `trust` no usa credenciales porque el contenedor es descartable.

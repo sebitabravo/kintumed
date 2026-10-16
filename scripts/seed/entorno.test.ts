@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  esUrlLocal,
-  opcionesPnpm,
-  resolverDatabaseUrl,
-  type ResultadoPnpm,
-  type RunnerPnpm,
-} from "./entorno";
+import { esUrlLocal, resolverDatabaseUrl, type ResultadoPnpm, type RunnerPnpm } from "./entorno";
 
 const URL_REMOTA = "postgresql://u:clave-secreta@db.abc.supabase.co:5432/postgres";
 const URL_LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -18,15 +12,6 @@ const runner = (parcial: Partial<ResultadoPnpm> = {}): RunnerPnpm => {
     ...parcial,
   });
 };
-
-describe("opcionesPnpm", () => {
-  it("pide shell solo en Windows, porque ahí el shim no es ejecutable", () => {
-    // Medido en Windows: sin shell `pnpm` da ENOENT y `pnpm.cmd` da EINVAL (archivo batch).
-    expect(opcionesPnpm("win32")).toEqual({ comando: "pnpm", shell: true });
-    expect(opcionesPnpm("linux")).toEqual({ comando: "pnpm", shell: false });
-    expect(opcionesPnpm("darwin")).toEqual({ comando: "pnpm", shell: false });
-  });
-});
 
 describe("resolverDatabaseUrl", () => {
   it("lee el DB_URL del stack local", () => {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import { USER_ROLES, type UserRole } from "../../src/db/enums";
-import { opcionesSpawn } from "./_procesos";
+import { opcionesSpawn } from "../../scripts/plataforma";
 
 type LocalStack = {
   apiUrl: string;

@@ -1,20 +1,17 @@
 import { spawnSync } from "node:child_process";
+import { opcionesSpawn } from "../plataforma.ts";
 
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "host.docker.internal"]);
 
 export type ResultadoPnpm = { status: number | null; stdout: string; invocado: boolean };
 export type RunnerPnpm = (comando: string, args: string[]) => ResultadoPnpm;
-export type OpcionesPnpm = { comando: string; shell: boolean };
 
-// En Windows `pnpm` es un shim, no un ejecutable: sin shell, `pnpm` da ENOENT y `pnpm.cmd` da EINVAL
-// (archivo batch). Con shell, cmd.exe lo resuelve por PATHEXT igual que al escribirlo en la terminal.
-// Es el mismo motivo del bloqueo de `tests/integration/_bootstrap.ts`.
-export function opcionesPnpm(plataforma: NodeJS.Platform = process.platform): OpcionesPnpm {
-  return { comando: "pnpm", shell: plataforma === "win32" };
-}
+// El comando siempre es `pnpm`: en Windows lo resuelve cmd.exe por PATHEXT porque `pnpm` es un
+// shim. La decisión de shell vive en `scripts/plataforma.ts`, compartida con la suite de integración.
+export const COMANDO_PNPM = "pnpm";
 
 const runnerPorDefecto: RunnerPnpm = (comando, args) => {
-  const resultado = spawnSync(comando, args, { encoding: "utf8", shell: opcionesPnpm().shell });
+  const resultado = spawnSync(comando, args, { encoding: "utf8", ...opcionesSpawn() });
   return {
     status: resultado.status,
     stdout: resultado.stdout ?? "",
@@ -45,12 +42,11 @@ function exigirDocker(): void {
 }
 
 function urlDeSupabaseStatus(runner: RunnerPnpm): string {
-  const { comando } = opcionesPnpm();
-  const resultado = runner(comando, ["exec", "supabase", "status", "-o", "json"]);
+  const resultado = runner(COMANDO_PNPM, ["exec", "supabase", "status", "-o", "json"]);
 
   if (!resultado.invocado) {
     throw new Error(
-      `No se pudo invocar \`${comando}\` para consultar el estado de Supabase local. ` +
+      `No se pudo invocar \`${COMANDO_PNPM}\` para consultar el estado de Supabase local. ` +
         "Verifica que pnpm esté instalado y en el PATH.",
     );
   }

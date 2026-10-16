@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { opcionesSpawn } from "./_procesos";
+import { opcionesSpawn } from "./plataforma";
 
+// Vive en el proyecto `unit` a propósito: `pnpm test` es lo que corre el CI, y esta decisión de
+// plataforma no puede quedar solo cubierta por la suite de integración.
 describe("opcionesSpawn", () => {
   it("no pide shell en macOS ni en Linux, para no cambiar su comportamiento", () => {
     expect(opcionesSpawn("darwin").shell).toBe(false);

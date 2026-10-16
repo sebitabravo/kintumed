@@ -1,15 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { opcionesSpawn } from "./plataforma";
+import { comandoSpawn } from "./plataforma";
 
-// Vive en el proyecto `unit` a propósito: `pnpm test` es lo que corre el CI, y esta decisión de
-// plataforma no puede quedar solo cubierta por la suite de integración.
-describe("opcionesSpawn", () => {
-  it("no pide shell en macOS ni en Linux, para no cambiar su comportamiento", () => {
-    expect(opcionesSpawn("darwin").shell).toBe(false);
-    expect(opcionesSpawn("linux").shell).toBe(false);
+describe("comandoSpawn", () => {
+  it("returns a single Windows shell command with no arguments", () => {
+    expect(comandoSpawn("pnpm", ["exec", "supabase", "status"], "win32")).toEqual({
+      command: "pnpm exec supabase status",
+      args: [],
+      shell: true,
+    });
   });
 
-  it("pide shell solo en Windows, donde `pnpm` es un shim y no un ejecutable", () => {
-    expect(opcionesSpawn("win32").shell).toBe(true);
+  it("quotes only Windows arguments containing whitespace or double quotes", () => {
+    expect(comandoSpawn("tool", ["plain", "two words", 'say"hi', "two words\"here"], "win32")).toEqual({
+      command: 'tool plain "two words" "say\\"hi" "two words\\"here"',
+      args: [],
+      shell: true,
+    });
+  });
+
+  it("preserves POSIX command arguments and disables the shell", () => {
+    const args = ["plain", "two words", 'say"hi'];
+
+    expect(comandoSpawn("tool", args, "darwin")).toEqual({ command: "tool", args, shell: false });
+    expect(comandoSpawn("tool", args, "linux")).toEqual({ command: "tool", args, shell: false });
   });
 });

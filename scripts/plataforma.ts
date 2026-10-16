@@ -1,6 +1,21 @@
-// En Windows `pnpm` es un shim (pnpm.cmd / pnpm.ps1), no un ejecutable, y `spawnSync` sin shell
-// devuelve ENOENT. Con shell, cmd.exe lo resuelve por PATHEXT. En macOS y Linux `shell: false`
-// mantiene el comportamiento de siempre, así que nada cambia para quien trabaja en esos sistemas.
-export function opcionesSpawn(plataforma: NodeJS.Platform = process.platform): { shell: boolean } {
-  return { shell: plataforma === "win32" };
+// En Windows `pnpm` es un shim (pnpm.cmd), no un ejecutable: spawn sin shell devuelve ENOENT.
+// Con shell, Node (DEP0190) no escapa los args: se unen en una sola línea de comando y se citan aquí.
+// Solo recibir argumentos constantes: cmd.exe interpreta & | < > ^ % y este helper no los escapa.
+export type ComandoSpawn = {
+  command: string;
+  args: string[];
+  shell: boolean;
+};
+
+export function comandoSpawn(
+  command: string,
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+): ComandoSpawn {
+  if (platform !== "win32") return { command, args, shell: false };
+
+  const quotedArgs = args.map((arg) =>
+    /[\s"]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg,
+  );
+  return { command: [command, ...quotedArgs].join(" "), args: [], shell: true };
 }

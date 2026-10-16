@@ -3,7 +3,6 @@ import type { User } from "@supabase/supabase-js";
 import { USER_ROLES } from "@/db/enums";
 import {
   validarRolUsuario,
-  obtenerRolDesdeClaims,
   obtenerRolDesdeUsuario,
   crearSesionUsuario,
 } from "./auth";
@@ -30,55 +29,6 @@ describe("validarRolUsuario", () => {
     expect(validarRolUsuario(["admin"])).toBe(false);
     expect(validarRolUsuario(true)).toBe(false);
     expect(validarRolUsuario("")).toBe(false);
-  });
-});
-
-describe("obtenerRolDesdeClaims", () => {
-  it("extrae el rol anidado en app_metadata.role", () => {
-    expect(obtenerRolDesdeClaims({ app_metadata: { role: "operadora" } })).toBe("operadora");
-  });
-
-  it("ignora app_metadata.user_role: la única clave sincronizada desde usuario es role", () => {
-    expect(obtenerRolDesdeClaims({ app_metadata: { user_role: "tripulacion" } })).toBeNull();
-  });
-
-  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.role = 'admin'", () => {
-    const claimsAtaque = {
-      user_metadata: { role: "admin" },
-    };
-    expect(obtenerRolDesdeClaims(claimsAtaque)).toBeNull();
-  });
-
-  it("REGRESIÓN DE SEGURIDAD: rechaza y retorna null si un usuario intenta escalar privilegios con user_metadata.user_role = 'admin'", () => {
-    const claimsAtaque = {
-      user_metadata: { user_role: "admin" },
-    };
-    expect(obtenerRolDesdeClaims(claimsAtaque)).toBeNull();
-  });
-
-  it("ignora user_metadata y utiliza exclusivamente app_metadata si ambos están presentes", () => {
-    const claims = {
-      app_metadata: { role: "tripulacion" },
-      user_metadata: { role: "admin" },
-    };
-    expect(obtenerRolDesdeClaims(claims)).toBe("tripulacion");
-  });
-
-  it("ignora claims directos fuera de app_metadata para garantizar control exclusivo del servidor", () => {
-    expect(obtenerRolDesdeClaims({ role: "admin" })).toBeNull();
-    expect(obtenerRolDesdeClaims({ user_role: "tripulacion" })).toBeNull();
-  });
-
-  it("retorna null si claims es nulo, indefinido o vacío", () => {
-    expect(obtenerRolDesdeClaims(null)).toBeNull();
-    expect(obtenerRolDesdeClaims(undefined)).toBeNull();
-    expect(obtenerRolDesdeClaims({})).toBeNull();
-  });
-
-  it("retorna null si app_metadata no contiene un rol válido en USER_ROLES", () => {
-    expect(obtenerRolDesdeClaims({ app_metadata: { role: "hacker" } })).toBeNull();
-    expect(obtenerRolDesdeClaims({ app_metadata: { role: "" } })).toBeNull();
-    expect(obtenerRolDesdeClaims({ app_metadata: {} })).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { REQUEST_STATES } from "@/db/enums";
+import { REQUEST_STATES } from "../db/enums.ts";
 
 // Clave de evaluación de cama indicada en la figura 17 del Informe 2.
 export const CLAVE_EVALUACION_CAMA = 4;

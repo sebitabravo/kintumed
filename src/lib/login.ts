@@ -13,8 +13,6 @@ export const esquemaLogin = z.object({
   password: z.string().min(1),
 });
 
-export type DatosLogin = z.infer<typeof esquemaLogin>;
-
 // La bitácora identifica la cuenta intentada sin guardar el correo en claro.
 export function claveCuenta(email: string, claveHmac: string): string {
   const normalizado = email.trim().toLowerCase();

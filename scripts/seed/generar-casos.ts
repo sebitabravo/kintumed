@@ -48,7 +48,6 @@ const HITOS_POR_ESTADO: Record<CareState, readonly MilestoneType[]> = {
 // Listas cerradas de texto: nada sale de aquí, así no puede colarse un dato real (D-11). El guard
 // de PII usa este conjunto, no una expresión suelta de caracteres.
 const CARGOS = ["Enfermería", "Médico tratante", "Jefatura de turno", "Coordinación de traslado"] as const;
-const DIAGNOSTICOS = ["Dx sintético A", "Dx sintético B", "Dx sintético C"] as const;
 const OBSERVACIONES = ["Traslado sin observaciones", "Oxígeno sintético en ruta", "Sin incidencias"] as const;
 const PREVISIONES = ["Sintética A", "Sintética B", "Sintética C"] as const;
 const DESCRIPCIONES_INCIDENTE = ["Vía cortada sintética", "Móvil con falla sintética"] as const;
@@ -58,7 +57,6 @@ const TEXTO_PERSONAL = "Personal sintético";
 
 export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
   ...CARGOS,
-  ...DIAGNOSTICOS,
   ...OBSERVACIONES,
   ...PREVISIONES,
   ...DESCRIPCIONES_INCIDENTE,
@@ -118,7 +116,6 @@ export type SolicitudSeed = {
   salaCamaOrigen: string;
   solicitanteCargo: string;
   pacienteId: string;
-  diagnosticoResumen: string | null;
   destinoSolicitadoId: number;
   destinoFinalId: number | null;
   servicioSalaCamaDestino: string | null;
@@ -321,7 +318,6 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       salaCamaOrigen: `Sala ${enteroEnRango(rng, 1, 4)} Cama ${enteroEnRango(rng, 1, 12)}`,
       solicitanteCargo: elegir(rng, CARGOS),
       pacienteId: pacientes[indice % TOTAL_PACIENTES]!.id,
-      diagnosticoResumen: rng() < 0.3 ? null : elegir(rng, DIAGNOSTICOS),
       destinoSolicitadoId: destinoSolicitado,
       destinoFinalId: conMovimiento ? destinoSolicitado : null,
       servicioSalaCamaDestino: conMovimiento ? `Cama ${enteroEnRango(rng, 1, 20)}` : null,

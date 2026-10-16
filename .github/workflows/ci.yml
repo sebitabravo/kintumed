@@ -46,3 +46,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm build
+  # Sin runner Windows, el shim pnpm.cmd de scripts/db/start.ts queda sin verificar:
+  # ninguna máquina del equipo corre Windows 11 nativo.
+  windows:
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm vitest run --project unit src/db-start-spawn.test.ts

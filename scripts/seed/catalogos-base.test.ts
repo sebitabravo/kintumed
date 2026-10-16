@@ -1,9 +1,22 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CLAVE_EVALUACION_CAMA } from "../../src/lib/estados";
-import { catalogosBase, CLAVES_TRASLADO_BASE } from "./catalogos-base";
+import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
+
+const MIGRACION = new URL("../../supabase/migrations/00010_catalogos_base.sql", import.meta.url);
 
 const TIPOS_CLAVE = ["destino", "resultado"];
+
+// En SQL los literales van entre comillas simples y se duplican si el texto trae una.
+const comoLiteral = (valor: string): string => `'${valor.replaceAll("'", "''")}'`;
+
+const textosDelCatalogo = (catalogos: CatalogosBase): string[] => [
+  ...catalogos.claveTraslado.map((clave) => clave.descripcion),
+  ...catalogos.recinto.flatMap((fila) => [fila.codigo, fila.nombre, fila.tipo]),
+  ...catalogos.tipoMovil.flatMap((fila) => [fila.codigo, fila.nombre, fila.dotacionMinima ?? ""]),
+  ...catalogos.motivoSuspension.map((fila) => fila.nombre),
+  ...catalogos.requerimiento.flatMap((fila) => [fila.codigo, fila.nombre, fila.categoria]),
+].filter((valor) => valor.length > 0);
 
 const archivosDeSrc = (directorio: URL): URL[] =>
   readdirSync(directorio).flatMap((nombre): URL[] => {
@@ -88,6 +101,23 @@ describe("catalogosBase", () => {
 
   it("es determinista: dos llamadas dan el mismo contenido", () => {
     expect(catalogosBase()).toEqual(catalogosBase());
+  });
+
+  it("la migración versionada lleva las mismas filas que el módulo, y eso se comprueba sin Docker", () => {
+    // El CI solo corre la suite unitaria, así que el desvío entre el módulo y el SQL tiene que fallar
+    // aquí. La integración repite la comparación contra la base real, donde además manda RLS.
+    const sql = readFileSync(MIGRACION, "utf8");
+    const catalogos = catalogosBase();
+
+    for (const tabla of ["clave_traslado", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
+      expect(sql, tabla).toContain(`INSERT INTO public.${tabla} (`);
+    }
+    for (const clave of catalogos.claveTraslado) {
+      expect(sql, `clave ${clave.id}`).toContain(`(${clave.id}, ${comoLiteral(clave.descripcion)}`);
+    }
+    for (const texto of textosDelCatalogo(catalogos)) {
+      expect(sql, texto).toContain(comoLiteral(texto));
+    }
   });
 
   it("la app no lleva el catálogo en código (KIN-008)", () => {

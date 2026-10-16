@@ -17,7 +17,10 @@ const sinTransaccion = (): string => contenido().replace(/^\s*(BEGIN|COMMIT);\s*
 
 const aFila = (fila: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(
-    Object.entries(fila).map(([clave, valor]) => [clave.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`), valor]),
+    Object.entries(fila).map(([clave, valor]) => [
+      clave.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`),
+      valor,
+    ]),
   );
 
 const filasDe = async <T>(tabla: string, ids: readonly number[]): Promise<T[]> => {

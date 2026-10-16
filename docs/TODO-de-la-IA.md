@@ -101,6 +101,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
 | Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
 | Contenido real de los catálogos base (descripción de las claves 4, 6, 15 y 16; recintos; dotación de los tipos de móvil; motivos; requerimientos) | humano | `00010` los carga sintéticos porque D-11 prohíbe versionar las filas del Excel. Reemplaza `scripts/seed/catalogos-base.ts` y la migración cuando llegue la especificación |
+| Auditoría de los cambios de catálogo (la «tabla con auditoría» de EC-04) | issue | KIN-008 entregó la semilla versionada (`00010`); la auditoría de cambios va con la administración de catálogos (CU-14), KIN-028 |
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
@@ -189,7 +190,7 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
-| 10 | `src/lib/dominio-imports.test.ts` falló una vez en la suite completa (16-oct-2026, KIN-008) y pasó en 3 corridas completas y 6 aisladas | Sin causa confirmada: la prueba instancia ESLint y ninguna de KIN-008 toca `src/`. Reabrir solo con el log de un fallo |
+| 10 | `src/lib/dominio-imports.test.ts` falla en la primera corrida en frío (16-oct-2026, KIN-008) | Reproducido con log: `Test timed out in 5000ms` en `dominio-imports.test.ts:43`; la corrida siguiente dio 254/254. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca `src/`. Reabrir en el carril técnico |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.

@@ -24,10 +24,12 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 15 y 16, recintos, tipos de móvil (ATS, BAS, AVA), motivos y requerimientos. El significado de las claves 8 y 11 está pendiente (KIN-042) y no se inventa.
 
-Los carga `supabase/migrations/00010_catalogos_base.sql` con el mismo patrón que `rol` en la `00001`: filas
-canónicas en una migración versionada e idempotente (`ON CONFLICT (id) DO UPDATE`). `scripts/seed/catalogos-base.ts`
-es la fuente de verdad de esas mismas filas y `tests/integration/catalogos-base.test.ts` falla si la migración se
-desvía del módulo. El seed de demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
+Los carga `supabase/migrations/00010_catalogos_base.sql`: filas canónicas en una migración versionada e
+idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de `DO NOTHING`, porque así
+la carga además repara bases que ya tenían otras filas en esos ids. `scripts/seed/catalogos-base.ts` es la
+fuente de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin
+necesitar Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El
+seed de demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 
 El contenido es sintético (D-11): el Excel de la unidad no está en el repo y sus filas no se versionan. Lo único
 que no es sintético son los números de clave y los significados que el repo ya documenta: 4 = evaluación de

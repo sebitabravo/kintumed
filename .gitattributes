@@ -1,0 +1,10 @@
+# Fin de línea uniforme: el repo se guarda en LF, sin importar el sistema del clon.
+* text=auto eol=lf
+
+# Binarios que git no debe normalizar.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.docx binary
+*.xlsx binary
+*.pdf binary

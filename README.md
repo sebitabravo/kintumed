@@ -23,7 +23,7 @@ Astro en modo servidor + islas Preact, Tailwind CSS, PostgreSQL en Supabase, Sup
 
 ## Entorno local
 
-Requisitos: Node.js 22 (≥ 22.22.3), pnpm 12 (`corepack enable`) y Docker (Docker Desktop u OrbStack).
+Requisitos: Node.js 22 (≥ 22.22.3), pnpm 12 (`corepack enable`) y Docker. En macOS y Windows (con WSL 2), Docker Desktop; OrbStack solo en macOS. En Linux, Docker Engine con tu usuario en el grupo `docker`.
 Supabase CLI ya viene como devDependency (`pnpm exec supabase`).
 
 ```bash

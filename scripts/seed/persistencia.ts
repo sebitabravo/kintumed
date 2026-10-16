@@ -37,14 +37,15 @@ const fila = (columnas: readonly Columna[]): unknown[] => columnas.map(([, valor
 const actualizarPorId = (columnas: readonly string[]): string =>
   `ON CONFLICT (id) DO UPDATE SET ${columnas.map((columna) => `${columna} = EXCLUDED.${columna}`).join(", ")}`;
 
+type Insercion = {
+  tabla: string;
+  columnas: readonly string[];
+  filas: readonly (readonly unknown[])[];
+} & Opciones;
+
 // Tabla y columna son literales de este archivo; todo valor viaja como parámetro ($1, $2...).
-async function insertar(
-  cliente: ClienteSql,
-  tabla: string,
-  columnas: readonly string[],
-  filas: readonly (readonly unknown[])[],
-  opciones: Opciones = {},
-): Promise<void> {
+async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
+  const { tabla, columnas, filas, ...opciones } = datos;
   if (filas.length === 0) return;
 
   const columnasActualizadas = opciones.actualizar ?? columnas.slice(1);
@@ -76,420 +77,448 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
 
   await insertar(
     cliente,
-    "rol",
-    ["id", "codigo", "nombre", "descripcion"],
-    catalogos.roles.map((rol) =>
-      fila([
-        ["id", rol.id],
-        ["codigo", rol.codigo],
-        ["nombre", rol.nombre],
-        ["descripcion", rol.descripcion],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "tipo_movil",
-    ["id", "codigo", "nombre", "dotacion_minima"],
-    catalogos.tipoMovil.map((tipo) =>
-      fila([
-        ["id", tipo.id],
-        ["codigo", tipo.codigo],
-        ["nombre", tipo.nombre],
-        ["dotacion_minima", tipo.dotacionMinima],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "base",
-    ["id", "codigo", "nombre"],
-    catalogos.base.map((base) =>
-      fila([
-        ["id", base.id],
-        ["codigo", base.codigo],
-        ["nombre", base.nombre],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "recinto",
-    ["id", "codigo", "nombre", "tipo", "comuna"],
-    catalogos.recinto.map((recinto) =>
-      fila([
-        ["id", recinto.id],
-        ["codigo", recinto.codigo],
-        ["nombre", recinto.nombre],
-        ["tipo", recinto.tipo],
-        ["comuna", recinto.comuna],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "servicio",
-    ["id", "recinto_id", "nombre", "anexo"],
-    catalogos.servicio.map((servicio) =>
-      fila([
-        ["id", servicio.id],
-        ["recinto_id", servicio.recintoId],
-        ["nombre", servicio.nombre],
-        ["anexo", servicio.anexo],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "via_ingreso",
-    ["id", "nombre"],
-    catalogos.viaIngreso.map((via) =>
-      fila([
-        ["id", via.id],
-        ["nombre", via.nombre],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "clave_traslado",
-    ["id", "descripcion", "tipo", "requiere_cama", "vigente"],
-    catalogos.claveTraslado.map((clave) =>
-      fila([
-        ["id", clave.id],
-        ["descripcion", clave.descripcion],
-        ["tipo", clave.tipo],
-        ["requiere_cama", clave.requiereCama],
-        ["vigente", clave.vigente],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "motivo_suspension",
-    ["id", "nombre"],
-    catalogos.motivoSuspension.map((motivo) =>
-      fila([
-        ["id", motivo.id],
-        ["nombre", motivo.nombre],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "requerimiento",
-    ["id", "codigo", "nombre", "categoria"],
-    catalogos.requerimiento.map((requerimiento) =>
-      fila([
-        ["id", requerimiento.id],
-        ["codigo", requerimiento.codigo],
-        ["nombre", requerimiento.nombre],
-        ["categoria", requerimiento.categoria],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "tipo_incidente",
-    ["id", "nombre", "impide_continuar_def"],
-    catalogos.tipoIncidente.map((tipo) =>
-      fila([
-        ["id", tipo.id],
-        ["nombre", tipo.nombre],
-        ["impide_continuar_def", tipo.impideContinuarDef],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "tipo_hito",
-    ["id", "codigo", "orden"],
-    catalogos.tipoHito.map((hito) =>
-      fila([
-        ["id", hito.id],
-        ["codigo", hito.codigo],
-        ["orden", hito.orden],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "movil",
-    ["id", "numero", "tipo_movil_id", "base_id", "estado"],
-    catalogos.movil.map((movil) =>
-      fila([
-        ["id", movil.id],
-        ["numero", movil.numero],
-        ["tipo_movil_id", movil.tipoMovilId],
-        ["base_id", movil.baseId],
-        ["estado", movil.estado],
-      ]),
-    ),
-  );
-
-  await insertar(
-    cliente,
-    "usuario",
-    ["id", "rol_id", "nombre_visible", "cargo", "base_id", "activo", "creado_en"],
-    casos.usuarios.map((usuario) =>
-      fila([
-        ["id", usuario.id],
-        ["rol_id", usuario.rolId],
-        ["nombre_visible", usuario.nombreVisible],
-        ["cargo", usuario.cargo],
-        ["base_id", usuario.baseId],
-        ["activo", usuario.activo],
-        ["creado_en", usuario.creadoEn],
-      ]),
-    ),
-    { actualizar: ["rol_id", "nombre_visible", "cargo", "base_id", "activo"] },
-  );
-  await insertar(
-    cliente,
-    "dispositivo",
-    ["id", "usuario_id", "etiqueta", "ultimo_sync_en"],
-    casos.dispositivos.map((dispositivo) =>
-      fila([
-        ["id", dispositivo.id],
-        ["usuario_id", dispositivo.usuarioId],
-        ["etiqueta", dispositivo.etiqueta],
-        ["ultimo_sync_en", dispositivo.ultimoSyncEn],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "paciente",
-    ["id", "codigo_sintetico", "es_sintetico", "prevision", "edad"],
-    casos.pacientes.map((paciente) =>
-      fila([
-        ["id", paciente.id],
-        ["codigo_sintetico", paciente.codigoSintetico],
-        ["es_sintetico", paciente.esSintetico],
-        ["prevision", paciente.prevision],
-        ["edad", paciente.edad],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "solicitud_traslado",
-    [
-      "id",
-      "folio",
-      "recibida_en",
-      "via_ingreso_id",
-      "operadora_id",
-      "clave_id",
-      "servicio_origen_id",
-      "sala_cama_origen",
-      "solicitante_cargo",
-      "paciente_id",
-      "diagnostico_resumen",
-      "destino_solicitado_id",
-      "destino_final_id",
-      "servicio_sala_cama_destino",
-      "dias_espera",
-      "programada_para",
-      "tipo_movil_req_id",
-      "estado",
-      "clave_final_id",
-      "motivo_suspension_id",
-      "solicitud_origen_id",
-      "observaciones",
-      "creada_en",
-    ],
-    casos.solicitudes.map((solicitud) =>
-      fila([
-        ["id", solicitud.id],
-        ["folio", solicitud.folio],
-        ["recibida_en", solicitud.recibidaEn],
-        ["via_ingreso_id", solicitud.viaIngresoId],
-        ["operadora_id", solicitud.operadoraId],
-        ["clave_id", solicitud.claveId],
-        ["servicio_origen_id", solicitud.servicioOrigenId],
-        ["sala_cama_origen", solicitud.salaCamaOrigen],
-        ["solicitante_cargo", solicitud.solicitanteCargo],
-        ["paciente_id", solicitud.pacienteId],
-        ["diagnostico_resumen", solicitud.diagnosticoResumen],
-        ["destino_solicitado_id", solicitud.destinoSolicitadoId],
-        ["destino_final_id", solicitud.destinoFinalId],
-        ["servicio_sala_cama_destino", solicitud.servicioSalaCamaDestino],
-        ["dias_espera", solicitud.diasEspera],
-        ["programada_para", solicitud.programadaPara],
-        ["tipo_movil_req_id", solicitud.tipoMovilReqId],
-        ["estado", solicitud.estado],
-        ["clave_final_id", solicitud.claveFinalId],
-        ["motivo_suspension_id", solicitud.motivoSuspensionId],
-        ["solicitud_origen_id", solicitud.solicitudOrigenId],
-        ["observaciones", solicitud.observaciones],
-        ["creada_en", solicitud.creadaEn],
-      ]),
-    ),
     {
-      actualizar: [
-        "estado",
-        "destino_final_id",
-        "clave_final_id",
-        "motivo_suspension_id",
-        "programada_para",
-        "observaciones",
-      ],
+      tabla: "rol",
+      columnas: ["id", "codigo", "nombre", "descripcion"],
+      filas: catalogos.roles.map((rol) =>
+        fila([
+          ["id", rol.id],
+          ["codigo", rol.codigo],
+          ["nombre", rol.nombre],
+          ["descripcion", rol.descripcion],
+        ]),
+      ),
+      // `rol` es catálogo canónico: lo crea `supabase/migrations/00001_rls_por_roles.sql` con sus
+      // nombres y descripciones. El seed solo lo rellena si faltara; nunca lo sobrescribe.
+      ignorarSiExiste: true,
     },
   );
   await insertar(
     cliente,
-    "solicitud_requerimiento",
-    ["solicitud_id", "requerimiento_id", "detalle"],
-    casos.requerimientos.map((requerimiento) =>
-      fila([
-        ["solicitud_id", requerimiento.solicitudId],
-        ["requerimiento_id", requerimiento.requerimientoId],
-        ["detalle", requerimiento.detalle],
-      ]),
-    ),
-    { conflicto: "ON CONFLICT (solicitud_id, requerimiento_id) DO UPDATE SET detalle = EXCLUDED.detalle" },
+    {
+      tabla: "tipo_movil",
+      columnas: ["id", "codigo", "nombre", "dotacion_minima"],
+      filas: catalogos.tipoMovil.map((tipo) =>
+        fila([
+          ["id", tipo.id],
+          ["codigo", tipo.codigo],
+          ["nombre", tipo.nombre],
+          ["dotacion_minima", tipo.dotacionMinima],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "base",
+      columnas: ["id", "codigo", "nombre"],
+      filas: catalogos.base.map((base) =>
+        fila([
+          ["id", base.id],
+          ["codigo", base.codigo],
+          ["nombre", base.nombre],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "recinto",
+      columnas: ["id", "codigo", "nombre", "tipo", "comuna"],
+      filas: catalogos.recinto.map((recinto) =>
+        fila([
+          ["id", recinto.id],
+          ["codigo", recinto.codigo],
+          ["nombre", recinto.nombre],
+          ["tipo", recinto.tipo],
+          ["comuna", recinto.comuna],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "servicio",
+      columnas: ["id", "recinto_id", "nombre", "anexo"],
+      filas: catalogos.servicio.map((servicio) =>
+        fila([
+          ["id", servicio.id],
+          ["recinto_id", servicio.recintoId],
+          ["nombre", servicio.nombre],
+          ["anexo", servicio.anexo],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "via_ingreso",
+      columnas: ["id", "nombre"],
+      filas: catalogos.viaIngreso.map((via) =>
+        fila([
+          ["id", via.id],
+          ["nombre", via.nombre],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "clave_traslado",
+      columnas: ["id", "descripcion", "tipo", "requiere_cama", "vigente"],
+      filas: catalogos.claveTraslado.map((clave) =>
+        fila([
+          ["id", clave.id],
+          ["descripcion", clave.descripcion],
+          ["tipo", clave.tipo],
+          ["requiere_cama", clave.requiereCama],
+          ["vigente", clave.vigente],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "motivo_suspension",
+      columnas: ["id", "nombre"],
+      filas: catalogos.motivoSuspension.map((motivo) =>
+        fila([
+          ["id", motivo.id],
+          ["nombre", motivo.nombre],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "requerimiento",
+      columnas: ["id", "codigo", "nombre", "categoria"],
+      filas: catalogos.requerimiento.map((requerimiento) =>
+        fila([
+          ["id", requerimiento.id],
+          ["codigo", requerimiento.codigo],
+          ["nombre", requerimiento.nombre],
+          ["categoria", requerimiento.categoria],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "tipo_incidente",
+      columnas: ["id", "nombre", "impide_continuar_def"],
+      filas: catalogos.tipoIncidente.map((tipo) =>
+        fila([
+          ["id", tipo.id],
+          ["nombre", tipo.nombre],
+          ["impide_continuar_def", tipo.impideContinuarDef],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "tipo_hito",
+      columnas: ["id", "codigo", "orden"],
+      filas: catalogos.tipoHito.map((hito) =>
+        fila([
+          ["id", hito.id],
+          ["codigo", hito.codigo],
+          ["orden", hito.orden],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "movil",
+      columnas: ["id", "numero", "tipo_movil_id", "base_id", "estado"],
+      filas: catalogos.movil.map((movil) =>
+        fila([
+          ["id", movil.id],
+          ["numero", movil.numero],
+          ["tipo_movil_id", movil.tipoMovilId],
+          ["base_id", movil.baseId],
+          ["estado", movil.estado],
+        ]),
+      ),
+    });
+
+  await insertar(
+    cliente,
+    {
+      tabla: "usuario",
+      columnas: ["id", "rol_id", "nombre_visible", "cargo", "base_id", "activo", "creado_en"],
+      filas: casos.usuarios.map((usuario) =>
+        fila([
+          ["id", usuario.id],
+          ["rol_id", usuario.rolId],
+          ["nombre_visible", usuario.nombreVisible],
+          ["cargo", usuario.cargo],
+          ["base_id", usuario.baseId],
+          ["activo", usuario.activo],
+          ["creado_en", usuario.creadoEn],
+        ]),
+      ),
+      actualizar: ["rol_id", "nombre_visible", "cargo", "base_id", "activo"],
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "dispositivo",
+      columnas: ["id", "usuario_id", "etiqueta", "ultimo_sync_en"],
+      filas: casos.dispositivos.map((dispositivo) =>
+        fila([
+          ["id", dispositivo.id],
+          ["usuario_id", dispositivo.usuarioId],
+          ["etiqueta", dispositivo.etiqueta],
+          ["ultimo_sync_en", dispositivo.ultimoSyncEn],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "paciente",
+      columnas: ["id", "codigo_sintetico", "es_sintetico", "prevision", "edad"],
+      filas: casos.pacientes.map((paciente) =>
+        fila([
+          ["id", paciente.id],
+          ["codigo_sintetico", paciente.codigoSintetico],
+          ["es_sintetico", paciente.esSintetico],
+          ["prevision", paciente.prevision],
+          ["edad", paciente.edad],
+        ]),
+      ),
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "solicitud_traslado",
+      columnas: [
+        "id",
+        "folio",
+        "recibida_en",
+        "via_ingreso_id",
+        "operadora_id",
+        "clave_id",
+        "servicio_origen_id",
+        "sala_cama_origen",
+        "solicitante_cargo",
+        "paciente_id",
+        "diagnostico_resumen",
+        "destino_solicitado_id",
+        "destino_final_id",
+        "servicio_sala_cama_destino",
+        "dias_espera",
+        "programada_para",
+        "tipo_movil_req_id",
+        "estado",
+        "clave_final_id",
+        "motivo_suspension_id",
+        "solicitud_origen_id",
+        "observaciones",
+        "creada_en",
+      ],
+      filas: casos.solicitudes.map((solicitud) =>
+        fila([
+          ["id", solicitud.id],
+          ["folio", solicitud.folio],
+          ["recibida_en", solicitud.recibidaEn],
+          ["via_ingreso_id", solicitud.viaIngresoId],
+          ["operadora_id", solicitud.operadoraId],
+          ["clave_id", solicitud.claveId],
+          ["servicio_origen_id", solicitud.servicioOrigenId],
+          ["sala_cama_origen", solicitud.salaCamaOrigen],
+          ["solicitante_cargo", solicitud.solicitanteCargo],
+          ["paciente_id", solicitud.pacienteId],
+          ["diagnostico_resumen", solicitud.diagnosticoResumen],
+          ["destino_solicitado_id", solicitud.destinoSolicitadoId],
+          ["destino_final_id", solicitud.destinoFinalId],
+          ["servicio_sala_cama_destino", solicitud.servicioSalaCamaDestino],
+          ["dias_espera", solicitud.diasEspera],
+          ["programada_para", solicitud.programadaPara],
+          ["tipo_movil_req_id", solicitud.tipoMovilReqId],
+          ["estado", solicitud.estado],
+          ["clave_final_id", solicitud.claveFinalId],
+          ["motivo_suspension_id", solicitud.motivoSuspensionId],
+          ["solicitud_origen_id", solicitud.solicitudOrigenId],
+          ["observaciones", solicitud.observaciones],
+          ["creada_en", solicitud.creadaEn],
+        ]),
+      ),
+        actualizar: [
+          "estado",
+          "destino_final_id",
+          "clave_final_id",
+          "motivo_suspension_id",
+          "programada_para",
+          "observaciones",
+        ],
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "solicitud_requerimiento",
+      columnas: ["solicitud_id", "requerimiento_id", "detalle"],
+      filas: casos.requerimientos.map((requerimiento) =>
+        fila([
+          ["solicitud_id", requerimiento.solicitudId],
+          ["requerimiento_id", requerimiento.requerimientoId],
+          ["detalle", requerimiento.detalle],
+        ]),
+      ),
+      conflicto: "ON CONFLICT (solicitud_id, requerimiento_id) DO UPDATE SET detalle = EXCLUDED.detalle",
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "atencion_traslado",
+      columnas: [
+        "id",
+        "solicitud_id",
+        "numero_fat",
+        "movil_id",
+        "despachador_id",
+        "estado",
+        "observaciones_traslado",
+        "cerrada_en",
+      ],
+      filas: casos.atenciones.map((atencion) =>
+        fila([
+          ["id", atencion.id],
+          ["solicitud_id", atencion.solicitudId],
+          ["numero_fat", atencion.numeroFat],
+          ["movil_id", atencion.movilId],
+          ["despachador_id", atencion.despachadorId],
+          ["estado", atencion.estado],
+          ["observaciones_traslado", atencion.observacionesTraslado],
+          ["cerrada_en", atencion.cerradaEn],
+        ]),
+      ),
+      actualizar: ["estado", "observaciones_traslado", "cerrada_en"],
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "tripulante_atencion",
+      columnas: ["atencion_id", "usuario_id", "funcion"],
+      filas: casos.tripulantes.map((tripulante) =>
+        fila([
+          ["atencion_id", tripulante.atencionId],
+          ["usuario_id", tripulante.usuarioId],
+          ["funcion", tripulante.funcion],
+        ]),
+      ),
+      conflicto: "ON CONFLICT (atencion_id, usuario_id) DO UPDATE SET funcion = EXCLUDED.funcion",
+    });
+  await insertar(
+    cliente,
+    {
+      tabla: "evento",
+      columnas: [
+        "id",
+        "agregado",
+        "agregado_id",
+        "tipo",
+        "estado_anterior",
+        "estado_nuevo",
+        "datos",
+        "actor_id",
+        "dispositivo_id",
+        "origen",
+        "ocurrido_en",
+        "recibido_en",
+      ],
+      filas: casos.eventos.map((evento) =>
+        fila([
+          ["id", evento.id],
+          ["agregado", evento.agregado],
+          ["agregado_id", evento.agregadoId],
+          ["tipo", evento.tipo],
+          ["estado_anterior", evento.estadoAnterior],
+          ["estado_nuevo", evento.estadoNuevo],
+          ["datos", JSON.stringify(evento.datos)],
+          ["actor_id", evento.actorId],
+          ["dispositivo_id", evento.dispositivoId],
+          ["origen", evento.origen],
+          ["ocurrido_en", evento.ocurridoEn],
+          ["recibido_en", evento.recibidoEn],
+        ]),
+      ),
+      // append-only (00005): el evento nunca se actualiza ni se borra, así que la segunda corrida
+      // no lo duplica.
+      ignorarSiExiste: true,
+    },
   );
   await insertar(
     cliente,
-    "atencion_traslado",
-    [
-      "id",
-      "solicitud_id",
-      "numero_fat",
-      "movil_id",
-      "despachador_id",
-      "estado",
-      "observaciones_traslado",
-      "cerrada_en",
-    ],
-    casos.atenciones.map((atencion) =>
-      fila([
-        ["id", atencion.id],
-        ["solicitud_id", atencion.solicitudId],
-        ["numero_fat", atencion.numeroFat],
-        ["movil_id", atencion.movilId],
-        ["despachador_id", atencion.despachadorId],
-        ["estado", atencion.estado],
-        ["observaciones_traslado", atencion.observacionesTraslado],
-        ["cerrada_en", atencion.cerradaEn],
-      ]),
-    ),
-    { actualizar: ["estado", "observaciones_traslado", "cerrada_en"] },
-  );
+    {
+      tabla: "hito_atencion",
+      columnas: ["id", "atencion_id", "tipo_hito_id", "ocurrido_en", "registrado_por", "evento_id"],
+      filas: casos.hitos.map((hito) =>
+        fila([
+          ["id", hito.id],
+          ["atencion_id", hito.atencionId],
+          ["tipo_hito_id", hito.tipoHitoId],
+          ["ocurrido_en", hito.ocurridoEn],
+          ["registrado_por", hito.registradoPor],
+          ["evento_id", hito.eventoId],
+        ]),
+      ),
+      ignorarSiExiste: true,
+    });
   await insertar(
     cliente,
-    "tripulante_atencion",
-    ["atencion_id", "usuario_id", "funcion"],
-    casos.tripulantes.map((tripulante) =>
-      fila([
-        ["atencion_id", tripulante.atencionId],
-        ["usuario_id", tripulante.usuarioId],
-        ["funcion", tripulante.funcion],
-      ]),
-    ),
-    { conflicto: "ON CONFLICT (atencion_id, usuario_id) DO UPDATE SET funcion = EXCLUDED.funcion" },
-  );
+    {
+      tabla: "incidente",
+      columnas: ["id", "atencion_id", "tipo_incidente_id", "ocurrido_en", "descripcion", "impide_continuar"],
+      filas: casos.incidentes.map((incidente) =>
+        fila([
+          ["id", incidente.id],
+          ["atencion_id", incidente.atencionId],
+          ["tipo_incidente_id", incidente.tipoIncidenteId],
+          ["ocurrido_en", incidente.ocurridoEn],
+          ["descripcion", incidente.descripcion],
+          ["impide_continuar", incidente.impideContinuar],
+        ]),
+      ),
+    });
   await insertar(
     cliente,
-    "evento",
-    [
-      "id",
-      "agregado",
-      "agregado_id",
-      "tipo",
-      "estado_anterior",
-      "estado_nuevo",
-      "datos",
-      "actor_id",
-      "dispositivo_id",
-      "origen",
-      "ocurrido_en",
-      "recibido_en",
-    ],
-    casos.eventos.map((evento) =>
-      fila([
-        ["id", evento.id],
-        ["agregado", evento.agregado],
-        ["agregado_id", evento.agregadoId],
-        ["tipo", evento.tipo],
-        ["estado_anterior", evento.estadoAnterior],
-        ["estado_nuevo", evento.estadoNuevo],
-        ["datos", JSON.stringify(evento.datos)],
-        ["actor_id", evento.actorId],
-        ["dispositivo_id", evento.dispositivoId],
-        ["origen", evento.origen],
-        ["ocurrido_en", evento.ocurridoEn],
-        ["recibido_en", evento.recibidoEn],
-      ]),
-    ),
-    // append-only (00005): el evento nunca se actualiza ni se borra, así que la segunda corrida no lo duplica.
-    { ignorarSiExiste: true },
-  );
+    {
+      tabla: "intento_cama",
+      columnas: ["id", "solicitud_id", "recinto_id", "consultado_en", "receptor_cargo", "resultado", "gestor_id"],
+      filas: casos.intentos.map((intento) =>
+        fila([
+          ["id", intento.id],
+          ["solicitud_id", intento.solicitudId],
+          ["recinto_id", intento.recintoId],
+          ["consultado_en", intento.consultadoEn],
+          ["receptor_cargo", intento.receptorCargo],
+          ["resultado", intento.resultado],
+          ["gestor_id", intento.gestorId],
+        ]),
+      ),
+      actualizar: ["resultado", "consultado_en"],
+    });
   await insertar(
     cliente,
-    "hito_atencion",
-    ["id", "atencion_id", "tipo_hito_id", "ocurrido_en", "registrado_por", "evento_id"],
-    casos.hitos.map((hito) =>
-      fila([
-        ["id", hito.id],
-        ["atencion_id", hito.atencionId],
-        ["tipo_hito_id", hito.tipoHitoId],
-        ["ocurrido_en", hito.ocurridoEn],
-        ["registrado_por", hito.registradoPor],
-        ["evento_id", hito.eventoId],
-      ]),
-    ),
-    { ignorarSiExiste: true },
-  );
-  await insertar(
-    cliente,
-    "incidente",
-    ["id", "atencion_id", "tipo_incidente_id", "ocurrido_en", "descripcion", "impide_continuar"],
-    casos.incidentes.map((incidente) =>
-      fila([
-        ["id", incidente.id],
-        ["atencion_id", incidente.atencionId],
-        ["tipo_incidente_id", incidente.tipoIncidenteId],
-        ["ocurrido_en", incidente.ocurridoEn],
-        ["descripcion", incidente.descripcion],
-        ["impide_continuar", incidente.impideContinuar],
-      ]),
-    ),
-  );
-  await insertar(
-    cliente,
-    "intento_cama",
-    ["id", "solicitud_id", "recinto_id", "consultado_en", "receptor_cargo", "resultado", "gestor_id"],
-    casos.intentos.map((intento) =>
-      fila([
-        ["id", intento.id],
-        ["solicitud_id", intento.solicitudId],
-        ["recinto_id", intento.recintoId],
-        ["consultado_en", intento.consultadoEn],
-        ["receptor_cargo", intento.receptorCargo],
-        ["resultado", intento.resultado],
-        ["gestor_id", intento.gestorId],
-      ]),
-    ),
-    { actualizar: ["resultado", "consultado_en"] },
-  );
-  await insertar(
-    cliente,
-    "entrega_paciente",
-    ["id", "atencion_id", "recinto_id", "receptor_nombre", "receptor_cargo", "entregado_en", "conforme"],
-    casos.entregas.map((entrega) =>
-      fila([
-        ["id", entrega.id],
-        ["atencion_id", entrega.atencionId],
-        ["recinto_id", entrega.recintoId],
-        ["receptor_nombre", entrega.receptorNombre],
-        ["receptor_cargo", entrega.receptorCargo],
-        ["entregado_en", entrega.entregadoEn],
-        ["conforme", entrega.conforme],
-      ]),
-    ),
-  );
+    {
+      tabla: "entrega_paciente",
+      columnas: ["id", "atencion_id", "recinto_id", "receptor_nombre", "receptor_cargo", "entregado_en", "conforme"],
+      filas: casos.entregas.map((entrega) =>
+        fila([
+          ["id", entrega.id],
+          ["atencion_id", entrega.atencionId],
+          ["recinto_id", entrega.recintoId],
+          ["receptor_nombre", entrega.receptorNombre],
+          ["receptor_cargo", entrega.receptorCargo],
+          ["entregado_en", entrega.entregadoEn],
+          ["conforme", entrega.conforme],
+        ]),
+      ),
+    });
 
   return {
     catalogos:

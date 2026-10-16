@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { REQUEST_STATES } from "../../src/db/enums";
+import { REQUEST_STATES, USER_ROLES } from "../../src/db/enums";
 import { DISTRIBUCION_ESTADOS, generarCasos, type CasosSeed } from "../../scripts/seed/generar-casos";
 import { aplicarCasos } from "../../scripts/seed/persistencia";
 import { aplicarMigraciones, pool } from "./_bootstrap";
@@ -9,6 +9,36 @@ import { aplicarMigraciones, pool } from "./_bootstrap";
 // manual de `pnpm db:seed` ni una fila ajena con folio alto pueden alterar los conteos.
 const CASOS = generarCasos();
 const IDS_SOLICITUD = CASOS.solicitudes.map((solicitud) => solicitud.id);
+const IDS_USUARIO = CASOS.usuarios.map((usuario) => usuario.id);
+
+// Las 24 tablas que escribe el seed, con la columna por la que se ordenan para la huella.
+const TABLAS_DE_LA_SEMILLA: { tabla: string; orden: string }[] = [
+  { tabla: "rol", orden: "t.id" },
+  { tabla: "tipo_movil", orden: "t.id" },
+  { tabla: "base", orden: "t.id" },
+  { tabla: "recinto", orden: "t.id" },
+  { tabla: "servicio", orden: "t.id" },
+  { tabla: "via_ingreso", orden: "t.id" },
+  { tabla: "clave_traslado", orden: "t.id" },
+  { tabla: "motivo_suspension", orden: "t.id" },
+  { tabla: "requerimiento", orden: "t.id" },
+  { tabla: "tipo_incidente", orden: "t.id" },
+  { tabla: "tipo_hito", orden: "t.id" },
+  { tabla: "movil", orden: "t.id" },
+  { tabla: "usuario", orden: "t.id" },
+  { tabla: "dispositivo", orden: "t.id" },
+  { tabla: "paciente", orden: "t.id" },
+  { tabla: "solicitud_traslado", orden: "t.folio" },
+  { tabla: "solicitud_requerimiento", orden: "t.solicitud_id, t.requerimiento_id" },
+  { tabla: "atencion_traslado", orden: "t.numero_fat" },
+  { tabla: "tripulante_atencion", orden: "t.atencion_id, t.usuario_id" },
+  { tabla: "evento", orden: "t.id" },
+  { tabla: "hito_atencion", orden: "t.atencion_id, t.tipo_hito_id" },
+  { tabla: "incidente", orden: "t.id" },
+  { tabla: "intento_cama", orden: "t.id" },
+  { tabla: "entrega_paciente", orden: "t.id" },
+];
+
 let cliente: PoolClient;
 
 const contar = async (sql: string, valores: unknown[] = []): Promise<number> => {
@@ -133,7 +163,8 @@ describe("semilla sintética contra Postgres real", () => {
     expect(
       await contar(
         `SELECT count(*) AS total FROM public.usuario
-         WHERE nombre_visible LIKE 'Usuario sintético%' AND nombre_visible NOT LIKE 'Usuario sintético KIN-006%'`,
+         WHERE id = ANY($1::uuid[]) AND nombre_visible NOT LIKE 'Usuario sintético KIN-006%'`,
+        [IDS_USUARIO],
       ),
     ).toBe(0);
 
@@ -149,44 +180,36 @@ describe("semilla sintética contra Postgres real", () => {
     ]);
   });
 
-  it("es idempotente: dos cargas dejan idéntica toda la semilla", async () => {
+  it("no sobrescribe el catálogo de roles, que es canónico de la migración", async () => {
+    // `supabase/migrations/00001_rls_por_roles.sql` crea `rol` con sus nombres y descripciones.
+    // El seed solo lo rellena si faltara: si lo sobrescribiera, el catálogo dejaría de coincidir
+    // con la migración (por ejemplo "Operadora" pasaría a ser "Rol operadora").
+    const antes = await cliente.query<{ id: number; codigo: string; nombre: string; descripcion: string }>(
+      "SELECT id, codigo, nombre, descripcion FROM public.rol ORDER BY id",
+    );
+    await aplicarCasos(cliente, CASOS);
+    const despues = await cliente.query<{ id: number; codigo: string; nombre: string; descripcion: string }>(
+      "SELECT id, codigo, nombre, descripcion FROM public.rol ORDER BY id",
+    );
+
+    expect(despues.rows).toEqual(antes.rows);
+    expect(despues.rows.map((rol) => rol.codigo)).toEqual([...USER_ROLES]);
+  });
+
+  it("es idempotente: dos cargas dejan idénticas las 24 tablas de la semilla", async () => {
     const casos = generarCasos();
-    // Huella de cada tabla que el seed escribe: si una segunda carga cambiara o duplicara algo,
-    // el conjunto de digest cambiaría.
+    // Una huella por cada tabla que escribe el seed. Usa `to_jsonb` para cubrir todas las columnas
+    // sin mantener una lista, y ordena por la clave primaria para que la huella sea estable.
     const digest = async (): Promise<string> => {
-      const solicitudes = await cliente.query<{ total: string }>(
-        `SELECT md5(string_agg(folio || estado || coalesce(motivo_suspension_id::text, '-')
-                                     || coalesce(clave_final_id::text, '-'), ',' ORDER BY folio)) AS total
-         FROM public.solicitud_traslado WHERE id = ANY($1::uuid[])`,
-        [IDS_SOLICITUD],
-      );
-      const atenciones = await cliente.query<{ total: string }>(
-        `SELECT md5(string_agg(a.numero_fat || a.estado || coalesce(a.cerrada_en::text, '-')
-                                     || a.movil_id || a.despachador_id, ',' ORDER BY a.numero_fat)) AS total
-         FROM public.atencion_traslado a
-         JOIN public.solicitud_traslado s ON s.id = a.solicitud_id
-         WHERE s.id = ANY($1::uuid[])`,
-        [IDS_SOLICITUD],
-      );
-      const eventos = await cliente.query<{ total: string }>(
-        `SELECT md5(string_agg(e.id::text || e.tipo || coalesce(e.estado_nuevo, '-'), ',' ORDER BY e.id)) AS total
-         FROM public.evento e WHERE e.agregado_id = ANY($1::uuid[])`,
-        [IDS_SOLICITUD],
-      );
-      const hijos = await cliente.query<{ total: string }>(
-        `SELECT md5(string_agg(h.tipo_hito_id::text || h.registrado_por, ',' ORDER BY h.tipo_hito_id)) AS total
-         FROM public.hito_atencion h
-         JOIN public.atencion_traslado a ON a.id = h.atencion_id
-         JOIN public.solicitud_traslado s ON s.id = a.solicitud_id
-         WHERE s.id = ANY($1::uuid[])`,
-        [IDS_SOLICITUD],
-      );
-      return [
-        solicitudes.rows[0]?.total,
-        atenciones.rows[0]?.total,
-        eventos.rows[0]?.total,
-        hijos.rows[0]?.total,
-      ].join(":");
+      const huellas: string[] = [];
+      for (const { tabla, orden } of TABLAS_DE_LA_SEMILLA) {
+        const resultado = await cliente.query<{ total: string }>(
+          `SELECT md5(coalesce(string_agg(to_jsonb(t)::text, ',' ORDER BY ${orden}), '')) AS total
+           FROM public.${tabla} t`,
+        );
+        huellas.push(`${tabla}=${resultado.rows[0]?.total ?? ""}`);
+      }
+      return huellas.join("|");
     };
 
     await aplicarCasos(cliente, casos);
@@ -194,6 +217,7 @@ describe("semilla sintética contra Postgres real", () => {
     await aplicarCasos(cliente, casos);
     const segunda = await digest();
 
+    expect(TABLAS_DE_LA_SEMILLA).toHaveLength(24);
     expect(segunda).toBe(primera);
     expect(await contarSolicitudes()).toBe(200);
     expect(await contarDeSolicitud("atencion_traslado")).toBe(80);

@@ -35,7 +35,10 @@ const FORMAS_ESTRUCTURALES = [
   /^(hospital)$/,
   /^(sintetica)$/,
   /^(pwa)$/,
-  /^(registrar|evaluar|programar|asignar_movil|registrar_entrega|cerrar|rechazar|suspender|reprogramar|hito_[a-z_]+)$/,
+  /^(web)$/,
+  /^(registrar|evaluar|programar|cama_confirmada|asignar_movil|cerrar|rechazar|suspender|reprogramar)$/,
+  /^registrar_entrega$/,
+  /^hito_[a-z_]+$/,
   /^Usuario sintético KIN-006 [\w ]+$/,
   /^Dispositivo KIN-006 [\w ]+$/,
   /^Receptor sintético \d+$/,
@@ -208,6 +211,145 @@ describe("generarCasos", () => {
     for (const atencion of CASOS.atenciones) expect(idsOperadoras.has(atencion.despachadorId)).toBe(true);
   });
 
+  it("ancla cada despacho a la recepción y limita la espera a diez días", () => {
+    const solicitudes = new Map(CASOS.solicitudes.map((solicitud) => [solicitud.id, solicitud]));
+    const despachoPorAtencion = new Map(
+      CASOS.hitos
+        .filter((hito) => hito.tipoHitoId === IDS_TIPO_HITO.despacho)
+        .map((hito) => [hito.atencionId, hito.ocurridoEn]),
+    );
+
+    for (const atencion of CASOS.atenciones) {
+      const solicitud = solicitudes.get(atencion.solicitudId)!;
+      const despacho = Date.parse(despachoPorAtencion.get(atencion.id)!);
+      const recibida = Date.parse(solicitud.recibidaEn);
+      const esperaMinutos = (despacho - recibida) / 60_000;
+
+      expect(esperaMinutos).toBeGreaterThanOrEqual(0);
+      expect(esperaMinutos).toBeLessThanOrEqual(10 * 1440);
+      expect(solicitud.diasEspera).toBe(Math.floor(esperaMinutos / 1440));
+      expect(solicitud.programadaPara).toBe(new Date(despacho).toISOString());
+      for (const hito of CASOS.hitos.filter((item) => item.atencionId === atencion.id)) {
+        expect(Date.parse(hito.ocurridoEn)).toBeGreaterThanOrEqual(recibida);
+        const evento = CASOS.eventos.find((item) => item.id === hito.eventoId)!;
+        expect(evento.recibidoEn).toBe(new Date(Date.parse(hito.ocurridoEn) + 60_000).toISOString());
+      }
+    }
+    for (const solicitud of CASOS.solicitudes.filter((item) => item.programadaPara !== null)) {
+      const diasProgramados = Math.floor(
+        (Date.parse(solicitud.programadaPara!) - Date.parse(solicitud.recibidaEn)) / 86_400_000,
+      );
+      expect(solicitud.diasEspera).toBe(diasProgramados);
+    }
+  });
+
+  it("mantiene las atenciones de cada móvil en intervalos no solapados", () => {
+    const hitoPorAtencion = new Map<string, string[]>();
+    for (const hito of CASOS.hitos) {
+      const ocurrencias = hitoPorAtencion.get(hito.atencionId) ?? [];
+      ocurrencias.push(hito.ocurridoEn);
+      hitoPorAtencion.set(hito.atencionId, ocurrencias);
+    }
+    const intervalos = CASOS.atenciones.map((atencion) => {
+      const fechas = hitoPorAtencion.get(atencion.id)!.map(Date.parse).sort((a, b) => a - b);
+      return {
+        movilId: atencion.movilId,
+        inicio: fechas[0]!,
+        fin: fechas.at(-1)! + 60_000,
+      };
+    });
+
+    for (let indice = 0; indice < intervalos.length; indice++) {
+      for (let siguiente = indice + 1; siguiente < intervalos.length; siguiente++) {
+        const actual = intervalos[indice]!;
+        const otro = intervalos[siguiente]!;
+        if (actual.movilId !== otro.movilId) continue;
+        expect(actual.inicio < otro.fin && otro.inicio < actual.fin).toBe(false);
+      }
+    }
+  });
+
+  it("usa origen web para la consola y pwa para hitos de tripulación", () => {
+    const eventosSolicitud = CASOS.eventos.filter((evento) => evento.agregado === "solicitud_traslado");
+    const eventosHito = CASOS.eventos.filter((evento) => evento.agregado === "atencion");
+
+    expect(new Set(CASOS.eventos.map((evento) => evento.origen))).toEqual(new Set(["web", "pwa"]));
+    expect(eventosSolicitud.every((evento) => evento.origen === "web")).toBe(true);
+    expect(eventosHito.every((evento) => evento.origen === "pwa")).toBe(true);
+  });
+
+  it("emite hitos solo hasta entrega para entregadas y los nueve para cerradas", () => {
+    const solicitudes = new Map(CASOS.solicitudes.map((solicitud) => [solicitud.id, solicitud]));
+    const cantidadPorEstado = { entregada: 6, cerrada: 9 } as const;
+
+    for (const atencion of CASOS.atenciones) {
+      const solicitud = solicitudes.get(atencion.solicitudId)!;
+      if (solicitud.estado !== "entregada" && solicitud.estado !== "cerrada") continue;
+      const hitos = CASOS.hitos.filter((hito) => hito.atencionId === atencion.id);
+      expect(hitos).toHaveLength(cantidadPorEstado[solicitud.estado]);
+      expect(hitos.at(-1)?.tipoHitoId).toBe(
+        solicitud.estado === "entregada" ? IDS_TIPO_HITO.entrega : IDS_TIPO_HITO.disponible,
+      );
+    }
+  });
+
+  it("sincroniza registrar_entrega con el hito entrega", () => {
+    const solicitudes = new Map(CASOS.solicitudes.map((solicitud) => [solicitud.id, solicitud]));
+
+    const entregadasOCerradas = CASOS.atenciones.filter(
+      (item) => item.estado === "entregada" || item.estado === "cerrada",
+    );
+    for (const atencion of entregadasOCerradas) {
+      const solicitud = solicitudes.get(atencion.solicitudId)!;
+      const accionEntrega = CASOS.eventos.find(
+        (evento) => evento.agregadoId === solicitud.id && evento.tipo === "registrar_entrega",
+      );
+      const hitoEntrega = CASOS.hitos.find(
+        (hito) => hito.atencionId === atencion.id && hito.tipoHitoId === IDS_TIPO_HITO.entrega,
+      );
+
+      expect(accionEntrega?.ocurridoEn).toBe(hitoEntrega?.ocurridoEn);
+    }
+  });
+
+  it("cierra una atención en el momento del evento cerrar", () => {
+    const solicitudesPorId = new Map(CASOS.solicitudes.map((solicitud) => [solicitud.id, solicitud]));
+
+    for (const atencion of CASOS.atenciones.filter((item) => item.estado === "cerrada")) {
+      const solicitud = solicitudesPorId.get(atencion.solicitudId)!;
+      const cierre = CASOS.eventos.find((evento) => evento.agregadoId === solicitud.id && evento.tipo === "cerrar");
+
+      expect(atencion.cerradaEn).toBe(cierre?.ocurridoEn);
+    }
+  });
+
+  it("programa directamente solo claves sin cama y confirma cama para las demás", () => {
+    const requiereCamaPorId = new Map(
+      CASOS.catalogos.claveTraslado.map((clave) => [clave.id, clave.requiereCama]),
+    );
+
+    for (const solicitud of CASOS.solicitudes) {
+      const acciones = CASOS.eventos.filter((evento) => evento.agregadoId === solicitud.id);
+      const programar = acciones.find((evento) => evento.tipo === "programar");
+      if (programar) expect(requiereCamaPorId.get(solicitud.claveId)).toBe(false);
+
+      const camaRequerida = requiereCamaPorId.get(solicitud.claveId);
+      const estadoPosteriorACama = ["programada", "despachada", "en_curso", "entregada", "cerrada"]
+        .includes(solicitud.estado);
+      if (camaRequerida && estadoPosteriorACama) {
+        expect(acciones.map((evento) => evento.tipo)).toContain("evaluar");
+        expect(acciones.map((evento) => evento.tipo)).toContain("cama_confirmada");
+        expect(acciones.map((evento) => evento.tipo)).not.toContain("programar");
+      }
+    }
+  });
+
+  it("solo asigna clave final a solicitudes cerradas", () => {
+    for (const solicitud of CASOS.solicitudes) {
+      expect(solicitud.claveFinalId !== null).toBe(solicitud.estado === "cerrada");
+    }
+  });
+
   it("la entrega de cada atención coincide en tiempo con el hito entrega", () => {
     for (const entrega of CASOS.entregas) {
       const hitoEntrega = CASOS.hitos.find(
@@ -233,7 +375,7 @@ describe("generarCasos", () => {
   it("los eventos de hito no inventan estados: el hito vive en el tipo y en los datos", () => {
     const eventosDeHito = CASOS.eventos.filter((evento) => evento.agregado === "atencion");
 
-    expect(eventosDeHito).toHaveLength(440);
+    expect(eventosDeHito).toHaveLength(380);
     for (const evento of eventosDeHito) {
       expect(evento.estadoAnterior).toBeNull();
       expect(evento.estadoNuevo).toBeNull();
@@ -290,28 +432,34 @@ describe("generarCasos", () => {
   });
 
   it("emite las rutas canónicas y deriva el total desde sus acciones", () => {
-    const paths = {
-      registrada: ["registrar"],
-      en_gestion_cama: ["registrar", "evaluar"],
-      programada: ["registrar", "programar"],
-      despachada: ["registrar", "programar", "asignar_movil"],
-      en_curso: ["registrar", "programar", "asignar_movil", "hito_salida"],
-      entregada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega"],
-      cerrada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega", "cerrar"],
-      rechazada: ["registrar", "rechazar"],
-      suspendida: ["registrar", "evaluar", "suspender"],
+    const requiereCama = new Map(CASOS.catalogos.claveTraslado.map((clave) => [clave.id, clave.requiereCama]));
+    const expectedPath = (estado: typeof REQUEST_STATES[number], cama: boolean): string[] => {
+      if (estado === "registrada") return ["registrar"];
+      if (estado === "rechazada") return ["registrar", "rechazar"];
+      if (estado === "en_gestion_cama") return ["registrar", "evaluar"];
+      if (estado === "suspendida") return ["registrar", "evaluar", "suspender"];
+      const start = cama ? ["registrar", "evaluar", "cama_confirmada"] : ["registrar", "programar"];
+      if (estado === "programada") return start;
+      const withDispatch = [...start, "asignar_movil"];
+      if (estado === "despachada") return withDispatch;
+      const withDeparture = [...withDispatch, "hito_salida"];
+      if (estado === "en_curso") return withDeparture;
+      const withDelivery = [...withDeparture, "registrar_entrega"];
+      if (estado === "entregada") return withDelivery;
+      return [...withDelivery, "cerrar"];
     };
+    let totalTransiciones = 0;
     for (const request of CASOS.solicitudes) {
-      const expected = request.solicitudOrigenId ? ["reprogramar"] : paths[request.estado];
+      const expected = request.solicitudOrigenId
+        ? ["reprogramar"]
+        : expectedPath(request.estado, requiereCama.get(request.claveId) === true);
+      totalTransiciones += expected.length;
       expect(CASOS.eventos.filter((event) => event.agregadoId === request.id).map((event) => event.tipo))
         .toEqual(expected);
     }
-    const transitions = REQUEST_STATES.reduce(
-      (total, state) => total + paths[state].length * DISTRIBUCION_ESTADOS[state], 0,
-    );
-    expect(CASOS.eventos).toHaveLength(transitions + CASOS.hitos.length);
+    expect(CASOS.eventos).toHaveLength(totalTransiciones + CASOS.hitos.length);
     expect(CASOS.atenciones).toHaveLength(80);
-    expect(CASOS.hitos).toHaveLength(440);
+    expect(CASOS.hitos).toHaveLength(380);
   });
 
   it("reprograma cinco solicitudes suspendidas en hijas registradas posteriores", () => {

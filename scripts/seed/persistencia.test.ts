@@ -39,7 +39,7 @@ describe("aplicarEnTransaccion", () => {
     expect(resumen.solicitudes).toBe(200);
     expect(resumen.atenciones).toBe(80);
     expect(resumen.eventos).toBe(generarCasos().eventos.length);
-    expect(resumen.hitos).toBe(440);
+    expect(resumen.hitos).toBe(380);
   });
 
   it("revierte todo si una sentencia falla y vuelve a lanzar el error", async () => {

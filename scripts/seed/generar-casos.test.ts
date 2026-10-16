@@ -1,7 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ATTEMPT_RESULTS, REQUEST_STATES } from "../../src/db/enums";
+import { transicionar, type AccionSolicitud, type EstadoSolicitud } from "../../src/lib/estados";
 import { esUuidValido } from "./aleatorio";
 import { ID_ROLES, IDS_TIPO_HITO } from "./catalogos";
 import { DISTRIBUCION_ESTADOS, generarCasos, TEXTOS_NEGOCIO } from "./generar-casos";
@@ -27,13 +29,13 @@ const FORMAS_ESTRUCTURALES = [
   /^(aceptada|rechazada|sin_respuesta)$/,
   /^(destino|resultado)$/,
   /^(operadora|gestor_cama|tripulacion|jefatura|admin|auditor)$/,
-  /^(solicitud|atencion)$/,
+  /^(solicitud_traslado|atencion)$/,
   /^(registrada|en_gestion_cama|programada|despachada|en_curso|entregada|cerrada|rechazada|suspendida)$/,
   /^(despachado|en_ruta|disponible|fuera_servicio)$/,
   /^(hospital)$/,
   /^(sintetica)$/,
   /^(pwa)$/,
-  /^(solicitud_registrada|hito_[a-z_]+)$/,
+  /^(registrar|evaluar|programar|asignar_movil|registrar_entrega|cerrar|rechazar|suspender|reprogramar|hito_[a-z_]+)$/,
   /^Usuario sintético KIN-006 [\w ]+$/,
   /^Dispositivo KIN-006 [\w ]+$/,
   /^Receptor sintético \d+$/,
@@ -102,7 +104,10 @@ describe("generarCasos", () => {
       expect(valor, `RUT en ${ruta}`).not.toMatch(RUT_GUION);
       // Solo pasa un texto de las listas cerradas del generador o una forma estructural conocida:
       // un nombre propio no está en ninguna de las dos, así que el guard lo rechaza.
-      const permitido = TEXTOS_NEGOCIO.has(valor) || FORMAS_ESTRUCTURALES.some((forma) => forma.test(valor));
+      const isReasonId = /^casos\.eventos\[\d+\]\.datos\.motivo$/.test(ruta)
+        && CASOS.catalogos.motivoSuspension.some((reason) => String(reason.id) === valor);
+      const permitido = isReasonId || TEXTOS_NEGOCIO.has(valor)
+        || FORMAS_ESTRUCTURALES.some((forma) => forma.test(valor));
       expect(permitido, `texto no sintético en ${ruta}: ${valor}`).toBe(true);
     }
   });
@@ -171,7 +176,9 @@ describe("generarCasos", () => {
     for (const dispositivo of CASOS.dispositivos) expect(usuarios.has(dispositivo.usuarioId)).toBe(true);
     for (const evento of CASOS.eventos) {
       expect(usuarios.has(evento.actorId)).toBe(true);
-      expect(CASOS.dispositivos.some((dispositivo) => dispositivo.id === evento.dispositivoId)).toBe(true);
+      if (evento.dispositivoId !== null) {
+        expect(CASOS.dispositivos.some((dispositivo) => dispositivo.id === evento.dispositivoId)).toBe(true);
+      }
     }
   });
 
@@ -215,8 +222,16 @@ describe("generarCasos", () => {
     }
   });
 
+  it("el rechazo registra un motivo de texto, no un id del catálogo de suspensión", () => {
+    const rechazos = CASOS.eventos.filter((evento) => evento.tipo === "rechazar");
+    expect(rechazos.length).toBeGreaterThan(0);
+    for (const evento of rechazos) {
+      expect(evento.datos.motivo).toBe("No factible");
+    }
+  });
+
   it("los eventos de hito no inventan estados: el hito vive en el tipo y en los datos", () => {
-    const eventosDeHito = CASOS.eventos.filter((evento) => evento.tipo.startsWith("hito_"));
+    const eventosDeHito = CASOS.eventos.filter((evento) => evento.agregado === "atencion");
 
     expect(eventosDeHito).toHaveLength(440);
     for (const evento of eventosDeHito) {
@@ -226,20 +241,102 @@ describe("generarCasos", () => {
     }
   });
 
-  it("respeta la máquina: atención y entrega solo donde el estado lo permite", () => {
-    const estadosAtencion = ["despachada", "en_curso", "entregada", "cerrada"];
-    for (const atencion of CASOS.atenciones) {
-      const solicitud = CASOS.solicitudes.find((otra) => otra.id === atencion.solicitudId)!;
-      expect(estadosAtencion).toContain(solicitud.estado);
-      expect(atencion.estado).toBe(solicitud.estado);
-      expect(CASOS.entregas.some((entrega) => entrega.atencionId === atencion.id)).toBe(
-        solicitud.estado === "entregada" || solicitud.estado === "cerrada",
+  it("conserva la coherencia entre atención, entrega y cierre", () => {
+    const careStates = ["despachada", "en_curso", "entregada", "cerrada"];
+    for (const care of CASOS.atenciones) {
+      const request = CASOS.solicitudes.find((item) => item.id === care.solicitudId)!;
+      expect(careStates).toContain(request.estado);
+      expect(care.estado).toBe(request.estado);
+      expect(CASOS.entregas.some((delivery) => delivery.atencionId === care.id)).toBe(
+        request.estado === "entregada" || request.estado === "cerrada",
       );
-      expect(atencion.cerradaEn !== null).toBe(solicitud.estado === "cerrada");
+      expect(care.cerradaEn !== null).toBe(request.estado === "cerrada");
     }
+  });
+
+  it("reproduce cada historia con la máquina canónica hasta el estado final", () => {
+    for (const request of CASOS.solicitudes) {
+      const events = CASOS.eventos.filter((event) => event.agregadoId === request.id)
+        .sort((left, right) => left.ocurridoEn.localeCompare(right.ocurridoEn));
+      expect(events.length).toBeGreaterThan(0);
+      let state: EstadoSolicitud | null = null;
+      for (const [index, event] of events.entries()) {
+        expect(event.agregado).toBe("solicitud_traslado");
+        expect(event.estadoAnterior).toBe(state);
+        const origin = CASOS.solicitudes.find((item) => item.id === request.solicitudOrigenId);
+        const source = event.tipo === "reprogramar" && index === 0 ? origin!.estado : state;
+        const result = transicionar(source, event.tipo as AccionSolicitud, event.datos);
+        expect(result.ok, `${request.folio}: ${event.tipo}`).toBe(true);
+        if (!result.ok) throw new Error("Transición inválida");
+        expect(event.estadoNuevo).toBe(result.estadoNuevo);
+        expect(event.dispositivoId).toBeNull();
+        expect(CASOS.usuarios.find((user) => user.id === event.actorId)?.rolId).toBe(ID_ROLES.operadora);
+        expect(event.recibidoEn >= event.ocurridoEn).toBe(true);
+        if (index > 0) expect(event.ocurridoEn > events[index - 1]!.ocurridoEn).toBe(true);
+        if (event.tipo === "evaluar") expect(event.datos.clave).toBe(4);
+        // El catálogo motivo_suspension solo aplica a suspender (RF-42); el rechazo registra texto (fig. 17).
+        if (event.tipo === "suspender") {
+          expect(CASOS.catalogos.motivoSuspension.some((reason) => String(reason.id) === event.datos.motivo))
+            .toBe(true);
+        }
+        if (event.tipo === "rechazar") expect(event.datos.motivo).toBe("No factible");
+        state = result.estadoNuevo;
+      }
+      expect(state).toBe(request.estado);
+    }
+    expect(transicionar("registrada", "cerrar", { completa: true })).toEqual({
+      ok: false, razon: "unlisted_transition",
+    });
+  });
+
+  it("emite las rutas canónicas y deriva el total desde sus acciones", () => {
+    const paths = {
+      registrada: ["registrar"],
+      en_gestion_cama: ["registrar", "evaluar"],
+      programada: ["registrar", "programar"],
+      despachada: ["registrar", "programar", "asignar_movil"],
+      en_curso: ["registrar", "programar", "asignar_movil", "hito_salida"],
+      entregada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega"],
+      cerrada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega", "cerrar"],
+      rechazada: ["registrar", "rechazar"],
+      suspendida: ["registrar", "evaluar", "suspender"],
+    };
+    for (const request of CASOS.solicitudes) {
+      const expected = request.solicitudOrigenId ? ["reprogramar"] : paths[request.estado];
+      expect(CASOS.eventos.filter((event) => event.agregadoId === request.id).map((event) => event.tipo))
+        .toEqual(expected);
+    }
+    const transitions = REQUEST_STATES.reduce(
+      (total, state) => total + paths[state].length * DISTRIBUCION_ESTADOS[state], 0,
+    );
+    expect(CASOS.eventos).toHaveLength(transitions + CASOS.hitos.length);
     expect(CASOS.atenciones).toHaveLength(80);
     expect(CASOS.hitos).toHaveLength(440);
-    expect(CASOS.eventos).toHaveLength(640);
+  });
+
+  it("reprograma cinco solicitudes suspendidas en hijas registradas posteriores", () => {
+    const children = CASOS.solicitudes.filter((request) => request.solicitudOrigenId !== null);
+    expect(children).toHaveLength(5);
+    for (const child of children) {
+      const origin = CASOS.solicitudes.find((request) => request.id === child.solicitudOrigenId)!;
+      const suspension = CASOS.eventos.filter((event) => event.agregadoId === origin.id).at(-1)!;
+      const first = CASOS.eventos.find((event) => event.agregadoId === child.id)!;
+      expect(origin.estado).toBe("suspendida");
+      expect(suspension.tipo).toBe("suspender");
+      expect(suspension.estadoNuevo).toBe("suspendida");
+      expect(child.estado).toBe("registrada");
+      expect(first).toMatchObject({ tipo: "reprogramar", estadoAnterior: null, estadoNuevo: "registrada",
+        datos: { solicitudOrigenId: origin.id } });
+      expect(first.ocurridoEn > suspension.ocurridoEn).toBe(true);
+    }
+  });
+
+  it("se importa desde Node sin depender del resolver de Astro", () => {
+    const result = spawnSync(process.execPath, ["--input-type=module", "--eval",
+      "import { loadSeedGenerator } from './scripts/seed/load-generator.ts'; "
+      + "const { generarCasos } = await loadSeedGenerator(); generarCasos();",
+    ], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
   });
 
   it("es determinista: dos corridas dan el mismo hash", () => {

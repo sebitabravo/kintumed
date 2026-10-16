@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { transicionar, type AccionSolicitud, type EstadoSolicitud } from "../../src/lib/estados";
 import { REQUEST_STATES, USER_ROLES } from "../../src/db/enums";
 import { DISTRIBUCION_ESTADOS, generarCasos, type CasosSeed } from "../../scripts/seed/generar-casos";
 import { aplicarCasos } from "../../scripts/seed/persistencia";
@@ -84,7 +85,7 @@ const contarDePaciente = async (extra = ""): Promise<number> =>
 const contarEventosDeSolicitud = async (): Promise<number> =>
   contar(
     `SELECT count(*) AS total FROM public.evento e
-     WHERE e.agregado = 'solicitud' AND e.agregado_id = ANY($1::uuid[])`,
+     WHERE e.agregado = 'solicitud_traslado' AND e.agregado_id = ANY($1::uuid[])`,
     [IDS_SOLICITUD],
   );
 
@@ -124,7 +125,9 @@ describe("semilla sintética contra Postgres real", () => {
     expect(await contarDePaciente("AND t.es_sintetico")).toBe(150);
     expect(await contarDeSolicitud("atencion_traslado")).toBe(80);
     expect(await contarDeAtencion("hito_atencion")).toBe(440);
-    expect(await contarEventosDeSolicitud()).toBe(200);
+    expect(await contarEventosDeSolicitud()).toBe(
+      CASOS.eventos.filter((event) => event.agregado === "solicitud_traslado").length,
+    );
     expect(await contarDeSolicitud("intento_cama")).toBe(60);
     expect(await contarDeAtencion("incidente")).toBe(6);
     expect(await contarDeAtencion("entrega_paciente")).toBe(40);
@@ -154,6 +157,11 @@ describe("semilla sintética contra Postgres real", () => {
   });
 
   it("no deja PII: solo códigos sintéticos y sin columnas de identidad", async () => {
+    await aplicarCasos(cliente, CASOS);
+    expect(await contarDePaciente()).toBeGreaterThan(0);
+    expect(await contarDeAtencion("entrega_paciente")).toBeGreaterThan(0);
+    expect(await contar("SELECT count(*) AS total FROM public.usuario WHERE id = ANY($1::uuid[])", [IDS_USUARIO]))
+      .toBeGreaterThan(0);
     expect(
       await contarDePaciente("AND t.codigo_sintetico !~ '^PAC-[0-9]+$'"),
     ).toBe(0);
@@ -178,6 +186,77 @@ describe("semilla sintética contra Postgres real", () => {
       "id",
       "prevision",
     ]);
+  });
+
+  it("reproduce todas las historias persistidas hasta el estado de la solicitud", async () => {
+    await aplicarCasos(cliente, CASOS);
+    const requests = await cliente.query<{
+      id: string; estado: EstadoSolicitud; solicitud_origen_id: string | null;
+    }>(
+      "SELECT id, estado, solicitud_origen_id FROM public.solicitud_traslado WHERE id = ANY($1::uuid[])",
+      [IDS_SOLICITUD],
+    );
+    const events = await cliente.query<{
+      agregado_id: string; tipo: AccionSolicitud; estado_anterior: EstadoSolicitud | null;
+      estado_nuevo: EstadoSolicitud; datos: Record<string, unknown>; ocurrido_en: Date;
+    }>(
+      `SELECT agregado_id, tipo, estado_anterior, estado_nuevo, datos, ocurrido_en
+       FROM public.evento WHERE agregado = 'solicitud_traslado' AND agregado_id = ANY($1::uuid[])
+       ORDER BY ocurrido_en`,
+      [IDS_SOLICITUD],
+    );
+    expect(requests.rows).toHaveLength(CASOS.solicitudes.length);
+    for (const request of requests.rows) {
+      const history = events.rows.filter((event) => event.agregado_id === request.id);
+      expect(history.length).toBeGreaterThan(0);
+      let state: EstadoSolicitud | null = null;
+      for (const [index, event] of history.entries()) {
+        expect(event.estado_anterior).toBe(state);
+        let source = state;
+        if (index === 0 && event.tipo === "reprogramar") {
+          const origin = requests.rows.find((item) => item.id === request.solicitud_origen_id)!;
+          const suspension = events.rows.filter((item) => item.agregado_id === origin.id).at(-1)!;
+          expect(event.datos).toEqual({ solicitudOrigenId: origin.id });
+          expect(suspension.tipo).toBe("suspender");
+          expect(event.ocurrido_en.getTime()).toBeGreaterThan(suspension.ocurrido_en.getTime());
+          source = origin.estado;
+        }
+        const result = transicionar(source, event.tipo, event.datos);
+        expect(result.ok, `${request.id}: ${event.tipo}`).toBe(true);
+        if (!result.ok) throw new Error("Historia persistida inválida");
+        expect(event.estado_nuevo).toBe(result.estadoNuevo);
+        state = result.estadoNuevo;
+      }
+      expect(state).toBe(request.estado);
+    }
+  });
+
+  it("rechaza un evento sintético incompatible sin mezclar versiones", async () => {
+    await aplicarCasos(cliente, CASOS);
+    await cliente.query("SAVEPOINT incompatible_seed");
+    try {
+      const event = CASOS.eventos[0]!;
+      const conflictingId = "00000000-0000-4000-8000-000000009001";
+      await cliente.query(
+        `INSERT INTO public.evento (id, agregado, agregado_id, tipo, estado_anterior, estado_nuevo,
+          datos, actor_id, dispositivo_id, origen, ocurrido_en, recibido_en)
+         SELECT $1::uuid, agregado, agregado_id, 'evento_sintetico_incompatible', estado_anterior,
+          estado_nuevo, datos, actor_id, dispositivo_id, origen, ocurrido_en, recibido_en
+         FROM public.evento WHERE id = $2::uuid`,
+        [conflictingId, event.id],
+      );
+      expect(await contar("SELECT count(*) AS total FROM public.evento WHERE id = $1::uuid", [conflictingId]))
+        .toBe(1);
+      const incompatible = { ...CASOS, eventos: [{ ...event, id: conflictingId }, ...CASOS.eventos] };
+      await expect(aplicarCasos(cliente, incompatible))
+        .rejects.toThrow(/semilla local.*generador.*docs\/configuracion-supabase\.md/i);
+    } finally {
+      await cliente.query("ROLLBACK TO SAVEPOINT incompatible_seed");
+      await cliente.query("RELEASE SAVEPOINT incompatible_seed");
+    }
+    expect(await contar("SELECT count(*) AS total FROM public.evento WHERE tipo = $1", [
+      "evento_sintetico_incompatible",
+    ])).toBe(0);
   });
 
   it("no sobrescribe el catálogo de roles, que es canónico de la migración", async () => {

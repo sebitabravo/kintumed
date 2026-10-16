@@ -1,4 +1,10 @@
 import {
+  CLAVE_EVALUACION_CAMA,
+  transicionar,
+  type AccionSolicitud,
+  type ContextoTransicion,
+} from "../../src/lib/estados.ts";
+import {
   MILESTONE_TYPES,
   REQUEST_STATES,
   USER_ROLES,
@@ -54,6 +60,8 @@ const DESCRIPCIONES_INCIDENTE = ["Vía cortada sintética", "Móvil con falla si
 const TEXTO_REPROGRAMACION = "Reprogramación de caso sintético";
 const TEXTO_DETALLE = "Detalle sintético";
 const TEXTO_PERSONAL = "Personal sintético";
+// Informe 2, fig. 17: rechazar [no factible] / registrar motivo. El rechazo no usa el catálogo de suspensión.
+const MOTIVO_RECHAZO = "No factible";
 
 export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
   ...CARGOS,
@@ -63,10 +71,22 @@ export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
   TEXTO_REPROGRAMACION,
   TEXTO_DETALLE,
   TEXTO_PERSONAL,
+  MOTIVO_RECHAZO,
 ]);
 
-// Los casos 70-74 son reprogramaciones de los casos 60-64 (solicitud_origen_id).
+// Los casos 70-74 nacen registrados desde los casos suspendidos 60-64 (solicitud_origen_id).
 const REPROGRAMACIONES: Record<number, number> = { 70: 60, 71: 61, 72: 62, 73: 63, 74: 64 };
+const TRANSITION_PATHS: Record<RequestState, readonly AccionSolicitud[]> = {
+  registrada: ["registrar"],
+  en_gestion_cama: ["registrar", "evaluar"],
+  programada: ["registrar", "programar"],
+  despachada: ["registrar", "programar", "asignar_movil"],
+  en_curso: ["registrar", "programar", "asignar_movil", "hito_salida"],
+  entregada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega"],
+  cerrada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega", "cerrar"],
+  rechazada: ["registrar", "rechazar"],
+  suspendida: ["registrar", "evaluar", "suspender"],
+};
 const CON_INTENTO_DE_CAMA: readonly RequestState[] = ["en_gestion_cama", "programada"];
 const RESULTADOS_INTENTO: readonly AttemptResult[] = [
   ...Array<AttemptResult>(24).fill("aceptada"),
@@ -148,7 +168,7 @@ export type EventoSeed = {
   estadoNuevo: string | null;
   datos: Record<string, unknown>;
   actorId: string;
-  dispositivoId: string;
+  dispositivoId: string | null;
   origen: string;
   ocurridoEn: string;
   recibidoEn: string;
@@ -300,6 +320,12 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
     Array.from({ length: DISTRIBUCION_ESTADOS[estado] }, () => estado),
   );
 
+  // Intercambiar bloques conserva los conteos sin dejar orígenes suspendidos después de sus hijas.
+  for (let offset = 0; offset < 5; offset++) {
+    [estados[60 + offset], estados[190 + offset]] = [estados[190 + offset]!, estados[60 + offset]!];
+    [estados[70 + offset], estados[offset]] = [estados[offset]!, estados[70 + offset]!];
+  }
+
   return estados.map((estado, indice) => {
     const minutos = minutosDeHistoria(indice);
     const servicio = elegir(rng, catalogos.servicio);
@@ -337,7 +363,12 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
 function aplicarReprogramaciones(solicitudes: SolicitudSeed[]): void {
   for (const [destino, origen] of Object.entries(REPROGRAMACIONES)) {
     const reprogramada = solicitudes[Number(destino)]!;
-    reprogramada.solicitudOrigenId = solicitudes[origen]!.id;
+    const source = solicitudes[origen]!;
+    reprogramada.solicitudOrigenId = source.id;
+    // La nueva solicitud nace después del último paso (suspender) de su origen.
+    reprogramada.recibidaEn = new Date(Date.parse(source.recibidaEn)
+      + TRANSITION_PATHS[source.estado].length * 60000).toISOString();
+    reprogramada.creadaEn = reprogramada.recibidaEn;
     reprogramada.observaciones = TEXTO_REPROGRAMACION;
   }
 }
@@ -368,22 +399,40 @@ function generarEventosYHitos(
   const eventos: EventoSeed[] = [];
   const hitos: HitoSeed[] = [];
 
-  solicitudes.forEach((solicitud, indice) => {
-    eventos.push({
-      id: crearUuid(rng),
-      agregado: "solicitud",
-      agregadoId: solicitud.id,
-      tipo: "solicitud_registrada",
-      estadoAnterior: null,
-      estadoNuevo: "registrada",
-      datos: { folio: solicitud.folio },
-      actorId: contexto.operativa.id,
-      dispositivoId: contexto.dispositivoPorUsuario.get(contexto.operativa.id)!,
-      origen: ORIGEN_EVENTO,
-      ocurridoEn: solicitud.recibidaEn,
-      recibidoEn: minutosDesdeBase(minutosDeHistoria(indice) + 1),
-    });
-  });
+  for (const request of solicitudes) {
+    const actions = request.solicitudOrigenId ? ["reprogramar" as const] : TRANSITION_PATHS[request.estado];
+    let state: RequestState | null = null;
+    for (const [index, action] of actions.entries()) {
+      const context: ContextoTransicion = {};
+      if (action === "evaluar") context.clave = CLAVE_EVALUACION_CAMA;
+      if (action === "programar") context.clave = request.claveId;
+      if (action === "suspender") {
+        context.motivo = String(request.motivoSuspensionId ?? contexto.catalogos.motivoSuspension[0]!.id);
+      }
+      if (action === "rechazar") context.motivo = MOTIVO_RECHAZO;
+      if (action === "cerrar") context.completa = true;
+      if (action === "reprogramar") context.solicitudOrigenId = request.solicitudOrigenId!;
+      const result = transicionar(action === "reprogramar" ? "suspendida" : state, action, context);
+      if (!result.ok) throw new Error(`Historia sintética inválida: ${request.folio}, ${action}`);
+      const occurredAt = Date.parse(request.recibidaEn) + index * 60000;
+      eventos.push({
+        id: crearUuid(rng),
+        agregado: "solicitud_traslado",
+        agregadoId: request.id,
+        tipo: action,
+        estadoAnterior: state,
+        estadoNuevo: result.estadoNuevo,
+        datos: { ...context },
+        // Tabla 20 del Informe 2: solo operadora crea y actualiza estado de solicitud_traslado.
+        actorId: contexto.operativa.id,
+        dispositivoId: null,
+        origen: ORIGEN_EVENTO,
+        ocurridoEn: new Date(occurredAt).toISOString(),
+        recibidoEn: new Date(occurredAt + 60000).toISOString(),
+      });
+      state = result.estadoNuevo;
+    }
+  }
 
   for (const atencion of atenciones) {
     const hitosDelTurno = HITOS_POR_ESTADO[atencion.estado];
@@ -391,7 +440,7 @@ function generarEventosYHitos(
       const ocurridoEn = minutosDesdeBase(MINUTO_POR_HITO[hito]);
       const actor = contexto.tripulaciones[posicion % contexto.tripulaciones.length]!;
       // El hito no es un estado de la atención: viaja en `tipo` y en `datos`, y las columnas de
-      // estado quedan en null hasta que exista la máquina de estados canónica (`src/lib/estados.ts`).
+      // estado quedan en null: la máquina canónica gobierna solicitudes, no estos hitos.
       const evento: EventoSeed = {
         id: crearUuid(rng),
         agregado: "atencion",

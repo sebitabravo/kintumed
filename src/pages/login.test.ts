@@ -6,7 +6,6 @@ import { POST as loginPost, validarOrigenPeticion } from "./api/auth/login";
 import { POST as logoutPost, GET as logoutGet } from "./api/auth/logout";
 import LoginPage from "./login.astro";
 import LogoutPage from "./logout.astro";
-import { AVISO_NO_CLINICO } from "@/lib/aviso";
 import { claveCuenta } from "@/lib/login";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
 
@@ -742,11 +741,11 @@ describe("login.astro (página de login)", () => {
     container = await AstroContainer.create();
   });
 
-  it("renderiza el aviso no clínico (RF-21) visiblemente", async () => {
+  it("no renderiza el banner no clínico retirado (D-26)", async () => {
     const html = await container.renderToString(LoginPage);
 
-    expect(html).toContain('role="note"');
-    expect(html).toContain(AVISO_NO_CLINICO);
+    expect(html).not.toContain('role="note"');
+    expect(html).not.toContain("Prototipo académico");
   });
 
   it("renderiza el formulario accesible con labels, inputs requeridos y botón de envío", async () => {
@@ -854,10 +853,10 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
     container = await AstroContainer.create();
   });
 
-  it("muestra el aviso no clínico y el aviso de registros sin sincronizar", async () => {
+  it("muestra el aviso de registros sin sincronizar", async () => {
     const html = await container.renderToString(LogoutPage);
 
-    expect(html).toContain(AVISO_NO_CLINICO);
+    expect(html).not.toContain("Prototipo académico");
     expect(html).toContain(AVISO_CIERRE_SESION);
   });
 

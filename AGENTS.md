@@ -17,7 +17,6 @@ Violarlas rechaza el proyecto. No hay excepciones sin aprobación escrita del us
 - **El Excel manda.** Fuente de verdad para datos y formato: el Excel de la unidad; lo que no aparezca ahí se rige por el Informe; nada se inventa (el Informe puede tener typos).
 - **Sin conexión al hospital.** Nada se integra con HIS, ficha clínica ni sistemas institucionales (gate G0 pendiente).
 - **Sin secretos en el repo.** `.env.example` lleva solo nombres de variables. Nunca leas ni imprimas un `.env` real.
-- **Aviso no clínico visible** en todas las vistas (RF-21): "Prototipo académico — sin datos reales, no reemplaza sistemas del hospital, no toma decisiones clínicas". Este texto es el de `src/lib/aviso.ts` y **no se modifica**: es requisito Must del informe y protege legalmente al piloto.
 - **Nada de datos reales en el repo.** Ni el Excel de la unidad ni planillas o archivos con filas reales, tampoco agregados: ni en código, `scripts/seed/`, `docs/`, issues o capturas. `.gitignore` bloquea planillas y `src/repo-guardas.test.ts` falla si hay alguna versionada. Usar el Excel como **especificación** (columnas, catálogos, fórmulas) sí es válido, sin copiar filas. Cargar agregados reales exige excepción escrita del usuario y acuerdo del HHHA; hoy no existe.
 
 ## Development
@@ -28,8 +27,8 @@ pnpm dev          # http://localhost:4321
 ```
 
 `pnpm dev` necesita Supabase local en Docker (`pnpm db:start`) y un `.env` con los valores de
-`pnpm exec supabase status`; sin ellos `/` responde 500 a propósito (ver README). Verás la bienvenida con el
-aviso no clínico. No copies secretos ni inventes valores de `.env`.
+`pnpm exec supabase status`; sin ellos `/` responde 500 a propósito (ver README). Verás la bienvenida.
+No copies secretos ni inventes valores de `.env`.
 
 ```bash
 pnpm test         # vitest run, una pasada, sin watch
@@ -129,7 +128,7 @@ skills ni dependencias sin que el issue lo pida.
 ## Nunca hagas esto
 
 - Crear servicios externos (Supabase, Vercel, UptimeRobot) ni tocar credenciales o dashboards: trabajo humano, solo documenta pasos en `docs/`.
-- Cambiar `LICENSE` o `NOTICE` sin una decisión nueva en `docs/decisiones.md` (D-16, KIN-000), ni resolver `blocked-decision`. Quitar o esconder el aviso no clínico.
+- Cambiar `LICENSE` o `NOTICE` sin una decisión nueva en `docs/decisiones.md` (D-16, KIN-000), ni resolver `blocked-decision`.
 - Afirmar que algo funciona sin haber corrido la verificación y visto la salida. "Terminado" no significa "apto para producción" ni "clínicamente validado".
 
 ## Documentación

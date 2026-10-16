@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { Pool } from "pg";
-import { AVISO_NO_CLINICO } from "../../src/lib/aviso.ts";
 import { exigirEntornoLocal } from "./entorno.ts";
 import { loadSeedGenerator } from "./load-generator.ts";
 import { aplicarEnTransaccion } from "./persistencia.ts";
@@ -33,5 +32,3 @@ try {
   console.error(`No se pudo aplicar la semilla: ${(error as Error).message}`);
   process.exitCode = 1;
 }
-
-console.log(AVISO_NO_CLINICO);

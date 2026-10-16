@@ -31,6 +31,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-23 | Estados: `suspendida` es terminal, según la máquina de estados de la figura 17 del Informe 2. El cierre administrativo de la figura 10 aplica a atenciones completas, no a solicitudes suspendidas. | La figura 17 es la especificación formal de transiciones. Las figuras 10 y 12 cierran la suspensión con clave final: hay contradicción entre diagramas. | Provisional: confirmar con el dueño del proyecto |
 | D-24 | KIN-002: el teléfono institucional del solicitante no se modela, y la base que ejecuta el traslado es la del móvil (`movil.base_id`). | La figura 19 del Informe 2 no incluye teléfono, y la figura 22 usa la base del móvil. El Anexo E del Informe 1 sí incluía teléfono. El Excel registra la base por fila; esa normalización es de KIN-008. | Provisional: confirmar con el dueño del proyecto |
 | D-25 | Historia canónica y reejecución segura de la semilla. | No mezclar versiones. | PR pendiente |
+| D-26 | Retiro total del aviso no clínico (RF-21): se elimina el banner de todas las vistas (`BaseLayout`, `BannerNoClinico.astro`, `src/lib/aviso.ts`), su línea en `NOTICE` y su exigencia en `AGENTS.md` y la plantilla de PR. Sustituye el último enunciado de D-09. El usuario asume la responsabilidad RF-21/legal. | Excepción escrita del usuario, 16-oct-2026: «doy excepción escrita a la restricción del aviso no-clínico y asumo la responsabilidad RF-21/legal». Alcance ampliado el mismo día: «Retiro total» + «Quitar regla». Sin esta excepción el retiro estaba bloqueado por AGENTS.md. Riesgo residual: RF-21 es requisito Must del Informe y el aviso protegía legalmente al piloto. | Excepción escrita del usuario, 16-oct-2026 |
 
 D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya
@@ -124,16 +125,18 @@ tiene acceso, y publicarlo es una decisión aparte.
 
 - Todo el repositorio queda bajo Apache-2.0, salvo `.agents/skills/` (espejo en `.claude/skills/`), que
   conserva la autoría y la licencia de origen del material de terceros.
-- `LICENSE` es el texto de apache.org sin cambios. `NOTICE` registra la autoría, el contexto académico, el
-  aviso no clínico y que ni INACAP ni el HHHA respaldan el software. `package.json` declara `Apache-2.0`.
-- `src/repo-guardas.test.ts` falla si cambia el texto de la licencia, el identificador SPDX, la autoría o
-  el aviso de `NOTICE`. Cambiar la licencia exige una decisión nueva en este registro.
+- `LICENSE` es el texto de apache.org sin cambios. `NOTICE` registra la autoría, el contexto académico y
+  que ni INACAP ni el HHHA respaldan el software (el aviso no clínico se retiró con la excepción D-26).
+  `package.json` declara `Apache-2.0`.
+- `src/repo-guardas.test.ts` falla si cambia el texto de la licencia, el identificador SPDX o la autoría de
+  `NOTICE` (el aviso se retiró con la excepción D-26). Cambiar la licencia exige una decisión nueva en
+  este registro.
 - Una licencia abierta ya concedida no se revoca para las copias entregadas. Antes de publicar el
   repositorio hay que cerrar los pendientes y repetir la revisión de datos reales (D-11).
 - La licencia cubre el código y la documentación del repositorio. No cubre los Informes, el Excel ni los
   formularios de la unidad, que no están versionados.
-- La licencia no autoriza uso clínico ni datos reales: siguen rigiendo G0 (KIN-043), la Ley 21.719 y el
-  aviso no clínico.
+- La licencia no autoriza uso clínico ni datos reales: siguen rigiendo G0 (KIN-043) y la Ley 21.719
+  (el aviso no clínico se retiró con la excepción D-26).
 
 ### Cierre de KIN-000
 

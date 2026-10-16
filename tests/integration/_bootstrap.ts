@@ -79,7 +79,10 @@ export const fixtures = {
 let migrationsReady = false;
 
 export async function aplicarMigraciones(): Promise<void> {
-  runCommand("pnpm", ["db:migrate"], { DATABASE_URL });
+  // C2's scoped RLS run applies Supabase migrations only, without advancing Drizzle state.
+  if (process.env.KIN_C2_SUPABASE_ONLY !== "1") {
+    runCommand("pnpm", ["db:migrate"], { DATABASE_URL });
+  }
   runCommand("pnpm", ["exec", "supabase", "migration", "up", "--local"]);
   migrationsReady = true;
 }

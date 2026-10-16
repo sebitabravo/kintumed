@@ -2,8 +2,8 @@
 
 Esta guía ayuda a empezar con Kintumed sin confundir lo diseñado con lo construido. El software
 es el desarrollo final del proyecto; la primera puesta en marcha es un piloto académico con datos
-sintéticos. No es una aplicación clínica ni está conectada al HHHA. El aviso no clínico RF-21 se
-muestra en la interfaz y su texto no se cambia.
+sintéticos. No es una aplicación clínica ni está conectada al HHHA. El aviso no clínico RF-21 fue
+retirado por la decisión D-26.
 
 ## Qué es Kintumed
 
@@ -31,15 +31,14 @@ la historia. Este ejemplo explica el modelo, no describe una pantalla o flujo ya
 
 ## Estado real: scaffold frente a producto
 
-Hoy existe la base técnica Astro/Preact/TypeScript, estilos, pruebas, CI y el aviso no clínico. La
-página inicial (`src/pages/index.astro`) es una pantalla de bienvenida. También existen layouts
-para consola y PWA y una fuente única del aviso en `src/lib/aviso.ts`.
+Hoy existe la base técnica Astro/Preact/TypeScript, estilos, pruebas y CI. La página inicial
+(`src/pages/index.astro`) es una pantalla de bienvenida; también hay páginas de login y logout,
+endpoints de autenticación, una máquina de estados, autenticación con Supabase, autorización por
+roles y políticas RLS. `src/db/schema.ts` define 29 tablas. El aviso RF-21 y su componente fueron
+retirados por D-26.
 
-Todavía no están implementados la máquina de estados, el esquema de datos, autenticación, roles,
-solicitudes, FAT, sincronización ni exportación. `src/db/schema.ts` está vacío salvo por su
-exportación; `src/lib/estados.ts` todavía no existe; las carpetas de acciones, API y pantallas de
-producto son placeholders. Por tanto, un build correcto no prueba el flujo de negocio ni aptitud
-clínica.
+Esto no equivale al flujo completo de gestión de solicitudes, FAT, sincronización y exportación,
+ni demuestra aptitud clínica. Un build correcto no prueba por sí solo esos flujos.
 
 Los requisitos funcionales y no funcionales completos están en el Informe 2, no transcritos en
 `docs/requisitos.md`. Ese documento es un mapa parcial de trazabilidad a issues; no completes sus
@@ -68,12 +67,12 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
 
 | Área | Ubicación | Estado/propósito |
 |---|---|---|
-| Páginas | `src/pages/` | Astro; hoy solo está la página inicial y un placeholder de API. |
-| Dominio | `src/lib/` | Reglas puras previstas; evita imports de frameworks/adaptadores según D-07. |
-| UI | `src/components/` | Consola, PWA y componentes comunes; el aviso vive en `ui/`. |
+| Páginas | `src/pages/` | Astro; incluye bienvenida, login, logout y endpoints de autenticación. |
+| Dominio | `src/lib/` | Incluye la máquina de estados en `src/lib/estados.ts`; evita imports de infraestructura según D-07. |
+| UI | `src/components/` | Estructura de componentes de consola y PWA; el aviso no clínico se retiró por D-26. |
 | Acciones | `src/actions/` | Puerto de entrada previsto; placeholder actualmente. |
-| Persistencia | `src/db/schema.ts` | Fuente prevista del esquema; todavía vacía. |
-| Migraciones | `drizzle/`, `supabase/migrations/` | Vacías; no ejecutes comandos de BD para este scaffold. |
+| Persistencia | `src/db/schema.ts` | Fuente del esquema Drizzle; define 29 tablas. |
+| Migraciones | `drizzle/`, `supabase/migrations/` | Contienen migraciones del esquema y de RLS; sigue la ruta única de `AGENTS.md`. |
 | Requisitos y modelo | `docs/requisitos.md`, `docs/modelo.md` | Mapa parcial; diseño pendiente de implementar. |
 | Decisiones | `docs/decisiones.md`, `docs/adr/` | Decisiones, límites y pendientes humanos. |
 
@@ -88,9 +87,9 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
    pnpm dev
    ```
 
-   La dirección local es `http://localhost:4321`. Espera la página de bienvenida con el aviso
-   no clínico, no una consola funcional. El scaffold no requiere iniciar Supabase o Docker. No
-   copies secretos ni inventes valores de `.env`; consulta el issue antes de necesitar variables.
+   La dirección local es `http://localhost:4321`. Espera la página de bienvenida, no una consola
+   funcional. `pnpm dev` requiere Supabase local en Docker y un `.env` configurado según
+   `docs/configuracion-supabase.md`. No copies secretos ni inventes valores de `.env`.
 3. Antes de elegir trabajo, lee `AGENTS.md` y el issue completo. Toma el issue de menor ola cuyo
    banner indique `SIN BLOQUEOS` y cuyas dependencias estén cerradas. Si requiere decisión humana,
    detente y consulta al responsable; no desbloquees el issue por interpretación propia.

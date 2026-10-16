@@ -205,3 +205,5 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
     KIN-011 abiertas. Replanificar con el dueño.
 11. Protección de ramas: aprobaciones y check `windows` (Settings de GitHub).
 12. Validación real de `db:start` y del flujo completo en Windows 11. Luis tiene equipo con Windows 11 (Informe 2, fig 24).
+13. Reset de la base local para regenerar la semilla: pendiente y bloqueado hasta que el owner confirme explícitamente
+    contra qué base apunta la operación (127.0.0.1:54322). No ejecutar `pnpm db:seed` ni un reset sin esa confirmación.

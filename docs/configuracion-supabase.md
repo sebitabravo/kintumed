@@ -59,11 +59,12 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
    `pnpm exec supabase migration up --db-url %DATABASE_URL%`.
 5. `pnpm db:seed` (opcional): carga 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
    fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
-   marcas de tiempo. Es idempotente (`ON CONFLICT`): las tablas mutables se sobrescriben, porque la semilla es la fuente
-   de verdad del dataset de demostración y un cambio manual en la base local se pierde al recargarla. `evento` y
-   `hito_atencion` son inmutables: antes de cualquier escritura, una lectura compara todas las columnas de los ids
-   ya existentes con el generador (jsonb por contenido y fechas por instante). Solo si coinciden se conservan con
-   `DO NOTHING`; si alguno difiere, la transacción aborta sin mezclar versiones y pide `supabase db reset` **solo local**.
+   marcas de tiempo. Es idempotente (`ON CONFLICT`): `evento` y `hito_atencion` usan `DO NOTHING`, mientras que las
+   demás tablas usan `DO UPDATE` y se sobrescriben, porque la semilla es la fuente de verdad del dataset de demostración
+   y un cambio manual en la base local se pierde al recargarla. `evento` y `hito_atencion` son inmutables: antes de
+   cualquier escritura, una lectura compara todas las columnas de los ids ya existentes con el generador (jsonb por
+   contenido y fechas por instante). Solo si coinciden se conservan con `DO NOTHING`; si alguno difiere, la transacción
+   aborta sin mezclar versiones y pide `supabase db reset` **solo local**.
    No se resuelve borrando eventos ni deshabilitando triggers. El catálogo `rol` no se toca: lo crea la migración
    `00001` y el seed solo lo rellena si faltara. La historia de solicitud usa `transicionar`; los hitos no son estados.
    La CLI carga ese dominio con un resolver de Node acotado a su import de enums; no cambia los alias del proyecto.

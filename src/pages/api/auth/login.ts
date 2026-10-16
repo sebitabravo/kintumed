@@ -127,9 +127,18 @@ export const POST: APIRoute = async (context) => {
   }
   const { email, password } = datos.data;
 
+  const claveHmac =
+    (typeof import.meta !== "undefined" && import.meta.env?.AUDIT_HMAC_KEY) ||
+    (typeof process !== "undefined" && process.env?.AUDIT_HMAC_KEY) ||
+    "";
+  if (!claveHmac) {
+    console.error("[auth/login] falta la variable de entorno AUDIT_HMAC_KEY");
+    return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
+  }
+
   const ahora = new Date();
   const contexto = {
-    recurso: claveCuenta(email),
+    recurso: claveCuenta(email, claveHmac),
     ip: direccionCliente(context),
     userAgent: context.request.headers.get("user-agent"),
     ocurridoEn: ahora,

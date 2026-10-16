@@ -57,8 +57,12 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 4. `pnpm exec supabase migration up --db-url "$DATABASE_URL"`: aplica `supabase/migrations/` pendientes.
 5. `pnpm db:seed` (opcional): carga 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
    fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
-   marcas de tiempo. Es idempotente (`ON CONFLICT`) y `evento` se inserta con `DO NOTHING` porque es append-only.
-   Rechaza cualquier `DATABASE_URL` que no sea la base local y nunca imprime la URL. Requiere los pasos 2 y 3.
+   marcas de tiempo. Es idempotente (`ON CONFLICT`): las tablas mutables se sobrescriben, porque la semilla es la fuente
+   de verdad del dataset de demostración y un cambio manual en la base local se pierde al recargarla. `evento` y
+   `hito_atencion` se insertan con `DO NOTHING` porque son append-only y no admiten actualización. El catálogo `rol` no
+   se toca: lo crea la migración `00001` y el seed solo lo rellena si faltara.
+   La URL de conexión sale siempre de `pnpm exec supabase status -o json`, no del `DATABASE_URL` del entorno, y se
+   rechaza si el stack no reporta una base local. El comando nunca imprime la URL. Requiere los pasos 2 y 3.
 6. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
 
 Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla por tablas existentes. Opciones: crear

@@ -151,12 +151,12 @@ El stack estaba arriba: fallaba la invocación de `pnpm`.
 reportaba como stack caído. Medido: `pnpm` → ENOENT, `pnpm.cmd` → EINVAL (es un archivo batch), ambos con `shell:
 true` → 0.
 
-**Arreglo aplicado.** `tests/integration/_procesos.ts` expone `opcionesSpawn(plataforma)`, que devuelve
+**Arreglo aplicado.** `scripts/plataforma.ts` expone `opcionesSpawn(plataforma)`, que devuelve
 `{ shell: plataforma === "win32" }`, y se usa en las tres llamadas afectadas: `resolveLocalStack()` y `runCommand()`
 en `tests/integration/_bootstrap.ts`, y `precheckLocalServices()` en `tests/integration/esquema.test.ts`.
-`tests/integration/_procesos.test.ts` fija el contrato: en `darwin` y `linux` `shell` es `false`, así que el
-comportamiento en macOS y Linux queda idéntico al anterior. `scripts/seed/entorno.ts` lleva su propia versión del mismo
-criterio para el CLI de la semilla.
+`scripts/plataforma.test.ts` fija el contrato y vive en el proyecto `unit`, que es el que corre `pnpm test` en el CI:
+en `darwin` y `linux` `shell` es `false`, así que el comportamiento en macOS y Linux queda idéntico al anterior.
+`scripts/seed/entorno.ts` usa la misma función para su consulta al stack.
 
 **Verificación pendiente.** Al aplicar el arreglo, la suite ya dejó de fallar en la importación, pero el daemon de
 Docker se había apagado en la máquina de trabajo y no se pudo correr `pnpm test:integration` completo. Queda correrlo y

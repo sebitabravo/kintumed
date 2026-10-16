@@ -11,6 +11,8 @@ export const EXCLUDED_SERVICES = [
   "realtime",
 ] as const;
 
+const SUPABASE_START_ARGV = ["exec", "supabase", "start", "-x", EXCLUDED_SERVICES.join(",")];
+
 export type DbStartCommand = {
   command: string;
   args: string[];
@@ -22,11 +24,15 @@ export function buildDbStartCommand(
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
 ): DbStartCommand {
+  // En Windows pnpm es un shim .cmd y spawn sin shell falla con ENOENT.
+  const shell = platform === "win32";
+
   return {
-    command: "pnpm",
-    args: ["exec", "supabase", "start", "-x", EXCLUDED_SERVICES.join(",")],
+    // Con shell, Node no escapa los args: los une con espacios y los pasa a cmd.exe entre
+    // comillas (DEP0190). Por eso en Windows la línea completa viaja en `command`.
+    command: shell ? `pnpm ${SUPABASE_START_ARGV.join(" ")}` : "pnpm",
+    args: shell ? [] : [...SUPABASE_START_ARGV],
     env: { ...env, SUPABASE_DB_MIGRATIONS_ENABLED: "false" },
-    // En Windows pnpm es un shim .cmd y spawn sin shell falla con ENOENT.
-    shell: platform === "win32",
+    shell,
   };
 }

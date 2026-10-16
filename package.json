@@ -22,7 +22,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:start": "node scripts/db/start.ts",
-    "db:stop": "supabase stop"
+    "db:stop": "supabase stop",
+    "db:seed": "node scripts/seed/cli.ts"
   },
   "dependencies": {
     "@astrojs/preact": "6.0.5",

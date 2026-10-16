@@ -58,7 +58,15 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 4. `pnpm exec supabase migration up --db-url "$DATABASE_URL"`: aplica `supabase/migrations/` pendientes.
    En PowerShell usa `pnpm exec supabase migration up --db-url $env:DATABASE_URL`; en cmd, usa
    `pnpm exec supabase migration up --db-url %DATABASE_URL%`.
-5. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
+5. `pnpm db:seed` (opcional): carga 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
+   fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
+   marcas de tiempo. Es idempotente (`ON CONFLICT`): las tablas mutables se sobrescriben, porque la semilla es la fuente
+   de verdad del dataset de demostración y un cambio manual en la base local se pierde al recargarla. `evento` y
+   `hito_atencion` se insertan con `DO NOTHING` porque son append-only y no admiten actualización. El catálogo `rol` no
+   se toca: lo crea la migración `00001` y el seed solo lo rellena si faltara.
+   La URL de conexión sale siempre de `pnpm exec supabase status -o json`, no del `DATABASE_URL` del entorno, y se
+   rechaza si el stack no reporta una base local. El comando nunca imprime la URL. Requiere los pasos 2 y 3.
+6. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
 
 Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla por tablas existentes. Opciones: crear
 otra base con `CREATE DATABASE` y apuntar `DATABASE_URL` a ella, o borrar el volumen (`pnpm exec supabase stop --no-backup`).
@@ -67,8 +75,9 @@ Regenerar el Docker desde cero: `pnpm exec supabase stop --no-backup` borra los 
 pasos 1 a 4. `pnpm db:start` pasa `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo a ese comando. Sin eso,
 `supabase/migrations/` se aplicaría antes del DDL de drizzle y `00001` fallaría: `public.rol` aún no existe.
 No se cambia `supabase/config.toml`: con `[db.migrations] enabled = false`, `supabase db push` omitiría las
-migraciones de producción. En Windows, el equivalente en PowerShell
-(`$env:SUPABASE_DB_MIGRATIONS_ENABLED = "false"`) no está verificado.
+migraciones de producción. `pnpm db:start` pone `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo en el proceso de
+`supabase start`, en cualquier shell; no hace falta exportarla a mano. En Windows, el arranque del comando se prueba en
+un runner real (job `windows` de CI, con un stub de pnpm); el stack de Supabase en Windows no está verificado.
 Borrar el volumen destruye datos locales: confirmar antes.
 
 Orden de migraciones: `supabase db reset` aplica `supabase/migrations/` sobre una base vacía, antes del DDL de `drizzle/`.

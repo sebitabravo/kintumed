@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
-import { validarOrigenPeticion } from "./login";
+import { validarOrigenPeticion } from "@/lib/origen";
 
 async function confirmoCierre(request: Request, esJsonBody: boolean): Promise<boolean> {
   try {

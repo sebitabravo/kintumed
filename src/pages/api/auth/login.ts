@@ -1,6 +1,7 @@
 import type { APIContext, APIRoute } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
+import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin, estaBloqueada, inicioVentanaBloqueo } from "@/lib/login";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { registrarAcceso, resultadosRecientesLogin, type EntradaAuditoria } from "@/lib/supabase/auditoria";
@@ -35,38 +36,6 @@ const RECHAZOS = {
     mensaje: "No se pudo registrar el acceso; intente nuevamente",
   },
 } as const satisfies Record<string, Rechazo>;
-
-/**
- * Valida que el origen de la petición (Origin o Referer) coincida con el host del servidor.
- * Protege contra ataques de Login CSRF inducidos por formularios en sitios externos.
- */
-export function validarOrigenPeticion(request: Request, url: URL): boolean {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      if (originUrl.host !== url.host) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer");
-  if (referer) {
-    try {
-      const refererUrl = new URL(referer);
-      if (refererUrl.host !== url.host) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  return true;
-}
 
 function rechazar(context: APIContext, esJson: boolean, rechazo: Rechazo): Response {
   if (esJson) {

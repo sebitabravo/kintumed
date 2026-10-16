@@ -265,6 +265,10 @@ export const solicitudTraslado = pgTable(
     index("solicitud_traslado_solicitud_origen_id_idx").on(t.solicitudOrigenId),
     index("solicitud_traslado_estado_recibida_en_idx").on(t.estado, t.recibidaEn),
     check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES)),
+    check(
+      "solicitud_traslado_suspension_requiere_motivo",
+      sql`estado <> 'suspendida' OR motivo_suspension_id IS NOT NULL`,
+    ),
     check("solicitud_traslado_estado_largo", sql`char_length(estado) <= 20`),
     check("solicitud_traslado_sala_cama_origen_largo", sql`char_length(sala_cama_origen) <= 20`),
     check("solicitud_traslado_solicitante_cargo_largo", sql`char_length(solicitante_cargo) <= 60`),

@@ -1,0 +1,1 @@
+ALTER TABLE "solicitud_traslado" ADD CONSTRAINT "solicitud_traslado_suspension_requiere_motivo" CHECK (estado <> 'suspendida' OR motivo_suspension_id IS NOT NULL);

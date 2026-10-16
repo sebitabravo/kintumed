@@ -119,6 +119,11 @@ async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
   }
 }
 
+// Los cinco catálogos base (claves, recintos, tipos de móvil, motivos y requerimientos) los carga la
+// migración `00010` con su contenido canónico, igual que `rol` con la `00001`. El seed solo rellena lo que
+// falte y nunca los sobrescribe: si el catálogo cambia, cambia la migración.
+const CATALOGO_BASE = { ignorarSiExiste: true } as const;
+
 // Aplica los casos en la transacción que ya tenga abierto el cliente. La usa la prueba de
 // integración, que necesita envolver la carga y revertirla al final.
 export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promise<ResumenSeed> {
@@ -156,6 +161,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
           ["dotacion_minima", tipo.dotacionMinima],
         ]),
       ),
+      ...CATALOGO_BASE,
     });
   await insertar(
     cliente,
@@ -184,6 +190,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
           ["comuna", recinto.comuna],
         ]),
       ),
+      ...CATALOGO_BASE,
     });
   await insertar(
     cliente,
@@ -225,6 +232,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
           ["vigente", clave.vigente],
         ]),
       ),
+      ...CATALOGO_BASE,
     });
   await insertar(
     cliente,
@@ -237,6 +245,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
           ["nombre", motivo.nombre],
         ]),
       ),
+      ...CATALOGO_BASE,
     });
   await insertar(
     cliente,
@@ -251,6 +260,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
           ["categoria", requerimiento.categoria],
         ]),
       ),
+      ...CATALOGO_BASE,
     });
   await insertar(
     cliente,

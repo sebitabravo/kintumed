@@ -6,6 +6,7 @@ import { ATTEMPT_RESULTS, REQUEST_STATES } from "../../src/db/enums";
 import { transicionar, type AccionSolicitud, type EstadoSolicitud } from "../../src/lib/estados";
 import { esUuidValido } from "./aleatorio";
 import { ID_ROLES, IDS_TIPO_HITO } from "./catalogos";
+import { catalogosBase, CLAVES_TRASLADO_BASE } from "./catalogos-base";
 import { DISTRIBUCION_ESTADOS, generarCasos, TEXTOS_NEGOCIO } from "./generar-casos";
 
 const CASOS = generarCasos();
@@ -16,8 +17,10 @@ const RUT_GUION = /\b\d{7,8}-[0-9Kk]\b/;
 const FORMAS_ESTRUCTURALES = [
   /^PAC-\d{4}$/,
   /^KIN006-[A-Z0-9-]+$/,
+  /^KIN008-[A-Z]$/,
   /^B-KIN006$/,
   /^REC-KIN006-[AB]$/,
+  /^REC-KIN008-[AB]$/,
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
   /^(Sala \d+ Cama \d+|Cama \d+|\d{1,2})$/,
@@ -40,6 +43,16 @@ const FORMAS_ESTRUCTURALES = [
   /^Dispositivo KIN-006 [\w ]+$/,
   /^Receptor sintético \d+$/,
   /.*sintético KIN-006$/,
+  /.*sintético KIN-008$/,
+];
+
+// Descripciones de las claves del catálogo base de KIN-008. Van literales, no como patrón: cambiar una
+// descripción obliga a revisar el guard en vez de abrirle la puerta a cualquier texto.
+const DESCRIPCIONES_CLAVE_BASE = [
+  "Evaluación de cama (Informe 2, fig. 17)",
+  "Registro de solicitud de traslado",
+  "Clave 15: significado pendiente de la unidad",
+  "Suspensión de traslado",
 ];
 
 const recolectarTextos = (valor: unknown, ruta: string, salida: [string, string][]): void => {
@@ -94,6 +107,17 @@ describe("generarCasos", () => {
     for (const codigo of codigos) expect(reservados.has(codigo), codigo).toBe(false);
   });
 
+  it("toma los catálogos base del módulo de KIN-008, sin filas inventadas", () => {
+    expect(CASOS.catalogos.claveTraslado).toEqual(catalogosBase().claveTraslado);
+    expect(CASOS.catalogos.recinto).toEqual(catalogosBase().recinto);
+    expect(CASOS.catalogos.tipoMovil).toEqual(catalogosBase().tipoMovil);
+    expect(CASOS.catalogos.motivoSuspension).toEqual(catalogosBase().motivoSuspension);
+    expect(CASOS.catalogos.requerimiento).toEqual(catalogosBase().requerimiento);
+    for (const solicitud of CASOS.solicitudes) {
+      expect([...CLAVES_TRASLADO_BASE]).toContain(solicitud.claveId);
+    }
+  });
+
   it("no contiene PII: ni RUT ni textos fuera de la lista sintética", () => {
     const textos: [string, string][] = [];
     recolectarTextos(CASOS, "casos", textos);
@@ -107,6 +131,7 @@ describe("generarCasos", () => {
       const isReasonId = /^casos\.eventos\[\d+\]\.datos\.motivo$/.test(ruta)
         && CASOS.catalogos.motivoSuspension.some((reason) => String(reason.id) === valor);
       const permitido = isReasonId || TEXTOS_NEGOCIO.has(valor)
+        || DESCRIPCIONES_CLAVE_BASE.includes(valor)
         || FORMAS_ESTRUCTURALES.some((forma) => forma.test(valor));
       expect(permitido, `texto no sintético en ${ruta}: ${valor}`).toBe(true);
     }

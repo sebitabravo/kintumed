@@ -100,6 +100,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Cargar números agregados reales de la unidad | humano: no autorizado | requiere excepción escrita del usuario y acuerdo del HHHA |
 | Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
 | Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
+| Contenido real de los catálogos base (descripción de las claves 4, 6, 15 y 16; recintos; dotación de los tipos de móvil; motivos; requerimientos) | humano | `00010` los carga sintéticos porque D-11 prohíbe versionar las filas del Excel. Reemplaza `scripts/seed/catalogos-base.ts` y la migración cuando llegue la especificación |
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
@@ -162,8 +163,13 @@ Estado actual:
   Los hitos de atención siguen separados. Una reejecución con historia inmutable distinta aborta antes de escribir.
 - El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
-- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. KIN-008 carga
-  los catálogos de la unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
+- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. Las
+  claves de traslado ya no usan ese rango: sus ids son los números de clave de la unidad (4, 6, 15 y 16) y los
+  carga `supabase/migrations/00010_catalogos_base.sql` junto con recintos, tipos de móvil, motivos y requerimientos.
+  El seed solo rellena esos cinco catálogos si faltan; el resto (`base`, `servicio`, `via_ingreso`, `tipo_hito`,
+  `documento_tipo`, `tipo_incidente` y `movil`) sigue siendo del dataset de demostración, así que un entorno sin
+  `pnpm db:seed` no tiene vías de ingreso ni servicios, que es lo que necesita KIN-007. No se versiona dato real
+  de la unidad (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
@@ -183,6 +189,7 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
+| 10 | `src/lib/dominio-imports.test.ts` falló una vez en la suite completa (16-oct-2026, KIN-008) y pasó en 3 corridas completas y 6 aisladas | Sin causa confirmada: la prueba instancia ESLint y ninguna de KIN-008 toca `src/`. Reabrir solo con el log de un fallo |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
@@ -192,7 +199,10 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
 2. Tipo de móvil: el Informe 2 usa ATS/BAS/AVA (RF-30, fig 21: `tipo_movil.codigo char(3)`); el Excel usa BÁSICO,
    AVANZADO y AVIÓN/AERO. El mapeo lo define el dueño del proceso. Mientras tanto el catálogo usa ATS/BAS/AVA.
-3. Claves: significado de 3, 5, 7 y 8 (KIN-042 cubre 8 y 11); la 16 no aparece en el Excel.
+3. Claves: significado de 3, 5, 7 y 8 (KIN-042 cubre 8 y 11), y de la 15, que KIN-008 carga con
+   `vigente = false` porque no está documentada en ninguna parte. La 16 sí se carga como suspensión: CU-09
+   («Suspender traslado (clave 16)») y RF-42 la nombran, así que prima sobre la nota de que no aparece en el
+   Excel. Confirmar contra la planilla cuando llegue.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el

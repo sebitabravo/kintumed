@@ -361,6 +361,35 @@ describe("generarCasos", () => {
     }
   });
 
+  it("mantiene coherencia entre evaluación, clave de cama e intentos", () => {
+    const claves = new Map(CASOS.catalogos.claveTraslado.map((clave) => [clave.id, clave]));
+    const claveCamaId = CASOS.catalogos.claveTraslado.find((clave) => clave.requiereCama)!.id;
+    const eventosPorSolicitud = new Map<string, typeof CASOS.eventos>();
+    for (const evento of CASOS.eventos.filter((item) => item.agregado === "solicitud_traslado")) {
+      const eventos = eventosPorSolicitud.get(evento.agregadoId) ?? [];
+      eventos.push(evento);
+      eventosPorSolicitud.set(evento.agregadoId, eventos);
+    }
+
+    for (const solicitud of CASOS.solicitudes) {
+      const eventos = eventosPorSolicitud.get(solicitud.id)!;
+      const evaluarIndex = eventos.findIndex((evento) => evento.tipo === "evaluar");
+      if (evaluarIndex >= 0) expect(solicitud.claveId).toBe(claveCamaId);
+
+      const intentoCama = CASOS.intentos.some((intento) => intento.solicitudId === solicitud.id);
+      if (intentoCama) {
+        expect(evaluarIndex).toBeGreaterThanOrEqual(0);
+        const confirmarIndex = eventos.findIndex((evento) => evento.tipo === "cama_confirmada");
+        if (confirmarIndex >= 0) expect(evaluarIndex).toBeLessThan(confirmarIndex);
+      }
+
+      const programarIndex = eventos.findIndex((evento) => evento.tipo === "programar");
+      if (programarIndex >= 0 && evaluarIndex < 0) {
+        expect(claves.get(solicitud.claveId)?.requiereCama).toBe(false);
+      }
+    }
+  });
+
   it("solo asigna clave final a solicitudes cerradas", () => {
     for (const solicitud of CASOS.solicitudes) {
       expect(solicitud.claveFinalId !== null).toBe(solicitud.estado === "cerrada");

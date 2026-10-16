@@ -374,13 +374,22 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       ? new Date(Date.parse(recibidaEn) + enteroEnRango(rng, 5, 10 * 1440) * 60000).toISOString()
       : null;
 
+    const claveElegida = elegir(
+      rng,
+      catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "destino"),
+    );
+    const requiereCama = rutaTransicion(estado, claveElegida.requiereCama).includes("evaluar");
+    const claveId = requiereCama
+      ? catalogos.claveTraslado.find((clave) => clave.vigente && clave.tipo === "destino" && clave.requiereCama)!.id
+      : claveElegida.id;
+
     return {
       id: crearUuid(rng),
       folio: FOLIO_BASE + indice,
       recibidaEn,
       viaIngresoId: elegir(rng, catalogos.viaIngreso).id,
       operadoraId: contexto.operativa.id,
-      claveId: elegir(rng, catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "destino")).id,
+      claveId,
       servicioOrigenId: servicio.id,
       salaCamaOrigen: `Sala ${enteroEnRango(rng, 1, 4)} Cama ${enteroEnRango(rng, 1, 12)}`,
       solicitanteCargo: elegir(rng, CARGOS),
@@ -549,7 +558,12 @@ function generarEventosYHitos(
 }
 
 function generarIntentosCama(rng: Rng, contexto: Contexto, solicitudes: SolicitudSeed[]): IntentoCamaSeed[] {
-  const candidatas = solicitudes.filter((solicitud) => CON_INTENTO_DE_CAMA.includes(solicitud.estado));
+  const clavePorId = new Map(contexto.catalogos.claveTraslado.map((clave) => [clave.id, clave]));
+  const candidatas = solicitudes.filter((solicitud) => {
+    if (!CON_INTENTO_DE_CAMA.includes(solicitud.estado)) return false;
+    const requiereCama = clavePorId.get(solicitud.claveId)?.requiereCama === true;
+    return rutaTransicion(solicitud.estado, requiereCama).includes("evaluar");
+  });
 
   return candidatas.map((solicitud, indice) => ({
     id: crearUuid(rng),
@@ -557,7 +571,7 @@ function generarIntentosCama(rng: Rng, contexto: Contexto, solicitudes: Solicitu
     recintoId: solicitud.destinoSolicitadoId,
     consultadoEn: minutosDesdeBase(minutosDeHistoria(indice) + 120),
     receptorCargo: elegir(rng, CARGOS),
-    resultado: RESULTADOS_INTENTO[indice]!,
+    resultado: RESULTADOS_INTENTO[Math.floor((indice * RESULTADOS_INTENTO.length) / candidatas.length)]!,
     gestorId: contexto.gestores[indice % contexto.gestores.length]!.id,
   }));
 }

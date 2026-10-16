@@ -156,8 +156,10 @@ Estado actual:
 
 - El seed usa `evento.origen = 'pwa'`. El repositorio no tiene catálogo de valores para `origen` (solo el CHECK de
   largo ≤ 10): si el Informe 2 define otros valores, se ajustan en `scripts/seed/semilla.ts` (`ORIGEN_EVENTO`).
-- **Deuda abierta: transiciones.** La semilla emite un evento `solicitud_registrada` por solicitud y no emite eventos
-  de transición. Emitir uno por transición exige `src/lib/estados.ts`, que todavía no existe (ver «Deuda técnica abierta»).
+- **Transiciones corregidas (D-25, PR pendiente).** La semilla emite cada acción con `transicionar` y reproduce
+  la historia hasta el estado final. Cinco hijas registradas nacen de orígenes suspendidos; su primer evento es
+  `reprogramar`, con estado anterior null porque pertenece a la hija, validado desde el estado suspendido del origen.
+  Los hitos de atención siguen separados. Una reejecución con historia inmutable distinta aborta antes de escribir.
 - El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
 - Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. KIN-008 carga
@@ -171,7 +173,7 @@ Estado actual:
 | # | Deuda | Dónde | Plan |
 |---|---|---|---|
 | 1 | No existe la máquina de estados `src/lib/estados.ts`. Bloquea KIN-007, 009, 010, 014 y 021. | `src/lib/` | PR de dominio puro, con tests sobre la figura 17 del Informe 2 |
-| 2 | La semilla no emite eventos de transición. | `scripts/seed/` | Después del punto 1 |
+| 2 | **Cerrado (D-25):** historia y reejecución seguras. | `scripts/seed/` | PR pendiente |
 | 3 | El helper de spawn en win32 pasa `args` con `shell: true` (DEP0190). | `scripts/plataforma.ts` y sus llamadas | Una sola regla de spawn en Windows, reutilizada por `scripts/db/start.ts` |
 | 4 | La suite completa no corre en Windows; el job `windows` solo corre el test de spawn. | `.github/workflows/ci.yml` | Job con `pnpm test` completo y corrección de lo que falle |
 | 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s en 2 de 20 corridas). | `src/repo-guardas.test.ts` | Reproducir con corridas repetidas y corregir la causa |

@@ -30,6 +30,13 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-22 | KIN-003: la bitácora de login identificará la cuenta con HMAC-SHA256 con una clave del servidor (`AUDIT_HMAC_KEY`, solo servidor), no con SHA-256 plano. | Un SHA-256 sin sal de un correo se revierte por diccionario, así que sigue siendo dato personal. Con clave de servidor el hash no se revierte sin la clave. | Pendiente de implementar; ver `docs/TODO-de-la-IA.md` |
 | D-23 | Estados: `suspendida` es terminal, según la máquina de estados de la figura 17 del Informe 2. El cierre administrativo de la figura 10 aplica a atenciones completas, no a solicitudes suspendidas. | La figura 17 es la especificación formal de transiciones. Las figuras 10 y 12 cierran la suspensión con clave final: hay contradicción entre diagramas. | Provisional: confirmar con el dueño del proyecto |
 | D-24 | KIN-002: el teléfono institucional del solicitante no se modela, y la base que ejecuta el traslado es la del móvil (`movil.base_id`). | La figura 19 del Informe 2 no incluye teléfono, y la figura 22 usa la base del móvil. El Anexo E del Informe 1 sí incluía teléfono. El Excel registra la base por fila; esa normalización es de KIN-008. | Provisional: confirmar con el dueño del proyecto |
+| D-25 | Historia canónica y reejecución segura de la semilla. | No mezclar versiones. | PR pendiente |
+
+D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
+aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya
+existentes; las tablas mutables conservan upsert. Reprogramar crea una hija registrada desde un origen suspendido,
+sin cambiar el origen. El rechazo registra su motivo como texto («No factible»): el Informe 2 solo define catálogo
+para la suspensión (RF-42). Corrección de la semilla KIN-006; PR pendiente.
 
 D-11 — `.gitignore` excluye `datos-reales/` en cualquier nivel y las extensiones de planillas.
 La guarda Vitest inspecciona `git ls-files` y rechaza rutas versionadas en ese directorio y

@@ -62,8 +62,12 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
    fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
    marcas de tiempo. Es idempotente (`ON CONFLICT`): las tablas mutables se sobrescriben, porque la semilla es la fuente
    de verdad del dataset de demostración y un cambio manual en la base local se pierde al recargarla. `evento` y
-   `hito_atencion` se insertan con `DO NOTHING` porque son append-only y no admiten actualización. El catálogo `rol` no
-   se toca: lo crea la migración `00001` y el seed solo lo rellena si faltara.
+   `hito_atencion` son inmutables: antes de cualquier escritura, una lectura compara todas las columnas de los ids
+   ya existentes con el generador (jsonb por contenido y fechas por instante). Solo si coinciden se conservan con
+   `DO NOTHING`; si alguno difiere, la transacción aborta sin mezclar versiones y pide `supabase db reset` **solo local**.
+   No se resuelve borrando eventos ni deshabilitando triggers. El catálogo `rol` no se toca: lo crea la migración
+   `00001` y el seed solo lo rellena si faltara. La historia de solicitud usa `transicionar`; los hitos no son estados.
+   La CLI carga ese dominio con un resolver de Node acotado a su import de enums; no cambia los alias del proyecto.
    La URL de conexión sale siempre de `pnpm exec supabase status -o json`, no del `DATABASE_URL` del entorno, y se
    rechaza si el stack no reporta una base local. El comando nunca imprime la URL. Requiere los pasos 2 y 3.
 6. `pnpm db:stop`: detiene el stack y conserva el volumen de datos.
@@ -81,7 +85,11 @@ un runner real (job `windows` de CI, con un stub de pnpm); el stack de Supabase 
 Borrar el volumen destruye datos locales: confirmar antes.
 
 Orden de migraciones: `supabase db reset` aplica `supabase/migrations/` sobre una base vacía, antes del DDL de `drizzle/`.
-No usarlo mientras RLS o triggers dependan de tablas (aclaración 3 de `docs/decisiones.md`).
+Aunque el error de incompatibilidad pida `supabase db reset` local, **no ejecutarlo directamente** mientras RLS o
+triggers dependan de tablas (aclaración 3 de `docs/decisiones.md`): no reconstruye por sí solo este repositorio.
+La recuperación compatible es la reconstrucción de volúmenes descrita arriba y repetir los pasos 1 a 5, con DDL
+antes de RLS. Toda reconstrucción destruye datos: requiere confirmación explícita contra la base local correcta;
+nunca ejecutar un reset remoto. Esta corrección no añade un comando automático de recuperación.
 
 ## Producción (trabajo humano)
 

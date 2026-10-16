@@ -1,7 +1,7 @@
 # TODO de la IA
 
 Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 16-oct-2026: lo que
-sigue abierto aparece en «Deuda técnica abierta» (lo cierra la IA) o en «Pendientes humanos» (no se cierra con código).
+sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes humanos» (no se cierra con código).
 
 ## Colaboradores y CODEOWNERS
 
@@ -146,15 +146,17 @@ devuelve `ENOENT`. `opcionesSpawn` en `scripts/plataforma.ts` corrige el spawn d
 Estado actual:
 
 - `db:start` en Windows: resuelto en #76 (`"db:start": "node scripts/db/start.ts"`, sin sintaxis POSIX).
-- Job `windows` de CI: corre solo `scripts/db/start-spawn.test.ts` en `windows-latest`. La suite completa en
-  Windows queda como deuda abierta.
-- Verificado en macOS (16-oct-2026): `pnpm test:integration` 125/125 con Docker y Supabase local.
+- Helper de spawn: `comandoSpawn` reemplaza a `opcionesSpawn` (#80). Sin `args` junto a `shell: true` en win32.
+- Job `windows` de CI: corre la suite unitaria completa en `windows-latest` (#83): 19 archivos, 248 pruebas en verde.
+- La suite de integración no corre en CI porque requiere Docker y Supabase local. Su validación en Windows real es un
+  pendiente humano (ver «Pendientes humanos»).
+- Verificado en macOS (16-oct-2026): `pnpm test:integration` 133/133 con Docker y Supabase local.
 
 ## Semilla sintética (KIN-006)
 
 - El seed usa `evento.origen = 'pwa'`. El repositorio no tiene catálogo de valores para `origen` (solo el CHECK de
   largo ≤ 10): si el Informe 2 define otros valores, se ajustan en `scripts/seed/semilla.ts` (`ORIGEN_EVENTO`).
-- **Transiciones corregidas (D-25, PR pendiente).** La semilla emite cada acción con `transicionar` y reproduce
+- **Transiciones corregidas (D-25, PR #82).** La semilla emite cada acción con `transicionar` y reproduce
   la historia hasta el estado final. Cinco hijas registradas nacen de orígenes suspendidos; su primer evento es
   `reprogramar`, con estado anterior null porque pertenece a la hija, validado desde el estado suspendido del origen.
   Los hitos de atención siguen separados. Una reejecución con historia inmutable distinta aborta antes de escribir.
@@ -162,22 +164,25 @@ Estado actual:
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
 - Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. KIN-008 carga
   los catálogos de la unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
-- Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar, y los `usuario` quedan
-  mientras esos eventos los referencien. Las pruebas de integración se anclan a los ids que genera el semillero, así
-  que no los ven; una prueba futura que cuente esas tablas de forma global sí los verá.
+- Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
+  local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
+  migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
 
-## Deuda técnica abierta (la IA la cierra)
+## Deuda técnica (al 16-oct-2026)
 
-| # | Deuda | Dónde | Plan |
-|---|---|---|---|
-| 1 | No existe la máquina de estados `src/lib/estados.ts`. Bloquea KIN-007, 009, 010, 014 y 021. | `src/lib/` | PR de dominio puro, con tests sobre la figura 17 del Informe 2 |
-| 2 | **Cerrado (D-25):** historia y reejecución seguras. | `scripts/seed/` | PR pendiente |
-| 3 | El helper de spawn en win32 pasa `args` con `shell: true` (DEP0190). | `scripts/plataforma.ts` y sus llamadas | Una sola regla de spawn en Windows, reutilizada por `scripts/db/start.ts` |
-| 4 | La suite completa no corre en Windows; el job `windows` solo corre el test de spawn. | `.github/workflows/ci.yml` | Job con `pnpm test` completo y corrección de lo que falle |
-| 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s en 2 de 20 corridas). | `src/repo-guardas.test.ts` | Reproducir con corridas repetidas y corregir la causa |
-| 7 | Tests RLS incompletos: falta la denegación SELECT de `intento_cama` para tripulación y de `auditoria_acceso` para gestor, y la lectura cruzada de `evento`. | `tests/integration/rls.test.ts` | Asserts nuevos contra la Tabla 20 |
-| 8 | Cifras obsoletas en el issue #12 (184/126 frente a 185/125), banner `BLOQUEADA` con #8 ya cerrada, md5 sin recalcular. | issue #12 | Actualizar el cuerpo del issue |
-| 9 | Criterios cambiados sin dejarlo en el issue: #11 («rechaza») y #7 («README en 3 comandos»). | issues #7 y #11 | Comentario que enlaza D-20 y el README |
+Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su comentario.
+
+| # | Deuda | Estado |
+|---|---|---|
+| 1 | Máquina de estados `src/lib/estados.ts` | Cerrado: #79 (figura 17, tests por transición y guarda) |
+| 2 | La semilla no emitía historia de estados | Cerrado: #82 (D-25; 1.010 eventos, reprogramación válida, reejecución que aborta) |
+| 3 | DEP0190 en el helper de spawn de win32 | Cerrado: #80 (`comandoSpawn` en `scripts/plataforma.ts`) |
+| 4 | La suite completa no corría en Windows | Cerrado: #83 (job `windows` en verde con 248 pruebas) |
+| 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s, según una medición anterior) | Sin reproducir: 13 corridas locales, la más lenta 461 ms. Sin causa confirmada. El CI imprime la duración de cada prueba desde #84. Reabrir solo con evidencia del log |
+| 6 | SHA-256 plano en la bitácora de login | Cerrado: #81 (HMAC-SHA256 con `AUDIT_HMAC_KEY`, D-22) |
+| 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
+| 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
+| 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.

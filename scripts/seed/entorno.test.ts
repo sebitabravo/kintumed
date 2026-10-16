@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { esUrlLocal, resolverDatabaseUrl, type ResultadoPnpm, type RunnerPnpm } from "./entorno";
 
-const URL_REMOTA = "postgresql://u:clave-secreta@db.abc.supabase.co:5432/postgres";
+const URL_REMOTA = "postgresql://u:<clave>@db.abc.supabase.co:5432/postgres";
 const URL_LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
 const runner = (parcial: Partial<ResultadoPnpm> = {}): RunnerPnpm => {
@@ -63,7 +63,7 @@ describe("guarda de base local", () => {
     const mensaje = mensajeDe(() => resolverDatabaseUrl(remoto));
 
     expect(mensaje).toMatch(/db\.abc\.supabase\.co/);
-    expect(mensaje).not.toContain("clave-secreta");
+    expect(mensaje).not.toContain("<clave>");
   });
 });
 

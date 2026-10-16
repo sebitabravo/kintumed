@@ -685,6 +685,23 @@ describe("RLS positive matrix: all 80 declared policies have an allowed path", (
     }
   });
 
+  test.each(["operadora", "gestor_cama", "jefatura", "admin"] as const)(
+    "%s reads every fixture actor's evento (unqualified read, not own-only)",
+    async (role) => {
+      await asRole(role, async (db) => {
+        const result = await db.query<{ id: string; actor_id: string }>(
+          "SELECT id, actor_id FROM public.evento WHERE id = ANY($1::uuid[]) ORDER BY id",
+          [[...ids.events, ids.otherCrewEvent]],
+        );
+        expect(result.rowCount).toBe(ids.events.length + 1);
+        expect(result.rows).toEqual([
+          ...USER_ROLES.map((actor, index) => ({ id: ids.events[index], actor_id: fixtures.users[actor] })),
+          { id: ids.otherCrewEvent, actor_id: ids.otherCrew },
+        ]);
+      });
+    },
+  );
+
   test("operadora can create and update a request state", async () => {
     await asRole("operadora", async (db) => {
       const inserted = await db.query(
@@ -1369,10 +1386,14 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     }
   });
 
-  test.each(["tripulacion", "operadora"] as const)("%s cannot read access audit rows", async (role) => {
+  test.each(["tripulacion", "operadora", "gestor_cama"] as const)("%s cannot read access audit rows", async (role) => {
+    const selectQuery = "SELECT id FROM public.auditoria_acceso WHERE id = $1";
+    await asRole("jefatura", async (db) => {
+      await expectOneRow(db, selectQuery, [ids.audit], "jefatura SELECT access audit positive control");
+    });
     await expectHiddenExistingRow(
       fixtures.users[role],
-      "SELECT id FROM public.auditoria_acceso WHERE id = $1",
+      selectQuery,
       [ids.audit],
       "SELECT to_jsonb(a) AS row_value FROM public.auditoria_acceso AS a WHERE id = $1",
       [ids.audit],
@@ -1393,6 +1414,22 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
       );
     },
   );
+
+  test("tripulacion cannot read a bed attempt visible to gestor_cama", async () => {
+    const selectQuery = "SELECT id FROM public.intento_cama WHERE id = $1";
+    const attemptId = "00000000-0000-4000-8000-000000000801";
+    await asRole("gestor_cama", async (db) => {
+      await expectOneRow(db, selectQuery, [attemptId], "gestor_cama SELECT bed attempt positive control");
+    });
+    await expectHiddenExistingRow(
+      fixtures.users.tripulacion,
+      selectQuery,
+      [attemptId],
+      "SELECT to_jsonb(i) AS row_value FROM public.intento_cama AS i WHERE id = $1",
+      [attemptId],
+      "tripulacion bed attempt row",
+    );
+  });
 
   test("tripulacion cannot insert a bed attempt", async () => {
     await asRole("tripulacion", async (db) => {

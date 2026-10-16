@@ -510,10 +510,12 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     const policies = await privilegedRows<{ policyname: string }>(
       db,
       `SELECT policyname FROM pg_policies
-       WHERE schemaname = 'public' AND tablename IN ('solicitud_requerimiento', 'tripulante_atencion')
+       WHERE schemaname = 'public'
+       AND tablename IN ('paciente', 'solicitud_requerimiento', 'tripulante_atencion')
        AND cmd = 'INSERT' ORDER BY policyname`,
     );
     expect(policies.rows).toEqual([
+      { policyname: "paciente_insert" },
       { policyname: "solicitud_requerimiento_insert" },
       { policyname: "tripulante_atencion_insert" },
     ]);
@@ -536,6 +538,46 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
       );
     });
   });
+
+  test("operadora can insert only synthetic patients (SP 1.1)", async () => {
+    await asRole("operadora", async (db) => {
+      const role = await db.query<{ role: string }>("SELECT public.rol_actual() AS role");
+      expect(role.rows[0]?.role).toBe("operadora");
+      const inserted = await db.query(
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0000-4000-8000-000000000990', 'PAC-0090', TRUE, 'sintética', 40)`,
+      );
+      expect(inserted.rowCount).toBe(1);
+      await expectDenied(
+        db,
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0000-4000-8000-000000000991', 'PAC-0091', FALSE, 'sintética', 40)`,
+        [],
+        "operadora INSERT paciente with es_sintetico = false (SP 1.1)",
+      );
+    });
+    const saved = await privilegedRows<{ codigo_sintetico: string; es_sintetico: boolean }>(
+      activeClient(),
+      "SELECT codigo_sintetico, es_sintetico FROM public.paciente WHERE id = $1",
+      ["00000000-0000-4000-8000-000000000990"],
+    );
+    expect(saved.rows[0]).toEqual({ codigo_sintetico: "PAC-0090", es_sintetico: true });
+  });
+
+  test.each(["gestor_cama", "tripulacion"] as const)(
+    "%s cannot insert patients through SP 1.1",
+    async (role) => {
+      await asRole(role, async (db) => {
+        await expectDenied(
+          db,
+          `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+           VALUES ('00000000-0000-4000-8000-000000000992', 'PAC-0092', TRUE, 'sintética', 40)`,
+          [],
+          `${role} INSERT paciente (SP 1.1)`,
+        );
+      });
+    },
+  );
 
   test("operadora can assign crew only to attention she dispatched (SP 2.1)", async () => {
     await asRole("operadora", async (db) => {
@@ -1135,7 +1177,7 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
 
     for (const row of cases) {
       const operadoraInsertAllowed = role === "operadora"
-        && ["solicitud_requerimiento", "tripulante_atencion"].includes(row.table);
+        && ["paciente", "solicitud_requerimiento", "tripulante_atencion"].includes(row.table);
       if (!operadoraInsertAllowed) {
         await asRole(role, async (db) => {
           await expectDenied(

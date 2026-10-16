@@ -1217,17 +1217,17 @@ describe("entorno del seed", () => {
   it("acepta solo la base local", () => {
     expect(esUrlLocal("postgresql://postgres:postgres@127.0.0.1:54322/postgres")).toBe(true);
     expect(esUrlLocal("postgresql://postgres:postgres@localhost:54322/postgres")).toBe(true);
-    expect(esUrlLocal("postgresql://postgres:secreto@db.abc.supabase.co:5432/postgres")).toBe(false);
+    expect(esUrlLocal("postgresql://postgres:<clave>@db.abc.supabase.co:5432/postgres")).toBe(false);
     expect(esUrlLocal("no-es-una-url")).toBe(false);
   });
 
   it("se niega a seguir con una URL que no es local, sin imprimir credenciales", () => {
-    expect(() => resolverDatabaseUrl({ DATABASE_URL: "postgresql://u:clave-secreta@db.abc.supabase.co:5432/postgres" }))
+    expect(() => resolverDatabaseUrl({ DATABASE_URL: "postgresql://u:<clave>@db.abc.supabase.co:5432/postgres" }))
       .toThrow(/db\.abc\.supabase\.co/);
     try {
-      resolverDatabaseUrl({ DATABASE_URL: "postgresql://u:clave-secreta@db.abc.supabase.co:5432/postgres" });
+      resolverDatabaseUrl({ DATABASE_URL: "postgresql://u:<clave>@db.abc.supabase.co:5432/postgres" });
     } catch (error) {
-      expect((error as Error).message).not.toContain("clave-secreta");
+      expect((error as Error).message).not.toContain("<clave>");
     }
   });
 
@@ -1314,7 +1314,7 @@ export function hostDe(url: string): string {
 }
 ```
 
-El mensaje de rechazo nombra el host, nunca la contraseña: el test comprueba que `clave-secreta` no aparece. La CLI llama
+El mensaje de rechazo nombra el host, nunca la contraseña: el test comprueba que `<clave>` no aparece. La CLI llama
 `exigirEntornoLocal()`, que sí exige Docker antes de tocar nada.
 
 - [x] **Step 4: Implementar `scripts/seed/cli.ts`**

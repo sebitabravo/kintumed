@@ -37,6 +37,21 @@ cp .env.example .env
 pnpm dev
 ```
 
+En Windows (PowerShell):
+
+```powershell
+pnpm install
+pnpm db:start
+$env:DATABASE_URL = "<DB_URL de pnpm exec supabase status>"
+pnpm db:migrate
+pnpm exec supabase migration up --db-url $env:DATABASE_URL
+pnpm db:seed       # opcional: 200 casos sintéticos deterministas
+Copy-Item .env.example .env
+pnpm dev
+```
+
+En cmd: set DATABASE_URL=<DB_URL>, usa --db-url %DATABASE_URL% y copy .env.example .env.
+
 `pnpm db:seed` carga 200 casos de traslado sintéticos con semilla fija: la segunda corrida produce exactamente los
 mismos datos. No contiene datos reales (D-11) y solo acepta la base local.
 

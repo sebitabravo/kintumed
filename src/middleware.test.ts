@@ -104,8 +104,17 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/pwa", "gestor_cama")).toBe(false);
     });
 
-    it("permite acceso a rutas no restringidas si no tienen regla explícita", () => {
-      expect(tienePermisoRuta("/otra-ruta-protegida", "operadora")).toBe(true);
+    it("deniega acceso a rutas protegidas no listadas", () => {
+      expect(tienePermisoRuta("/otra-ruta-protegida", "operadora")).toBe(false);
+    });
+
+    it("permite /logout a cualquier rol autenticado", () => {
+      expect(tienePermisoRuta("/logout", "tripulacion")).toBe(true);
+      expect(tienePermisoRuta("/logout", "operadora")).toBe(true);
+      expect(tienePermisoRuta("/logout", "gestor_cama")).toBe(true);
+      expect(tienePermisoRuta("/logout", "jefatura")).toBe(true);
+      expect(tienePermisoRuta("/logout", "auditor")).toBe(true);
+      expect(tienePermisoRuta("/logout", "admin")).toBe(true);
     });
   });
 });
@@ -275,6 +284,35 @@ describe("onRequest middleware", () => {
     expect(context.locals.user?.rol).toBe("operadora");
     expect(context.locals.user?.email).toBe("operadora@kintumed.local");
   });
+
+  it("redirige a la vista inicial del rol para una ruta protegida no listada", async () => {
+    const user = crearUsuario("user-op", "operadora");
+    mockGetUser.mockResolvedValueOnce({ data: { user }, error: null });
+
+    const context = crearContexto("/ruta-no-listada");
+    const res = await onRequest(context, mockNext);
+
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).status).toBe(302);
+    expect(mockRedirect).toHaveBeenCalledWith("/consola");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it.each(["tripulacion", "operadora", "gestor_cama", "jefatura", "auditor", "admin"] as const)(
+    "permite /logout al rol autenticado %s",
+    async (rol) => {
+      const user = crearUsuario(`user-${rol}`, rol);
+      mockGetUser.mockResolvedValueOnce({ data: { user }, error: null });
+
+      const context = crearContexto("/logout");
+      const res = await onRequest(context, mockNext);
+
+      expect(res).toBeInstanceOf(Response);
+      expect((res as Response).status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+      expect(mockRedirect).not.toHaveBeenCalled();
+    },
+  );
 
   it("redirige a vista inicial del rol cuando usuario autenticado visita /login", async () => {
     const user = crearUsuario("user-trip", "tripulacion");

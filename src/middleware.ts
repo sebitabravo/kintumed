@@ -13,6 +13,8 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/pwa": ["tripulacion", "admin"],
 };
 
+const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout"]);
+
 /**
  * Normaliza la ruta eliminando la barra final si no es la raíz.
  */
@@ -106,11 +108,11 @@ export function obtenerRolesPermitidos(pathname: string): readonly UserRole[] | 
  * Evalúa si un rol tiene autorización suficiente para acceder a una ruta protegida.
  */
 export function tienePermisoRuta(pathname: string, rol: UserRole): boolean {
-  const rolesPermitidos = obtenerRolesPermitidos(pathname);
-  if (!rolesPermitidos) {
-    return true;
-  }
-  return rolesPermitidos.includes(rol);
+  const normalizada = normalizarRuta(pathname);
+  const rolesPermitidos = obtenerRolesPermitidos(normalizada);
+  return rolesPermitidos
+    ? rolesPermitidos.includes(rol)
+    : RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO.has(normalizada);
 }
 
 async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promise<Response> {

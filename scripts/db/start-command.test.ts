@@ -1,8 +1,6 @@
-// Vive en src/: el proyecto unit solo incluye src/** (fijado por src/test-suite-contract.test.ts).
-// Mover a scripts/db cuando ese contrato cambie.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildDbStartCommand } from "../scripts/db/start-command.ts";
+import { buildDbStartCommand } from "./start-command.ts";
 
 const excludedArg =
   "storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime";
@@ -63,7 +61,7 @@ describe("buildDbStartCommand", () => {
 
 describe("db:start package script", () => {
   it("uses the cross-platform entry point and avoids shell assignments", () => {
-    const packagePath = new URL("../package.json", import.meta.url);
+    const packagePath = new URL("../../package.json", import.meta.url);
     const packageJson = JSON.parse(readFileSync(packagePath, "utf8")) as {
       scripts: Record<string, string>;
     };

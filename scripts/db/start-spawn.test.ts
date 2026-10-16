@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const isWindows = process.platform === "win32";
-const scriptPath = fileURLToPath(new URL("../scripts/db/start.ts", import.meta.url));
+const scriptPath = fileURLToPath(new URL("./start.ts", import.meta.url));
 const expectedArgv =
   "exec supabase start -x storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime";
 

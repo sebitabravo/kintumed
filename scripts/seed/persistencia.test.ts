@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generarCasos } from "./generar-casos";
-import { aplicarEnTransaccion, type ClienteSql } from "./persistencia";
+import { aplicarEnTransaccion, assertImmutableRows, type ClienteSql } from "./persistencia";
 
 type ClienteFalso = {
   statements: string[];
@@ -28,11 +28,17 @@ describe("aplicarEnTransaccion", () => {
     const resumen = await aplicarEnTransaccion(cliente, generarCasos());
 
     expect(cliente.statements[0]).toBe("BEGIN");
+    expect(cliente.statements[1]).toContain("SELECT");
+    expect(cliente.statements[1]).toContain("UNION ALL");
+    expect(cliente.parametros[1]).toEqual([
+      generarCasos().eventos.map((event) => event.id), generarCasos().hitos.map((milestone) => milestone.id),
+    ]);
+    expect(cliente.statements.filter((sql) => sql.startsWith("SELECT"))).toHaveLength(1);
     expect(cliente.statements.at(-1)).toBe("COMMIT");
     expect(cliente.statements).not.toContain("ROLLBACK");
     expect(resumen.solicitudes).toBe(200);
     expect(resumen.atenciones).toBe(80);
-    expect(resumen.eventos).toBe(640);
+    expect(resumen.eventos).toBe(generarCasos().eventos.length);
     expect(resumen.hitos).toBe(440);
   });
 
@@ -91,5 +97,67 @@ describe("aplicarEnTransaccion", () => {
         Array.from({ length: valores.length }, (_, indice) => indice + 1),
       );
     }
+  });
+});
+
+describe("assertImmutableRows", () => {
+  const cases = generarCasos();
+  const event = cases.eventos[0]!;
+  const eventRow = Object.fromEntries(Object.entries(event).map(([key, value]) => [
+    key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value,
+  ]));
+  const milestone = cases.hitos[0]!;
+  const milestoneRow = Object.fromEntries(Object.entries(milestone).map(([key, value]) => [
+    key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value,
+  ]));
+
+  it("acepta filas ausentes, fechas equivalentes y jsonb sin orden de claves", () => {
+    expect(() => assertImmutableRows(cases, [])).not.toThrow();
+    const jsonEvent = cases.eventos.find((item) => item.tipo === "programar")!;
+    const row = Object.fromEntries(Object.entries(jsonEvent).map(([key, value]) => [
+      key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value,
+    ]));
+    expect(() => assertImmutableRows(cases, [
+      { table_name: "evento", row_data: { ...eventRow, ocurrido_en: new Date(event.ocurridoEn),
+        recibido_en: event.recibidoEn.replace(".000Z", "+00:00") } },
+      { table_name: "evento", row_data: { ...row, datos: { ...jsonEvent.datos } } },
+      { table_name: "hito_atencion", row_data: { ...milestoneRow, ocurrido_en: new Date(milestone.ocurridoEn) } },
+    ])).not.toThrow();
+    const nestedCases = { ...cases, eventos: [{ ...event, datos: { a: 1, b: { c: 2, d: 3 } } }] };
+    expect(() => assertImmutableRows(nestedCases, [
+      { table_name: "evento", row_data: { ...eventRow, datos: { b: { d: 3, c: 2 }, a: 1 } } },
+    ])).not.toThrow();
+  });
+
+  it("rechaza diferencias en cada columna inmutable", () => {
+    for (const [table, row] of [["evento", eventRow], ["hito_atencion", milestoneRow]] as const) {
+      for (const key of Object.keys(row)) {
+        expect(() => assertImmutableRows(cases, [
+          { table_name: table, row_data: { ...row, [key]: "distinto" } },
+        ]), `${table}.${key}`).toThrow(/semilla local.*generador.*docs\/configuracion-supabase\.md/i);
+      }
+    }
+  });
+
+  it("no pierde diferencias de microsegundos ni columnas inesperadas", () => {
+    expect(() => assertImmutableRows(cases, [
+      { table_name: "evento", row_data: { ...eventRow, ocurrido_en: event.ocurridoEn.replace(".000Z", ".000001Z") } },
+    ])).toThrow(/semilla local.*generador/i);
+    expect(() => assertImmutableRows(cases, [
+      { table_name: "hito_atencion", row_data: { ...milestoneRow, columna_nueva: null } },
+    ])).toThrow(/semilla local.*generador/i);
+  });
+
+  it("aborta antes de cualquier INSERT y revierte si la lectura encuentra un conflicto", async () => {
+    const statements: string[] = [];
+    const client = { query: (async (sql: string) => {
+      statements.push(sql);
+      return { rows: [{ table_name: "evento", row_data: { ...eventRow, tipo: "incompatible" } }] };
+    }) as unknown as ClienteSql["query"] };
+    await expect(aplicarEnTransaccion(client, cases)).rejects.toThrow(/semilla local.*generador/i);
+    expect(statements[0]).toBe("BEGIN");
+    expect(statements.at(-1)).toBe("ROLLBACK");
+    expect(statements.filter((sql) => sql.trim().startsWith("SELECT"))).toHaveLength(1);
+    expect(statements.some((sql) => sql.includes("INSERT"))).toBe(false);
   });
 });

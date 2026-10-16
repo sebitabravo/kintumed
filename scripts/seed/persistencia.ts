@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { PoolClient } from "pg";
 import type { CasosSeed } from "./generar-casos.ts";
 
@@ -43,6 +44,54 @@ type Insercion = {
   filas: readonly (readonly unknown[])[];
 } & Opciones;
 
+type ImmutableRow = { table_name: "evento" | "hito_atencion"; row_data: Record<string, unknown> };
+
+const databaseRow = (row: object): Record<string, unknown> => Object.fromEntries(
+  Object.entries(row).map(([key, value]) => [key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value]),
+);
+
+const normalizeTimestamp = (value: unknown): unknown => {
+  if (typeof value !== "string" && !(value instanceof Date)) return value;
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime())) return value;
+  const source = value instanceof Date ? value.toISOString() : value;
+  // to_jsonb conserva microsegundos de Postgres; Date sola los truncaría y ocultaría diferencias.
+  const fraction = (/:(?:\d{2})\.(\d+)/.exec(source)?.[1] ?? "").replace(/0+$/, "");
+  return `${instant.toISOString().replace(/\.\d{3}Z$/, "")}.${fraction || "0"}Z`;
+};
+
+const normalizeRow = (row: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(
+  Object.entries(row).map(([key, value]) => [key, key.endsWith("_en") ? normalizeTimestamp(value) : value]),
+);
+
+export function assertImmutableRows(cases: CasosSeed, existing: readonly ImmutableRow[]): void {
+  const expected = {
+    evento: new Map(cases.eventos.map((event) => [event.id, databaseRow(event)])),
+    hito_atencion: new Map(cases.hitos.map((milestone) => [milestone.id, databaseRow(milestone)])),
+  };
+  for (const { table_name: table, row_data: row } of existing) {
+    const generated = expected[table].get(String(row.id));
+    if (!generated || !isDeepStrictEqual(normalizeRow(generated), normalizeRow(row))) {
+      throw new Error(
+        "La semilla local no coincide con el generador. Reconstruye la base local, solo en local, "
+        + "siguiendo docs/configuracion-supabase.md (no uses supabase db reset directo).",
+      );
+    }
+  }
+}
+
+async function checkImmutableRows(client: ClienteSql, cases: CasosSeed): Promise<void> {
+  // Una lectura por ids evita mezclar proyecciones nuevas con historia append-only de otro generador.
+  const result = await client.query<ImmutableRow>(
+    `SELECT 'evento' AS table_name, to_jsonb(e) AS row_data FROM public.evento e WHERE e.id = ANY($1::uuid[])
+     UNION ALL
+     SELECT 'hito_atencion' AS table_name, to_jsonb(h) AS row_data
+     FROM public.hito_atencion h WHERE h.id = ANY($2::uuid[])`,
+    [cases.eventos.map((event) => event.id), cases.hitos.map((milestone) => milestone.id)],
+  );
+  assertImmutableRows(cases, result.rows);
+}
+
 // Tabla y columna son literales de este archivo; todo valor viaja como parámetro ($1, $2...).
 async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
   const { tabla, columnas, filas, ...opciones } = datos;
@@ -74,6 +123,7 @@ async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
 // integración, que necesita envolver la carga y revertirla al final.
 export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promise<ResumenSeed> {
   const { catalogos } = casos;
+  await checkImmutableRows(cliente, casos);
 
   await insertar(
     cliente,

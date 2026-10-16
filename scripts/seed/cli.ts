@@ -2,11 +2,12 @@
 import { Pool } from "pg";
 import { AVISO_NO_CLINICO } from "../../src/lib/aviso.ts";
 import { exigirEntornoLocal } from "./entorno.ts";
-import { generarCasos } from "./generar-casos.ts";
+import { loadSeedGenerator } from "./load-generator.ts";
 import { aplicarEnTransaccion } from "./persistencia.ts";
 
 async function main(): Promise<void> {
   const url = exigirEntornoLocal();
+  const { generarCasos } = await loadSeedGenerator();
   const casos = generarCasos();
   const pool = new Pool({ connectionString: url });
 

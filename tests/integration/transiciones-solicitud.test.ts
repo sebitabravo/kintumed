@@ -39,6 +39,17 @@ async function savepoint(client: import("pg").PoolClient): Promise<void> {
   await client.query("SAVEPOINT transition_attempt");
 }
 
+async function suspenderSolicitudFixture(client: import("pg").PoolClient, requestId: string): Promise<void> {
+  await client.query("UPDATE public.solicitud_traslado SET estado = 'en_gestion_cama' WHERE id = $1", [requestId]);
+  await client.query("RESET ROLE");
+  await client.query("UPDATE public.solicitud_traslado SET motivo_suspension_id = 30001 WHERE id = $1", [requestId]);
+  await client.query("SET LOCAL ROLE authenticated");
+  await client.query(
+    "UPDATE public.solicitud_traslado SET estado = 'suspendida' WHERE id = $1",
+    [requestId],
+  );
+}
+
 test("rejects an unlisted transition with transicion_invalida", async () => {
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
@@ -55,6 +66,56 @@ test("rejects an unlisted transition with transicion_invalida", async () => {
     await client.query("ROLLBACK TO SAVEPOINT transition_attempt");
 
     expect(error).toMatchObject({ code: "P0001", message: "transicion_invalida" });
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects reopening a suspended origin with transicion_invalida", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const originId = fixtures.requestIds[0];
+    await suspenderSolicitudFixture(client, originId);
+    let error: { code?: string; message?: string } | undefined;
+    await savepoint(client);
+    try {
+      await client.query("UPDATE public.solicitud_traslado SET estado = 'registrada' WHERE id = $1", [originId]);
+    } catch (caught) {
+      error = caught as { code?: string; message?: string };
+    }
+    await client.query("ROLLBACK TO SAVEPOINT transition_attempt");
+    const origin = await client.query("SELECT estado FROM public.solicitud_traslado WHERE id = $1", [originId]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "transicion_invalida" });
+    expect(origin.rows[0]?.estado).toBe("suspendida");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("allows a new registered request linked to a suspended origin", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const originId = fixtures.requestIds[0];
+    await suspenderSolicitudFixture(client, originId);
+    const inserted = await client.query(
+      `INSERT INTO public.solicitud_traslado
+        (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
+         paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, solicitud_origen_id,
+         observaciones, creada_en)
+       SELECT $1, $2, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
+              paciente_id, destino_solicitado_id, tipo_movil_req_id, 'registrada', id,
+              observaciones, creada_en
+       FROM public.solicitud_traslado WHERE id = $3
+       RETURNING estado, solicitud_origen_id`,
+      ["00000000-0000-4000-8000-000000000103", 4999, originId],
+    );
+
+    expect(inserted.rows).toEqual([{ estado: "registrada", solicitud_origen_id: originId }]);
   } finally {
     await client.query("ROLLBACK");
     client.release();

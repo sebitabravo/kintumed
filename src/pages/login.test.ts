@@ -1,7 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import type { APIContext } from "astro";
 import type { User } from "@supabase/supabase-js";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as loginPost, validarOrigenPeticion } from "./api/auth/login";
 import { POST as logoutPost, GET as logoutGet } from "./api/auth/logout";
 import LoginPage from "./login.astro";
@@ -108,11 +108,14 @@ describe("POST /api/auth/login", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.stubEnv("AUDIT_HMAC_KEY", "<clave-hmac-de-prueba>");
     mockSignInWithPassword = vi.fn();
     mockSignOut = vi.fn().mockResolvedValue({ error: null });
     auditoria.registrarAcceso.mockReset().mockResolvedValue(undefined);
     auditoria.resultadosRecientesLogin.mockReset().mockResolvedValue([]);
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   describe("Validación de entradas (HTTP 400 o redirección)", () => {
     it("rechaza un correo con formato inválido con HTTP 400 sin consultar Supabase", async () => {
@@ -502,6 +505,21 @@ describe("POST /api/auth/login", () => {
   describe("Auditoría del acceso y bloqueo temporal (Informe 2, CU-01)", () => {
     const email = "operadora@kintumed.local";
 
+    it.each(["ausente", "vacía"]) ("falla cerrado si la clave HMAC está %s", async (estado) => {
+      if (estado === "ausente") {
+        delete process.env.AUDIT_HMAC_KEY;
+      } else {
+        vi.stubEnv("AUDIT_HMAC_KEY", "");
+      }
+      // Este valor es un marcador de prueba, no una credencial.
+      const res = await loginPost(crearContextoJson({ email, password: "marcador-no-es-credencial" }));
+
+      expect(res.status).toBe(503);
+      expect(auditoria.resultadosRecientesLogin).not.toHaveBeenCalled();
+      expect(auditoria.registrarAcceso).not.toHaveBeenCalled();
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+
     it("registra el login exitoso con usuario, cuenta seudonimizada, IP y navegador", async () => {
       const user = crearUsuario("usr-op", "operadora");
       mockSignInWithPassword.mockResolvedValueOnce({ data: { user, session: {} }, error: null });
@@ -517,7 +535,7 @@ describe("POST /api/auth/login", () => {
         expect.objectContaining({
           usuarioId: "usr-op",
           accion: "login",
-          recurso: claveCuenta(email),
+          recurso: claveCuenta(email, "<clave-hmac-de-prueba>"),
           resultado: "exito",
           ip: "203.0.113.7",
           userAgent: "navegador-sintetico",

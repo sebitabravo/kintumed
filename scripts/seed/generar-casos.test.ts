@@ -331,10 +331,9 @@ describe("generarCasos", () => {
     }
   });
 
-  it("se importa desde Node sin depender del resolver de Astro", () => {
+  it("se importa directamente desde Node sin resolver alias", () => {
     const result = spawnSync(process.execPath, ["--input-type=module", "--eval",
-      "import { loadSeedGenerator } from './scripts/seed/load-generator.ts'; "
-      + "const { generarCasos } = await loadSeedGenerator(); generarCasos();",
+      "import { generarCasos } from './scripts/seed/generar-casos.ts'; generarCasos();",
     ], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
   });

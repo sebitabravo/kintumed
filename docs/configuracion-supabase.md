@@ -41,8 +41,7 @@ Ruta única, en este orden:
 `pnpm db:migrate` debe correr con `DATABASE_URL` apuntando a la conexión directa (puerto 5432, IPv6; IPv4 solo con el
 add-on de pago). Si la red es solo IPv4, usa el pooler de Supavisor en modo sesión (también puerto 5432). No uses el
 modo transacción (6543) para migraciones. Ese puerto queda para la aplicación en Vercel, con prepared statements
-desactivados porque el modo transacción no los admite; esa conexión la introduce KIN-002 en `src/db/index.ts`, con su
-propia variable.
+desactivados porque el modo transacción no los admite.
 
 Nunca se crea ni se cambia esquema desde el dashboard de Supabase, y no se edita una migración ya aplicada: se agrega otra.
 

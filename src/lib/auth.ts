@@ -27,30 +27,6 @@ export function validarRolUsuario(rol: unknown): rol is UserRole {
 }
 
 /**
- * Extrae y valida el rol de usuario a partir de los claims del token JWT.
- * Por motivos de seguridad, la fuente exclusiva y no editable por el cliente es `app_metadata`
- * (controlado por el servidor). NUNCA se utiliza `user_metadata` para prevenir escaladas de privilegios.
- * `app_metadata.role` lo escribe el trigger de `supabase/migrations/00004_sincronizar_rol_jwt.sql` desde
- * `usuario`; una cuenta inactiva queda sin esa clave.
- * Si no hay un rol válido en `app_metadata`, retorna `null`.
- */
-export function obtenerRolDesdeClaims(
-  claims: Record<string, unknown> | null | undefined,
-): UserRole | null {
-  if (!claims || typeof claims !== "object") {
-    return null;
-  }
-
-  const appMeta =
-    typeof claims.app_metadata === "object" && claims.app_metadata !== null
-      ? (claims.app_metadata as Record<string, unknown>)
-      : undefined;
-
-  const rol = appMeta?.role;
-  return validarRolUsuario(rol) ? rol : null;
-}
-
-/**
  * Extrae y valida el rol a partir de una instancia de User de Supabase.
  * La fuente exclusiva y no editable por el cliente es `app_metadata` (controlado por el servidor).
  * NUNCA se utiliza `user_metadata` como respaldo.

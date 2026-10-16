@@ -627,6 +627,7 @@ describe("/api/auth/logout", () => {
     method = "POST",
     acceptJson = false,
     confirmar = false,
+    origin?: string,
   ): APIContext => {
     mockRedirect = vi.fn((destino: string, status = 302) => {
       return new Response(null, {
@@ -639,6 +640,9 @@ describe("/api/auth/logout", () => {
     const headers = new Headers();
     if (acceptJson) {
       headers.set("Accept", "application/json");
+    }
+    if (origin) {
+      headers.set("Origin", origin);
     }
 
     let body: BodyInit | undefined;
@@ -717,10 +721,19 @@ describe("/api/auth/logout", () => {
     const ctx = crearContextoLogout("POST", true, true);
     const res = await logoutPost(ctx);
 
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: "local" });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.ok).toBe(true);
+  });
+
+  it("rechaza POST JSON con Origin externo sin cerrar sesión", async () => {
+    const ctx = crearContextoLogout("POST", true, true, "https://attacker.example");
+
+    const res = await logoutPost(ctx);
+
+    expect(res.status).toBe(403);
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it("GET rechaza la mutación con HTTP 405 Method Not Allowed, cabecera Allow: POST y NO invoca signOut", async () => {

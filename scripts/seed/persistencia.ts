@@ -82,13 +82,15 @@ export function assertImmutableRows(cases: CasosSeed, existing: readonly Immutab
 }
 
 async function checkImmutableRows(client: ClienteSql, cases: CasosSeed): Promise<void> {
-  // Una lectura por ids evita mezclar proyecciones nuevas con historia append-only de otro generador.
+  // Ámbito: los agregados sembrados. Una fila extra bajo ellos no la emitió el generador: aborta sin escribir.
+  const agregados = [...cases.solicitudes, ...cases.atenciones].map((agregado) => agregado.id);
   const result = await client.query<ImmutableRow>(
-    `SELECT 'evento' AS table_name, to_jsonb(e) AS row_data FROM public.evento e WHERE e.id = ANY($1::uuid[])
+    `SELECT 'evento' AS table_name, to_jsonb(e) AS row_data FROM public.evento e
+     WHERE e.agregado_id = ANY($1::uuid[])
      UNION ALL
      SELECT 'hito_atencion' AS table_name, to_jsonb(h) AS row_data
-     FROM public.hito_atencion h WHERE h.id = ANY($2::uuid[])`,
-    [cases.eventos.map((event) => event.id), cases.hitos.map((milestone) => milestone.id)],
+     FROM public.hito_atencion h WHERE h.atencion_id = ANY($2::uuid[])`,
+    [agregados, cases.atenciones.map((atencion) => atencion.id)],
   );
   assertImmutableRows(cases, result.rows);
 }

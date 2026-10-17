@@ -30,8 +30,10 @@ describe("aplicarEnTransaccion", () => {
     expect(cliente.statements[0]).toBe("BEGIN");
     expect(cliente.statements[1]).toContain("SELECT");
     expect(cliente.statements[1]).toContain("UNION ALL");
+    const casos = generarCasos();
     expect(cliente.parametros[1]).toEqual([
-      generarCasos().eventos.map((event) => event.id), generarCasos().hitos.map((milestone) => milestone.id),
+      [...casos.solicitudes, ...casos.atenciones].map((agregado) => agregado.id),
+      casos.atenciones.map((atencion) => atencion.id),
     ]);
     expect(cliente.statements.filter((sql) => sql.startsWith("SELECT"))).toHaveLength(1);
     expect(cliente.statements.at(-1)).toBe("COMMIT");
@@ -129,6 +131,17 @@ describe("aplicarEnTransaccion", () => {
       control.glasgow,
       control.registradoPor,
     ]));
+  });
+
+  it("compara las filas de todos los agregados sembrados, no solo los ids generados", async () => {
+    const casos = generarCasos();
+    const cliente = clienteFalso();
+    await aplicarEnTransaccion(cliente, casos);
+
+    const indice = cliente.statements.findIndex((sql) => sql.includes("FROM public.evento e"));
+    const ambito = (cliente.parametros[indice] ?? []).flat();
+    const agregados = [...casos.solicitudes, ...casos.atenciones].map((agregado) => agregado.id);
+    expect(ambito).toEqual(expect.arrayContaining(agregados));
   });
 
   it("numera los parámetros una vez por fila del lote", async () => {

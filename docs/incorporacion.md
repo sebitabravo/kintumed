@@ -53,7 +53,8 @@ responsabilidades clínicas a partir del nombre de un rol.
 
 Varias decisiones siguen siendo humanas: el alcance del modelo lógico de KIN-002 y el procedimiento local de
 migraciones de KIN-002; la validación de la licencia Apache-2.0 (KIN-000, D-16); el alcance
-RFC-001 (KIN-041); el significado de las claves 8 y 11 (KIN-042); la autorización institucional G0
+RFC-001 (KIN-041); el significado de la clave 8 (KIN-042) y la activación de la
+clave 11 (D-31, PR #95); la autorización institucional G0
 (KIN-043); y la política final de logout offline (KIN-044). Para KIN-044, Sebastián coordina la
 decisión del equipo. La política provisional exige informar cuántos eventos no se han sincronizado y
 pedir una acción explícita antes del logout; nunca se descarta la cola en silencio. La política final

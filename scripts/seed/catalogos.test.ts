@@ -10,6 +10,13 @@ describe("catalogosSinteticos", () => {
     }))).toEqual([
       { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
       { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
+      {
+        id: 11,
+        descripcion: "Domicilio a control hospital o procedimiento hospital",
+        tipo: "destino",
+        requiereCama: false,
+        vigente: false,
+      },
       { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
       { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
     ]);
@@ -35,7 +42,7 @@ describe("catalogosSinteticos", () => {
       .toEqual([
         { codigo: "HHHA", nombre: "Hospital Dr. Hernán Henríquez Aravena", tipo: "hospital_red", comuna: null },
         { codigo: "HCUM", nombre: "Hospital Clínico Universidad Mayor", tipo: "clinica", comuna: null },
-        { codigo: "CAT", nombre: "Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)", tipo: "otro", comuna: null },
+        { codigo: "CAT", nombre: "Sin nombre en Informe 2 (sigla CAT)", tipo: "otro", comuna: null },
         { codigo: "CONAC", nombre: "Corporación Nacional del Cáncer", tipo: "otro", comuna: null },
         { codigo: "DIALISIS", nombre: "Centros de diálisis", tipo: "dialisis", comuna: null },
         { codigo: "DOMICILIO", nombre: "Domicilio", tipo: "domicilio", comuna: null },
@@ -46,7 +53,9 @@ describe("catalogosSinteticos", () => {
       "cupo", "clínico", "administrativo", "paciente", "móvil",
     ]);
     expect(catalogos.requerimiento.map(({ nombre }) => nombre)).toEqual([
-      "camilla", "oxígeno", "vía venosa", "sonda", "inmovilización", "contención",
+      "Camilla", "Sentado", "Inmovilización", "BIC", "Incubadora", "Oxígeno", "CVC", "TET", "Vía venosa",
+      "SNY", "SNG", "Sonda Foley", "Contención", "Aislamiento", "No vidente", "Hipoacúsico", "Obeso",
+      "Postrado",
     ]);
   });
 });

@@ -6,6 +6,7 @@ import { ATTEMPT_RESULTS, REQUEST_STATES } from "../../src/db/enums";
 import { transicionar, type AccionSolicitud, type EstadoSolicitud } from "../../src/lib/estados";
 import { esUuidValido } from "./aleatorio";
 import { ID_ROLES, IDS_TIPO_HITO } from "./catalogos";
+import { catalogosBase, CLAVES_TRASLADO_BASE } from "./catalogos-base";
 import { DISTRIBUCION_ESTADOS, generarCasos, TEXTOS_NEGOCIO } from "./generar-casos";
 
 const CASOS = generarCasos();
@@ -28,12 +29,14 @@ const FORMAS_ESTRUCTURALES = [
   /^(tango|charly)$/,
   /^(aceptada|rechazada|sin_respuesta)$/,
   /^(destino|resultado)$/,
+  /^(dispositivo|posicion|condicion)$/,
   /^(operadora|gestor_cama|tripulacion|jefatura|admin|auditor)$/,
   /^(solicitud_traslado|atencion)$/,
   /^(registrada|en_gestion_cama|programada|despachada|en_curso|entregada|cerrada|rechazada|suspendida)$/,
   /^(despachado|en_ruta|disponible|fuera_servicio)$/,
   /^(hospital_red|clinica|otro|dialisis|domicilio)$/,
   /^(sintetica)$/,
+  /^(CAMILLA|SENTADO|INMOVILIZA|BIC|INCUBADORA|OXIGENO|CVC|TET|VVP|SNY|SNG|SFOLEY|CONTENCION|AISLAMIENT|NOVIDENTE|HIPOACUSIC|OBESO|POSTRADO)$/,
   /^(pwa)$/,
   /^(web)$/,
   /^(registrar|evaluar|programar|cama_confirmada|asignar_movil|cerrar|rechazar|suspender|reprogramar)$/,
@@ -41,7 +44,7 @@ const FORMAS_ESTRUCTURALES = [
   /^hito_[a-z_]+$/,
   /^Usuario sintético KIN-006 [\w ]+$/,
   /^Dispositivo KIN-006 [\w ]+$/,
-  /^(Hospital Dr\. Hernán Henríquez Aravena|Hospital Clínico Universidad Mayor|Sin nombre en Informe 2 \(sigla CAT; pendiente KIN-008\)|Corporación Nacional del Cáncer|Centros de diálisis|Domicilio|correo|teléfono|presencial|cupo|clínico|administrativo|paciente|móvil|camilla|oxígeno|vía venosa|sonda|inmovilización|contención|Traslado a otro centro hospitalario|Traslado a domicilio|Otros trámites|Traslado suspendido)$/,
+  /^(Hospital Dr\. Hernán Henríquez Aravena|Hospital Clínico Universidad Mayor|Sin nombre en Informe 2 \(sigla CAT\)|Corporación Nacional del Cáncer|Centros de diálisis|Domicilio|correo|teléfono|presencial|cupo|clínico|administrativo|paciente|móvil|Camilla|Sentado|Inmovilización|BIC|Incubadora|Oxígeno|CVC|TET|Vía venosa|SNY|SNG|Sonda Foley|Contención|Aislamiento|No vidente|Hipoacúsico|Obeso|Postrado|Traslado a otro centro hospitalario|Traslado a domicilio|Otros trámites|Traslado suspendido|Domicilio a control hospital o procedimiento hospital)$/,
   /^Receptor sintético \d+$/,
   /.*sintético KIN-006$/,
 ];
@@ -112,6 +115,17 @@ describe("generarCasos", () => {
     const codigos = CASOS.pacientes.map((paciente) => paciente.codigoSintetico);
 
     for (const codigo of codigos) expect(reservados.has(codigo), codigo).toBe(false);
+  });
+
+  it("toma los catálogos base del módulo de KIN-008, sin filas inventadas", () => {
+    expect(CASOS.catalogos.claveTraslado).toEqual(catalogosBase().claveTraslado);
+    expect(CASOS.catalogos.recinto).toEqual(catalogosBase().recinto);
+    expect(CASOS.catalogos.tipoMovil).toEqual(catalogosBase().tipoMovil);
+    expect(CASOS.catalogos.motivoSuspension).toEqual(catalogosBase().motivoSuspension);
+    expect(CASOS.catalogos.requerimiento).toEqual(catalogosBase().requerimiento);
+    for (const solicitud of CASOS.solicitudes) {
+      expect([...CLAVES_TRASLADO_BASE]).toContain(solicitud.claveId);
+    }
   });
 
   it("no contiene PII: ni RUT ni textos fuera de la lista sintética", () => {

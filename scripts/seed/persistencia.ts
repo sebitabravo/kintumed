@@ -140,20 +140,22 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await checkImmutableRows(cliente, casos);
 
   await insertar(cliente, { tabla: tablas.rol, filas: catalogos.roles, ignorarSiExiste: true });
+  // Los seis catálogos base los carga `00018` con su contenido canónico, igual que `rol` con `00001`.
+  // El seed solo rellena lo que falte; un cambio de catálogo requiere una migración nueva (forward-only, D-04).
   await insertar(cliente, {
     tabla: tablas.tipoMovil,
     filas: catalogos.tipoMovil,
-    actualizar: ["codigo", "nombre", "dotacion_minima"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.base,
     filas: catalogos.base,
-    actualizar: ["codigo", "nombre", "vigente"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.recinto,
     filas: catalogos.recinto,
-    actualizar: ["codigo", "nombre", "tipo", "comuna"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.servicio,
@@ -168,17 +170,17 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await insertar(cliente, {
     tabla: tablas.claveTraslado,
     filas: catalogos.claveTraslado,
-    actualizar: ["descripcion", "tipo", "requiere_cama", "vigente"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.motivoSuspension,
     filas: catalogos.motivoSuspension,
-    actualizar: ["nombre"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.requerimiento,
     filas: catalogos.requerimiento,
-    actualizar: ["codigo", "nombre", "categoria"],
+    ignorarSiExiste: true,
   });
   await insertar(cliente, {
     tabla: tablas.tipoIncidente,

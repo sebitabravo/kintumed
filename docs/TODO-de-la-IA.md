@@ -86,7 +86,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | `/api/health`, UptimeRobot, `backup.yml`, `verify-restore.sh` | Guía §3.2, §6 | issue | KIN-030, KIN-033 |
 | Playwright, k6, axe | Guía §4, Prompt §2 | issue | KIN-022, 031, 032 |
 | Crear proyectos Supabase, Vercel y UptimeRobot | Prompt §6.4 | humano | `docs/configuracion-supabase.md`, `docs/despliegue.md` |
-| Licencia, RFC-001, claves 8 y 11, G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
+| Licencia, RFC-001, clave 8 (KIN-042), activación de la clave 11 (D-31), G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
 
 ### Guía ES3 (8-oct-2026)
 
@@ -100,6 +100,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Cargar números agregados reales de la unidad | humano: no autorizado | requiere excepción escrita del usuario y acuerdo del HHHA |
 | Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
 | Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
+| Auditoría de los cambios de catálogo (la «tabla con auditoría» de EC-04) | issue | KIN-008 entregó la semilla versionada (`00018`); la auditoría de cambios va con la administración de catálogos (CU-14), KIN-028 |
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
@@ -163,8 +164,11 @@ Estado actual:
   Los hitos de atención siguen separados. Una reejecución con historia inmutable distinta aborta antes de escribir.
 - El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
-- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. KIN-008 carga
-  los catálogos de la unidad y los reemplaza: no se mezclan ni se versiona dato real (D-11).
+- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1-6 porque los crea la migración `00001`.
+  Los seis catálogos base (claves, bases, recintos, tipos de móvil, motivos y requerimientos) los carga la
+  migración `00018`; el seed solo rellena filas faltantes y no las sobrescribe. `via_ingreso`, `servicio`,
+  `tipo_hito`, `documento_tipo`, `tipo_incidente` y `movil` siguen siendo catálogos del dataset de demostración;
+  un entorno sin `pnpm db:seed` no tiene esas filas. Ninguna fila es dato de paciente (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
@@ -184,6 +188,7 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
+| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Reproducido con log: Test timed out in 5000ms en dominio-imports.test.ts:43; la corrida siguiente dio verde. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca src/. Reabrir en el carril técnico |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
@@ -193,10 +198,13 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
 2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
    lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
-3. Claves y bases: solo se cargan las claves 4, 6, 15 y 16 definidas en las Tablas 63 y 79; todas están vigentes,
-   y solo la 4 requiere cama. El Excel lista 3, 5, 7/1, 8 y 11, pero el Informe no define sus atributos; quedan fuera
-   hasta KIN-042. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7. Las bases 3, 9, 13,
-   15, 18, 20 y ASA tampoco están definidas en el Informe y permanecen inactivas.
+3. Claves: se cargan 4, 6, 15 y 16 vigentes, y solo la 4 requiere cama. La 11 («Domicilio a control hospital o
+   procedimiento hospital», destino sin cama) se carga inactiva hasta que el owner la active (decisión del
+   dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El issue #14 se actualizó el
+   17-oct-2026 para reflejar la carga inactiva de la clave 11. La clave 15 quedó como D-31 («Otros trámites»,
+   vigente) en este PR. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
+   También falta confirmar con la unidad el significado de «S. T» en la Hoja de Registro y la expansión de CAT
+   (KIN-042).
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el

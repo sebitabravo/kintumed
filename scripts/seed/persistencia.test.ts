@@ -1,6 +1,41 @@
 import { describe, expect, it } from "vitest";
+import { getTableColumns } from "drizzle-orm";
+import * as schema from "../../src/db/schema";
 import { generarCasos } from "./generar-casos";
-import { aplicarEnTransaccion, assertImmutableRows, type ClienteSql } from "./persistencia";
+import {
+  aplicarEnTransaccion,
+  assertImmutableRows,
+  columnasDe,
+  type ClienteSql,
+} from "./persistencia";
+
+const tablasSeed = [
+  schema.rol,
+  schema.tipoMovil,
+  schema.base,
+  schema.recinto,
+  schema.servicio,
+  schema.viaIngreso,
+  schema.claveTraslado,
+  schema.motivoSuspension,
+  schema.requerimiento,
+  schema.tipoIncidente,
+  schema.tipoHito,
+  schema.movil,
+  schema.usuario,
+  schema.dispositivo,
+  schema.paciente,
+  schema.solicitudTraslado,
+  schema.solicitudRequerimiento,
+  schema.atencionTraslado,
+  schema.tripulanteAtencion,
+  schema.controlSignos,
+  schema.evento,
+  schema.hitoAtencion,
+  schema.incidente,
+  schema.intentoCama,
+  schema.entregaPaciente,
+];
 
 type ClienteFalso = {
   statements: string[];
@@ -23,6 +58,13 @@ const clienteFalso = (rechazar?: (sql: string) => boolean): ClienteFalso => {
 };
 
 describe("aplicarEnTransaccion", () => {
+  it("deriva los nombres SQL de columnas desde cada tabla del esquema", () => {
+    for (const tabla of tablasSeed) {
+      const nombresSql = Object.values(getTableColumns(tabla)).map((columna) => columna.name);
+      expect(columnasDe(tabla).map(([, nombreSql]) => nombreSql)).toEqual(nombresSql);
+    }
+  });
+
   it("abre una transacción, inserta y confirma", async () => {
     const cliente = clienteFalso();
     const resumen = await aplicarEnTransaccion(cliente, generarCasos());

@@ -25,7 +25,7 @@ import {
   CREW_DUTIES,
   MOVIL_STATES,
   REQUEST_STATES,
-} from "./enums";
+} from "./enums.ts";
 
 // CHECK `columna IN (...)` built from enums.ts so the DDL never drifts from the TS source.
 const inValues = (column: string, values: readonly string[]): SQL =>

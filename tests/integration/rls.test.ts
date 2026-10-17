@@ -278,7 +278,7 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
     await db.query(
       `INSERT INTO public.evento
         (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-       VALUES ($1, 'solicitud', $2, 'fixture', $3, 'prueba', $4, $4)`,
+       VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'prueba', $4, $4)`,
       [ids.events[index], fixtures.requestIds[0], fixtures.users[role], timestamp],
     );
     await db.query(
@@ -290,7 +290,7 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
   await db.query(
     `INSERT INTO public.evento
       (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-     VALUES ($1, 'solicitud', $2, 'fixture', $3, 'prueba', $4, $4)`,
+     VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'prueba', $4, $4)`,
     [ids.otherCrewEvent, fixtures.requestIds[0], ids.otherCrew, timestamp],
   );
   await db.query(
@@ -1014,7 +1014,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
           db,
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-           VALUES ('00000000-0000-4000-8000-000000000993', 'solicitud', $1,
+           VALUES ('00000000-0000-4000-8000-000000000993', 'solicitud_traslado', $1,
              'prueba', $2, 'prueba', $3, $3)`,
           [fixtures.requestIds[0], ids.otherCrew, timestamp],
           `${role} cannot forge evento.actor_id`,
@@ -1400,7 +1400,7 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
           authenticated,
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-           VALUES ('00000000-0000-4000-8000-000000000988', 'solicitud', $1, 'prueba', $2, 'prueba', $3, $3)`,
+           VALUES ('00000000-0000-4000-8000-000000000988', 'solicitud_traslado', $1, 'prueba', $2, 'prueba', $3, $3)`,
           [fixtures.requestIds[0], fixtures.users[role], timestamp],
           `${role} INSERT evento`,
         );

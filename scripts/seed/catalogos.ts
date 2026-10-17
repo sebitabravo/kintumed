@@ -67,7 +67,6 @@ export function catalogosSinteticos(): CatalogosSeed {
       codigo,
       orden: indice + 1,
     })),
-
     servicio: [
       { id: ID_CATALOGO_BASE, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio A"), anexo: null },
       { id: ID_CATALOGO_BASE + 1, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio B"), anexo: null },

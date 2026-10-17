@@ -138,7 +138,7 @@ describe("catálogos base de KIN-008", () => {
     expect(archivo).toMatch(/COMMIT;\s*$/);
   });
 
-  it("rechaza un dato inválido y la transacción no deja filas parciales", async () => {
+  it("rechaza un tipo fuera de catálogo (clave_traslado_tipo)", async () => {
     await cliente.query("SAVEPOINT prueba");
 
     const valida = await cliente.query(

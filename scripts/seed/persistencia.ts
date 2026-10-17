@@ -140,11 +140,8 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await checkImmutableRows(cliente, casos);
 
   await insertar(cliente, { tabla: tablas.rol, filas: catalogos.roles, ignorarSiExiste: true });
-  // Los seis catálogos base (claves, bases, recintos, tipos de móvil, motivos y requerimientos) los carga
-  // la migración `00018` con su contenido canónico, igual que `rol` con la `00001`. El seed solo rellena lo
-  // que falte y nunca los sobrescribe. Ojo: `00018` todavía no está aplicada en ningún entorno compartido;
-  // desde que lo esté, un cambio de catálogo es una migración de datos nueva (forward-only, D-04), no editar
-  // esta ni aquella.
+  // Los seis catálogos base los carga `00018` con su contenido canónico, igual que `rol` con `00001`.
+  // El seed solo rellena lo que falte; un cambio de catálogo requiere una migración nueva (forward-only, D-04).
   await insertar(cliente, {
     tabla: tablas.tipoMovil,
     filas: catalogos.tipoMovil,

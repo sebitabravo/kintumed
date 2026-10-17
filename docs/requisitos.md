@@ -48,7 +48,7 @@ RNF-13, RNF-14 y RNF-15.
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | KIN-009 |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una transacción confirma, la otra falla | KIN-014 |
 | CP-05 | E2E | Despachar y abrir FAT en la PWA: muestra datos sin digitarlos | KIN-015 |
-| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada por la máquina de estados | KIN-010 |
+| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada por la máquina de estados | KIN-015 |
 | CP-07 | Unitaria | Glasgow 18 y SAT 120: ambos rechazados con mensaje de rango | KIN-019 |
 | CP-08 | Sin conexión | Desconectar, registrar 3 hitos + 2 controles + entrega, reconectar: todo sincronizado ≤ 60 s | KIN-023 |
 | CP-09 | API | Enviar el mismo lote dos veces: segunda respuesta «duplicados», sin filas nuevas | KIN-018 |
@@ -58,7 +58,7 @@ RNF-13, RNF-14 y RNF-15.
 | CP-13 | E2E | Exportar noviembre: sin columnas identificables, hash registrado, < 30 s | KIN-027 |
 | CP-14 | Carga | 50 usuarios virtuales 10 min en bandeja y detalle: p95 < 2 s, 0 % errores | KIN-031 |
 | CP-15 | Recuperación | Restaurar respaldo de la noche anterior en staging: operativo < 4 h, conteos coincidentes | KIN-033 |
-| CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | KIN-029 |
+| CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | Sin asignar (ver docs/TODO-de-la-IA.md) |
 | CP-17 | Aceptación | Reconstruir desde eventos las 200 solicitudes de la semilla: 100 % en orden, con actor y resultado | KIN-039 |
 
 ## Historias de usuario (HU)

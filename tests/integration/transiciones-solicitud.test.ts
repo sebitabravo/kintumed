@@ -142,7 +142,7 @@ test("allows en_gestion_cama and inserts exactly one event with the actor", asyn
     expect(Number(after.rows[0].total) - Number(before.rows[0].total)).toBe(1);
     expect(events.rows).toHaveLength(1);
     expect(events.rows[0]).toMatchObject({
-      agregado: "solicitud",
+      agregado: "solicitud_traslado",
       agregado_id: fixtures.requestIds[0],
       tipo: "evaluar",
       estado_anterior: "registrada",

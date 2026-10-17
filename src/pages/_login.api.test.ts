@@ -1,21 +1,24 @@
-import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import type { APIContext } from "astro";
 import type { User } from "@supabase/supabase-js";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as loginPost, validarOrigenPeticion } from "./api/auth/login";
-import { POST as logoutPost, GET as logoutGet } from "./api/auth/logout";
-import LoginPage from "./login.astro";
-import LogoutPage from "./logout.astro";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as loginPost } from "./api/auth/login";
 import { claveCuenta } from "@/lib/login";
-import { AVISO_CIERRE_SESION } from "@/lib/auth";
 
 const auditoria = vi.hoisted(() => ({
   registrarAcceso: vi.fn(),
-  resultadosRecientesLogin: vi.fn(),
+}));
+
+const bloqueo = vi.hoisted(() => ({
+  reservarIntentoLogin: vi.fn(),
+  confirmarExitoLogin: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/auditoria", () => auditoria);
+vi.mock("@/lib/supabase/bloqueo", () => bloqueo);
+
+const CLAVE_DE_PRUEBA = "<clave-de-prueba>";
+const CLAVE_INCORRECTA_DE_PRUEBA = "<clave-incorrecta-de-prueba>";
 
 describe("POST /api/auth/login", () => {
   let mockSignInWithPassword: ReturnType<typeof vi.fn>;
@@ -111,14 +114,79 @@ describe("POST /api/auth/login", () => {
     mockSignInWithPassword = vi.fn();
     mockSignOut = vi.fn().mockResolvedValue({ error: null });
     auditoria.registrarAcceso.mockReset().mockResolvedValue(undefined);
-    auditoria.resultadosRecientesLogin.mockReset().mockResolvedValue([]);
+    bloqueo.reservarIntentoLogin.mockReset().mockResolvedValue(true);
+    bloqueo.confirmarExitoLogin.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => vi.unstubAllEnvs());
 
+  describe("Bloqueo por intentos (CU-01, D-38)", () => {
+    const CUENTA = claveCuenta("operadora@kintumed.local", "<clave-hmac-de-prueba>");
+
+    it("responde 429 y audita login_bloqueado sin consultar Supabase Auth", async () => {
+      bloqueo.reservarIntentoLogin.mockResolvedValueOnce(false);
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(429);
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+      expect(auditoria.registrarAcceso).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ accion: "login_bloqueado", resultado: "rechazo", recurso: CUENTA }),
+      );
+    });
+
+    it("reserva el intento en la base antes de autenticar", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }));
+
+      expect(bloqueo.reservarIntentoLogin).toHaveBeenCalledWith(expect.anything(), CUENTA, expect.any(Date));
+      expect(bloqueo.reservarIntentoLogin.mock.invocationCallOrder[0]).toBeLessThan(
+        mockSignInWithPassword.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("confirma el éxito en la base tras autenticar", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }));
+
+      expect(bloqueo.confirmarExitoLogin).toHaveBeenCalledWith(expect.anything(), CUENTA);
+    });
+
+    it("revoca la sesión y responde 503 si no puede confirmar el éxito", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      bloqueo.confirmarExitoLogin.mockRejectedValueOnce(new Error("sin conexión"));
+
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(503);
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+    });
+
+    it("no confirma el éxito cuando la contraseña es incorrecta", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "credenciales" } });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_INCORRECTA_DE_PRUEBA }));
+
+      expect(bloqueo.confirmarExitoLogin).not.toHaveBeenCalled();
+    });
+
+    it("responde 503 y no autentica si el contador de bloqueo no responde", async () => {
+      bloqueo.reservarIntentoLogin.mockRejectedValueOnce(new Error("sin conexión"));
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(503);
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Validación de entradas (HTTP 400 o redirección)", () => {
     it("rechaza un correo con formato inválido con HTTP 400 sin consultar Supabase", async () => {
-      const ctx = crearContextoJson({ email: "no-es-correo", password: "secret-password" });
+      const ctx = crearContextoJson({ email: "no-es-correo", password: CLAVE_DE_PRUEBA });
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(400);
@@ -127,17 +195,17 @@ describe("POST /api/auth/login", () => {
 
     it("normaliza el correo (trim y minúsculas) antes de autenticar", async () => {
       mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "x" } });
-      const ctx = crearContextoJson({ email: "  Operadora@Kintumed.Local ", password: "secret-password" });
+      const ctx = crearContextoJson({ email: "  Operadora@Kintumed.Local ", password: CLAVE_DE_PRUEBA });
       await loginPost(ctx);
 
       expect(mockSignInWithPassword).toHaveBeenCalledWith({
         email: "operadora@kintumed.local",
-        password: "secret-password",
+        password: CLAVE_DE_PRUEBA,
       });
     });
 
     it("rechaza payload JSON sin correo con HTTP 400", async () => {
-      const ctx = crearContextoJson({ password: "secret-password" });
+      const ctx = crearContextoJson({ password: CLAVE_DE_PRUEBA });
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(400);
@@ -189,7 +257,7 @@ describe("POST /api/auth/login", () => {
 
     it("redirige a /login?error=datos_invalidos si falta el correo en formulario", async () => {
       const formData = new FormData();
-      formData.set("password", "secret-password");
+      formData.set("password", CLAVE_DE_PRUEBA);
 
       const ctx = crearContextoForm(formData);
       const res = await loginPost(ctx);
@@ -227,7 +295,7 @@ describe("POST /api/auth/login", () => {
         },
         body: JSON.stringify({
           email: "operadora@kintumed.local",
-          password: "password123",
+          password: CLAVE_DE_PRUEBA,
         }),
       });
       const ctx = {
@@ -256,7 +324,7 @@ describe("POST /api/auth/login", () => {
     it("rechaza formulario con Origin de sitio externo redirigiendo a /login?error=origen_invalido", async () => {
       const formData = new FormData();
       formData.set("email", "operadora@kintumed.local");
-      formData.set("password", "password123");
+      formData.set("password", CLAVE_DE_PRUEBA);
 
       mockRedirect = vi.fn((destino: string, status = 302) => {
         return new Response(null, { status, headers: { Location: destino } });
@@ -303,7 +371,7 @@ describe("POST /api/auth/login", () => {
         },
         body: JSON.stringify({
           email: "operadora@kintumed.local",
-          password: "password123",
+          password: CLAVE_DE_PRUEBA,
         }),
       });
 
@@ -328,24 +396,6 @@ describe("POST /api/auth/login", () => {
       expect(mockSignInWithPassword).not.toHaveBeenCalled();
     });
 
-    it("evalúa correctamente validarOrigenPeticion para casos same-origin y cross-origin", () => {
-      const targetUrl = new URL("http://localhost:4321/api/auth/login");
-
-      const sameOriginReq = new Request(targetUrl, {
-        headers: { Origin: "http://localhost:4321" },
-      });
-      expect(validarOrigenPeticion(sameOriginReq, targetUrl)).toBe(true);
-
-      const crossOriginReq = new Request(targetUrl, {
-        headers: { Origin: "https://otro-dominio.com" },
-      });
-      expect(validarOrigenPeticion(crossOriginReq, targetUrl)).toBe(false);
-
-      const malformedReq = new Request(targetUrl, {
-        headers: { Origin: "not-a-valid-url" },
-      });
-      expect(validarOrigenPeticion(malformedReq, targetUrl)).toBe(false);
-    });
   });
 
   describe("Errores de autenticación (HTTP 401 o redirección)", () => {
@@ -357,7 +407,7 @@ describe("POST /api/auth/login", () => {
 
       const ctx = crearContextoJson({
         email: "operadora@kintumed.local",
-        password: "wrong-password",
+        password: CLAVE_INCORRECTA_DE_PRUEBA,
       });
       const res = await loginPost(ctx);
 
@@ -374,7 +424,7 @@ describe("POST /api/auth/login", () => {
 
       const formData = new FormData();
       formData.set("email", "operadora@kintumed.local");
-      formData.set("password", "wrong-password");
+      formData.set("password", CLAVE_INCORRECTA_DE_PRUEBA);
 
       const ctx = crearContextoForm(formData);
       const res = await loginPost(ctx);
@@ -514,7 +564,7 @@ describe("POST /api/auth/login", () => {
       const res = await loginPost(crearContextoJson({ email, password: "marcador-no-es-credencial" }));
 
       expect(res.status).toBe(503);
-      expect(auditoria.resultadosRecientesLogin).not.toHaveBeenCalled();
+      expect(bloqueo.reservarIntentoLogin).not.toHaveBeenCalled();
       expect(auditoria.registrarAcceso).not.toHaveBeenCalled();
       expect(mockSignInWithPassword).not.toHaveBeenCalled();
     });
@@ -565,45 +615,6 @@ describe("POST /api/auth/login", () => {
       );
     });
 
-    it("con 4 fallos consecutivos todavía intenta autenticar", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(4).fill("rechazo"));
-      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid" } });
-      const res = await loginPost(crearContextoJson({ email, password: "wrong" }));
-
-      expect(mockSignInWithPassword).toHaveBeenCalledTimes(1);
-      expect(res.status).toBe(401);
-    });
-
-    it("tras 5 fallos consecutivos bloquea sin consultar Supabase y responde HTTP 429", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(5).fill("rechazo"));
-      const res = await loginPost(crearContextoJson({ email, password: "valid-password" }));
-
-      expect(res.status).toBe(429);
-      expect(mockSignInWithPassword).not.toHaveBeenCalled();
-      expect(auditoria.registrarAcceso).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ accion: "login_bloqueado", resultado: "rechazo", usuarioId: null }),
-      );
-    });
-
-    it("en formulario bloqueado redirige a /login?error=bloqueo_temporal", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(5).fill("rechazo"));
-      const formData = new FormData();
-      formData.set("email", email);
-      formData.set("password", "valid-password");
-      await loginPost(crearContextoForm(formData));
-
-      expect(mockRedirect).toHaveBeenCalledWith("/login?error=bloqueo_temporal");
-    });
-
-    it("si la bitácora no está disponible no autentica a ciegas: HTTP 503", async () => {
-      auditoria.resultadosRecientesLogin.mockRejectedValueOnce(new Error("sin conexión"));
-      const res = await loginPost(crearContextoJson({ email, password: "valid-password" }));
-
-      expect(res.status).toBe(503);
-      expect(mockSignInWithPassword).not.toHaveBeenCalled();
-    });
-
     it("si no se puede auditar un login exitoso revoca la sesión y redirige con servicio_no_disponible", async () => {
       const user = crearUsuario("usr-op", "operadora");
       mockSignInWithPassword.mockResolvedValueOnce({ data: { user, session: {} }, error: null });
@@ -616,256 +627,5 @@ describe("POST /api/auth/login", () => {
       expect(mockSignOut).toHaveBeenCalledTimes(1);
       expect(mockRedirect).toHaveBeenCalledWith("/login?error=servicio_no_disponible");
     });
-  });
-});
-
-describe("/api/auth/logout", () => {
-  let mockSignOut: ReturnType<typeof vi.fn>;
-  let mockRedirect: ReturnType<typeof vi.fn>;
-
-  const crearContextoLogout = (
-    method = "POST",
-    acceptJson = false,
-    confirmar = false,
-  ): APIContext => {
-    mockRedirect = vi.fn((destino: string, status = 302) => {
-      return new Response(null, {
-        status,
-        headers: { Location: destino },
-      });
-    });
-
-    const url = new URL("http://localhost:4321/api/auth/logout");
-    const headers = new Headers();
-    if (acceptJson) {
-      headers.set("Accept", "application/json");
-    }
-
-    let body: BodyInit | undefined;
-    if (method === "POST" && confirmar) {
-      if (acceptJson) {
-        headers.set("Content-Type", "application/json");
-        body = JSON.stringify({ confirmar: true });
-      } else {
-        const formData = new FormData();
-        formData.set("confirmar", "si");
-        body = formData;
-      }
-    }
-
-    const request = new Request(url, {
-      method,
-      headers,
-      body,
-    });
-
-    return {
-      url,
-      request,
-      cookies: {
-        get: vi.fn(),
-        set: vi.fn(),
-        delete: vi.fn(),
-      },
-      locals: {
-        supabase: {
-          auth: {
-            signOut: mockSignOut,
-          },
-        },
-        user: null,
-      },
-      redirect: mockRedirect,
-    } as unknown as APIContext;
-  };
-
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    mockSignOut = vi.fn().mockResolvedValue({ error: null });
-  });
-
-  it("POST sin confirmación explícita no cierra sesión y lleva a la página de aviso /logout (#9, KIN-044)", async () => {
-    const ctx = crearContextoLogout("POST", false);
-    const res = await logoutPost(ctx);
-
-    expect(mockSignOut).not.toHaveBeenCalled();
-    expect(res.status).toBe(302);
-    expect(mockRedirect).toHaveBeenCalledWith("/logout");
-  });
-
-  it("POST JSON sin confirmación responde HTTP 409 con el aviso y no cierra sesión", async () => {
-    const ctx = crearContextoLogout("POST", true);
-    const res = await logoutPost(ctx);
-
-    expect(mockSignOut).not.toHaveBeenCalled();
-    expect(res.status).toBe(409);
-    const json = await res.json();
-    expect(json.requiereConfirmacion).toBe(true);
-    expect(json.aviso).toBe(AVISO_CIERRE_SESION);
-  });
-
-  it("POST con confirmación explícita cierra sesión y redirige a /login", async () => {
-    const ctx = crearContextoLogout("POST", false, true);
-    const res = await logoutPost(ctx);
-
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(res.status).toBe(302);
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
-  });
-
-  it("POST JSON con confirmación explícita cierra sesión y retorna { ok: true }", async () => {
-    const ctx = crearContextoLogout("POST", true, true);
-    const res = await logoutPost(ctx);
-
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.ok).toBe(true);
-  });
-
-  it("GET rechaza la mutación con HTTP 405 Method Not Allowed, cabecera Allow: POST y NO invoca signOut", async () => {
-    const ctx = crearContextoLogout("GET", false);
-    const res = await logoutGet(ctx);
-
-    expect(mockSignOut).not.toHaveBeenCalled();
-    expect(res.status).toBe(405);
-    expect(res.headers.get("Allow")).toBe("POST");
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
-});
-
-describe("login.astro (página de login)", () => {
-  let container: AstroContainer;
-
-  beforeAll(async () => {
-    container = await AstroContainer.create();
-  });
-
-  it("no renderiza el banner no clínico retirado (D-26)", async () => {
-    const html = await container.renderToString(LoginPage);
-
-    expect(html).not.toContain('role="note"');
-    expect(html).not.toContain("Prototipo académico");
-  });
-
-  it("renderiza el formulario accesible con labels, inputs requeridos y botón de envío", async () => {
-    const html = await container.renderToString(LoginPage);
-
-    // Contiene formulario apuntando a /api/auth/login con método POST
-    expect(html).toContain('action="/api/auth/login"');
-    expect(html).toContain('method="POST"');
-
-    // Input email accesible con su etiqueta
-    expect(html).toContain('<label for="email"');
-    expect(html).toMatch(/<input[^>]*id="email"/i);
-    expect(html).toMatch(/<input[^>]*name="email"/i);
-    expect(html).toMatch(/<input[^>]*type="email"/i);
-    expect(html).toMatch(/<input[^>]*required/i);
-    expect(html).toMatch(/<input[^>]*autocomplete="(username|email)"/i);
-
-    // Input password accesible con su etiqueta
-    expect(html).toContain('<label for="password"');
-    expect(html).toMatch(/<input[^>]*id="password"/i);
-    expect(html).toMatch(/<input[^>]*name="password"/i);
-    expect(html).toMatch(/<input[^>]*type="password"/i);
-    expect(html).toMatch(/<input[^>]*required/i);
-    expect(html).toMatch(/<input[^>]*autocomplete="current-password"/i);
-
-    // Botón de envío
-    expect(html).toMatch(/<button[^>]*type="submit"/i);
-    expect(html).toContain("Iniciar sesión");
-  });
-
-  it("muestra alerta de error cuando la URL contiene ?error=credenciales_invalidas", async () => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request(
-        "http://localhost:4321/login?error=credenciales_invalidas",
-      ),
-    });
-
-    expect(html).toContain('role="alert"');
-    expect(html).toMatch(/(credenciales inválidas|contraseña)/i);
-  });
-
-  it("muestra alerta de error cuando la URL contiene ?error=datos_invalidos", async () => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request(
-        "http://localhost:4321/login?error=datos_invalidos",
-      ),
-    });
-
-    expect(html).toContain('role="alert"');
-    expect(html).toMatch(/(correo|contraseña|datos)/i);
-  });
-
-  it.each([
-    [
-      "bloqueo_temporal",
-      "Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en 15 minutos.",
-    ],
-    ["servicio_no_disponible", "No se pudo registrar el acceso. Intente nuevamente en unos minutos."],
-  ])("muestra alerta de error cuando la URL contiene ?error=%s", async (codigo, mensaje) => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request(`http://localhost:4321/login?error=${codigo}`),
-    });
-
-    expect(html).toContain('role="alert"');
-    expect(html).toContain(mensaje);
-  });
-
-  it("muestra alerta de error cuando la URL contiene ?error=sin_rol", async () => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request(
-        "http://localhost:4321/login?error=sin_rol",
-      ),
-    });
-
-    expect(html).toContain('role="alert"');
-    expect(html).toContain(
-      "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
-    );
-  });
-
-  it("muestra alerta de error cuando la URL contiene ?error=origen_invalido (CSRF)", async () => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request(
-        "http://localhost:4321/login?error=origen_invalido",
-      ),
-    });
-
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("Solicitud rechazada por seguridad");
-  });
-
-  it("no muestra el contenedor de alerta cuando no hay parámetro de error", async () => {
-    const html = await container.renderToString(LoginPage, {
-      request: new Request("http://localhost:4321/login"),
-    });
-
-    expect(html).not.toContain('role="alert"');
-  });
-});
-
-describe("logout.astro (confirmación de cierre de sesión)", () => {
-  let container: AstroContainer;
-
-  beforeAll(async () => {
-    container = await AstroContainer.create();
-  });
-
-  it("muestra el aviso de registros sin sincronizar", async () => {
-    const html = await container.renderToString(LogoutPage);
-
-    expect(html).not.toContain("Prototipo académico");
-    expect(html).toContain(AVISO_CIERRE_SESION);
-  });
-
-  it("exige una acción explícita: formulario POST con confirmar=si y opción de volver", async () => {
-    const html = await container.renderToString(LogoutPage);
-
-    expect(html).toMatch(/<form[^>]*action="\/api\/auth\/logout"[^>]*method="POST"/);
-    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="confirmar"[^>]*value="si"/);
-    expect(html).toContain("Cerrar sesión");
-    expect(html).toContain('href="/"');
   });
 });

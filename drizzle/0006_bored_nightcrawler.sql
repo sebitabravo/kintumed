@@ -1,0 +1,1 @@
+ALTER TABLE "base" ADD COLUMN "vigente" boolean DEFAULT false NOT NULL;

@@ -41,8 +41,7 @@ Ruta única, en este orden:
 `pnpm db:migrate` debe correr con `DATABASE_URL` apuntando a la conexión directa (puerto 5432, IPv6; IPv4 solo con el
 add-on de pago). Si la red es solo IPv4, usa el pooler de Supavisor en modo sesión (también puerto 5432). No uses el
 modo transacción (6543) para migraciones. Ese puerto queda para la aplicación en Vercel, con prepared statements
-desactivados porque el modo transacción no los admite; esa conexión la introduce KIN-002 en `src/db/index.ts`, con su
-propia variable.
+desactivados porque el modo transacción no los admite.
 
 Nunca se crea ni se cambia esquema desde el dashboard de Supabase, y no se edita una migración ya aplicada: se agrega otra.
 
@@ -60,11 +59,12 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
    `pnpm exec supabase migration up --db-url %DATABASE_URL%`.
 5. `pnpm db:seed` (opcional): carga 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
    fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
-   marcas de tiempo. Es idempotente (`ON CONFLICT`): las tablas mutables se sobrescriben, porque la semilla es la fuente
-   de verdad del dataset de demostración y un cambio manual en la base local se pierde al recargarla. `evento` y
-   `hito_atencion` son inmutables: antes de cualquier escritura, una lectura compara todas las columnas de los ids
-   ya existentes con el generador (jsonb por contenido y fechas por instante). Solo si coinciden se conservan con
-   `DO NOTHING`; si alguno difiere, la transacción aborta sin mezclar versiones y pide `supabase db reset` **solo local**.
+   marcas de tiempo. Es idempotente (`ON CONFLICT`): `evento` y `hito_atencion` usan `DO NOTHING`, mientras que las
+   demás tablas usan `DO UPDATE` y se sobrescriben, porque la semilla es la fuente de verdad del dataset de demostración
+   y un cambio manual en la base local se pierde al recargarla. `evento` y `hito_atencion` son inmutables: antes de
+   cualquier escritura, una lectura compara todas las columnas de los ids ya existentes con el generador (jsonb por
+   contenido y fechas por instante). Solo si coinciden se conservan con `DO NOTHING`; si alguno difiere, la transacción
+   aborta sin mezclar versiones y pide `supabase db reset` **solo local**.
    No se resuelve borrando eventos ni deshabilitando triggers. El catálogo `rol` no se toca: lo crea la migración
    `00001` y el seed solo lo rellena si faltara. La historia de solicitud usa `transicionar`; los hitos no son estados.
    La CLI carga ese dominio con un resolver de Node acotado a su import de enums; no cambia los alias del proyecto.
@@ -101,11 +101,15 @@ Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protoco
 3. `pnpm db:migrate`: aplica `drizzle/` primero.
 4. `pnpm exec supabase db push --db-url "$DATABASE_URL" --dry-run`: revisar qué se aplicaría.
 5. Confirmar contra qué base apunta la URL. Después, `pnpm exec supabase db push --db-url "$DATABASE_URL"`.
-6. Verificar: 29 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
+6. Verificar: 30 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
 
 Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`anon`, `authenticated`, `service_role`).
 Local omite servicios (storage, realtime, studio, etc.). `supabase/config.toml` rige el stack local; los ajustes de Auth
 de producción se cargan en el panel.
+
+Ajustes de Auth en el panel de `kintumed-staging` y `kintumed-prod` (paso humano, D-34): registro público de usuarios
+desactivado (equivale a `enable_signup = false` local), contraseña mínima de 12 caracteres, y Site URL y URL de
+redirección con la URL pública del despliegue, no con `127.0.0.1`. Verificar en el panel después de crear cada proyecto.
 
 Prueba del esquema: `pnpm test` incluye `src/db/esquema.test.ts`. Levanta `postgres:17` en un contenedor
 `kintumed-esquema-test`, aplica `drizzle/` y comprueba los rechazos. Requiere Docker corriendo; sin Docker, la suite falla.

@@ -25,7 +25,7 @@ import {
   CREW_DUTIES,
   MOVIL_STATES,
   REQUEST_STATES,
-} from "./enums";
+} from "./enums.ts";
 
 // CHECK `columna IN (...)` built from enums.ts so the DDL never drifts from the TS source.
 const inValues = (column: string, values: readonly string[]): SQL =>
@@ -77,6 +77,7 @@ export const base = pgTable("base", {
   id: smallint("id").primaryKey(),
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
+  vigente: boolean("vigente").notNull().default(false),
 }, () => [
   check("base_codigo_largo", sql`char_length(codigo) <= 10`),
   check("base_nombre_largo", sql`char_length(nombre) <= 60`),
@@ -230,6 +231,7 @@ export const solicitudTraslado = pgTable(
       .references(() => servicio.id),
     salaCamaOrigen: text("sala_cama_origen"),
     solicitanteCargo: text("solicitante_cargo"),
+    solicitanteTelefono: text("solicitante_telefono"),
     pacienteId: uuid("paciente_id")
       .notNull()
       .references(() => paciente.id),
@@ -265,9 +267,14 @@ export const solicitudTraslado = pgTable(
     index("solicitud_traslado_solicitud_origen_id_idx").on(t.solicitudOrigenId),
     index("solicitud_traslado_estado_recibida_en_idx").on(t.estado, t.recibidaEn),
     check("solicitud_traslado_estado", inValues("estado", REQUEST_STATES)),
+    check(
+      "solicitud_traslado_suspension_requiere_motivo",
+      sql`estado <> 'suspendida' OR motivo_suspension_id IS NOT NULL`,
+    ),
     check("solicitud_traslado_estado_largo", sql`char_length(estado) <= 20`),
     check("solicitud_traslado_sala_cama_origen_largo", sql`char_length(sala_cama_origen) <= 20`),
     check("solicitud_traslado_solicitante_cargo_largo", sql`char_length(solicitante_cargo) <= 60`),
+    check("solicitud_traslado_solicitante_telefono_largo", sql`char_length(solicitante_telefono) <= 20`),
     check(
       "solicitud_traslado_servicio_sala_cama_destino_largo",
       sql`char_length(servicio_sala_cama_destino) <= 80`,
@@ -537,4 +544,14 @@ export const exportacionEstadistica = pgTable("exportacion_estadistica", {
 }, (t) => [
   index("exportacion_estadistica_generado_por_idx").on(t.generadoPor),
   check("exportacion_estadistica_formato_largo", sql`char_length(formato) <= 4`),
+]);
+
+// Contador de CU-01; solo lo escriben las funciones de la migración 00017.
+export const bloqueoLogin = pgTable("bloqueo_login", {
+  recurso: text("recurso").primaryKey(),
+  fallos: smallint("fallos").notNull().default(0),
+  bloqueadoHasta: timestamp("bloqueado_hasta", { withTimezone: true }),
+}, (t) => [
+  check("bloqueo_login_recurso_largo", sql`char_length(${t.recurso}) <= 80`),
+  check("bloqueo_login_fallos_no_negativos", sql`${t.fallos} >= 0`),
 ]);

@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 import { Pool } from "pg";
 import { exigirEntornoLocal } from "./entorno.ts";
-import { loadSeedGenerator } from "./load-generator.ts";
+import { generarCasos } from "./generar-casos.ts";
 import { aplicarEnTransaccion } from "./persistencia.ts";
 
 async function main(): Promise<void> {
   const url = exigirEntornoLocal();
-  const { generarCasos } = await loadSeedGenerator();
   const casos = generarCasos();
   const pool = new Pool({ connectionString: url });
 

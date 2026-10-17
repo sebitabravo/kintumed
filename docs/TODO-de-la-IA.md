@@ -75,7 +75,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Scaffold: Astro servidor, Preact, Tailwind, TS estricto, alias `@/` | Guía §3.2, §6 | hecho | KIN-001, PR #53 |
 | Tailwind registrado en `vite.plugins` (error de la guía §6) | KIN-001 | hecho | `astro.config.mjs` |
 | Regla de imports del dominio, probada | Guía §3.4 | hecho | `eslint.config.js`, `dominio-imports.test.ts` |
-| Banner no clínico en todas las vistas (RF-21) | Prompt KIN-001 | hecho | `BannerNoClinico.astro` y su test |
+| Banner no clínico en todas las vistas (RF-21) | Prompt KIN-001 | retirado (D-26) | Excepción escrita del usuario; retiro total del aviso |
 | `.env.example` solo con nombres, sin secretos | Guía §3.3 | hecho | `.env.example` |
 | pnpm, cooldown de 3 días, sin scripts de instalación | Guía §3.2 | hecho | `pnpm-workspace.yaml` |
 | `drizzle.config.ts` y `schema.ts` vacío | Guía §3.2 | hecho | `generate` no exige `DATABASE_URL`; `migrate` sí |
@@ -131,7 +131,8 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Pendientes de KIN-003
 
 - **Duración del bloqueo temporal.** El Informe 2 (Tabla 76, CU-01) exige bloqueo tras 5 intentos fallidos, pero no
-  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); falta confirmarlo con el docente.
+  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); duración confirmada por el dueño
+  el 16-oct-2026 (D-38).
   El bloqueo por cuenta permite que un tercero bloquee una cuenta ajena con 5 intentos: es el costo conocido de este
   control y queda acotado a esa ventana.
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
@@ -141,7 +142,7 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Suite de integración en Windows: estado
 
 Historia: `pnpm test:integration` fallaba en Windows porque `pnpm` es un shim (`pnpm.cmd`) y `spawnSync` sin shell
-devuelve `ENOENT`. `opcionesSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
+devuelve `ENOENT`. `comandoSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
 
 Estado actual:
 
@@ -190,14 +191,17 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 ## Pendientes humanos (no se cierran con código)
 
 1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
-2. Tipo de móvil: el Informe 2 usa ATS/BAS/AVA (RF-30, fig 21: `tipo_movil.codigo char(3)`); el Excel usa BÁSICO,
-   AVANZADO y AVIÓN/AERO. El mapeo lo define el dueño del proceso. Mientras tanto el catálogo usa ATS/BAS/AVA.
-3. Claves: significado de 3, 5, 7 y 8 (KIN-042 cubre 8 y 11); la 16 no aparece en el Excel.
+2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
+   lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
+3. Claves y bases: solo se cargan las claves 4, 6, 15 y 16 definidas en las Tablas 63 y 79; todas están vigentes,
+   y solo la 4 requiere cama. El Excel lista 3, 5, 7/1, 8 y 11, pero el Informe no define sus atributos; quedan fuera
+   hasta KIN-042. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7. Las bases 3, 9, 13,
+   15, 18, 20 y ASA tampoco están definidas en el Informe y permanecen inactivas.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el
    Informe 2 los incluye.
-7. Bloqueo de 15 minutos (KIN-003): confirmar con el docente.
+7. Bloqueo de 15 minutos (KIN-003): duración confirmada por el dueño, 16-oct-2026 (D-38).
 8. Acceso demo al seed: mecanismo para entrar a la consola con usuarios sintéticos (contraseña demo en `.env` local o
    magic link). Sin contraseñas en el repo.
 9. Realtime y cookie `HttpOnly`: decidir antes de KIN-011.
@@ -205,3 +209,10 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
     KIN-011 abiertas. Replanificar con el dueño.
 11. Protección de ramas: aprobaciones y check `windows` (Settings de GitHub).
 12. Validación real de `db:start` y del flujo completo en Windows 11. Luis tiene equipo con Windows 11 (Informe 2, fig 24).
+13. Reset local para regenerar la semilla (C6): el owner hará el backup y reset después del lote 3; esta ejecución
+    no los realiza. No ejecutar `pnpm db:seed`, reset, DROP ni TRUNCATE.
+14. CU-05 frente a Tabla 20: la matriz presenta al gestor de cama como lector de solicitudes, mientras CU-05/SP 1.3
+    requieren gestionar intentos, destino y resultado. D-32 registra el permiso acotado de `00012`; confirmar con el
+    owner la divergencia entre las fuentes.
+15. Exportación por fila frente a agregada: SP 3.2, RF-26 y CU-12 describen una exportación agregada (D-33); confirmar
+    si hay otra necesidad distinta, sin incluir datos identificables.

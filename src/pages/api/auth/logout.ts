@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
+import { validarOrigenPeticion } from "@/lib/origen";
 
 async function confirmoCierre(request: Request, esJsonBody: boolean): Promise<boolean> {
   try {
@@ -34,6 +35,16 @@ export const POST: APIRoute = async (context) => {
   const esJsonBody = contentType.includes("application/json");
   const esJson = esJsonBody || accept.includes("application/json");
 
+  if (!validarOrigenPeticion(context.request, context.url)) {
+    if (esJson) {
+      return new Response(JSON.stringify({ error: "Origen no permitido (posible intento CSRF)" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return context.redirect("/login?error=origen_invalido");
+  }
+
   if (!(await confirmoCierre(context.request, esJsonBody))) {
     if (esJson) {
       return new Response(JSON.stringify({ requiereConfirmacion: true, aviso: AVISO_CIERRE_SESION }), {
@@ -44,7 +55,7 @@ export const POST: APIRoute = async (context) => {
     return context.redirect("/logout");
   }
 
-  await context.locals.supabase.auth.signOut();
+  await context.locals.supabase.auth.signOut({ scope: "local" });
 
   if (esJson) {
     return new Response(JSON.stringify({ ok: true }), {

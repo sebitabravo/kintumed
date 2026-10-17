@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import {
-  MAX_INTENTOS_FALLIDOS,
-  MINUTOS_BLOQUEO,
   claveCuenta,
   esquemaLogin,
-  estaBloqueada,
-  fallosConsecutivos,
-  inicioVentanaBloqueo,
 } from "./login";
 
 describe("esquemaLogin", () => {
@@ -59,38 +54,5 @@ describe("claveCuenta", () => {
   it("no coincide con el SHA-256 plano del correo normalizado", () => {
     const sha256Plano = createHash("sha256").update("operadora@kintumed.local").digest("hex");
     expect(claveCuenta("operadora@kintumed.local", clave)).not.toBe(`cuenta:${sha256Plano}`);
-  });
-});
-
-describe("fallosConsecutivos y estaBloqueada (CU-01: 5 intentos fallidos, bloqueo temporal)", () => {
-  it("cuenta los rechazos más recientes hasta el último éxito", () => {
-    expect(fallosConsecutivos(["rechazo", "rechazo", "exito", "rechazo"])).toBe(2);
-  });
-
-  it("devuelve 0 sin historial o si el último intento fue exitoso", () => {
-    expect(fallosConsecutivos([])).toBe(0);
-    expect(fallosConsecutivos(["exito", "rechazo"])).toBe(0);
-  });
-
-  it("no bloquea con 4 fallos consecutivos", () => {
-    expect(estaBloqueada(Array(MAX_INTENTOS_FALLIDOS - 1).fill("rechazo"))).toBe(false);
-  });
-
-  it("bloquea al llegar a 5 fallos consecutivos", () => {
-    expect(MAX_INTENTOS_FALLIDOS).toBe(5);
-    expect(estaBloqueada(Array(MAX_INTENTOS_FALLIDOS).fill("rechazo"))).toBe(true);
-  });
-
-  it("un éxito intermedio reinicia la cuenta", () => {
-    expect(estaBloqueada(["rechazo", "rechazo", "exito", "rechazo", "rechazo", "rechazo"])).toBe(false);
-  });
-});
-
-describe("inicioVentanaBloqueo", () => {
-  it("resta la duración del bloqueo a la hora de referencia", () => {
-    const ahora = new Date("2026-01-01T12:00:00.000Z");
-    expect(inicioVentanaBloqueo(ahora).toISOString()).toBe(
-      new Date(ahora.getTime() - MINUTOS_BLOQUEO * 60_000).toISOString(),
-    );
   });
 });

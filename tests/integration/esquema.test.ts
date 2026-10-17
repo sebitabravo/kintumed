@@ -220,6 +220,12 @@ VALUES ('${ID.pacienteNoSintetico}', 'PAC-0002', false);`,
     restriccion: "solicitud_traslado_folio_unique",
   },
   {
+    caso: "teléfono del solicitante de más de 20 caracteres",
+    cuerpo: `UPDATE solicitud_traslado SET solicitante_telefono = repeat('1', 21)
+WHERE id = '${ID.solicitud}';`,
+    restriccion: "solicitud_traslado_solicitante_telefono_largo",
+  },
+  {
     caso: "resultado de intento fuera del catálogo",
     cuerpo: `INSERT INTO intento_cama (solicitud_id, recinto_id, consultado_en, resultado, gestor_id)
 VALUES ('${ID.solicitud}', ${CAT.recintoDestino}, '2026-10-14T03:01:00Z', 'pendiente', '${ID.usuario}');`,
@@ -290,12 +296,29 @@ describe("esquema drizzle contra Postgres real", () => {
     }
   });
 
-  it("crea las 29 tablas del modelo lógico", () => {
+  it("crea las 30 tablas del modelo lógico", () => {
     assertSetupReady(setupError);
     const r = ejecutarSql(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
     );
-    expect(r.stdout.trim()).toBe("29");
+    expect(r.stdout.trim()).toBe("30");
+  });
+
+  it("permite NULL en solicitante_telefono y define la columna como nullable", () => {
+    assertSetupReady(setupError);
+    const metadata = ejecutarSql(
+      `SELECT is_nullable FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'solicitud_traslado'
+         AND column_name = 'solicitante_telefono';`,
+    );
+    expect(metadata.status, metadata.stderr).toBe(0);
+    expect(metadata.stdout.trim()).toBe("YES");
+
+    const nullable = ejecutarSql(
+      enTransaccion(`UPDATE solicitud_traslado SET solicitante_telefono = NULL
+WHERE id = '${ID.solicitud}';`),
+    );
+    expect(nullable.status, nullable.stderr).toBe(0);
   });
 
   it("acepta la cadena solicitud, atención, signos, evento e hito con valores válidos", () => {

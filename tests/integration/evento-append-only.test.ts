@@ -47,24 +47,42 @@ async function insertarEvento(client: import("pg").PoolClient): Promise<void> {
   );
 }
 
+async function snapshotEvento(client: import("pg").PoolClient) {
+  const result = await client.query(
+    `SELECT count(*)::int AS cantidad,
+       md5(coalesce(string_agg(to_jsonb(e)::text, '' ORDER BY e.id), '')) AS hash
+     FROM public.evento e`,
+  );
+  return result.rows[0] as { cantidad: number; hash: string };
+}
+
+async function cantidadAuditoria(
+  client: import("pg").PoolClient,
+  accion: "evento_update" | "evento_delete",
+  usuarioId: string | null,
+): Promise<number> {
+  const result = await client.query(
+    `SELECT count(*)::int AS cantidad FROM public.auditoria_acceso
+     WHERE accion = $1 AND recurso = 'evento' AND resultado = 'rechazo'
+       AND usuario_id IS NOT DISTINCT FROM $2::uuid`,
+    [accion, usuarioId],
+  );
+  return result.rows[0].cantidad as number;
+}
+
 test("UPDATE rejects the mutation and audits the attempt", async () => {
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
     await insertarEvento(client);
+    const auditoriaAntes = await cantidadAuditoria(client, "evento_update", null);
     const update = await client.query("UPDATE public.evento SET tipo = 'modificado' WHERE id = $1", [eventoId]);
     const evento = await client.query("SELECT tipo FROM public.evento WHERE id = $1", [eventoId]);
-    const auditoria = await client.query(
-      `SELECT accion, recurso, resultado FROM public.auditoria_acceso
-       WHERE recurso = $1`,
-      [`evento:${eventoId}`],
-    );
+    const auditoriaDespues = await cantidadAuditoria(client, "evento_update", null);
 
     expect(update.rowCount).toBe(0);
     expect(evento.rows).toEqual([{ tipo: "estado_cambiado" }]);
-    expect(auditoria.rows).toEqual([
-      { accion: "evento_update", recurso: `evento:${eventoId}`, resultado: "rechazo" },
-    ]);
+    expect(auditoriaDespues).toBe(auditoriaAntes + 1);
   } finally {
     await client.query("ROLLBACK");
     client.release();
@@ -76,19 +94,14 @@ test("DELETE rejects the mutation and audits the attempt", async () => {
   const client = await iniciarTransaccion();
   try {
     await insertarEvento(client);
+    const auditoriaAntes = await cantidadAuditoria(client, "evento_delete", null);
     const deletion = await client.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
     const evento = await client.query("SELECT id FROM public.evento WHERE id = $1", [eventoId]);
-    const auditoria = await client.query(
-      `SELECT accion, recurso, resultado FROM public.auditoria_acceso
-       WHERE recurso = $1`,
-      [`evento:${eventoId}`],
-    );
+    const auditoriaDespues = await cantidadAuditoria(client, "evento_delete", null);
 
     expect(deletion.rowCount).toBe(0);
     expect(evento.rows).toEqual([{ id: eventoId }]);
-    expect(auditoria.rows).toEqual([
-      { accion: "evento_delete", recurso: `evento:${eventoId}`, resultado: "rechazo" },
-    ]);
+    expect(auditoriaDespues).toBe(auditoriaAntes + 1);
   } finally {
     await client.query("ROLLBACK");
     client.release();
@@ -117,25 +130,49 @@ test("authenticated admin UPDATE and DELETE reach the trigger: rejected and audi
   const client = await iniciarTransaccion();
   try {
     await insertarEvento(client);
+    const eventoAntes = await snapshotEvento(client);
+    const auditoriaUpdateAntes = await cantidadAuditoria(client, "evento_update", fixtures.users.admin);
+    const auditoriaDeleteAntes = await cantidadAuditoria(client, "evento_delete", fixtures.users.admin);
     await client.query("SET LOCAL ROLE authenticated");
     await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [fixtures.users.admin]);
     const update = await client.query("UPDATE public.evento SET tipo = 'modificado' WHERE id = $1", [eventoId]);
     const deletion = await client.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
     await client.query("RESET ROLE");
+    const eventoDespues = await snapshotEvento(client);
     const evento = await client.query("SELECT tipo FROM public.evento WHERE id = $1", [eventoId]);
-    const auditoria = await client.query(
-      `SELECT accion, resultado, usuario_id FROM public.auditoria_acceso
-       WHERE recurso = $1 ORDER BY id`,
-      [`evento:${eventoId}`],
-    );
+    const auditoriaUpdateDespues = await cantidadAuditoria(client, "evento_update", fixtures.users.admin);
+    const auditoriaDeleteDespues = await cantidadAuditoria(client, "evento_delete", fixtures.users.admin);
 
     expect(update.rowCount).toBe(0);
     expect(deletion.rowCount).toBe(0);
+    expect(eventoDespues).toEqual(eventoAntes);
     expect(evento.rows).toEqual([{ tipo: "estado_cambiado" }]);
-    expect(auditoria.rows).toEqual([
-      { accion: "evento_update", resultado: "rechazo", usuario_id: fixtures.users.admin },
-      { accion: "evento_delete", resultado: "rechazo", usuario_id: fixtures.users.admin },
-    ]);
+    expect(auditoriaUpdateDespues).toBe(auditoriaUpdateAntes + 1);
+    expect(auditoriaDeleteDespues).toBe(auditoriaDeleteAntes + 1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("tripulacion UPDATE on another user's event is audited without changing evento", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    await insertarEvento(client);
+    const eventoAntes = await snapshotEvento(client);
+    const auditoriaAntes = await cantidadAuditoria(client, "evento_update", fixtures.users.tripulacion);
+
+    await client.query("SET LOCAL ROLE authenticated");
+    await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [fixtures.users.tripulacion]);
+    const update = await client.query("UPDATE public.evento SET tipo = 'modificado' WHERE id = $1", [eventoId]);
+    await client.query("RESET ROLE");
+
+    const eventoDespues = await snapshotEvento(client);
+    const auditoriaDespues = await cantidadAuditoria(client, "evento_update", fixtures.users.tripulacion);
+    expect(update.rowCount).toBe(0);
+    expect(auditoriaDespues).toBe(auditoriaAntes + 1);
+    expect(eventoDespues).toEqual(eventoAntes);
   } finally {
     await client.query("ROLLBACK");
     client.release();
@@ -149,11 +186,16 @@ test("the append-only triggers stay enabled for evento", async () => {
     const triggers = await client.query(
       `SELECT tgname, tgenabled FROM pg_trigger
        WHERE tgrelid = 'public.evento'::regclass
-         AND tgname IN ('evento_rechazar_update', 'evento_rechazar_delete', 'evento_rechazar_truncate')
+         AND tgname IN (
+           'evento_rechazar_update', 'evento_rechazar_delete', 'evento_rechazar_truncate',
+           'evento_auditar_update', 'evento_auditar_delete'
+         )
        ORDER BY tgname`,
     );
 
     expect(triggers.rows).toEqual([
+      { tgname: "evento_auditar_delete", tgenabled: "O" },
+      { tgname: "evento_auditar_update", tgenabled: "O" },
       { tgname: "evento_rechazar_delete", tgenabled: "O" },
       { tgname: "evento_rechazar_truncate", tgenabled: "O" },
       { tgname: "evento_rechazar_update", tgenabled: "O" },

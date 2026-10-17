@@ -1,6 +1,41 @@
 import { describe, expect, it } from "vitest";
+import { getTableColumns } from "drizzle-orm";
+import * as schema from "../../src/db/schema";
 import { generarCasos } from "./generar-casos";
-import { aplicarEnTransaccion, assertImmutableRows, type ClienteSql } from "./persistencia";
+import {
+  aplicarEnTransaccion,
+  assertImmutableRows,
+  columnasDe,
+  type ClienteSql,
+} from "./persistencia";
+
+const tablasSeed = [
+  schema.rol,
+  schema.tipoMovil,
+  schema.base,
+  schema.recinto,
+  schema.servicio,
+  schema.viaIngreso,
+  schema.claveTraslado,
+  schema.motivoSuspension,
+  schema.requerimiento,
+  schema.tipoIncidente,
+  schema.tipoHito,
+  schema.movil,
+  schema.usuario,
+  schema.dispositivo,
+  schema.paciente,
+  schema.solicitudTraslado,
+  schema.solicitudRequerimiento,
+  schema.atencionTraslado,
+  schema.tripulanteAtencion,
+  schema.controlSignos,
+  schema.evento,
+  schema.hitoAtencion,
+  schema.incidente,
+  schema.intentoCama,
+  schema.entregaPaciente,
+];
 
 type ClienteFalso = {
   statements: string[];
@@ -23,6 +58,13 @@ const clienteFalso = (rechazar?: (sql: string) => boolean): ClienteFalso => {
 };
 
 describe("aplicarEnTransaccion", () => {
+  it("deriva los nombres SQL de columnas desde cada tabla del esquema", () => {
+    for (const tabla of tablasSeed) {
+      const nombresSql = Object.values(getTableColumns(tabla)).map((columna) => columna.name);
+      expect(columnasDe(tabla).map(([, nombreSql]) => nombreSql)).toEqual(nombresSql);
+    }
+  });
+
   it("abre una transacción, inserta y confirma", async () => {
     const cliente = clienteFalso();
     const resumen = await aplicarEnTransaccion(cliente, generarCasos());
@@ -30,8 +72,10 @@ describe("aplicarEnTransaccion", () => {
     expect(cliente.statements[0]).toBe("BEGIN");
     expect(cliente.statements[1]).toContain("SELECT");
     expect(cliente.statements[1]).toContain("UNION ALL");
+    const casos = generarCasos();
     expect(cliente.parametros[1]).toEqual([
-      generarCasos().eventos.map((event) => event.id), generarCasos().hitos.map((milestone) => milestone.id),
+      [...casos.solicitudes, ...casos.atenciones].map((agregado) => agregado.id),
+      casos.atenciones.map((atencion) => atencion.id),
     ]);
     expect(cliente.statements.filter((sql) => sql.startsWith("SELECT"))).toHaveLength(1);
     expect(cliente.statements.at(-1)).toBe("COMMIT");
@@ -39,7 +83,7 @@ describe("aplicarEnTransaccion", () => {
     expect(resumen.solicitudes).toBe(200);
     expect(resumen.atenciones).toBe(80);
     expect(resumen.eventos).toBe(generarCasos().eventos.length);
-    expect(resumen.hitos).toBe(440);
+    expect(resumen.hitos).toBe(380);
   });
 
   it("revierte todo si una sentencia falla y vuelve a lanzar el error", async () => {
@@ -78,6 +122,68 @@ describe("aplicarEnTransaccion", () => {
     // 200 solicitudes × 22 columnas excede el tope por lote: al menos dos sentencias.
     const lotesDeSolicitud = tablas.filter((tabla) => tabla === "solicitud_traslado").length;
     expect(lotesDeSolicitud).toBeGreaterThan(1);
+  });
+
+  it("persists each base as inactive", async () => {
+    const cliente = clienteFalso();
+    const casos = generarCasos();
+    await aplicarEnTransaccion(cliente, casos);
+
+    const insertIndex = cliente.statements.findIndex((sql) => sql.startsWith("INSERT INTO public.base"));
+    expect(insertIndex).toBeGreaterThanOrEqual(0);
+    expect(cliente.statements[insertIndex]).toContain("(id, codigo, nombre, vigente)");
+    expect(cliente.parametros[insertIndex]).toEqual(
+      casos.catalogos.base.flatMap(({ id, codigo, nombre, vigente }) => [id, codigo, nombre, vigente]),
+    );
+    expect(casos.catalogos.base.every((base) => base.vigente === false)).toBe(true);
+  });
+
+  it("persists controls after attention and crew assignment rows", async () => {
+    const cliente = clienteFalso();
+    const casos = generarCasos();
+    const controles = casos.controlSignos;
+    await aplicarEnTransaccion(cliente, casos);
+
+    expect(controles.length).toBeGreaterThan(0);
+    if (controles.length === 0) return;
+
+    const tablas = cliente.statements
+      .filter((sql) => sql.startsWith("INSERT INTO"))
+      .map((sql) => /INSERT INTO public\.([a-z_]+)/.exec(sql)?.[1]);
+    const atenciones = tablas.indexOf("atencion_traslado");
+    const tripulantes = tablas.indexOf("tripulante_atencion");
+    const controlesIndex = tablas.indexOf("control_signos");
+    const controlStatementIndex = cliente.statements.findIndex((sql) => sql.includes("INSERT INTO public.control_signos"));
+
+    expect(atenciones).toBeGreaterThanOrEqual(0);
+    expect(tripulantes).toBeGreaterThan(atenciones);
+    expect(controlesIndex).toBeGreaterThan(tripulantes);
+    expect(cliente.statements[controlStatementIndex]).toContain("ON CONFLICT (id) DO UPDATE");
+    expect(cliente.parametros[controlStatementIndex]).toEqual(controles.flatMap((control) => [
+      control.id,
+      control.atencionId,
+      control.medidoEn,
+      control.fc,
+      control.sat,
+      control.paSistolica,
+      control.paDiastolica,
+      control.fr,
+      control.temperatura,
+      control.hgt,
+      control.glasgow,
+      control.registradoPor,
+    ]));
+  });
+
+  it("compara las filas de todos los agregados sembrados, no solo los ids generados", async () => {
+    const casos = generarCasos();
+    const cliente = clienteFalso();
+    await aplicarEnTransaccion(cliente, casos);
+
+    const indice = cliente.statements.findIndex((sql) => sql.includes("FROM public.evento e"));
+    const ambito = (cliente.parametros[indice] ?? []).flat();
+    const agregados = [...casos.solicitudes, ...casos.atenciones].map((agregado) => agregado.id);
+    expect(ambito).toEqual(expect.arrayContaining(agregados));
   });
 
   it("numera los parámetros una vez por fila del lote", async () => {

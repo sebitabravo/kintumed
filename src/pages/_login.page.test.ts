@@ -1,0 +1,122 @@
+import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import LoginPage from "./login.astro";
+
+const auditoria = vi.hoisted(() => ({
+  registrarAcceso: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));
+vi.mock("@/lib/supabase/auditoria", () => auditoria);
+
+describe("login.astro (página de login)", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+  });
+
+  it("no renderiza el banner no clínico retirado (D-26)", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).not.toContain('role="note"');
+    expect(html).not.toContain("Prototipo académico");
+  });
+
+  it("renderiza el formulario accesible con labels, inputs requeridos y botón de envío", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    // Contiene formulario apuntando a /api/auth/login con método POST
+    expect(html).toContain('action="/api/auth/login"');
+    expect(html).toContain('method="POST"');
+
+    // Input email accesible con su etiqueta
+    expect(html).toContain('<label for="email"');
+    expect(html).toMatch(/<input[^>]*id="email"/i);
+    expect(html).toMatch(/<input[^>]*name="email"/i);
+    expect(html).toMatch(/<input[^>]*type="email"/i);
+    expect(html).toMatch(/<input[^>]*required/i);
+    expect(html).toMatch(/<input[^>]*autocomplete="(username|email)"/i);
+
+    // Input password accesible con su etiqueta
+    expect(html).toContain('<label for="password"');
+    expect(html).toMatch(/<input[^>]*id="password"/i);
+    expect(html).toMatch(/<input[^>]*name="password"/i);
+    expect(html).toMatch(/<input[^>]*type="password"/i);
+    expect(html).toMatch(/<input[^>]*required/i);
+    expect(html).toMatch(/<input[^>]*autocomplete="current-password"/i);
+
+    // Botón de envío
+    expect(html).toMatch(/<button[^>]*type="submit"/i);
+    expect(html).toContain("Iniciar sesión");
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=credenciales_invalidas", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=credenciales_invalidas",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toMatch(/(credenciales inválidas|contraseña)/i);
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=datos_invalidos", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=datos_invalidos",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toMatch(/(correo|contraseña|datos)/i);
+  });
+
+  it.each([
+    [
+      "bloqueo_temporal",
+      "Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en 15 minutos.",
+    ],
+    ["servicio_no_disponible", "No se pudo registrar el acceso. Intente nuevamente en unos minutos."],
+  ])("muestra alerta de error cuando la URL contiene ?error=%s", async (codigo, mensaje) => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(`http://localhost:4321/login?error=${codigo}`),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(mensaje);
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=sin_rol", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=sin_rol",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(
+      "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
+    );
+  });
+
+  it("muestra alerta de error cuando la URL contiene ?error=origen_invalido (CSRF)", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=origen_invalido",
+      ),
+    });
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Solicitud rechazada por seguridad");
+  });
+
+  it("no muestra el contenedor de alerta cuando no hay parámetro de error", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request("http://localhost:4321/login"),
+    });
+
+    expect(html).not.toContain('role="alert"');
+  });
+});

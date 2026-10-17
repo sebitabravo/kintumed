@@ -23,5 +23,16 @@ export default getViteConfig({
         },
       },
     ],
+    coverage: {
+      provider: "v8",
+      reporter: ["text"],
+      include: ["src/lib/**/*.ts"],
+      exclude: ["src/lib/**/*.test.ts", "src/lib/supabase/**", "src/lib/auth.ts"],
+      thresholds: {
+        lines: 80,
+        branches: 70,
+        functions: 90,
+      },
+    },
   },
 });

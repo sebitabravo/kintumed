@@ -34,7 +34,7 @@ la historia. Este ejemplo explica el modelo, no describe una pantalla o flujo ya
 Hoy existe la base técnica Astro/Preact/TypeScript, estilos, pruebas y CI. La página inicial
 (`src/pages/index.astro`) es una pantalla de bienvenida; también hay páginas de login y logout,
 endpoints de autenticación, una máquina de estados, autenticación con Supabase, autorización por
-roles y políticas RLS. `src/db/schema.ts` define 29 tablas. El aviso RF-21 y su componente fueron
+roles y políticas RLS. `src/db/schema.ts` define 30 tablas. El aviso RF-21 y su componente fueron
 retirados por D-26.
 
 Esto no equivale al flujo completo de gestión de solicitudes, FAT, sincronización y exportación,
@@ -51,7 +51,7 @@ evaluador académico cuando corresponda. La matriz de permisos por rol y tabla s
 el Informe 2 y se implementa en KIN-004; no está definida aquí. No deduzcas permisos ni asignes
 responsabilidades clínicas a partir del nombre de un rol.
 
-Varias decisiones siguen siendo humanas: el alcance de las 29 tablas y el procedimiento local de
+Varias decisiones siguen siendo humanas: el alcance del modelo lógico de KIN-002 y el procedimiento local de
 migraciones de KIN-002; la validación de la licencia Apache-2.0 (KIN-000, D-16); el alcance
 RFC-001 (KIN-041); el significado de las claves 8 y 11 (KIN-042); la autorización institucional G0
 (KIN-043); y la política final de logout offline (KIN-044). Para KIN-044, Sebastián coordina la
@@ -71,7 +71,7 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
 | Dominio | `src/lib/` | Incluye la máquina de estados en `src/lib/estados.ts`; evita imports de infraestructura según D-07. |
 | UI | `src/components/` | Estructura de componentes de consola y PWA; el aviso no clínico se retiró por D-26. |
 | Acciones | `src/actions/` | Puerto de entrada previsto; placeholder actualmente. |
-| Persistencia | `src/db/schema.ts` | Fuente del esquema Drizzle; define 29 tablas. |
+| Persistencia | `src/db/schema.ts` | Fuente del esquema Drizzle; define 30 tablas. |
 | Migraciones | `drizzle/`, `supabase/migrations/` | Contienen migraciones del esquema y de RLS; sigue la ruta única de `AGENTS.md`. |
 | Requisitos y modelo | `docs/requisitos.md`, `docs/modelo.md` | Mapa parcial; diseño pendiente de implementar. |
 | Decisiones | `docs/decisiones.md`, `docs/adr/` | Decisiones, límites y pendientes humanos. |

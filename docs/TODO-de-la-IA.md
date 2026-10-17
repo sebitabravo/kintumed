@@ -131,7 +131,8 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Pendientes de KIN-003
 
 - **Duración del bloqueo temporal.** El Informe 2 (Tabla 76, CU-01) exige bloqueo tras 5 intentos fallidos, pero no
-  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); falta confirmarlo con el docente.
+  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); duración confirmada por el dueño
+  el 16-oct-2026 (D-38).
   El bloqueo por cuenta permite que un tercero bloquee una cuenta ajena con 5 intentos: es el costo conocido de este
   control y queda acotado a esa ventana.
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
@@ -200,7 +201,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el
    Informe 2 los incluye.
-7. Bloqueo de 15 minutos (KIN-003): confirmar con el docente.
+7. Bloqueo de 15 minutos (KIN-003): duración confirmada por el dueño, 16-oct-2026 (D-38).
 8. Acceso demo al seed: mecanismo para entrar a la consola con usuarios sintéticos (contraseña demo en `.env` local o
    magic link). Sin contraseñas en el repo.
 9. Realtime y cookie `HttpOnly`: decidir antes de KIN-011.

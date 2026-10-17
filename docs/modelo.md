@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle de las 29 tablas no se copia aquí: `src/db/schema.ts` es la única fuente de verdad del esquema y KIN-002 cubre las 29 tablas (ver `docs/decisiones.md`).
+Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle del modelo lógico no se copia aquí: `src/db/schema.ts` es la única fuente de verdad e incluye tablas técnicas como `bloqueo_login`, fuera del modelo lógico cubierto por KIN-002 (ver `docs/decisiones.md`).
 
 ## Agregados: solicitud_traslado y atencion_traslado
 
@@ -41,9 +41,11 @@ Catálogos cargados según Informe 2 y decisión del owner:
 - `rol_actual()` resuelve `usuario.rol_id → rol.codigo` para `auth.uid()` y solo devuelve el rol si la
   cuenta está activa. Es `SECURITY DEFINER` con `search_path` fijado para evitar recursión al consultar
   tablas protegidas por RLS.
-- Las 29 tablas de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
+- Las tablas del modelo lógico de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
   dejan 80 políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
-  asignadas, y sus inserciones deben corresponder a esas atenciones.
+  asignadas, y sus inserciones deben corresponder a esas atenciones. La tabla técnica `bloqueo_login` tiene RLS
+  habilitado sin políticas y acceso directo revocado para `PUBLIC`, `anon` y `authenticated`; solo `service_role`
+  puede ejecutar las funciones de `supabase/migrations/00017_bloqueo_login.sql`.
 - `rol` sigue la fila «usuario, rol» de la Tabla 20, no la de catálogos: Operadora, Gestor de cama y
   Tripulación leen solo su propio rol; Jefatura, admin y `auditor` leen todos; `admin` modifica.
 - `usuario` no admite `DELETE` para ningún rol: la baja es lógica con `activo` (Tabla 59).

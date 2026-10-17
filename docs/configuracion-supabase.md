@@ -101,7 +101,7 @@ Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protoco
 3. `pnpm db:migrate`: aplica `drizzle/` primero.
 4. `pnpm exec supabase db push --db-url "$DATABASE_URL" --dry-run`: revisar qué se aplicaría.
 5. Confirmar contra qué base apunta la URL. Después, `pnpm exec supabase db push --db-url "$DATABASE_URL"`.
-6. Verificar: 29 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
+6. Verificar: 30 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
 
 Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`anon`, `authenticated`, `service_role`).
 Local omite servicios (storage, realtime, studio, etc.). `supabase/config.toml` rige el stack local; los ajustes de Auth

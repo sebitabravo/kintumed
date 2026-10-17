@@ -18,11 +18,15 @@ const textosDelCatalogo = (catalogos: CatalogosBase): string[] => [
   ...catalogos.requerimiento.flatMap((fila) => [fila.codigo, fila.nombre, fila.categoria]),
 ].filter((valor) => valor.length > 0);
 
+// El `stat` va sobre la ruta real, sin barra final: en POSIX una barra sobre un archivo que no es
+// directorio da ENOTDIR, y Windows lo tolera, así que el fallo solo aparecía en el CI de Linux.
 const archivosDeSrc = (directorio: URL): URL[] =>
   readdirSync(directorio).flatMap((nombre): URL[] => {
-    const ruta = new URL(`${nombre}/`, directorio);
+    const ruta = new URL(nombre, directorio);
 
-    return statSync(ruta).isDirectory() ? archivosDeSrc(ruta) : ruta.pathname.endsWith(".ts") ? [ruta] : [];
+    return statSync(ruta).isDirectory()
+      ? archivosDeSrc(new URL(`${nombre}/`, directorio))
+      : ruta.pathname.endsWith(".ts") ? [ruta] : [];
   });
 
 describe("catalogosBase", () => {

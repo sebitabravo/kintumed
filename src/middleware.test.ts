@@ -191,6 +191,18 @@ describe("onRequest middleware", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
+  it("añade cabeceras de seguridad a respuestas de página y de redirección", async () => {
+    const pagina = (await onRequest(crearContexto("/"), mockNext)) as Response;
+    const redireccion = (await onRequest(crearContexto("/consola"), mockNext)) as Response;
+
+    for (const respuesta of [pagina, redireccion]) {
+      expect(respuesta.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+      expect(respuesta.headers.get("X-Frame-Options")).toBe("DENY");
+      expect(respuesta.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(respuesta.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    }
+  });
+
   it("no consulta Supabase Auth para activos estáticos", async () => {
     await onRequest(crearContexto("/_astro/bundle.js"), mockNext);
 

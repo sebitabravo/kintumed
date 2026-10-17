@@ -1,19 +1,20 @@
 // Catálogos base de KIN-008. Son datos: la app los lee de la base y no los lleva en código.
 //
-// El Excel de la unidad no está en el repo y D-11 prohíbe versionar sus filas, así que este catálogo es
-// sintético y se reemplaza cuando llegue la especificación de la unidad. Lo único que no es sintético son
-// los números de clave, que son los que usa la unidad: el `id` de `clave_traslado` es el número de clave.
+// Contenido según D-31 (`docs/decisiones.md`), que fija el Informe 2 y las decisiones de la unidad:
+// - Claves vigentes 4, 6, 15 y 16. No se cargan las claves Excel 3, 5, 7/1 y 8: dependen de KIN-042, y
+//   `7/1` no se mapea a 7 porque la Tabla 63 define `id` como smallint.
+// - Clave 11, de significado verbal del dueño (16-oct-2026): se carga pero NO vigente, porque su
+//   semántica no está respaldada por el Informe 2 y D-31 busca evitar justo eso. El dueño la activa.
+// - Móviles ATS (Transporte simple), BAS (Básico) y AVA (Avanzado). AEROMÉDICO (`AEM`) sigue propuesto y
+//   sin confirmar: no se carga.
+// - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre
+//   expandido, y sigue pendiente de KIN-008.
 //
-// Procedencia de cada clave, toda ya documentada en el repo:
-// - 4: `CLAVE_EVALUACION_CAMA` (Informe 2, fig. 17) y CU-05. La única que abre la gestión de cama.
-// - 6: CP-01, «Registrar solicitud clave 6».
-// - 15: sin significado documentado. Se carga no vigente para que la app no ofrezca una clave sin definir.
-// - 16: CU-09, «Suspender traslado (clave 16)», y RF-42, la única clave con catálogo de motivo.
-// Las claves 8 y 11 no se inventan: dependen de KIN-042.
+// El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16.
+// La migración `00018` carga estas mismas filas y `tests/integration/catalogos-base.test.ts` falla si se
+// desvían del módulo.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
 import { ID_CATALOGO_BASE } from "./semilla.ts";
-
-const MARCA_CATALOGO = "KIN-008";
 
 type ClaveType = (typeof CLAVE_TYPES)[number];
 
@@ -37,68 +38,58 @@ export type CatalogosBase = {
   requerimiento: RequerimientoFila[];
 };
 
-export const CLAVES_TRASLADO_BASE = [4, 6, 15, 16] as const;
+export const CLAVES_TRASLADO_BASE = [4, 6, 11, 15, 16] as const;
 
-const nombre = (sufijo: string): string => `${sufijo} sintético ${MARCA_CATALOGO}`;
+// Ids en el rango 9001+ que reservan `semilla.ts`, y no en el de los fixtures de integración (30001+), para
+// que los catálogos del dataset de demostración sigan apuntando a filas existentes.
+const id = (indice: number): number => ID_CATALOGO_BASE + indice;
 
 const CLAVE_TRASLADO: readonly ClaveTrasladoFila[] = [
+  { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
+  { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
+  // Significado verbal del dueño; D-31 lo encarga a KIN-008 pero no lo declara vigente.
   {
-    id: 4,
-    descripcion: "Evaluación de cama (Informe 2, fig. 17)",
-    tipo: "destino",
-    requiereCama: true,
-    vigente: true,
-  },
-  { id: 6, descripcion: "Registro de solicitud de traslado", tipo: "destino", requiereCama: false, vigente: true },
-  {
-    id: 15,
-    descripcion: "Clave 15: significado pendiente de la unidad",
+    id: 11,
+    descripcion: "Domicilio a control hospital o procedimiento hospital",
     tipo: "destino",
     requiereCama: false,
     vigente: false,
   },
-  { id: 16, descripcion: "Suspensión de traslado", tipo: "resultado", requiereCama: false, vigente: true },
+  { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
+  { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
 ];
 
-// Ids en el rango 9001+ que reservan `semilla.ts`, y no en el de los fixtures de integración (30001+), para
-// que los catálogos del dataset de demostración sigan apuntando a filas existentes.
-const RECINTO: readonly RecintoFila[] = [
-  {
-    id: ID_CATALOGO_BASE,
-    codigo: "REC-KIN008-A",
-    nombre: nombre("Recinto A"),
-    tipo: "hospital",
-    comuna: null,
-  },
-  {
-    id: ID_CATALOGO_BASE + 1,
-    codigo: "REC-KIN008-B",
-    nombre: nombre("Recinto B"),
-    tipo: "hospital",
-    comuna: null,
-  },
-];
-
-// Códigos del Informe 2 (RF-30, fig. 21). El Excel los llama BÁSICO, AVANZADO y AVIÓN y el mapeo es un
-// pendiente humano (`docs/TODO-de-la-IA.md`), así que la dotación sigue siendo sintética.
 const TIPO_MOVIL: readonly TipoMovilFila[] = VEHICLE_TYPES.map((codigo, indice) => ({
-  id: ID_CATALOGO_BASE + indice,
+  id: id(indice),
   codigo,
-  nombre: `Móvil ${codigo}`,
+  nombre: ({ ATS: "Transporte simple", BAS: "Básico", AVA: "Avanzado" })[codigo],
   dotacionMinima: "2",
 }));
 
-// Ningún motivo está documentado como catálogo. CP-10 menciona «móvil» como motivo de suspensión, pero es
-// un caso de prueba de KIN-021 y no el catálogo completo: queda anotado como pista para la especificación.
-const MOTIVO_SUSPENSION: readonly MotivoFila[] = [
-  { id: ID_CATALOGO_BASE, nombre: nombre("Motivo A") },
-  { id: ID_CATALOGO_BASE + 1, nombre: nombre("Motivo B") },
+const RECINTO: readonly RecintoFila[] = [
+  { id: id(0), codigo: "HHHA", nombre: "Hospital Dr. Hernán Henríquez Aravena", tipo: "hospital_red", comuna: null },
+  { id: id(1), codigo: "HCUM", nombre: "Hospital Clínico Universidad Mayor", tipo: "clinica", comuna: null },
+  {
+    id: id(2),
+    codigo: "CAT",
+    nombre: "Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)",
+    tipo: "otro",
+    comuna: null,
+  },
+  { id: id(3), codigo: "CONAC", nombre: "Corporación Nacional del Cáncer", tipo: "otro", comuna: null },
+  { id: id(4), codigo: "DIALISIS", nombre: "Centros de diálisis", tipo: "dialisis", comuna: null },
+  { id: id(5), codigo: "DOMICILIO", nombre: "Domicilio", tipo: "domicilio", comuna: null },
 ];
 
-const REQUERIMIENTO: readonly RequerimientoFila[] = ["A", "B", "C"].map((letra, indice) => ({
-  id: ID_CATALOGO_BASE + indice,
-  codigo: `KIN008-${letra}`,
-  nombre: nombre(`Requerimiento ${letra}`),
+const MOTIVO_SUSPENSION: readonly MotivoFila[] =
+  ["cupo", "clínico", "administrativo", "paciente", "móvil"].map((nombre, indice) => ({ id: id(indice), nombre }));
+
+const REQUERIMIENTO: readonly RequerimientoFila[] = [
+  "camilla", "oxígeno", "vía venosa", "sonda", "inmovilización", "contención",
+].map((nombre, indice) => ({
+  id: id(indice),
+  codigo: `KIN006-${String.fromCharCode(65 + indice)}`,
+  nombre,
   categoria: "sintetica",
 }));
 

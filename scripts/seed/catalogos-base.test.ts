@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CLAVE_EVALUACION_CAMA } from "../../src/lib/estados";
 import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
 
-const MIGRACION = new URL("../../supabase/migrations/00010_catalogos_base.sql", import.meta.url);
+const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
 
 const TIPOS_CLAVE = ["destino", "resultado"];
 
@@ -30,33 +30,45 @@ const archivosDeSrc = (directorio: URL): URL[] =>
   });
 
 describe("catalogosBase", () => {
-  it("carga las claves 4, 6, 15 y 16 de la unidad", () => {
-    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 15, 16]);
-    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 15, 16]);
+  it("carga las claves 4, 6, 11, 15 y 16 de D-31", () => {
+    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 11, 15, 16]);
+    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 11, 15, 16]);
   });
 
-  it("no inventa las claves 8 y 11, pendientes de KIN-042", () => {
+  it("no carga las claves Excel 3, 5, 7/1 y 8, pendientes de KIN-042", () => {
     const ids = catalogosBase().claveTraslado.map((clave) => clave.id);
 
-    expect(ids).not.toContain(8);
-    expect(ids).not.toContain(11);
+    for (const pendiente of [3, 5, 7, 8]) expect(ids).not.toContain(pendiente);
   });
 
-  it("la clave 4 es la de evaluación de cama que exige la máquina de estados", () => {
-    const clave4 = catalogosBase().claveTraslado.find((clave) => clave.id === 4);
+  it("la clave 4 es la de cama que exige la máquina de estados, y 15 y 16 son las de D-31", () => {
+    const { claveTraslado } = catalogosBase();
+    const clave4 = claveTraslado.find((clave) => clave.id === 4);
 
     expect(CLAVE_EVALUACION_CAMA).toBe(4);
-    expect(clave4).toMatchObject({ requiereCama: true, vigente: true });
-  });
-
-  it("la clave 16 es la de suspensión y la 15 no está vigente", () => {
-    const { claveTraslado } = catalogosBase();
-
-    expect(claveTraslado.find((clave) => clave.id === 16)).toMatchObject({
-      descripcion: "Suspensión de traslado",
+    expect(clave4).toMatchObject({
+      descripcion: "Traslado a otro centro hospitalario",
+      requiereCama: true,
       vigente: true,
     });
-    expect(claveTraslado.find((clave) => clave.id === 15)?.vigente).toBe(false);
+    expect(claveTraslado.find((clave) => clave.id === 16)).toMatchObject({
+      descripcion: "Traslado suspendido",
+      vigente: true,
+    });
+    expect(claveTraslado.find((clave) => clave.id === 15)).toMatchObject({
+      descripcion: "Otros trámites",
+      vigente: true,
+    });
+  });
+
+  it("la clave 11 se carga pero no vigente: su significado es verbal y D-31 no lo respalda", () => {
+    const clave11 = catalogosBase().claveTraslado.find((clave) => clave.id === 11);
+
+    expect(clave11).toMatchObject({
+      descripcion: "Domicilio a control hospital o procedimiento hospital",
+      requiereCama: false,
+      vigente: false,
+    });
   });
 
   it("los textos caben en los CHECK de src/db/schema.ts (D-17)", () => {

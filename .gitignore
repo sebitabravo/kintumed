@@ -35,6 +35,8 @@ supabase/.temp/
 
 # Herramientas locales de agentes
 .atl/
+odd/
+.playwright-mcp/
 
 # Datos reales: nunca entran al repositorio (planillas y carpeta de datos). Ver AGENTS.md
 *.xlsx

@@ -118,17 +118,42 @@ afterAll(async () => {
 });
 
 describe("semilla sintética contra Postgres real", () => {
+  it("keeps key 4 as the only bed-required seeded transfer key", async () => {
+    await aplicarCasos(cliente, CASOS);
+    const claves = await cliente.query<{ id: number; requiere_cama: boolean }>(
+      `SELECT id, requiere_cama FROM public.clave_traslado
+       WHERE id = ANY($1::smallint[]) AND requiere_cama ORDER BY id`,
+      [[4, 6, 15, 16]],
+    );
+
+    expect(claves.rows).toEqual([{ id: 4, requiere_cama: true }]);
+  });
+
   it("carga los conteos esperados", async () => {
     await aplicarCasos(cliente, generarCasos());
 
     expect(await contarSolicitudes()).toBe(200);
     expect(await contarDePaciente("AND t.es_sintetico")).toBe(150);
     expect(await contarDeSolicitud("atencion_traslado")).toBe(80);
-    expect(await contarDeAtencion("hito_atencion")).toBe(440);
+    // Informe 2 P3: regreso, en_base y disponible van tras entrega; cierre suma 9 hitos.
+    // 20×1 (despachada) + 20×3 (en_curso) + 20×6 (entregada) + 20×9 (cerrada) = 380.
+    expect(await contarDeAtencion("hito_atencion")).toBe(380);
     expect(await contarEventosDeSolicitud()).toBe(
       CASOS.eventos.filter((event) => event.agregado === "solicitud_traslado").length,
     );
-    expect(await contarDeSolicitud("intento_cama")).toBe(60);
+    expect(await contarDeSolicitud("intento_cama")).toBe(CASOS.intentos.length);
+    const intentosSinEvaluar = await cliente.query<{ intento_id: string }>(
+      `SELECT i.id AS intento_id
+       FROM public.intento_cama i
+       JOIN public.solicitud_traslado s ON s.id = i.solicitud_id
+       LEFT JOIN public.evento e
+         ON e.agregado = 'solicitud_traslado'
+        AND e.agregado_id = s.id
+        AND e.tipo = 'evaluar'
+       WHERE s.id = ANY($1::uuid[]) AND e.id IS NULL`,
+      [IDS_SOLICITUD],
+    );
+    expect(intentosSinEvaluar.rows).toHaveLength(0);
     expect(await contarDeAtencion("incidente")).toBe(6);
     expect(await contarDeAtencion("entrega_paciente")).toBe(40);
     expect(await contarDeSolicitud("solicitud_requerimiento")).toBe(90);

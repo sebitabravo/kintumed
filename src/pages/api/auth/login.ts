@@ -1,9 +1,11 @@
 import type { APIContext, APIRoute } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
-import { claveCuenta, esquemaLogin, estaBloqueada, inicioVentanaBloqueo } from "@/lib/login";
+import { validarOrigenPeticion } from "@/lib/origen";
+import { claveCuenta, esquemaLogin } from "@/lib/login";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { registrarAcceso, resultadosRecientesLogin, type EntradaAuditoria } from "@/lib/supabase/auditoria";
+import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
+import { registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -35,38 +37,6 @@ const RECHAZOS = {
     mensaje: "No se pudo registrar el acceso; intente nuevamente",
   },
 } as const satisfies Record<string, Rechazo>;
-
-/**
- * Valida que el origen de la petición (Origin o Referer) coincida con el host del servidor.
- * Protege contra ataques de Login CSRF inducidos por formularios en sitios externos.
- */
-export function validarOrigenPeticion(request: Request, url: URL): boolean {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      if (originUrl.host !== url.host) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer");
-  if (referer) {
-    try {
-      const refererUrl = new URL(referer);
-      if (refererUrl.host !== url.host) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  return true;
-}
 
 function rechazar(context: APIContext, esJson: boolean, rechazo: Rechazo): Response {
   if (esJson) {
@@ -144,12 +114,12 @@ export const POST: APIRoute = async (context) => {
     ocurridoEn: ahora,
   };
 
-  // CU-01: el bloqueo se decide antes de tocar Supabase Auth; sin bitácora no se autentica a ciegas.
+  // CU-01: reservar en la base antes de Auth evita que peticiones paralelas pasen juntas.
   let admin: SupabaseClient;
   try {
     admin = crearClienteAdmin();
-    const recientes = await resultadosRecientesLogin(admin, contexto.recurso, inicioVentanaBloqueo(ahora));
-    if (estaBloqueada(recientes)) {
+    const permitido = await reservarIntentoLogin(admin, contexto.recurso, ahora);
+    if (!permitido) {
       await registrarAcceso(admin, { ...contexto, usuarioId: null, accion: "login_bloqueado", resultado: "rechazo" });
       return rechazar(context, esJson, RECHAZOS.bloqueoTemporal);
     }
@@ -180,6 +150,14 @@ export const POST: APIRoute = async (context) => {
     resultado: "exito",
   });
   if (!auditado) {
+    await context.locals.supabase.auth.signOut();
+    return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
+  }
+
+  try {
+    await confirmarExitoLogin(admin, contexto.recurso);
+  } catch (error) {
+    console.error("[auth/login] no se pudo confirmar el éxito del login", error);
     await context.locals.supabase.auth.signOut();
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }

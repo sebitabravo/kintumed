@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { catalogosBase } from "../../scripts/seed/catalogos-base";
 import { aplicarMigraciones, pool } from "./_bootstrap";
 
-const MIGRACION = new URL("../../supabase/migrations/00010_catalogos_base.sql", import.meta.url);
+const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
 const CATALOGOS = catalogosBase();
 
 let cliente: PoolClient;
@@ -70,7 +70,7 @@ describe("catálogos base de KIN-008", () => {
   it("carga las claves 4, 6, 15 y 16 con el contenido del módulo versionado", async () => {
     const ids = CATALOGOS.claveTraslado.map((clave) => clave.id);
 
-    expect(ids).toEqual([4, 6, 15, 16]);
+    expect(ids).toEqual([4, 6, 11, 15, 16]);
     expect(await filasDe<Record<string, unknown>>("clave_traslado", ids)).toEqual(
       CATALOGOS.claveTraslado.map(aFila),
     );
@@ -95,14 +95,15 @@ describe("catálogos base de KIN-008", () => {
     ).toEqual(CATALOGOS.requerimiento.map(aFila));
   });
 
-  it("deja la clave 15 cargada pero no vigente, porque su significado no está documentado", async () => {
+  it("deja la clave 11 cargada pero no vigente, porque su significado es verbal", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
       CATALOGOS.claveTraslado.map((clave) => clave.id),
     );
 
-    expect(claves.find((clave) => clave.id === 15)?.vigente).toBe(false);
-    expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Suspensión de traslado");
+    expect(claves.find((clave) => clave.id === 11)?.vigente).toBe(false);
+    expect(claves.find((clave) => clave.id === 15)?.vigente).toBe(true);
+    expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado suspendido");
   });
 
   it("es idempotente: aplicarla dos veces más deja el catálogo igual", async () => {
@@ -112,7 +113,7 @@ describe("catálogos base de KIN-008", () => {
     await cliente.query(sinTransaccion());
 
     expect(await huellaCatalogos()).toEqual(antes);
-    expect(await filasDe("clave_traslado", [4, 6, 15, 16])).toHaveLength(4);
+    expect(await filasDe("clave_traslado", [4, 6, 11, 15, 16])).toHaveLength(5);
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {

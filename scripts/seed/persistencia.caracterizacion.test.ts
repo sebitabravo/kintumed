@@ -1,0 +1,105 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { generarCasos } from "./generar-casos";
+import { aplicarEnTransaccion, type ClienteSql } from "./persistencia";
+
+type Sentencia = { sql: string; params: unknown[] };
+type InsercionNormalizada = {
+  columnas: string[];
+  filas: Record<string, unknown>[];
+  conflicto: string;
+};
+type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
+
+const HASH_BASELINE = "0965d64e5cf830ab61649011670e680af44dc1abc719a38f5ef656eca3e6c7a6";
+const COUNTS_BASELINE = {
+  rol: 6,
+  tipo_movil: 3,
+  base: 7,
+  recinto: 6,
+  servicio: 3,
+  via_ingreso: 3,
+  clave_traslado: 5,
+  motivo_suspension: 5,
+  requerimiento: 6,
+  tipo_incidente: 2,
+  tipo_hito: 9,
+  movil: 6,
+  usuario: 9,
+  dispositivo: 9,
+  paciente: 150,
+  solicitud_traslado: 200,
+  solicitud_requerimiento: 90,
+  atencion_traslado: 80,
+  tripulante_atencion: 160,
+  control_signos: 40,
+  evento: 983,
+  hito_atencion: 380,
+  incidente: 6,
+  intento_cama: 38,
+  entrega_paciente: 40,
+};
+
+const capturar = async (): Promise<Sentencia[]> => {
+  const sentencias: Sentencia[] = [];
+  const query = (async (sql: string, params: unknown[] = []) => {
+    sentencias.push({ sql: sql.replace(/\s+/g, " ").trim(), params });
+    return { rows: [] };
+  }) as unknown as ClienteSql["query"];
+
+  await aplicarEnTransaccion({ query }, generarCasos());
+  return sentencias;
+};
+
+const normalizar = (sentencias: Sentencia[]): TablaNormalizada[] => {
+  const tablas = new Map<string, InsercionNormalizada>();
+
+  for (const { sql, params } of sentencias) {
+    const match = /^INSERT INTO public\.([a-z_]+) \(([^)]+)\) VALUES (.+) (ON CONFLICT .+)$/.exec(sql);
+    if (!match) continue;
+
+    const [, tabla, columnasSql, valuesSql, conflicto] = match;
+    const columnas = columnasSql.split(", ").sort();
+    const insercion = tablas.get(tabla) ?? { columnas, filas: [], conflicto };
+    expect(insercion.columnas).toEqual(columnas);
+    expect(insercion.conflicto).toBe(conflicto);
+
+    const tuples = valuesSql.match(/\([^()]+\)/g) ?? [];
+    for (const tuple of tuples) {
+      const indices = [...tuple.matchAll(/\$(\d+)/g)].map((item) => Number(item[1]) - 1);
+      const valores = indices.map((index) => {
+        const value = params[index];
+        return value instanceof Date ? value.toISOString() : value;
+      });
+      const row = Object.fromEntries(
+        [...columnasSql.split(", ")]
+          .map((column, index) => [column, valores[index]] as const)
+          .sort(([left], [right]) => left.localeCompare(right)),
+      );
+      insercion.filas.push(row);
+    }
+    tablas.set(tabla, insercion);
+  }
+
+  return [...tablas].map(([tabla, insercion]) => ({ tabla, inserciones: [insercion] }));
+};
+
+const resumir = (normalized: TablaNormalizada[]) => ({
+  hash: createHash("sha256").update(JSON.stringify(normalized)).digest("hex"),
+  counts: Object.fromEntries(
+    normalized.map(({ tabla, inserciones }) => [
+      tabla,
+      inserciones.reduce((count, insercion) => count + insercion.filas.length, 0),
+    ]),
+  ),
+});
+
+describe("caracterización de las sentencias del seed", () => {
+  it("mantiene deterministas las inserciones normalizadas", async () => {
+    const first = resumir(normalizar(await capturar()));
+    const second = resumir(normalizar(await capturar()));
+    expect(second).toEqual(first);
+    expect(first.hash).toBe(HASH_BASELINE);
+    expect(first.counts).toEqual(COUNTS_BASELINE);
+  });
+});

@@ -13,6 +13,8 @@ import {
 const timestamp = "2026-01-01T12:00:00.000Z";
 const ids = {
   extraRequest: "00000000-0000-4000-8000-000000000301",
+  extraRequestAlt: "00000000-0000-4000-8000-000000000302",
+  extraAttention: "00000000-0000-4000-8000-000000000303",
   otherCrew: "00000000-0000-4000-8000-000000000702",
   otherCrewEvent: "00000000-0000-4000-8000-000000000407",
   events: [
@@ -234,8 +236,21 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
     `INSERT INTO public.solicitud_traslado
       (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
        paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, observaciones, creada_en)
-     VALUES ($1, 4301, $2, 30001, $3, 30001, 30001, $4, 30001, 30001, 'registrada', 'Fixture sintético KIN-004', $2)`,
-    [requestId, timestamp, fixtures.users.operadora, patientId],
+     VALUES ($1, 4301, $2, 30001, $3, 30001, 30001, $4, 30001, 30001, 'en_gestion_cama', 'Fixture sintético KIN-004', $2)`,
+    [requestId, timestamp, fixtures.users.gestor_cama, patientId],
+  );
+  await db.query(
+    `INSERT INTO public.solicitud_traslado
+      (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
+       paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, motivo_suspension_id, observaciones, creada_en)
+     VALUES ($1, 4302, $2, 30001, $3, 30001, 30001, $4, 30001, 30001, 'en_gestion_cama', 30001, 'Fixture sintético KIN-004', $2)`,
+    [ids.extraRequestAlt, timestamp, fixtures.users.gestor_cama, patientId],
+  );
+  await db.query(
+    `INSERT INTO public.atencion_traslado
+      (id, solicitud_id, numero_fat, movil_id, despachador_id, estado)
+     VALUES ($1, $2, 4302, 30001, $3, 'despachada')`,
+    [ids.extraAttention, ids.extraRequestAlt, fixtures.users.gestor_cama],
   );
   await db.query(
     `INSERT INTO public.solicitud_requerimiento (solicitud_id, requerimiento_id, detalle)
@@ -460,7 +475,194 @@ async function expectPgCode(
   expect(actualCode, label).toBe(code);
 }
 
-describe("RLS positive matrix: all 80 declared policies have an allowed path", () => {
+describe("RLS positive matrix: declared policies have allowed paths", () => {
+  test("C2 applies the intended request-update privileges and policies", async () => {
+    const db = activeClient();
+    const privileges = await privilegedRows<{
+      estado: boolean;
+      programada_para: boolean;
+      motivo_suspension_id: boolean;
+      clave_final_id: boolean;
+      destino_final_id: boolean;
+      servicio_sala_cama_destino: boolean;
+      observaciones: boolean;
+    }>(
+      db,
+      `SELECT
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'estado', 'UPDATE') AS estado,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'programada_para', 'UPDATE') AS programada_para,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'motivo_suspension_id', 'UPDATE') AS motivo_suspension_id,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'clave_final_id', 'UPDATE') AS clave_final_id,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'destino_final_id', 'UPDATE') AS destino_final_id,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'servicio_sala_cama_destino', 'UPDATE') AS servicio_sala_cama_destino,
+         has_column_privilege('authenticated', 'public.solicitud_traslado', 'observaciones', 'UPDATE') AS observaciones`,
+    );
+    expect(privileges.rows[0]).toEqual({
+      estado: true,
+      programada_para: true,
+      motivo_suspension_id: true,
+      clave_final_id: true,
+      destino_final_id: true,
+      servicio_sala_cama_destino: true,
+      observaciones: false,
+    });
+
+    const policies = await privilegedRows<{ policyname: string }>(
+      db,
+      `SELECT policyname FROM pg_policies
+       WHERE schemaname = 'public'
+       AND tablename IN ('paciente', 'solicitud_requerimiento', 'tripulante_atencion')
+       AND cmd = 'INSERT' ORDER BY policyname`,
+    );
+    expect(policies.rows).toEqual([
+      { policyname: "paciente_insert" },
+      { policyname: "solicitud_requerimiento_insert" },
+      { policyname: "tripulante_atencion_insert" },
+    ]);
+  });
+
+  test("operadora can add requirements only to requests she created (SP 1.1)", async () => {
+    await asRole("operadora", async (db) => {
+      const inserted = await db.query(
+        `INSERT INTO public.solicitud_requerimiento (solicitud_id, requerimiento_id, detalle)
+         VALUES ($1, 30002, 'Requerimiento autorizado por SP 1.1')`,
+        [fixtures.requestIds[0]],
+      );
+      expect(inserted.rowCount).toBe(1);
+      await expectDenied(
+        db,
+        `INSERT INTO public.solicitud_requerimiento (solicitud_id, requerimiento_id, detalle)
+         VALUES ($1, 30002, 'Requerimiento de solicitud ajena')`,
+        [ids.extraRequest],
+        "operadora INSERT requirement on request not created by her (SP 1.1)",
+      );
+    });
+  });
+
+  test("operadora can insert only synthetic patients (SP 1.1)", async () => {
+    await asRole("operadora", async (db) => {
+      const role = await db.query<{ role: string }>("SELECT public.rol_actual() AS role");
+      expect(role.rows[0]?.role).toBe("operadora");
+      const inserted = await db.query(
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0000-4000-8000-000000000990', 'PAC-0090', TRUE, 'sintética', 40)`,
+      );
+      expect(inserted.rowCount).toBe(1);
+      await expectDenied(
+        db,
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0000-4000-8000-000000000991', 'PAC-0091', FALSE, 'sintética', 40)`,
+        [],
+        "operadora INSERT paciente with es_sintetico = false (SP 1.1)",
+      );
+    });
+    const saved = await privilegedRows<{ codigo_sintetico: string; es_sintetico: boolean }>(
+      activeClient(),
+      "SELECT codigo_sintetico, es_sintetico FROM public.paciente WHERE id = $1",
+      ["00000000-0000-4000-8000-000000000990"],
+    );
+    expect(saved.rows[0]).toEqual({ codigo_sintetico: "PAC-0090", es_sintetico: true });
+  });
+
+  test.each(["gestor_cama", "tripulacion"] as const)(
+    "%s cannot insert patients through SP 1.1",
+    async (role) => {
+      await asRole(role, async (db) => {
+        await expectDenied(
+          db,
+          `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+           VALUES ('00000000-0000-4000-8000-000000000992', 'PAC-0092', TRUE, 'sintética', 40)`,
+          [],
+          `${role} INSERT paciente (SP 1.1)`,
+        );
+      });
+    },
+  );
+
+  test("operadora can assign crew only to attention she dispatched (SP 2.1)", async () => {
+    await asRole("operadora", async (db) => {
+      const inserted = await db.query(
+        `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
+         VALUES ($1, $2, 'charly')`,
+        [fixtures.attentionIds[0], ids.otherCrew],
+      );
+      expect(inserted.rowCount).toBe(1);
+      await expectDenied(
+        db,
+        `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
+         VALUES ($1, $2, 'charly')`,
+        [ids.extraAttention, ids.otherCrew],
+        "operadora INSERT assignment for attention she did not dispatch (SP 2.1)",
+      );
+    });
+  });
+
+  test("gestor_cama can set destination details only during bed evaluation (CU-05/SP 1.3)", async () => {
+    await asRole("gestor_cama", async (db) => {
+      const updated = await db.query(
+        `UPDATE public.solicitud_traslado
+         SET destino_final_id = 30001, servicio_sala_cama_destino = 'Cama sintética 42'
+         WHERE id = $1`,
+        [ids.extraRequest],
+      );
+      expect(updated.rowCount).toBe(1);
+    });
+    await expectZeroRowsUnchanged(
+      "gestor_cama",
+      "UPDATE public.solicitud_traslado SET destino_final_id = 30001 WHERE id = $1",
+      [fixtures.requestIds[0]],
+      "SELECT to_jsonb(s) AS row_value FROM public.solicitud_traslado AS s WHERE id = $1",
+      [fixtures.requestIds[0]],
+      "gestor_cama changes destination outside en_gestion_cama (CU-05/SP 1.3)",
+    );
+  });
+
+  test.each([
+    { requestId: ids.extraRequest, nextState: "programada" },
+    { requestId: ids.extraRequestAlt, nextState: "suspendida" },
+  ] as const)(
+    "gestor_cama can transition en_gestion_cama to $nextState only (CU-05)",
+    async ({ requestId, nextState }) => {
+      await asRole("gestor_cama", async (db) => {
+        const updated = await db.query(
+          "UPDATE public.solicitud_traslado SET estado = $2 WHERE id = $1",
+          [requestId, nextState],
+        );
+        expect(updated.rowCount).toBe(1);
+      });
+    },
+  );
+
+  test("operadora can update scheduling, suspension and final-key fields while other roles cannot (CU-06/CU-09)", async () => {
+    await asRole("operadora", async (db) => {
+      const updated = await db.query(
+        `UPDATE public.solicitud_traslado
+         SET programada_para = $2, motivo_suspension_id = 30001, clave_final_id = 30001
+         WHERE id = $1`,
+        [fixtures.requestIds[0], timestamp],
+      );
+      expect(updated.rowCount).toBe(1);
+    });
+    await expectErrorUnchanged(
+      "gestor_cama",
+      "UPDATE public.solicitud_traslado SET programada_para = $2 WHERE id = $1",
+      [ids.extraRequest, timestamp],
+      "SELECT to_jsonb(s) AS row_value FROM public.solicitud_traslado AS s WHERE id = $1",
+      [ids.extraRequest],
+      "42501",
+      "gestor_cama cannot change operadora-only request fields (CU-06/CU-09)",
+    );
+    await expectErrorUnchanged(
+      "operadora",
+      "UPDATE public.solicitud_traslado SET destino_final_id = 30001 WHERE id = $1",
+      [fixtures.requestIds[0]],
+      "SELECT to_jsonb(s) AS row_value FROM public.solicitud_traslado AS s WHERE id = $1",
+      [fixtures.requestIds[0]],
+      "42501",
+      "operadora cannot change gestor_cama-only destination fields (CU-05/SP 1.3)",
+    );
+  });
+
   test("all six roles read every catalog row", async () => {
     for (const role of USER_ROLES) {
       await asRole(role, async (db) => {
@@ -887,7 +1089,7 @@ describe("RLS positive matrix: all 80 declared policies have an allowed path", (
 });
 
 describe("RLS denied matrix: forbidden cells and row scopes", () => {
-  test.each(USER_ROLES)("%s cannot write through any of the six derived read-only tables", async (role) => {
+  test.each(USER_ROLES)("%s cannot write through derived tables outside the C2 exceptions", async (role) => {
     const cases = [
       {
         table: "paciente",
@@ -974,14 +1176,18 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     ];
 
     for (const row of cases) {
-      await asRole(role, async (db) => {
-        await expectDenied(
-          db,
-          row.insert,
-          "insertValues" in row ? row.insertValues : [],
-          `${role} INSERT ${row.table}`,
-        );
-      });
+      const operadoraInsertAllowed = role === "operadora"
+        && ["paciente", "solicitud_requerimiento", "tripulante_atencion"].includes(row.table);
+      if (!operadoraInsertAllowed) {
+        await asRole(role, async (db) => {
+          await expectDenied(
+            db,
+            row.insert,
+            "insertValues" in row ? row.insertValues : [],
+            `${role} INSERT ${row.table}`,
+          );
+        });
+      }
       await expectZeroRowsUnchanged(
         role,
         row.update,
@@ -1093,10 +1299,8 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     );
   });
 
-  test.each(USER_ROLES)("%s update or delete on evento affects no rows and is audited when visible", async (role) => {
+  test.each(USER_ROLES)("%s update or delete on evento affects no rows and is audited by statement", async (role) => {
     const eventoId = ids.events[0];
-    // Tabla 20: la tripulación solo lee sus propios eventos; su UPDATE no llega al trigger.
-    const llegaAlTrigger = role !== "tripulacion";
     await asRole(role, async (db) => {
       const update = await db.query("UPDATE public.evento SET tipo = 'alterado' WHERE id = $1", [eventoId]);
       const deletion = await db.query("DELETE FROM public.evento WHERE id = $1", [eventoId]);
@@ -1106,18 +1310,15 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
       await db.query("RESET ROLE");
       const evento = await db.query("SELECT tipo FROM public.evento WHERE id = $1", [eventoId]);
       const auditoria = await db.query<{ accion: string; usuario_id: string }>(
-        "SELECT accion, usuario_id FROM public.auditoria_acceso WHERE recurso = $1 ORDER BY id",
-        [`evento:${eventoId}`],
+        `SELECT accion, usuario_id FROM public.auditoria_acceso
+         WHERE recurso = 'evento' AND usuario_id = $1 ORDER BY id`,
+        [fixtures.users[role]],
       );
       expect(evento.rows).toEqual([{ tipo: "fixture" }]);
-      expect(auditoria.rows).toEqual(
-        llegaAlTrigger
-          ? [
-              { accion: "evento_update", usuario_id: fixtures.users[role] },
-              { accion: "evento_delete", usuario_id: fixtures.users[role] },
-            ]
-          : [],
-      );
+      expect(auditoria.rows).toEqual([
+        { accion: "evento_update", usuario_id: fixtures.users[role] },
+        { accion: "evento_delete", usuario_id: fixtures.users[role] },
+      ]);
     });
   });
 
@@ -1131,8 +1332,9 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
 
       await db.query("RESET ROLE");
       const auditoria = await db.query<{ accion: string; usuario_id: string }>(
-        "SELECT accion, usuario_id FROM public.auditoria_acceso WHERE recurso = $1 ORDER BY id",
-        [`evento:${eventoId}`],
+        `SELECT accion, usuario_id FROM public.auditoria_acceso
+         WHERE recurso = 'evento' AND usuario_id = $1 ORDER BY id`,
+        [fixtures.users.tripulacion],
       );
       expect(auditoria.rows).toEqual([
         { accion: "evento_update", usuario_id: fixtures.users.tripulacion },

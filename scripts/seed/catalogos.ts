@@ -38,7 +38,7 @@ export type CatalogosSeed = {
   tipoMovil: TipoMovilFila[];
   tipoHito: { id: number; codigo: string; orden: number }[];
   claveTraslado: ClaveTrasladoFila[];
-  base: { id: number; codigo: string; nombre: string }[];
+  base: { id: number; codigo: string; nombre: string; vigente: boolean }[];
   recinto: RecintoFila[];
   servicio: { id: number; recintoId: number; nombre: string; anexo: string | null }[];
   viaIngreso: { id: number; nombre: string }[];
@@ -49,14 +49,12 @@ export type CatalogosSeed = {
 };
 
 // Catálogos mínimos del dataset de demostración para cumplir FK. Los cinco catálogos base vienen de
-// KIN-008, que los carga la migración `00010`: aquí no se inventan filas.
+// KIN-008, que los carga la migración `00018`: aquí no se inventan filas.
 const nombreCatalogo = (sufijo: string): string => `${sufijo} sintético ${MARCA_SINTETICA}`;
 
 export function catalogosSinteticos(): CatalogosSeed {
-  const catalogos = catalogosBase();
-
   return {
-    ...catalogos,
+    ...catalogosBase(),
     roles: USER_ROLES.map((codigo, indice) => ({
       id: indice + 1,
       codigo,
@@ -68,7 +66,12 @@ export function catalogosSinteticos(): CatalogosSeed {
       codigo,
       orden: indice + 1,
     })),
-    base: [{ id: ID_CATALOGO_BASE, codigo: "B-KIN006", nombre: nombreCatalogo("Base") }],
+    base: ["3", "9", "13", "15", "18", "20", "ASA"].map((codigo, indice) => ({
+      id: ID_CATALOGO_BASE + indice,
+      codigo,
+      nombre: codigo,
+      vigente: false,
+    })),
     servicio: [
       { id: ID_CATALOGO_BASE, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio A"), anexo: null },
       { id: ID_CATALOGO_BASE + 1, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio B"), anexo: null },
@@ -79,10 +82,10 @@ export function catalogosSinteticos(): CatalogosSeed {
         anexo: null,
       },
     ],
-    viaIngreso: [
-      { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Vía A") },
-      { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Vía B") },
-    ],
+    viaIngreso: ["correo", "teléfono", "presencial"].map((nombre, indice) => ({
+      id: ID_CATALOGO_BASE + indice,
+      nombre,
+    })),
     tipoIncidente: [
       { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Incidente A"), impideContinuarDef: false },
       { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Incidente B"), impideContinuarDef: true },

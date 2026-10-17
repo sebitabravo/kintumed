@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle de las 29 tablas no se copia aquí: `src/db/schema.ts` es la única fuente de verdad del esquema y KIN-002 cubre las 29 tablas (ver `docs/decisiones.md`).
+Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle del modelo lógico no se copia aquí: `src/db/schema.ts` es la única fuente de verdad e incluye tablas técnicas como `bloqueo_login`, fuera del modelo lógico cubierto por KIN-002 (ver `docs/decisiones.md`).
 
 ## Agregados: solicitud_traslado y atencion_traslado
 
@@ -22,19 +22,20 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Catálogos
 
-Administrables en base de datos, sin cambiar código: claves de traslado 4, 6, 15 y 16, recintos, tipos de móvil (ATS, BAS, AVA), motivos y requerimientos. El significado de las claves 8 y 11 está pendiente (KIN-042) y no se inventa.
+Catálogos cargados según Informe 2 y decisión del owner:
 
-Los carga `supabase/migrations/00010_catalogos_base.sql`: filas canónicas en una migración versionada e
+- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), todas vigentes. La 11 («Domicilio a control hospital o procedimiento hospital», destino sin cama) se carga pero no vigente: D-31 la define de forma verbal, sin respaldo del Informe 2, y el dueño debe activarla. No se cargan 3, 5, 7/1 ni 8 hasta que KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
+- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
+- `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; todos inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
+- `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
+- Motivos de suspensión y requerimientos corresponden a RF-42 y RF-31; los valores se administran como catálogos y no se fijan en la lógica de dominio.
+
+Los carga `supabase/migrations/00018_catalogos_base.sql`: filas canónicas en una migración versionada e
 idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de `DO NOTHING`, porque así
-la carga además repara bases que ya tenían otras filas en esos ids. `scripts/seed/catalogos-base.ts` es la
-fuente de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin
-necesitar Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El
-seed de demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
-
-El contenido es sintético (D-11): el Excel de la unidad no está en el repo y sus filas no se versionan. Lo único
-que no es sintético son los números de clave y los significados que el repo ya documenta: 4 = evaluación de
-cama (fig. 17 del Informe 2, CU-05), 6 = registro de solicitud (CP-01) y 16 = suspensión (CU-09, RF-42). La clave
-15 se carga con `vigente = false` porque su significado no está documentado en ninguna parte.
+la carga además repara bases que ya tenían otras filas en esos ids. `scripts/seed/catalogos-base.ts` es la fuente
+de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin necesitar
+Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
+demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 
 ## Roles y políticas de acceso (RBAC + RLS)
 
@@ -47,27 +48,33 @@ cama (fig. 17 del Informe 2, CU-05), 6 = registro de solicitud (CP-01) y 16 = su
 - `rol_actual()` resuelve `usuario.rol_id → rol.codigo` para `auth.uid()` y solo devuelve el rol si la
   cuenta está activa. Es `SECURITY DEFINER` con `search_path` fijado para evitar recursión al consultar
   tablas protegidas por RLS.
-- Las 29 tablas de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
+- Las tablas del modelo lógico de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
   dejan 80 políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
-  asignadas, y sus inserciones deben corresponder a esas atenciones.
+  asignadas, y sus inserciones deben corresponder a esas atenciones. La tabla técnica `bloqueo_login` tiene RLS
+  habilitado sin políticas y acceso directo revocado para `PUBLIC`, `anon` y `authenticated`; solo `service_role`
+  puede ejecutar las funciones de `supabase/migrations/00017_bloqueo_login.sql`.
 - `rol` sigue la fila «usuario, rol» de la Tabla 20, no la de catálogos: Operadora, Gestor de cama y
   Tripulación leen solo su propio rol; Jefatura, admin y `auditor` leen todos; `admin` modifica.
 - `usuario` no admite `DELETE` para ningún rol: la baja es lógica con `activo` (Tabla 59).
 - Las cuentas de aplicación comparten el rol PostgreSQL `authenticated`; el rol de aplicación se
   obtiene de `usuario`, no de un rol PostgreSQL distinto por perfil. Los privilegios de tabla permiten
-  llegar a RLS y las políticas implementan la matriz. Restricciones adicionales: `solicitud_traslado`
-  solo admite `UPDATE` de `estado`; en `atencion_traslado` la tripulación solo actualiza `estado`,
-  `observaciones_traslado` y `cerrada_en` (folio FAT, móvil y despachador se fijan al despachar); cliente no
-  escribe en `auditoria_acceso`; y `evento` no admite `UPDATE` ni `DELETE`.
+  llegar a RLS y las políticas implementan la matriz. La migración `00012` agrega escrituras acotadas
+  por CU/SP (D-32): la operadora inserta requerimientos de solicitudes propias y asigna tripulantes a
+  atenciones que despachó; actualiza estado, programación, motivo de suspensión y clave final, pero no
+  destino ni cama. El gestor de cama actualiza destino final y servicio/sala/cama solo desde
+  `en_gestion_cama`, y puede pasar esa solicitud a `programada` o `suspendida`; no cambia otras columnas.
+  La tripulación conserva su actualización acotada de atenciones asignadas. Cliente no escribe en
+  `auditoria_acceso`; `evento` no admite `UPDATE` ni `DELETE`.
 - En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
   lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios
   eventos y crea hitos en esas atenciones. Jefatura y `auditor` leen las tablas operativas y la
   auditoría, sin escrituras. `admin` lee y administra catálogos y usuarios, no escrituras operativas.
-- Las seis tablas sin fila propia en la Tabla 20 reciben solo lectura derivada: `paciente` y
-  `solicitud_requerimiento` siguen la visibilidad de la solicitud; `dispositivo` queda acotado al
+- Las seis tablas sin fila propia en la Tabla 20 reciben lectura derivada, salvo las escrituras
+  expresamente autorizadas para CU-02 y SP 2.1 por D-32: `paciente` y `solicitud_requerimiento` siguen
+  la visibilidad de la solicitud; `dispositivo` queda acotado al
   usuario propio para roles operativos y a supervisión/admin; `tripulante_atencion` y
   `documento_atencion` siguen el ámbito de atención; `exportacion_estadistica` queda para Jefatura,
-  admin y auditor. No se les conceden escrituras.
+  admin y auditor. No se conceden otras escrituras.
 - `pnpm test:integration` reúne la prueba de esquema en un contenedor PostgreSQL descartable y las
   pruebas RLS contra la base local de Supabase; requiere Docker y Supabase local. `pnpm test`
   selecciona solo el proyecto unitario (`src/**/*.test.ts`) y es el comando de CI. La separación no
@@ -80,4 +87,4 @@ El paciente existe solo como código sintético (`es_sintetico = true`). Nombre 
 ## Mapa del proceso
 
 # TODO (gate G2)
-Pendiente de incorporar el mapa del proceso validado con los participantes.
+- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), todas vigentes. La 11 («Domicilio a control hospital o procedimiento hospital», destino sin cama) se carga pero no vigente: D-31 la define de forma verbal, sin respaldo del Informe 2, y el dueño debe activarla. No se cargan 3, 5, 7/1 ni 8 hasta que KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.

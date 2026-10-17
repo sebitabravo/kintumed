@@ -21,7 +21,6 @@ import {
   ID_CATALOGO_BASE,
   MARCA_SINTETICA,
   MARCA_USUARIO,
-  ORIGEN_EVENTO,
   PACIENTE_BASE,
   SEMILLA,
   TOTAL_PACIENTES,
@@ -47,7 +46,7 @@ const ESTADOS_CON_ATENCION: readonly RequestState[] = ["despachada", "en_curso",
 const HITOS_POR_ESTADO: Record<CareState, readonly MilestoneType[]> = {
   despachada: ["despacho"],
   en_curso: ["despacho", "salida", "recepcion"],
-  entregada: MILESTONE_TYPES,
+  entregada: MILESTONE_TYPES.slice(0, MILESTONE_TYPES.indexOf("entrega") + 1),
   cerrada: MILESTONE_TYPES,
 };
 
@@ -76,17 +75,6 @@ export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
 
 // Los casos 70-74 nacen registrados desde los casos suspendidos 60-64 (solicitud_origen_id).
 const REPROGRAMACIONES: Record<number, number> = { 70: 60, 71: 61, 72: 62, 73: 63, 74: 64 };
-const TRANSITION_PATHS: Record<RequestState, readonly AccionSolicitud[]> = {
-  registrada: ["registrar"],
-  en_gestion_cama: ["registrar", "evaluar"],
-  programada: ["registrar", "programar"],
-  despachada: ["registrar", "programar", "asignar_movil"],
-  en_curso: ["registrar", "programar", "asignar_movil", "hito_salida"],
-  entregada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega"],
-  cerrada: ["registrar", "programar", "asignar_movil", "hito_salida", "registrar_entrega", "cerrar"],
-  rechazada: ["registrar", "rechazar"],
-  suspendida: ["registrar", "evaluar", "suspender"],
-};
 const CON_INTENTO_DE_CAMA: readonly RequestState[] = ["en_gestion_cama", "programada"];
 const RESULTADOS_INTENTO: readonly AttemptResult[] = [
   ...Array<AttemptResult>(24).fill("aceptada"),
@@ -97,7 +85,7 @@ const RESULTADOS_INTENTO: readonly AttemptResult[] = [
 // Minuto en que ocurre cada hito del turno. La entrega se fecha en el hito `entrega`, que es lo que
 // registra `entrega_paciente.entregado_en`: el rastro no puede contradecir la fila.
 const MINUTO_POR_HITO: Record<MilestoneType, number> = {
-  despacho: 60,
+  despacho: 0,
   salida: 120,
   recepcion: 180,
   transporte: 240,
@@ -209,6 +197,20 @@ export type EntregaSeed = {
 };
 export type RequerimientoSeed = { solicitudId: string; requerimientoId: number; detalle: string | null };
 export type TripulanteSeed = { atencionId: string; usuarioId: string; funcion: "tango" | "charly" };
+export type ControlSignosSeed = {
+  id: string;
+  atencionId: string;
+  medidoEn: string;
+  fc: number;
+  sat: number;
+  paSistolica: null;
+  paDiastolica: null;
+  fr: null;
+  temperatura: null;
+  hgt: null;
+  glasgow: number;
+  registradoPor: string;
+};
 
 export type CasosSeed = {
   catalogos: CatalogosSeed;
@@ -224,6 +226,7 @@ export type CasosSeed = {
   entregas: EntregaSeed[];
   requerimientos: RequerimientoSeed[];
   tripulantes: TripulanteSeed[];
+  controlSignos: ControlSignosSeed[];
 };
 
 type Contexto = {
@@ -245,6 +248,7 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
   aplicarReprogramaciones(solicitudes);
   const atenciones = generarAtenciones(rng, contexto, solicitudes);
   const { eventos, hitos } = generarEventosYHitos(rng, contexto, solicitudes, atenciones);
+  const tripulantes = generarTripulantes(contexto, atenciones);
 
   return {
     catalogos,
@@ -257,9 +261,10 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
     hitos,
     intentos: generarIntentosCama(rng, contexto, solicitudes),
     incidentes: generarIncidentes(rng, contexto, atenciones),
-    entregas: generarEntregas(rng, contexto, atenciones),
+    entregas: generarEntregas(rng, contexto, atenciones, solicitudes),
     requerimientos: generarRequerimientos(catalogos, solicitudes),
-    tripulantes: generarTripulantes(contexto, atenciones),
+    tripulantes,
+    controlSignos: generarControlSignos(rng, atenciones, hitos, tripulantes),
   };
 }
 
@@ -313,6 +318,38 @@ function generarPacientes(rng: Rng): PacienteSeed[] {
   }));
 }
 
+function rutaTransicion(estado: RequestState, requiereCama: boolean): readonly AccionSolicitud[] {
+  if (estado === "registrada") return ["registrar"];
+  if (estado === "rechazada") return ["registrar", "rechazar"];
+
+  const evaluada = estado === "en_gestion_cama" || estado === "suspendida" || requiereCama;
+  const pasosIniciales: AccionSolicitud[] = evaluada
+    ? ["registrar", "evaluar"]
+    : ["registrar", "programar"];
+  if (estado === "en_gestion_cama") return pasosIniciales;
+  if (estado === "suspendida") return [...pasosIniciales, "suspender"];
+  if (evaluada) pasosIniciales.push("cama_confirmada");
+  if (estado === "programada") return pasosIniciales;
+
+  const atencion: AccionSolicitud[] = [...pasosIniciales, "asignar_movil"];
+  if (estado === "despachada") return atencion;
+  atencion.push("hito_salida");
+  if (estado === "en_curso") return atencion;
+  atencion.push("registrar_entrega");
+  if (estado === "entregada") return atencion;
+  atencion.push("cerrar");
+  return atencion;
+}
+
+function fechaAccion(solicitud: SolicitudSeed, accion: AccionSolicitud, indice: number): number {
+  const despacho = solicitud.programadaPara ? Date.parse(solicitud.programadaPara) : Date.parse(solicitud.recibidaEn);
+  if (accion === "asignar_movil") return despacho;
+  if (accion === "hito_salida") return despacho + MINUTO_POR_HITO.salida * 60000;
+  if (accion === "registrar_entrega") return despacho + MINUTO_POR_HITO.entrega * 60000;
+  if (accion === "cerrar") return despacho + (MINUTO_POR_HITO.disponible + 1) * 60000;
+  return Date.parse(solicitud.recibidaEn) + indice * 60000;
+}
+
 function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSeed[]): SolicitudSeed[] {
   const { catalogos } = contexto;
   // El orden de REQUEST_STATES fija el bloque de cada estado: los índices son deterministas.
@@ -332,14 +369,27 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
     const destinoSolicitado =
       servicio.recintoId === ID_CATALOGO_BASE ? ID_CATALOGO_BASE + 1 : ID_CATALOGO_BASE;
     const conMovimiento = ESTADOS_CON_ATENCION.includes(estado);
+    const recibidaEn = minutosDesdeBase(minutos);
+    const programadaPara = estado === "programada"
+      ? new Date(Date.parse(recibidaEn) + enteroEnRango(rng, 5, 10 * 1440) * 60000).toISOString()
+      : null;
+
+    const claveElegida = elegir(
+      rng,
+      catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "destino"),
+    );
+    const requiereCama = rutaTransicion(estado, claveElegida.requiereCama).includes("evaluar");
+    const claveId = requiereCama
+      ? catalogos.claveTraslado.find((clave) => clave.vigente && clave.tipo === "destino" && clave.requiereCama)!.id
+      : claveElegida.id;
 
     return {
       id: crearUuid(rng),
       folio: FOLIO_BASE + indice,
-      recibidaEn: minutosDesdeBase(minutos),
+      recibidaEn,
       viaIngresoId: elegir(rng, catalogos.viaIngreso).id,
       operadoraId: contexto.operativa.id,
-      claveId: elegir(rng, catalogos.claveTraslado).id,
+      claveId,
       servicioOrigenId: servicio.id,
       salaCamaOrigen: `Sala ${enteroEnRango(rng, 1, 4)} Cama ${enteroEnRango(rng, 1, 12)}`,
       solicitanteCargo: elegir(rng, CARGOS),
@@ -347,11 +397,15 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       destinoSolicitadoId: destinoSolicitado,
       destinoFinalId: conMovimiento ? destinoSolicitado : null,
       servicioSalaCamaDestino: conMovimiento ? `Cama ${enteroEnRango(rng, 1, 20)}` : null,
-      diasEspera: enteroEnRango(rng, 0, 12),
-      programadaPara: conMovimiento || estado === "programada" ? minutosDesdeBase(minutos + 240) : null,
+      diasEspera: programadaPara
+        ? Math.floor((Date.parse(programadaPara) - Date.parse(recibidaEn)) / (1440 * 60000))
+        : 0,
+      programadaPara,
       tipoMovilReqId: elegir(rng, catalogos.tipoMovil).id,
       estado,
-      claveFinalId: conMovimiento ? elegir(rng, catalogos.claveTraslado).id : null,
+      claveFinalId: estado === "cerrada"
+        ? elegir(rng, catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "resultado")).id
+        : null,
       motivoSuspensionId: estado === "suspendida" ? elegir(rng, catalogos.motivoSuspension).id : null,
       solicitudOrigenId: null,
       observaciones: elegir(rng, OBSERVACIONES),
@@ -366,28 +420,56 @@ function aplicarReprogramaciones(solicitudes: SolicitudSeed[]): void {
     const source = solicitudes[origen]!;
     reprogramada.solicitudOrigenId = source.id;
     // La nueva solicitud nace después del último paso (suspender) de su origen.
-    reprogramada.recibidaEn = new Date(Date.parse(source.recibidaEn)
-      + TRANSITION_PATHS[source.estado].length * 60000).toISOString();
+    reprogramada.recibidaEn = new Date(Date.parse(source.recibidaEn) + 3 * 60000).toISOString();
     reprogramada.creadaEn = reprogramada.recibidaEn;
+    reprogramada.programadaPara = null;
+    reprogramada.diasEspera = 0;
     reprogramada.observaciones = TEXTO_REPROGRAMACION;
   }
 }
 
 function generarAtenciones(rng: Rng, contexto: Contexto, solicitudes: SolicitudSeed[]): AtencionSeed[] {
-  const conAtencion = solicitudes.filter((solicitud) => ESTADOS_CON_ATENCION.includes(solicitud.estado));
+  const conAtencion = solicitudes
+    .filter((solicitud) => ESTADOS_CON_ATENCION.includes(solicitud.estado))
+    .sort((primera, segunda) => primera.recibidaEn.localeCompare(segunda.recibidaEn));
+  const disponibilidadPorMovil = new Map(contexto.catalogos.movil.map((movil) => [movil.id, 0]));
 
-  return conAtencion.map((solicitud, indice) => ({
-    id: crearUuid(rng),
-    solicitudId: solicitud.id,
-    numeroFat: FAT_BASE + indice,
-    movilId: contexto.catalogos.movil[indice % contexto.catalogos.movil.length]!.id,
-    // Despacha una operadora: `atencion_traslado_insert` (00001) exige ese rol y que
-    // `despachador_id` sea quien inserta. La tripulación registra hitos, no despachos.
-    despachadorId: contexto.operativa.id,
-    estado: solicitud.estado as CareState,
-    observacionesTraslado: elegir(rng, OBSERVACIONES),
-    cerradaEn: solicitud.estado === "cerrada" ? minutosDesdeBase(720) : null,
-  }));
+  return conAtencion.map((solicitud, indice) => {
+    const recibida = Date.parse(solicitud.recibidaEn);
+    const limiteDespacho = recibida + 10 * 1440 * 60000;
+    const despachoSolicitado = recibida + enteroEnRango(rng, 5, 10 * 1440) * 60000;
+    const finAtencion = MINUTO_POR_HITO[HITOS_POR_ESTADO[solicitud.estado as CareState].at(-1)!];
+    const duracionReservaMovil = finAtencion + 60;
+    const movilesLibres = [...disponibilidadPorMovil.entries()].sort((primero, segundo) => primero[1] - segundo[1]);
+    const movilDisponible = movilesLibres.find(([, disponibleEn]) => disponibleEn <= despachoSolicitado)
+      ?? movilesLibres[0];
+    if (!movilDisponible) throw new Error("No hay móviles sintéticos disponibles para la atención.");
+
+    const [movilId, disponibleEn] = movilDisponible;
+    const despacho = Math.max(despachoSolicitado, disponibleEn);
+    if (despacho > limiteDespacho) {
+      throw new Error(`No se pudo asignar un móvil dentro de diez días para el folio ${solicitud.folio}.`);
+    }
+    const programadaPara = new Date(despacho).toISOString();
+    solicitud.programadaPara = programadaPara;
+    solicitud.diasEspera = Math.floor((despacho - recibida) / (1440 * 60000));
+    disponibilidadPorMovil.set(movilId, despacho + duracionReservaMovil * 60000);
+
+    return {
+      id: crearUuid(rng),
+      solicitudId: solicitud.id,
+      numeroFat: FAT_BASE + indice,
+      movilId,
+      // Despacha una operadora: `atencion_traslado_insert` (00001) exige ese rol y que
+      // `despachador_id` sea quien inserta. La tripulación registra hitos, no despachos.
+      despachadorId: contexto.operativa.id,
+      estado: solicitud.estado as CareState,
+      observacionesTraslado: elegir(rng, OBSERVACIONES),
+      cerradaEn: solicitud.estado === "cerrada"
+        ? new Date(despacho + (MINUTO_POR_HITO.disponible + 1) * 60000).toISOString()
+        : null,
+    };
+  });
 }
 
 function generarEventosYHitos(
@@ -400,7 +482,10 @@ function generarEventosYHitos(
   const hitos: HitoSeed[] = [];
 
   for (const request of solicitudes) {
-    const actions = request.solicitudOrigenId ? ["reprogramar" as const] : TRANSITION_PATHS[request.estado];
+    const clave = contexto.catalogos.claveTraslado.find((item) => item.id === request.claveId);
+    const actions = request.solicitudOrigenId
+      ? ["reprogramar" as const]
+      : rutaTransicion(request.estado, clave?.requiereCama === true);
     let state: RequestState | null = null;
     for (const [index, action] of actions.entries()) {
       const context: ContextoTransicion = {};
@@ -414,7 +499,7 @@ function generarEventosYHitos(
       if (action === "reprogramar") context.solicitudOrigenId = request.solicitudOrigenId!;
       const result = transicionar(action === "reprogramar" ? "suspendida" : state, action, context);
       if (!result.ok) throw new Error(`Historia sintética inválida: ${request.folio}, ${action}`);
-      const occurredAt = Date.parse(request.recibidaEn) + index * 60000;
+      const occurredAt = fechaAccion(request, action, index);
       eventos.push({
         id: crearUuid(rng),
         agregado: "solicitud_traslado",
@@ -426,7 +511,7 @@ function generarEventosYHitos(
         // Tabla 20 del Informe 2: solo operadora crea y actualiza estado de solicitud_traslado.
         actorId: contexto.operativa.id,
         dispositivoId: null,
-        origen: ORIGEN_EVENTO,
+        origen: "web",
         ocurridoEn: new Date(occurredAt).toISOString(),
         recibidoEn: new Date(occurredAt + 60000).toISOString(),
       });
@@ -436,8 +521,10 @@ function generarEventosYHitos(
 
   for (const atencion of atenciones) {
     const hitosDelTurno = HITOS_POR_ESTADO[atencion.estado];
+    const solicitud = solicitudes.find((request) => request.id === atencion.solicitudId)!;
+    const despacho = Date.parse(solicitud.programadaPara!);
     hitosDelTurno.forEach((hito, posicion) => {
-      const ocurridoEn = minutosDesdeBase(MINUTO_POR_HITO[hito]);
+      const ocurridoEn = new Date(despacho + MINUTO_POR_HITO[hito] * 60000).toISOString();
       const actor = contexto.tripulaciones[posicion % contexto.tripulaciones.length]!;
       // El hito no es un estado de la atención: viaja en `tipo` y en `datos`, y las columnas de
       // estado quedan en null: la máquina canónica gobierna solicitudes, no estos hitos.
@@ -451,9 +538,9 @@ function generarEventosYHitos(
         datos: { hito },
         actorId: actor.id,
         dispositivoId: contexto.dispositivoPorUsuario.get(actor.id)!,
-        origen: ORIGEN_EVENTO,
+        origen: "pwa",
         ocurridoEn,
-        recibidoEn: minutosDesdeBase(MINUTO_POR_HITO[hito] + 1),
+        recibidoEn: new Date(Date.parse(ocurridoEn) + 60000).toISOString(),
       };
       eventos.push(evento);
       hitos.push({
@@ -471,7 +558,12 @@ function generarEventosYHitos(
 }
 
 function generarIntentosCama(rng: Rng, contexto: Contexto, solicitudes: SolicitudSeed[]): IntentoCamaSeed[] {
-  const candidatas = solicitudes.filter((solicitud) => CON_INTENTO_DE_CAMA.includes(solicitud.estado));
+  const clavePorId = new Map(contexto.catalogos.claveTraslado.map((clave) => [clave.id, clave]));
+  const candidatas = solicitudes.filter((solicitud) => {
+    if (!CON_INTENTO_DE_CAMA.includes(solicitud.estado)) return false;
+    const requiereCama = clavePorId.get(solicitud.claveId)?.requiereCama === true;
+    return rutaTransicion(solicitud.estado, requiereCama).includes("evaluar");
+  });
 
   return candidatas.map((solicitud, indice) => ({
     id: crearUuid(rng),
@@ -479,7 +571,7 @@ function generarIntentosCama(rng: Rng, contexto: Contexto, solicitudes: Solicitu
     recintoId: solicitud.destinoSolicitadoId,
     consultadoEn: minutosDesdeBase(minutosDeHistoria(indice) + 120),
     receptorCargo: elegir(rng, CARGOS),
-    resultado: RESULTADOS_INTENTO[indice]!,
+    resultado: RESULTADOS_INTENTO[Math.floor((indice * RESULTADOS_INTENTO.length) / candidatas.length)]!,
     gestorId: contexto.gestores[indice % contexto.gestores.length]!.id,
   }));
 }
@@ -497,20 +589,34 @@ function generarIncidentes(rng: Rng, contexto: Contexto, atenciones: AtencionSee
   }));
 }
 
-function generarEntregas(rng: Rng, contexto: Contexto, atenciones: AtencionSeed[]): EntregaSeed[] {
+function generarEntregas(
+  rng: Rng,
+  contexto: Contexto,
+  atenciones: AtencionSeed[],
+  solicitudes: SolicitudSeed[],
+): EntregaSeed[] {
   const entregadas = atenciones.filter(
     (atencion) => atencion.estado === "entregada" || atencion.estado === "cerrada",
   );
+  const solicitudesPorId = new Map(solicitudes.map((solicitud) => [solicitud.id, solicitud]));
 
-  return entregadas.map((atencion, indice) => ({
-    id: crearUuid(rng),
-    atencionId: atencion.id,
-    recintoId: contexto.catalogos.recinto[1]!.id,
-    receptorNombre: `Receptor sintético ${indice + 1}`,
-    receptorCargo: elegir(rng, CARGOS),
-    entregadoEn: minutosDesdeBase(MINUTO_POR_HITO.entrega),
-    conforme: indice % 7 !== 0,
-  }));
+  return entregadas.map((atencion, indice) => {
+    const solicitud = solicitudesPorId.get(atencion.solicitudId);
+    if (!solicitud?.programadaPara) {
+      throw new Error(`No hay fecha de despacho para la entrega de la atención ${atencion.id}.`);
+    }
+    return {
+      id: crearUuid(rng),
+      atencionId: atencion.id,
+      recintoId: contexto.catalogos.recinto[1]!.id,
+      receptorNombre: `Receptor sintético ${indice + 1}`,
+      receptorCargo: elegir(rng, CARGOS),
+      entregadoEn: new Date(
+        Date.parse(solicitud.programadaPara) + MINUTO_POR_HITO.entrega * 60000,
+      ).toISOString(),
+      conforme: indice % 7 !== 0,
+    };
+  });
 }
 
 function generarRequerimientos(catalogos: CatalogosSeed, solicitudes: SolicitudSeed[]): RequerimientoSeed[] {
@@ -547,4 +653,50 @@ function generarTripulantes(contexto: Contexto, atenciones: AtencionSeed[]): Tri
   });
 
   return salida;
+}
+
+function generarControlSignos(
+  rng: Rng,
+  atenciones: AtencionSeed[],
+  hitos: HitoSeed[],
+  tripulantes: TripulanteSeed[],
+): ControlSignosSeed[] {
+  const hitosPorAtencion = new Map<string, Map<number, HitoSeed>>();
+  for (const hito of hitos) {
+    const hitosAtencion = hitosPorAtencion.get(hito.atencionId) ?? new Map<number, HitoSeed>();
+    hitosAtencion.set(hito.tipoHitoId, hito);
+    hitosPorAtencion.set(hito.atencionId, hitosAtencion);
+  }
+
+  return atenciones.flatMap((atencion) => {
+    if (atencion.estado !== "entregada" && atencion.estado !== "cerrada") return [];
+
+    const hitosAtencion = hitosPorAtencion.get(atencion.id);
+    const transporte = hitosAtencion?.get(IDS_TIPO_HITO.transporte);
+    const llegada = hitosAtencion?.get(IDS_TIPO_HITO.llegada);
+    if (!transporte || !llegada) {
+      throw new Error(`No hay ventana de transporte para los signos vitales de la atención ${atencion.id}.`);
+    }
+
+    const tripulante = tripulantes.find((fila) => fila.atencionId === atencion.id);
+    if (!tripulante) throw new Error(`No hay tripulante asignado a la atención ${atencion.id}.`);
+
+    const inicioMs = Date.parse(transporte.ocurridoEn);
+    const llegadaMs = Date.parse(llegada.ocurridoEn);
+    const medidoEn = new Date(inicioMs + Math.floor((llegadaMs - inicioMs) / 2)).toISOString();
+    return [{
+      id: crearUuid(rng),
+      atencionId: atencion.id,
+      medidoEn,
+      fc: enteroEnRango(rng, 20, 250),
+      sat: enteroEnRango(rng, 50, 100),
+      paSistolica: null,
+      paDiastolica: null,
+      fr: null,
+      temperatura: null,
+      hgt: null,
+      glasgow: enteroEnRango(rng, 3, 15),
+      registradoPor: tripulante.usuarioId,
+    }];
+  });
 }

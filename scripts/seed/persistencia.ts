@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
+import { getTableColumns, getTableName } from "drizzle-orm";
+import type { AnyPgTable } from "drizzle-orm/pg-core";
 import type { PoolClient } from "pg";
 import type { CasosSeed } from "./generar-casos.ts";
+import * as tablas from "../../src/db/schema.ts";
 
 // La CLI y las pruebas entregan un cliente de `pg` o un doble con la misma forma.
 export type ClienteSql = Pick<PoolClient, "query">;
@@ -18,31 +21,32 @@ export type ResumenSeed = {
   entregas: number;
   requerimientos: number;
   tripulantes: number;
+  controlSignos: number;
 };
 
 const MAXIMO_PARAMETROS = 3000;
 
-type Columna = readonly [string, unknown];
-
-type Opciones = {
-  /** Columnas que se actualizan; por defecto, todas menos la clave primaria. */
-  actualizar?: readonly string[];
-  /** Clave del conflicto distinta de `id`, para tablas con PK compuesta. */
-  conflicto?: string;
-  /** `true` cuando la fila no debe modificarse si ya existe (historial append-only). */
-  ignorarSiExiste?: boolean;
-};
-
-const fila = (columnas: readonly Columna[]): unknown[] => columnas.map(([, valor]) => valor);
-
 const actualizarPorId = (columnas: readonly string[]): string =>
   `ON CONFLICT (id) DO UPDATE SET ${columnas.map((columna) => `${columna} = EXCLUDED.${columna}`).join(", ")}`;
 
+export function columnasDe(tabla: AnyPgTable, omitir: readonly string[] = []): [string, string][] {
+  return Object.entries(getTableColumns(tabla))
+    .filter(([propiedad]) => !omitir.includes(propiedad))
+    .map(([propiedad, columna]) => [propiedad, columna.name]);
+}
+
+type OpcionesConflicto =
+  | { actualizar: readonly string[]; conflicto?: never; ignorarSiExiste?: never }
+  | { conflicto: string; actualizar?: never; ignorarSiExiste?: never }
+  | { ignorarSiExiste: true; actualizar?: never; conflicto?: never };
+
 type Insercion = {
-  tabla: string;
-  columnas: readonly string[];
-  filas: readonly (readonly unknown[])[];
-} & Opciones;
+  tabla: AnyPgTable;
+  filas: readonly object[];
+  omitir?: readonly string[];
+  alias?: Readonly<Record<string, string>>;
+  transformar?: Readonly<Record<string, (valor: unknown) => unknown>>;
+} & OpcionesConflicto;
 
 type ImmutableRow = { table_name: "evento" | "hito_atencion"; row_data: Record<string, unknown> };
 
@@ -81,26 +85,30 @@ export function assertImmutableRows(cases: CasosSeed, existing: readonly Immutab
 }
 
 async function checkImmutableRows(client: ClienteSql, cases: CasosSeed): Promise<void> {
-  // Una lectura por ids evita mezclar proyecciones nuevas con historia append-only de otro generador.
+  // Ámbito: los agregados sembrados. Una fila extra bajo ellos no la emitió el generador: aborta sin escribir.
+  const agregados = [...cases.solicitudes, ...cases.atenciones].map((agregado) => agregado.id);
   const result = await client.query<ImmutableRow>(
-    `SELECT 'evento' AS table_name, to_jsonb(e) AS row_data FROM public.evento e WHERE e.id = ANY($1::uuid[])
+    `SELECT 'evento' AS table_name, to_jsonb(e) AS row_data FROM public.evento e
+     WHERE e.agregado_id = ANY($1::uuid[])
      UNION ALL
      SELECT 'hito_atencion' AS table_name, to_jsonb(h) AS row_data
-     FROM public.hito_atencion h WHERE h.id = ANY($2::uuid[])`,
-    [cases.eventos.map((event) => event.id), cases.hitos.map((milestone) => milestone.id)],
+     FROM public.hito_atencion h WHERE h.atencion_id = ANY($2::uuid[])`,
+    [agregados, cases.atenciones.map((atencion) => atencion.id)],
   );
   assertImmutableRows(cases, result.rows);
 }
 
 // Tabla y columna son literales de este archivo; todo valor viaja como parámetro ($1, $2...).
 async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
-  const { tabla, columnas, filas, ...opciones } = datos;
+  const { tabla, filas, omitir = [], alias = {}, transformar = {} } = datos;
   if (filas.length === 0) return;
 
-  const columnasActualizadas = opciones.actualizar ?? columnas.slice(1);
-  const conflicto =
-    opciones.conflicto ??
-    (opciones.ignorarSiExiste ? "ON CONFLICT (id) DO NOTHING" : actualizarPorId(columnasActualizadas));
+  const columnas = columnasDe(tabla, omitir);
+  const conflicto = "conflicto" in datos && datos.conflicto
+    ? datos.conflicto
+    : "actualizar" in datos && datos.actualizar
+      ? actualizarPorId(datos.actualizar)
+      : "ON CONFLICT (id) DO NOTHING";
 
   // Cada fila del lote lleva su serie de marcadores; la numeración arranca en $1 en cada sentencia,
   // porque el driver prepara cada lote por separado.
@@ -111,18 +119,19 @@ async function insertar(cliente: ClienteSql, datos: Insercion): Promise<void> {
   for (let inicio = 0; inicio < filas.length; inicio += ancho) {
     const lote = filas.slice(inicio, inicio + ancho);
     const valores = lote.map((_, indice) => `(${marcadoresDe(indice)})`).join(", ");
-    const parametros = lote.flatMap((valoresFila) => [...valoresFila]);
+    const parametros = lote.flatMap((registro) => columnas.map(([propiedad]) => {
+      const fuente = alias[propiedad] ?? propiedad;
+      const valor = (registro as Record<string, unknown>)[fuente];
+      const aplicarTransformacion = transformar[propiedad];
+      return aplicarTransformacion ? aplicarTransformacion(valor) : valor;
+    }));
     await cliente.query(
-      `INSERT INTO public.${tabla} (${columnas.join(", ")}) VALUES ${valores} ${conflicto}`,
+      `INSERT INTO public.${getTableName(tabla)} (${columnas.map(([, nombre]) => nombre).join(", ")}) `
+        + `VALUES ${valores} ${conflicto}`,
       parametros,
     );
   }
 }
-
-// Los cinco catálogos base (claves, recintos, tipos de móvil, motivos y requerimientos) los carga la
-// migración `00010` con su contenido canónico, igual que `rol` con la `00001`. El seed solo rellena lo que
-// falte y nunca los sobrescribe: si el catálogo cambia, cambia la migración.
-const CATALOGO_BASE = { ignorarSiExiste: true } as const;
 
 // Aplica los casos en la transacción que ya tenga abierto el cliente. La usa la prueba de
 // integración, que necesita envolver la carga y revertirla al final.
@@ -130,453 +139,158 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   const { catalogos } = casos;
   await checkImmutableRows(cliente, casos);
 
-  await insertar(
-    cliente,
-    {
-      tabla: "rol",
-      columnas: ["id", "codigo", "nombre", "descripcion"],
-      filas: catalogos.roles.map((rol) =>
-        fila([
-          ["id", rol.id],
-          ["codigo", rol.codigo],
-          ["nombre", rol.nombre],
-          ["descripcion", rol.descripcion],
-        ]),
-      ),
-      // `rol` es catálogo canónico: lo crea `supabase/migrations/00001_rls_por_roles.sql` con sus
-      // nombres y descripciones. El seed solo lo rellena si faltara; nunca lo sobrescribe.
-      ignorarSiExiste: true,
-    },
-  );
-  await insertar(
-    cliente,
-    {
-      tabla: "tipo_movil",
-      columnas: ["id", "codigo", "nombre", "dotacion_minima"],
-      filas: catalogos.tipoMovil.map((tipo) =>
-        fila([
-          ["id", tipo.id],
-          ["codigo", tipo.codigo],
-          ["nombre", tipo.nombre],
-          ["dotacion_minima", tipo.dotacionMinima],
-        ]),
-      ),
-      ...CATALOGO_BASE,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "base",
-      columnas: ["id", "codigo", "nombre"],
-      filas: catalogos.base.map((base) =>
-        fila([
-          ["id", base.id],
-          ["codigo", base.codigo],
-          ["nombre", base.nombre],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "recinto",
-      columnas: ["id", "codigo", "nombre", "tipo", "comuna"],
-      filas: catalogos.recinto.map((recinto) =>
-        fila([
-          ["id", recinto.id],
-          ["codigo", recinto.codigo],
-          ["nombre", recinto.nombre],
-          ["tipo", recinto.tipo],
-          ["comuna", recinto.comuna],
-        ]),
-      ),
-      ...CATALOGO_BASE,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "servicio",
-      columnas: ["id", "recinto_id", "nombre", "anexo"],
-      filas: catalogos.servicio.map((servicio) =>
-        fila([
-          ["id", servicio.id],
-          ["recinto_id", servicio.recintoId],
-          ["nombre", servicio.nombre],
-          ["anexo", servicio.anexo],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "via_ingreso",
-      columnas: ["id", "nombre"],
-      filas: catalogos.viaIngreso.map((via) =>
-        fila([
-          ["id", via.id],
-          ["nombre", via.nombre],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "clave_traslado",
-      columnas: ["id", "descripcion", "tipo", "requiere_cama", "vigente"],
-      filas: catalogos.claveTraslado.map((clave) =>
-        fila([
-          ["id", clave.id],
-          ["descripcion", clave.descripcion],
-          ["tipo", clave.tipo],
-          ["requiere_cama", clave.requiereCama],
-          ["vigente", clave.vigente],
-        ]),
-      ),
-      ...CATALOGO_BASE,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "motivo_suspension",
-      columnas: ["id", "nombre"],
-      filas: catalogos.motivoSuspension.map((motivo) =>
-        fila([
-          ["id", motivo.id],
-          ["nombre", motivo.nombre],
-        ]),
-      ),
-      ...CATALOGO_BASE,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "requerimiento",
-      columnas: ["id", "codigo", "nombre", "categoria"],
-      filas: catalogos.requerimiento.map((requerimiento) =>
-        fila([
-          ["id", requerimiento.id],
-          ["codigo", requerimiento.codigo],
-          ["nombre", requerimiento.nombre],
-          ["categoria", requerimiento.categoria],
-        ]),
-      ),
-      ...CATALOGO_BASE,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "tipo_incidente",
-      columnas: ["id", "nombre", "impide_continuar_def"],
-      filas: catalogos.tipoIncidente.map((tipo) =>
-        fila([
-          ["id", tipo.id],
-          ["nombre", tipo.nombre],
-          ["impide_continuar_def", tipo.impideContinuarDef],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "tipo_hito",
-      columnas: ["id", "codigo", "orden"],
-      filas: catalogos.tipoHito.map((hito) =>
-        fila([
-          ["id", hito.id],
-          ["codigo", hito.codigo],
-          ["orden", hito.orden],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "movil",
-      columnas: ["id", "numero", "tipo_movil_id", "base_id", "estado"],
-      filas: catalogos.movil.map((movil) =>
-        fila([
-          ["id", movil.id],
-          ["numero", movil.numero],
-          ["tipo_movil_id", movil.tipoMovilId],
-          ["base_id", movil.baseId],
-          ["estado", movil.estado],
-        ]),
-      ),
-    });
-
-  await insertar(
-    cliente,
-    {
-      tabla: "usuario",
-      columnas: ["id", "rol_id", "nombre_visible", "cargo", "base_id", "activo", "creado_en"],
-      filas: casos.usuarios.map((usuario) =>
-        fila([
-          ["id", usuario.id],
-          ["rol_id", usuario.rolId],
-          ["nombre_visible", usuario.nombreVisible],
-          ["cargo", usuario.cargo],
-          ["base_id", usuario.baseId],
-          ["activo", usuario.activo],
-          ["creado_en", usuario.creadoEn],
-        ]),
-      ),
-      actualizar: ["rol_id", "nombre_visible", "cargo", "base_id", "activo"],
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "dispositivo",
-      columnas: ["id", "usuario_id", "etiqueta", "ultimo_sync_en"],
-      filas: casos.dispositivos.map((dispositivo) =>
-        fila([
-          ["id", dispositivo.id],
-          ["usuario_id", dispositivo.usuarioId],
-          ["etiqueta", dispositivo.etiqueta],
-          ["ultimo_sync_en", dispositivo.ultimoSyncEn],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "paciente",
-      columnas: ["id", "codigo_sintetico", "es_sintetico", "prevision", "edad"],
-      filas: casos.pacientes.map((paciente) =>
-        fila([
-          ["id", paciente.id],
-          ["codigo_sintetico", paciente.codigoSintetico],
-          ["es_sintetico", paciente.esSintetico],
-          ["prevision", paciente.prevision],
-          ["edad", paciente.edad],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "solicitud_traslado",
-      columnas: [
-        "id",
-        "folio",
-        "recibida_en",
-        "via_ingreso_id",
-        "operadora_id",
-        "clave_id",
-        "servicio_origen_id",
-        "sala_cama_origen",
-        "solicitante_cargo",
-        "paciente_id",
-        "destino_solicitado_id",
-        "destino_final_id",
-        "servicio_sala_cama_destino",
-        "dias_espera",
-        "programada_para",
-        "tipo_movil_req_id",
-        "estado",
-        "clave_final_id",
-        "motivo_suspension_id",
-        "solicitud_origen_id",
-        "observaciones",
-        "creada_en",
-      ],
-      filas: casos.solicitudes.map((solicitud) =>
-        fila([
-          ["id", solicitud.id],
-          ["folio", solicitud.folio],
-          ["recibida_en", solicitud.recibidaEn],
-          ["via_ingreso_id", solicitud.viaIngresoId],
-          ["operadora_id", solicitud.operadoraId],
-          ["clave_id", solicitud.claveId],
-          ["servicio_origen_id", solicitud.servicioOrigenId],
-          ["sala_cama_origen", solicitud.salaCamaOrigen],
-          ["solicitante_cargo", solicitud.solicitanteCargo],
-          ["paciente_id", solicitud.pacienteId],
-          ["destino_solicitado_id", solicitud.destinoSolicitadoId],
-          ["destino_final_id", solicitud.destinoFinalId],
-          ["servicio_sala_cama_destino", solicitud.servicioSalaCamaDestino],
-          ["dias_espera", solicitud.diasEspera],
-          ["programada_para", solicitud.programadaPara],
-          ["tipo_movil_req_id", solicitud.tipoMovilReqId],
-          ["estado", solicitud.estado],
-          ["clave_final_id", solicitud.claveFinalId],
-          ["motivo_suspension_id", solicitud.motivoSuspensionId],
-          ["solicitud_origen_id", solicitud.solicitudOrigenId],
-          ["observaciones", solicitud.observaciones],
-          ["creada_en", solicitud.creadaEn],
-        ]),
-      ),
-        actualizar: [
-          "estado",
-          "destino_final_id",
-          "clave_final_id",
-          "motivo_suspension_id",
-          "programada_para",
-          "observaciones",
-        ],
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "solicitud_requerimiento",
-      columnas: ["solicitud_id", "requerimiento_id", "detalle"],
-      filas: casos.requerimientos.map((requerimiento) =>
-        fila([
-          ["solicitud_id", requerimiento.solicitudId],
-          ["requerimiento_id", requerimiento.requerimientoId],
-          ["detalle", requerimiento.detalle],
-        ]),
-      ),
-      conflicto: "ON CONFLICT (solicitud_id, requerimiento_id) DO UPDATE SET detalle = EXCLUDED.detalle",
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "atencion_traslado",
-      columnas: [
-        "id",
-        "solicitud_id",
-        "numero_fat",
-        "movil_id",
-        "despachador_id",
-        "estado",
-        "observaciones_traslado",
-        "cerrada_en",
-      ],
-      filas: casos.atenciones.map((atencion) =>
-        fila([
-          ["id", atencion.id],
-          ["solicitud_id", atencion.solicitudId],
-          ["numero_fat", atencion.numeroFat],
-          ["movil_id", atencion.movilId],
-          ["despachador_id", atencion.despachadorId],
-          ["estado", atencion.estado],
-          ["observaciones_traslado", atencion.observacionesTraslado],
-          ["cerrada_en", atencion.cerradaEn],
-        ]),
-      ),
-      actualizar: ["estado", "observaciones_traslado", "cerrada_en"],
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "tripulante_atencion",
-      columnas: ["atencion_id", "usuario_id", "funcion"],
-      filas: casos.tripulantes.map((tripulante) =>
-        fila([
-          ["atencion_id", tripulante.atencionId],
-          ["usuario_id", tripulante.usuarioId],
-          ["funcion", tripulante.funcion],
-        ]),
-      ),
-      conflicto: "ON CONFLICT (atencion_id, usuario_id) DO UPDATE SET funcion = EXCLUDED.funcion",
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "evento",
-      columnas: [
-        "id",
-        "agregado",
-        "agregado_id",
-        "tipo",
-        "estado_anterior",
-        "estado_nuevo",
-        "datos",
-        "actor_id",
-        "dispositivo_id",
-        "origen",
-        "ocurrido_en",
-        "recibido_en",
-      ],
-      filas: casos.eventos.map((evento) =>
-        fila([
-          ["id", evento.id],
-          ["agregado", evento.agregado],
-          ["agregado_id", evento.agregadoId],
-          ["tipo", evento.tipo],
-          ["estado_anterior", evento.estadoAnterior],
-          ["estado_nuevo", evento.estadoNuevo],
-          ["datos", JSON.stringify(evento.datos)],
-          ["actor_id", evento.actorId],
-          ["dispositivo_id", evento.dispositivoId],
-          ["origen", evento.origen],
-          ["ocurrido_en", evento.ocurridoEn],
-          ["recibido_en", evento.recibidoEn],
-        ]),
-      ),
-      // append-only (00005): el evento nunca se actualiza ni se borra, así que la segunda corrida
-      // no lo duplica.
-      ignorarSiExiste: true,
-    },
-  );
-  await insertar(
-    cliente,
-    {
-      tabla: "hito_atencion",
-      columnas: ["id", "atencion_id", "tipo_hito_id", "ocurrido_en", "registrado_por", "evento_id"],
-      filas: casos.hitos.map((hito) =>
-        fila([
-          ["id", hito.id],
-          ["atencion_id", hito.atencionId],
-          ["tipo_hito_id", hito.tipoHitoId],
-          ["ocurrido_en", hito.ocurridoEn],
-          ["registrado_por", hito.registradoPor],
-          ["evento_id", hito.eventoId],
-        ]),
-      ),
-      ignorarSiExiste: true,
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "incidente",
-      columnas: ["id", "atencion_id", "tipo_incidente_id", "ocurrido_en", "descripcion", "impide_continuar"],
-      filas: casos.incidentes.map((incidente) =>
-        fila([
-          ["id", incidente.id],
-          ["atencion_id", incidente.atencionId],
-          ["tipo_incidente_id", incidente.tipoIncidenteId],
-          ["ocurrido_en", incidente.ocurridoEn],
-          ["descripcion", incidente.descripcion],
-          ["impide_continuar", incidente.impideContinuar],
-        ]),
-      ),
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "intento_cama",
-      columnas: ["id", "solicitud_id", "recinto_id", "consultado_en", "receptor_cargo", "resultado", "gestor_id"],
-      filas: casos.intentos.map((intento) =>
-        fila([
-          ["id", intento.id],
-          ["solicitud_id", intento.solicitudId],
-          ["recinto_id", intento.recintoId],
-          ["consultado_en", intento.consultadoEn],
-          ["receptor_cargo", intento.receptorCargo],
-          ["resultado", intento.resultado],
-          ["gestor_id", intento.gestorId],
-        ]),
-      ),
-      actualizar: ["resultado", "consultado_en"],
-    });
-  await insertar(
-    cliente,
-    {
-      tabla: "entrega_paciente",
-      columnas: ["id", "atencion_id", "recinto_id", "receptor_nombre", "receptor_cargo", "entregado_en", "conforme"],
-      filas: casos.entregas.map((entrega) =>
-        fila([
-          ["id", entrega.id],
-          ["atencion_id", entrega.atencionId],
-          ["recinto_id", entrega.recintoId],
-          ["receptor_nombre", entrega.receptorNombre],
-          ["receptor_cargo", entrega.receptorCargo],
-          ["entregado_en", entrega.entregadoEn],
-          ["conforme", entrega.conforme],
-        ]),
-      ),
-    });
+  await insertar(cliente, { tabla: tablas.rol, filas: catalogos.roles, ignorarSiExiste: true });
+  // Los cinco catálogos base (claves, recintos, tipos de móvil, motivos y requerimientos) los carga la
+// migración `00018` con su contenido canónico, igual que `rol` con la `00001`. El seed solo rellena lo que
+// falte y nunca los sobrescribe: si el catálogo cambia, cambia la migración.
+await insertar(cliente, {
+    tabla: tablas.tipoMovil,
+    filas: catalogos.tipoMovil,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.base,
+    filas: catalogos.base,
+    actualizar: ["codigo", "nombre", "vigente"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.recinto,
+    filas: catalogos.recinto,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.servicio,
+    filas: catalogos.servicio,
+    actualizar: ["recinto_id", "nombre", "anexo"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.viaIngreso,
+    filas: catalogos.viaIngreso,
+    actualizar: ["nombre"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.claveTraslado,
+    filas: catalogos.claveTraslado,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.motivoSuspension,
+    filas: catalogos.motivoSuspension,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.requerimiento,
+    filas: catalogos.requerimiento,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.tipoIncidente,
+    filas: catalogos.tipoIncidente,
+    actualizar: ["nombre", "impide_continuar_def"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.tipoHito,
+    filas: catalogos.tipoHito,
+    actualizar: ["codigo", "orden"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.movil,
+    filas: catalogos.movil,
+    actualizar: ["numero", "tipo_movil_id", "base_id", "estado"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.usuario,
+    filas: casos.usuarios,
+    actualizar: ["rol_id", "nombre_visible", "cargo", "base_id", "activo"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.dispositivo,
+    filas: casos.dispositivos,
+    actualizar: ["usuario_id", "etiqueta", "ultimo_sync_en"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.paciente,
+    filas: casos.pacientes,
+    actualizar: ["codigo_sintetico", "es_sintetico", "prevision", "edad"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.solicitudTraslado,
+    filas: casos.solicitudes,
+    omitir: ["solicitanteTelefono"],
+    actualizar: [
+      "estado",
+      "destino_final_id",
+      "clave_final_id",
+      "motivo_suspension_id",
+      "programada_para",
+      "observaciones",
+    ],
+  });
+  await insertar(cliente, {
+    tabla: tablas.solicitudRequerimiento,
+    filas: casos.requerimientos,
+    conflicto: "ON CONFLICT (solicitud_id, requerimiento_id) DO UPDATE SET detalle = EXCLUDED.detalle",
+  });
+  await insertar(cliente, {
+    tabla: tablas.atencionTraslado,
+    filas: casos.atenciones,
+    actualizar: ["estado", "observaciones_traslado", "cerrada_en"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.tripulanteAtencion,
+    filas: casos.tripulantes,
+    conflicto: "ON CONFLICT (atencion_id, usuario_id) DO UPDATE SET funcion = EXCLUDED.funcion",
+  });
+  await insertar(cliente, {
+    tabla: tablas.controlSignos,
+    filas: casos.controlSignos,
+    actualizar: [
+      "atencion_id",
+      "medido_en",
+      "fc",
+      "sat",
+      "pa_sistolica",
+      "pa_diastolica",
+      "fr",
+      "temperatura",
+      "hgt",
+      "glasgow",
+      "registrado_por",
+    ],
+  });
+  await insertar(cliente, {
+    tabla: tablas.evento,
+    filas: casos.eventos,
+    transformar: { datos: (valor) => JSON.stringify(valor) },
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.hitoAtencion,
+    filas: casos.hitos,
+    ignorarSiExiste: true,
+  });
+  await insertar(cliente, {
+    tabla: tablas.incidente,
+    filas: casos.incidentes,
+    actualizar: ["atencion_id", "tipo_incidente_id", "ocurrido_en", "descripcion", "impide_continuar"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.intentoCama,
+    filas: casos.intentos,
+    actualizar: ["resultado", "consultado_en"],
+  });
+  await insertar(cliente, {
+    tabla: tablas.entregaPaciente,
+    filas: casos.entregas,
+    actualizar: [
+      "atencion_id",
+      "recinto_id",
+      "receptor_nombre",
+      "receptor_cargo",
+      "entregado_en",
+      "conforme",
+    ],
+  });
 
   return {
     catalogos:
@@ -603,6 +317,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
     entregas: casos.entregas.length,
     requerimientos: casos.requerimientos.length,
     tripulantes: casos.tripulantes.length,
+    controlSignos: casos.controlSignos.length,
   };
 }
 

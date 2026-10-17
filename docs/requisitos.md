@@ -4,13 +4,12 @@ El texto normativo de los requisitos vive en el Informe 2 (42 RF, 16 RNF, 23 CU,
 
 ## Requisitos funcionales (RF)
 
-# TODO (sprint I1)
-Pendiente de copiar desde el Informe 2 el enunciado de cada RF (RF-01 a RF-42). Mientras tanto, cada issue cita los RF que le corresponden en su sección "Origen y trazabilidad".
+El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RF-06, RF-07, RF-09, RF-28, RF-34 y RF-42.
 
 ## Requisitos no funcionales (RNF)
 
-# TODO (sprint I1)
-Pendiente de copiar desde el Informe 2 el enunciado de cada RNF (RNF-01 a RNF-16).
+El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RNF-02, RNF-03, RNF-05, RNF-06, RNF-09,
+RNF-13, RNF-14 y RNF-15.
 
 ## Casos de uso (CU)
 

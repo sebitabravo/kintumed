@@ -11,8 +11,6 @@ export const FAT_BASE = 7001;
 export const ID_CATALOGO_BASE = 9001;
 export const MARCA_SINTETICA = "KIN-006";
 export const MARCA_USUARIO = "Usuario sintético KIN-006";
-export const ORIGEN_EVENTO = "pwa";
-
 const DIAS_HISTORIA = 30;
 const TOTAL_SOLICITUDES = 200;
 const MINUTOS_DIA = 1440;

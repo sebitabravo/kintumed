@@ -13,6 +13,16 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/pwa": ["tripulacion", "admin"],
 };
 
+const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout"]);
+
+// Solo frame-ancestors: una CSP completa rompería los scripts de Astro sin prueba de navegador.
+const CABECERAS_SEGURIDAD: Record<string, string> = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
 /**
  * Normaliza la ruta eliminando la barra final si no es la raíz.
  */
@@ -106,11 +116,11 @@ export function obtenerRolesPermitidos(pathname: string): readonly UserRole[] | 
  * Evalúa si un rol tiene autorización suficiente para acceder a una ruta protegida.
  */
 export function tienePermisoRuta(pathname: string, rol: UserRole): boolean {
-  const rolesPermitidos = obtenerRolesPermitidos(pathname);
-  if (!rolesPermitidos) {
-    return true;
-  }
-  return rolesPermitidos.includes(rol);
+  const normalizada = normalizarRuta(pathname);
+  const rolesPermitidos = obtenerRolesPermitidos(normalizada);
+  return rolesPermitidos
+    ? rolesPermitidos.includes(rol)
+    : RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO.has(normalizada);
 }
 
 async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promise<Response> {
@@ -169,5 +179,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const respuesta = await resolverAcceso(context, next);
   cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
+  Object.entries(CABECERAS_SEGURIDAD).forEach(([nombre, valor]) => respuesta.headers.set(nombre, valor));
   return respuesta;
 });

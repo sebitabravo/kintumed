@@ -92,6 +92,7 @@ describe("transicionar", () => {
 
   it.each([
     { estadoActual: "registrada", accion: "evaluar", contexto: { clave: 3 } },
+    { estadoActual: "registrada", accion: "programar", contexto: { clave: 4 } },
     { estadoActual: "registrada", accion: "programar", contexto: {} },
     { estadoActual: "registrada", accion: "rechazar", contexto: { motivo: "" } },
     { estadoActual: "en_gestion_cama", accion: "suspender", contexto: { motivo: "" } },
@@ -107,7 +108,7 @@ describe("transicionar", () => {
     });
   });
 
-  it("acepta cualquier clave presente al programar", () => {
+  it("acepta claves distintas de la clave de evaluación de cama al programar", () => {
     expect(transicionar("registrada", "programar", { clave: 15 })).toEqual({
       ok: true,
       estadoNuevo: "programada",

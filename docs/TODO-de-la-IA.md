@@ -75,7 +75,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Scaffold: Astro servidor, Preact, Tailwind, TS estricto, alias `@/` | Guía §3.2, §6 | hecho | KIN-001, PR #53 |
 | Tailwind registrado en `vite.plugins` (error de la guía §6) | KIN-001 | hecho | `astro.config.mjs` |
 | Regla de imports del dominio, probada | Guía §3.4 | hecho | `eslint.config.js`, `dominio-imports.test.ts` |
-| Banner no clínico en todas las vistas (RF-21) | Prompt KIN-001 | hecho | `BannerNoClinico.astro` y su test |
+| Banner no clínico en todas las vistas (RF-21) | Prompt KIN-001 | retirado (D-26) | Excepción escrita del usuario; retiro total del aviso |
 | `.env.example` solo con nombres, sin secretos | Guía §3.3 | hecho | `.env.example` |
 | pnpm, cooldown de 3 días, sin scripts de instalación | Guía §3.2 | hecho | `pnpm-workspace.yaml` |
 | `drizzle.config.ts` y `schema.ts` vacío | Guía §3.2 | hecho | `generate` no exige `DATABASE_URL`; `migrate` sí |
@@ -100,8 +100,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Cargar números agregados reales de la unidad | humano: no autorizado | requiere excepción escrita del usuario y acuerdo del HHHA |
 | Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
 | Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
-| Contenido real de los catálogos base (descripción de las claves 4, 6, 15 y 16; recintos; dotación de los tipos de móvil; motivos; requerimientos) | humano | `00010` los carga sintéticos porque D-11 prohíbe versionar las filas del Excel. Reemplaza `scripts/seed/catalogos-base.ts` y la migración cuando llegue la especificación |
-| Auditoría de los cambios de catálogo (la «tabla con auditoría» de EC-04) | issue | KIN-008 entregó la semilla versionada (`00010`); la auditoría de cambios va con la administración de catálogos (CU-14), KIN-028 |
+| Auditoría de los cambios de catálogo (la «tabla con auditoría» de EC-04) | issue | KIN-008 entregó la semilla versionada (`00018`); la auditoría de cambios va con la administración de catálogos (CU-14), KIN-028 |
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
@@ -133,7 +132,8 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Pendientes de KIN-003
 
 - **Duración del bloqueo temporal.** El Informe 2 (Tabla 76, CU-01) exige bloqueo tras 5 intentos fallidos, pero no
-  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); falta confirmarlo con el docente.
+  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); duración confirmada por el dueño
+  el 16-oct-2026 (D-38).
   El bloqueo por cuenta permite que un tercero bloquee una cuenta ajena con 5 intentos: es el costo conocido de este
   control y queda acotado a esa ventana.
 - **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
@@ -143,7 +143,7 @@ ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la pol
 ## Suite de integración en Windows: estado
 
 Historia: `pnpm test:integration` fallaba en Windows porque `pnpm` es un shim (`pnpm.cmd`) y `spawnSync` sin shell
-devuelve `ENOENT`. `opcionesSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
+devuelve `ENOENT`. `comandoSpawn` en `scripts/plataforma.ts` corrige el spawn desde KIN-006.
 
 Estado actual:
 
@@ -164,13 +164,11 @@ Estado actual:
   Los hitos de atención siguen separados. Una reejecución con historia inmutable distinta aborta antes de escribir.
 - El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
-- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1–6 porque los crea la migración `00001`. Las
-  claves de traslado ya no usan ese rango: sus ids son los números de clave de la unidad (4, 6, 15 y 16) y los
-  carga `supabase/migrations/00010_catalogos_base.sql` junto con recintos, tipos de móvil, motivos y requerimientos.
-  El seed solo rellena esos cinco catálogos si faltan; el resto (`base`, `servicio`, `via_ingreso`, `tipo_hito`,
-  `documento_tipo`, `tipo_incidente` y `movil`) sigue siendo del dataset de demostración, así que un entorno sin
-  `pnpm db:seed` no tiene vías de ingreso ni servicios, que es lo que necesita KIN-007. No se versiona dato real
-  de la unidad (D-11).
+- Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1-6 porque los crea la migración `00001`.
+  Los cinco catálogos base (claves, recintos, tipos de móvil, motivos y requerimientos) los carga la migración
+  `00018` con el contenido de D-31, y el seed solo los rellena si faltan. `via_ingreso`, `base`, `servicio`,
+  `tipo_hito`, `tipo_incidente` y `movil` siguen siendo del dataset de demostración, así que un entorno sin
+  `pnpm db:seed` no tiene vías de ingreso, que es lo que necesita KIN-007. Ninguna fila es dato de paciente (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
@@ -190,7 +188,7 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
-| 10 | `src/lib/dominio-imports.test.ts` falla en la primera corrida en frío (16-oct-2026, KIN-008) | Reproducido con log: `Test timed out in 5000ms` en `dominio-imports.test.ts:43`; la corrida siguiente dio 254/254. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca `src/`. Reabrir en el carril técnico |
+| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Reproducido con log: Test timed out in 5000ms en dominio-imports.test.ts:43; la corrida siguiente dio verde. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca src/. Reabrir en el carril técnico |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
@@ -198,17 +196,19 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 ## Pendientes humanos (no se cierran con código)
 
 1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
-2. Tipo de móvil: el Informe 2 usa ATS/BAS/AVA (RF-30, fig 21: `tipo_movil.codigo char(3)`); el Excel usa BÁSICO,
-   AVANZADO y AVIÓN/AERO. El mapeo lo define el dueño del proceso. Mientras tanto el catálogo usa ATS/BAS/AVA.
-3. Claves: significado de 3, 5, 7 y 8 (KIN-042 cubre 8 y 11), y de la 15, que KIN-008 carga con
-   `vigente = false` porque no está documentada en ninguna parte. La 16 sí se carga como suspensión: CU-09
-   («Suspender traslado (clave 16)») y RF-42 la nombran, así que prima sobre la nota de que no aparece en el
-   Excel. Confirmar contra la planilla cuando llegue.
+2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
+   lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
+3. Claves y bases: se cargan las claves 4, 6, 15 y 16 definidas en las Tablas 63 y 79; todas están vigentes, y
+   solo la 4 requiere cama. La 11 se carga pero NO vigente: D-31 le asigna «Domicilio a control hospital o
+   procedimiento hospital» de forma verbal, sin respaldo del Informe 2, así que el dueño debe activarla. El Excel
+   lista 3, 5, 7/1 y 8, que el Informe no define: quedan fuera hasta KIN-042. `7/1` es no numérico frente al
+   `smallint` de la Tabla 63: no se mapea a 7. Las bases 3, 9, 13, 15, 18, 20 y ASA tampoco están definidas en el
+   Informe y permanecen inactivas.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el
    Informe 2 los incluye.
-7. Bloqueo de 15 minutos (KIN-003): confirmar con el docente.
+7. Bloqueo de 15 minutos (KIN-003): duración confirmada por el dueño, 16-oct-2026 (D-38).
 8. Acceso demo al seed: mecanismo para entrar a la consola con usuarios sintéticos (contraseña demo en `.env` local o
    magic link). Sin contraseñas en el repo.
 9. Realtime y cookie `HttpOnly`: decidir antes de KIN-011.
@@ -216,3 +216,10 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
     KIN-011 abiertas. Replanificar con el dueño.
 11. Protección de ramas: aprobaciones y check `windows` (Settings de GitHub).
 12. Validación real de `db:start` y del flujo completo en Windows 11. Luis tiene equipo con Windows 11 (Informe 2, fig 24).
+13. Reset local para regenerar la semilla (C6): el owner hará el backup y reset después del lote 3; esta ejecución
+    no los realiza. No ejecutar `pnpm db:seed`, reset, DROP ni TRUNCATE.
+14. CU-05 frente a Tabla 20: la matriz presenta al gestor de cama como lector de solicitudes, mientras CU-05/SP 1.3
+    requieren gestionar intentos, destino y resultado. D-32 registra el permiso acotado de `00012`; confirmar con el
+    owner la divergencia entre las fuentes.
+15. Exportación por fila frente a agregada: SP 3.2, RF-26 y CU-12 describen una exportación agregada (D-33); confirmar
+    si hay otra necesidad distinta, sin incluir datos identificables.

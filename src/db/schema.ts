@@ -231,6 +231,7 @@ export const solicitudTraslado = pgTable(
       .references(() => servicio.id),
     salaCamaOrigen: text("sala_cama_origen"),
     solicitanteCargo: text("solicitante_cargo"),
+    solicitanteTelefono: text("solicitante_telefono"),
     pacienteId: uuid("paciente_id")
       .notNull()
       .references(() => paciente.id),
@@ -273,6 +274,7 @@ export const solicitudTraslado = pgTable(
     check("solicitud_traslado_estado_largo", sql`char_length(estado) <= 20`),
     check("solicitud_traslado_sala_cama_origen_largo", sql`char_length(sala_cama_origen) <= 20`),
     check("solicitud_traslado_solicitante_cargo_largo", sql`char_length(solicitante_cargo) <= 60`),
+    check("solicitud_traslado_solicitante_telefono_largo", sql`char_length(solicitante_telefono) <= 20`),
     check(
       "solicitud_traslado_servicio_sala_cama_destino_largo",
       sql`char_length(servicio_sala_cama_destino) <= 80`,

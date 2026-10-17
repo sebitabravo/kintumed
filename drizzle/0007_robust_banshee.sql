@@ -1,0 +1,2 @@
+ALTER TABLE "solicitud_traslado" ADD COLUMN "solicitante_telefono" text;--> statement-breakpoint
+ALTER TABLE "solicitud_traslado" ADD CONSTRAINT "solicitud_traslado_solicitante_telefono_largo" CHECK (char_length(solicitante_telefono) <= 20);

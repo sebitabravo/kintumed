@@ -1,7 +1,7 @@
 -- KIN-008: los catálogos base como datos, versionados y fuera del código de la app.
 --
 -- Precedente: `rol` los carga `00001_rls_por_roles.sql` con esta misma política, y
--- `scripts/seed/persistencia.ts` solo rellena lo que falte sin sobrescribir. Los cinco catálogos de este
+-- `scripts/seed/persistencia.ts` solo rellena lo que falte sin sobrescribir. Los seis catálogos de este
 -- archivo usan `ON CONFLICT (id) DO UPDATE`: la carga es idempotente y repara bases que ya tenían otras
 -- filas en esos ids. D-04: el esquema sale de `src/db/schema.ts` por Drizzle; esto son datos, no DDL.
 --
@@ -9,16 +9,16 @@
 -- `scripts/seed/catalogos-base.ts` es la fuente de verdad de las mismas filas y
 -- `tests/integration/catalogos-base.test.ts` falla si este archivo se desvía de él.
 --
--- El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 15 y 16. No se cargan
--- las claves Excel 3, 5, 7/1, 8 ni 11: dependen de KIN-042, y `7/1` no se mapea a 7 porque la Tabla 63 define
--- `id` como smallint. La clave 11 que describe D-31 queda fuera hasta que el owner resuelva esa contradicción
--- con el criterio de aceptación de KIN-008, que la deja pendiente de KIN-042.
+-- El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16. No se
+-- cargan las claves Excel 3, 5, 7/1 ni 8: dependen de KIN-042, y `7/1` no se mapea a 7 porque la Tabla 63
+-- define `id` como smallint. La clave 11 sigue inactiva hasta que su dueño la active (decisión del 17-oct-2026).
 
 BEGIN;
 
 INSERT INTO public.clave_traslado (id, descripcion, tipo, requiere_cama, vigente) VALUES
   (4, 'Traslado a otro centro hospitalario', 'destino', true, true),
   (6, 'Traslado a domicilio', 'destino', false, true),
+  (11, 'Domicilio a control hospital o procedimiento hospital', 'destino', false, false),
   (15, 'Otros trámites', 'destino', false, true),
   (16, 'Traslado suspendido', 'resultado', false, true)
 ON CONFLICT (id) DO UPDATE SET

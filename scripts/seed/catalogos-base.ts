@@ -1,10 +1,9 @@
 // Catálogos base de KIN-008. Son datos: la app los lee de la base y no los lleva en código.
 //
 // Contenido según D-31 (`docs/decisiones.md`) y el criterio de aceptación de KIN-008:
-// - Claves 4, 6, 15 y 16, todas vigentes. NO se cargan 3, 5, 7/1, 8 ni 11: dependen de KIN-042, y `7/1` no
-//   se mapea a 7 porque la Tabla 63 define `id` como smallint.
-// - La clave 11 («Domicilio a control hospital o procedimiento hospital», D-31) NO se carga: el issue #14 la
-//   deja fuera hasta KIN-042 y esa contradicción la resuelve el owner, no este módulo.
+// - Claves 4, 6, 15 y 16 vigentes; la 11 («Domicilio a control hospital o procedimiento hospital») se carga
+//   inactiva por decisión del dueño registrada en D-31 (17-oct-2026), hasta que su dueño la active. No se
+//   cargan 3, 5, 7/1 ni 8 hasta KIN-042; `7/1` no se mapea a 7 porque la Tabla 63 define `id` como smallint.
 // - Móviles ATS (Transporte simple), BAS (Básico) y AVA (Avanzado). AEROMÉDICO (`AEM`) sigue propuesto y
 //   sin confirmar: no se carga.
 // - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre
@@ -12,7 +11,7 @@
 // - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
 //   que el nombre técnico es el código.
 //
-// El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 15 y 16.
+// El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16.
 // La migración `00018` carga estas mismas filas y `tests/integration/catalogos-base.test.ts` falla si se
 // desvían del módulo.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
@@ -42,7 +41,7 @@ export type CatalogosBase = {
   requerimiento: RequerimientoFila[];
 };
 
-export const CLAVES_TRASLADO_BASE = [4, 6, 15, 16] as const;
+export const CLAVES_TRASLADO_BASE = [4, 6, 11, 15, 16] as const;
 
 // Ids en el rango 9001+ que reservan `semilla.ts`, y no en el de los fixtures de integración (30001+), para
 // que los catálogos del dataset de demostración sigan apuntando a filas existentes.
@@ -51,6 +50,13 @@ const id = (indice: number): number => ID_CATALOGO_BASE + indice;
 const CLAVE_TRASLADO: readonly ClaveTrasladoFila[] = [
   { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
   { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
+  {
+    id: 11,
+    descripcion: "Domicilio a control hospital o procedimiento hospital",
+    tipo: "destino",
+    requiereCama: false,
+    vigente: false,
+  },
   { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
   { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
 ];

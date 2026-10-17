@@ -24,15 +24,19 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 Catálogos cargados según Informe 2 y decisión del owner:
 
-- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), todas vigentes. No se cargan 3, 5, 7/1, 8 ni 11 hasta que KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`. La 11 que describe D-31 sigue fuera por el criterio de aceptación de KIN-008: decide el owner.
+- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), vigentes. La 11
+  («Domicilio a control hospital o procedimiento hospital») es un destino sin cama, cargado con `vigente=false` por
+  decisión del dueño (D-31, 17-oct-2026); su activación queda a cargo del dueño. No se cargan 3, 5, 7/1 ni 8 hasta que
+  KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
 - `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
 - `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; los siete los carga `00018` y todos están inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
 - `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
 - Motivos de suspensión y requerimientos corresponden a RF-42 y RF-31; los valores se administran como catálogos y no se fijan en la lógica de dominio.
 
-Los carga `supabase/migrations/00018_catalogos_base.sql`: filas canónicas en una migración versionada e
-idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de `DO NOTHING`, porque así
-la carga además repara bases que ya tenían otras filas en esos ids. `scripts/seed/catalogos-base.ts` es la fuente
+Los seis catálogos base los carga `supabase/migrations/00018_catalogos_base.sql`: filas canónicas en una
+migración versionada e idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de
+`DO NOTHING`, porque así la carga además repara bases que ya tenían otras filas en esos ids.
+`scripts/seed/catalogos-base.ts` es la fuente
 de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin necesitar
 Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
 demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
@@ -87,4 +91,4 @@ El paciente existe solo como código sintético (`es_sintetico = true`). Nombre 
 ## Mapa del proceso
 
 # TODO (gate G2)
-- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), todas vigentes. La 11 («Domicilio a control hospital o procedimiento hospital», destino sin cama) se carga pero no vigente: D-31 la define de forma verbal, sin respaldo del Informe 2, y el dueño debe activarla. No se cargan 3, 5, 7/1 ni 8 hasta que KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
+Pendiente de incorporar el mapa del proceso validado con los participantes.

@@ -87,17 +87,25 @@ const detectaCatalogo = (fuente: string, catalogos: CatalogosBase): string | nul
 };
 
 describe("catalogosBase", () => {
-  it("carga las claves 4, 6, 15 y 16 de D-31", () => {
-    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 15, 16]);
-    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 15, 16]);
+  it("carga las claves 4, 6, 11, 15 y 16 de D-31", () => {
+    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 11, 15, 16]);
+    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 11, 15, 16]);
   });
 
-  it("no carga las claves Excel 3, 5, 7/1, 8 ni 11, pendientes de KIN-042", () => {
+  it("carga la clave 11 inactiva con el significado confirmado por el dueño", () => {
+    expect(catalogosBase().claveTraslado.find(({ id }) => id === 11)).toEqual({
+      id: 11,
+      descripcion: "Domicilio a control hospital o procedimiento hospital",
+      tipo: "destino",
+      requiereCama: false,
+      vigente: false,
+    });
+  });
+
+  it("no carga las claves Excel 3, 5, 7/1 ni 8, pendientes de KIN-042", () => {
     const ids = catalogosBase().claveTraslado.map((clave) => clave.id);
 
-    // La 11 la describe D-31, pero el criterio de aceptación de KIN-008 la deja fuera hasta KIN-042:
-    // esa contradicción la resuelve el owner, no este módulo.
-    for (const pendiente of [3, 5, 7, 8, 11]) expect(ids).not.toContain(pendiente);
+    for (const pendiente of [3, 5, 7, 8]) expect(ids).not.toContain(pendiente);
   });
 
   it("la clave 4 es la de cama que exige la máquina de estados, y 15 y 16 son las de D-31", () => {

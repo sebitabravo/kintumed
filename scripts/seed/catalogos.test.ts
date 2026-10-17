@@ -10,6 +10,13 @@ describe("catalogosSinteticos", () => {
     }))).toEqual([
       { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
       { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
+      {
+        id: 11,
+        descripcion: "Domicilio a control hospital o procedimiento hospital",
+        tipo: "destino",
+        requiereCama: false,
+        vigente: false,
+      },
       { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
       { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
     ]);

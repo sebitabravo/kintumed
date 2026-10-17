@@ -68,17 +68,17 @@ afterAll(async () => {
 });
 
 describe("catálogos base de KIN-008", () => {
-  it("carga las claves 4, 6, 15 y 16 con el contenido del módulo versionado", async () => {
+  it("carga las claves 4, 6, 11, 15 y 16 con el contenido del módulo versionado", async () => {
     const ids = CATALOGOS.claveTraslado.map((clave) => clave.id);
 
-    expect(ids).toEqual([4, 6, 15, 16]);
+    expect(ids).toEqual([4, 6, 11, 15, 16]);
     expect(await filasDe<Record<string, unknown>>("clave_traslado", ids)).toEqual(
       CATALOGOS.claveTraslado.map(aFila),
     );
   });
 
-  it("no carga las claves 8 ni 11, pendientes de KIN-042", async () => {
-    expect(await filasDe("clave_traslado", [8, 11])).toEqual([]);
+  it("no carga las claves 3, 5, 7 ni 8, pendientes de KIN-042", async () => {
+    expect(await filasDe("clave_traslado", [3, 5, 7, 8])).toEqual([]);
   });
 
   it("carga recintos, tipos de móvil, motivos y requerimientos desde el módulo versionado", async () => {
@@ -106,13 +106,17 @@ describe("catálogos base de KIN-008", () => {
     expect(filas.every((fila) => fila.vigente === false)).toBe(true);
   });
 
-  it("las claves 4, 6, 15 y 16 quedan vigentes con los textos de D-31", async () => {
+  it("mantiene la clave 11 inactiva y las claves definidas por D-31", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
       CATALOGOS.claveTraslado.map((clave) => clave.id),
     );
 
-    expect(claves.every((clave) => clave.vigente)).toBe(true);
+    expect(claves.find((clave) => clave.id === 11)).toMatchObject({
+      descripcion: "Domicilio a control hospital o procedimiento hospital",
+      vigente: false,
+    });
+    expect(claves.filter((clave) => clave.id !== 11).every((clave) => clave.vigente)).toBe(true);
     expect(claves.find((clave) => clave.id === 15)?.descripcion).toBe("Otros trámites");
     expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado suspendido");
   });
@@ -124,7 +128,7 @@ describe("catálogos base de KIN-008", () => {
     await cliente.query(sinTransaccion());
 
     expect(await huellaCatalogos()).toEqual(antes);
-    expect(await filasDe("clave_traslado", [4, 6, 15, 16])).toHaveLength(4);
+    expect(await filasDe("clave_traslado", [4, 6, 11, 15, 16])).toHaveLength(5);
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {

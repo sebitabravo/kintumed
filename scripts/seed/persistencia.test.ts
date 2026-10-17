@@ -108,11 +108,13 @@ describe("aplicarEnTransaccion", () => {
     for (const sql of solicitudes) expect(sql).toContain("ON CONFLICT (id) DO UPDATE");
   });
 
-  it("no sobrescribe los catálogos base que carga la migración 00010", async () => {
+  it("no sobrescribe los seis catálogos base que carga la migración 00018", async () => {
     const cliente = clienteFalso();
     await aplicarEnTransaccion(cliente, generarCasos());
 
-    for (const tabla of ["rol", "tipo_movil", "recinto", "clave_traslado", "motivo_suspension", "requerimiento"]) {
+    for (const tabla of [
+      "rol", "tipo_movil", "base", "recinto", "clave_traslado", "motivo_suspension", "requerimiento",
+    ]) {
       const sql = cliente.statements.find((sentencia) => sentencia.startsWith(`INSERT INTO public.${tabla} (`))!;
 
       expect(sql, tabla).toBeDefined();

@@ -165,10 +165,10 @@ Estado actual:
 - El seed crea 9 filas en `usuario` con UUID deterministas, pero **no** crea las cuentas de Supabase Auth. Para entrar
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
 - Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1-6 porque los crea la migración `00001`.
-  Los cinco catálogos base (claves, recintos, tipos de móvil, motivos y requerimientos) los carga la migración
-  ``via_ingreso``, ``servicio``, ``tipo_hito``, ``tipo_incidente`` y ``movil`` siguen siendo del dataset de
-  `tipo_hito`, `tipo_incidente` y `movil` siguen siendo del dataset de demostración, así que un entorno sin
-  `pnpm db:seed` no tiene vías de ingreso, que es lo que necesita KIN-007. Ninguna fila es dato de paciente (D-11).
+  Los seis catálogos base (claves, bases, recintos, tipos de móvil, motivos y requerimientos) los carga la
+  migración `00018`; el seed solo rellena filas faltantes y no las sobrescribe. `via_ingreso`, `servicio`,
+  `tipo_hito`, `documento_tipo`, `tipo_incidente` y `movil` siguen siendo catálogos del dataset de demostración;
+  un entorno sin `pnpm db:seed` no tiene esas filas. Ninguna fila es dato de paciente (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
@@ -198,12 +198,11 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
 2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
    lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
-3. Claves: se cargan 4, 6, 15 y 16, todas vigentes, y solo la 4 requiere cama. Quedan fuera 3, 5, 7/1, 8 y 11
-   hasta KIN-042. **Contradicción abierta:** D-31 describe la clave 11 («Domicilio a control hospital o
-   procedimiento hospital», destino sin cama) y le encarga la carga a KIN-008 (#95), pero el criterio de
-   aceptación de #14 dice explícitamente «no cargar ... ni 11 hasta KIN-042». Este PR sigue el issue y no la
-   carga; que el owner diga cuál manda. D-31 también registra una contradicción con Luis sobre la clave 15.
-   `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
+3. Claves: se cargan 4, 6, 15 y 16 vigentes, y solo la 4 requiere cama. La 11 («Domicilio a control hospital o
+   procedimiento hospital», destino sin cama) se carga inactiva hasta que su dueño la active (decisión del
+   dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El cuerpo actual del issue #14 aún excluye
+   la clave 11; su actualización queda a cargo del orquestador. D-31 también registra una contradicción con
+   Luis sobre la clave 15. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el

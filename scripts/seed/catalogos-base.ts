@@ -2,7 +2,7 @@
 //
 // Contenido según D-31 (`docs/decisiones.md`) y el criterio de aceptación de KIN-008:
 // - Claves 4, 6, 15 y 16 vigentes; la 11 («Domicilio a control hospital o procedimiento hospital») se carga
-//   inactiva por decisión del dueño registrada en D-31 (17-oct-2026), hasta que su dueño la active. No se
+//   inactiva por decisión del dueño registrada en D-31 (17-oct-2026), hasta que el owner la active. No se
 //   cargan 3, 5, 7/1 ni 8 hasta KIN-042; `7/1` no se mapea a 7 porque la Tabla 63 define `id` como smallint.
 // - Móviles ATS (Transporte simple), BAS (Básico) y AVA (Avanzado). AEROMÉDICO (`AEM`) sigue propuesto y
 //   sin confirmar: no se carga.

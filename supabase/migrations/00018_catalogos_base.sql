@@ -11,7 +11,7 @@
 --
 -- El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16. No se
 -- cargan las claves Excel 3, 5, 7/1 ni 8: dependen de KIN-042, y `7/1` no se mapea a 7 porque la Tabla 63
--- define `id` como smallint. La clave 11 sigue inactiva hasta que su dueño la active (decisión del 17-oct-2026).
+-- define `id` como smallint. La clave 11 sigue inactiva hasta que el owner la active (decisión del 17-oct-2026).
 
 BEGIN;
 

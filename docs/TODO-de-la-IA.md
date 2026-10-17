@@ -86,7 +86,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | `/api/health`, UptimeRobot, `backup.yml`, `verify-restore.sh` | Guía §3.2, §6 | issue | KIN-030, KIN-033 |
 | Playwright, k6, axe | Guía §4, Prompt §2 | issue | KIN-022, 031, 032 |
 | Crear proyectos Supabase, Vercel y UptimeRobot | Prompt §6.4 | humano | `docs/configuracion-supabase.md`, `docs/despliegue.md` |
-| Licencia, RFC-001, claves 8 y 11, G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
+| Licencia, RFC-001, clave 8 (KIN-042), activación de la clave 11 (D-31), G0, logout offline | Prompt Epic 5 | humano | KIN-000, 041, 042, 043, 044 |
 
 ### Guía ES3 (8-oct-2026)
 
@@ -199,10 +199,10 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
    lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
 3. Claves: se cargan 4, 6, 15 y 16 vigentes, y solo la 4 requiere cama. La 11 («Domicilio a control hospital o
-   procedimiento hospital», destino sin cama) se carga inactiva hasta que su dueño la active (decisión del
+   procedimiento hospital», destino sin cama) se carga inactiva hasta que el owner la active (decisión del
    dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El issue #14 se actualizó el
-   17-oct-2026 para reflejar la carga inactiva de la clave 11. D-31 también registra una contradicción con
-   Luis sobre la clave 15. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
+   17-oct-2026 para reflejar la carga inactiva de la clave 11. La clave 15 quedó como D-31 («Otros trámites»,
+   vigente) en este PR. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el

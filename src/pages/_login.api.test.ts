@@ -6,11 +6,16 @@ import { claveCuenta } from "@/lib/login";
 
 const auditoria = vi.hoisted(() => ({
   registrarAcceso: vi.fn(),
-  resultadosRecientesLogin: vi.fn(),
+}));
+
+const bloqueo = vi.hoisted(() => ({
+  reservarIntentoLogin: vi.fn(),
+  confirmarExitoLogin: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/auditoria", () => auditoria);
+vi.mock("@/lib/supabase/bloqueo", () => bloqueo);
 
 const CLAVE_DE_PRUEBA = "<clave-de-prueba>";
 const CLAVE_INCORRECTA_DE_PRUEBA = "<clave-incorrecta-de-prueba>";
@@ -109,10 +114,75 @@ describe("POST /api/auth/login", () => {
     mockSignInWithPassword = vi.fn();
     mockSignOut = vi.fn().mockResolvedValue({ error: null });
     auditoria.registrarAcceso.mockReset().mockResolvedValue(undefined);
-    auditoria.resultadosRecientesLogin.mockReset().mockResolvedValue([]);
+    bloqueo.reservarIntentoLogin.mockReset().mockResolvedValue(true);
+    bloqueo.confirmarExitoLogin.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => vi.unstubAllEnvs());
+
+  describe("Bloqueo por intentos (CU-01, D-38)", () => {
+    const CUENTA = claveCuenta("operadora@kintumed.local", "<clave-hmac-de-prueba>");
+
+    it("responde 429 y audita login_bloqueado sin consultar Supabase Auth", async () => {
+      bloqueo.reservarIntentoLogin.mockResolvedValueOnce(false);
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(429);
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+      expect(auditoria.registrarAcceso).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ accion: "login_bloqueado", resultado: "rechazo", recurso: CUENTA }),
+      );
+    });
+
+    it("reserva el intento en la base antes de autenticar", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }));
+
+      expect(bloqueo.reservarIntentoLogin).toHaveBeenCalledWith(expect.anything(), CUENTA, expect.any(Date));
+      expect(bloqueo.reservarIntentoLogin.mock.invocationCallOrder[0]).toBeLessThan(
+        mockSignInWithPassword.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("confirma el éxito en la base tras autenticar", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }));
+
+      expect(bloqueo.confirmarExitoLogin).toHaveBeenCalledWith(expect.anything(), CUENTA);
+    });
+
+    it("revoca la sesión y responde 503 si no puede confirmar el éxito", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: crearUsuario("u-1", "operadora") }, error: null });
+      bloqueo.confirmarExitoLogin.mockRejectedValueOnce(new Error("sin conexión"));
+
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(503);
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+    });
+
+    it("no confirma el éxito cuando la contraseña es incorrecta", async () => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "credenciales" } });
+      await loginPost(crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_INCORRECTA_DE_PRUEBA }));
+
+      expect(bloqueo.confirmarExitoLogin).not.toHaveBeenCalled();
+    });
+
+    it("responde 503 y no autentica si el contador de bloqueo no responde", async () => {
+      bloqueo.reservarIntentoLogin.mockRejectedValueOnce(new Error("sin conexión"));
+      const res = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(res.status).toBe(503);
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+  });
 
   describe("Validación de entradas (HTTP 400 o redirección)", () => {
     it("rechaza un correo con formato inválido con HTTP 400 sin consultar Supabase", async () => {
@@ -494,7 +564,7 @@ describe("POST /api/auth/login", () => {
       const res = await loginPost(crearContextoJson({ email, password: "marcador-no-es-credencial" }));
 
       expect(res.status).toBe(503);
-      expect(auditoria.resultadosRecientesLogin).not.toHaveBeenCalled();
+      expect(bloqueo.reservarIntentoLogin).not.toHaveBeenCalled();
       expect(auditoria.registrarAcceso).not.toHaveBeenCalled();
       expect(mockSignInWithPassword).not.toHaveBeenCalled();
     });
@@ -543,45 +613,6 @@ describe("POST /api/auth/login", () => {
         expect.anything(),
         expect.objectContaining({ usuarioId: null, resultado: "rechazo" }),
       );
-    });
-
-    it("con 4 fallos consecutivos todavía intenta autenticar", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(4).fill("rechazo"));
-      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid" } });
-      const res = await loginPost(crearContextoJson({ email, password: "wrong" }));
-
-      expect(mockSignInWithPassword).toHaveBeenCalledTimes(1);
-      expect(res.status).toBe(401);
-    });
-
-    it("tras 5 fallos consecutivos bloquea sin consultar Supabase y responde HTTP 429", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(5).fill("rechazo"));
-      const res = await loginPost(crearContextoJson({ email, password: "valid-password" }));
-
-      expect(res.status).toBe(429);
-      expect(mockSignInWithPassword).not.toHaveBeenCalled();
-      expect(auditoria.registrarAcceso).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ accion: "login_bloqueado", resultado: "rechazo", usuarioId: null }),
-      );
-    });
-
-    it("en formulario bloqueado redirige a /login?error=bloqueo_temporal", async () => {
-      auditoria.resultadosRecientesLogin.mockResolvedValueOnce(Array(5).fill("rechazo"));
-      const formData = new FormData();
-      formData.set("email", email);
-      formData.set("password", "valid-password");
-      await loginPost(crearContextoForm(formData));
-
-      expect(mockRedirect).toHaveBeenCalledWith("/login?error=bloqueo_temporal");
-    });
-
-    it("si la bitácora no está disponible no autentica a ciegas: HTTP 503", async () => {
-      auditoria.resultadosRecientesLogin.mockRejectedValueOnce(new Error("sin conexión"));
-      const res = await loginPost(crearContextoJson({ email, password: "valid-password" }));
-
-      expect(res.status).toBe(503);
-      expect(mockSignInWithPassword).not.toHaveBeenCalled();
     });
 
     it("si no se puede auditar un login exitoso revoca la sesión y redirige con servicio_no_disponible", async () => {

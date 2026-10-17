@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { crearClienteAdmin } from "../../src/lib/supabase/admin";
-import { registrarAcceso, resultadosRecientesLogin } from "../../src/lib/supabase/auditoria";
+import { registrarAcceso } from "../../src/lib/supabase/auditoria";
 import {
   LOCAL_API_URL,
   LOCAL_SERVICE_ROLE_KEY,
@@ -83,24 +83,6 @@ test("a failed login is stored without usuario_id, as Tabla 62 requires", async 
 
   const rows = await pool.query("SELECT usuario_id FROM public.auditoria_acceso WHERE recurso = $1", [recurso]);
   expect(rows.rows).toEqual([{ usuario_id: null }]);
-});
-
-test("resultadosRecientesLogin returns login results newest first inside the window only", async () => {
-  assertSetupReady(setupError);
-  const base = { usuarioId: null, recurso, ip: null, userAgent: null } as const;
-  const entries = [
-    { ...base, accion: "login", resultado: "rechazo", ocurridoEn: new Date("2026-01-01T11:00:00.000Z") },
-    { ...base, accion: "login", resultado: "exito", ocurridoEn: new Date("2026-01-01T12:01:00.000Z") },
-    { ...base, accion: "login", resultado: "rechazo", ocurridoEn: new Date("2026-01-01T12:02:00.000Z") },
-    { ...base, accion: "login_bloqueado", resultado: "rechazo", ocurridoEn: new Date("2026-01-01T12:03:00.000Z") },
-    { ...base, accion: "login", resultado: "rechazo", ocurridoEn: new Date("2026-01-01T12:04:00.000Z") },
-  ] as const;
-  for (const entry of entries) {
-    await registrarAcceso(admin(), entry);
-  }
-
-  const resultados = await resultadosRecientesLogin(admin(), recurso, new Date("2026-01-01T12:00:00.000Z"));
-  expect(resultados).toEqual(["rechazo", "rechazo", "exito"]);
 });
 
 test("authenticated clients still cannot write the audit log directly", async () => {

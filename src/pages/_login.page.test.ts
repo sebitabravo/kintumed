@@ -4,7 +4,6 @@ import LoginPage from "./login.astro";
 
 const auditoria = vi.hoisted(() => ({
   registrarAcceso: vi.fn(),
-  resultadosRecientesLogin: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));

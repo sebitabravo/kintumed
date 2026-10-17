@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MAX_INTENTOS_FALLIDOS, type ResultadoAcceso } from "@/lib/login";
+import type { ResultadoAcceso } from "@/lib/login";
 
 export type AccionAuditada = "login" | "login_bloqueado";
 
@@ -27,24 +27,4 @@ export async function registrarAcceso(admin: SupabaseClient, entrada: EntradaAud
   if (error) {
     throw new Error(`No se pudo registrar el acceso en auditoria_acceso: ${error.message}`);
   }
-}
-
-// Resultados de login de una cuenta desde `desde`, el más reciente primero; bastan los últimos N.
-export async function resultadosRecientesLogin(
-  admin: SupabaseClient,
-  recurso: string,
-  desde: Date,
-): Promise<ResultadoAcceso[]> {
-  const { data, error } = await admin
-    .from("auditoria_acceso")
-    .select("resultado")
-    .eq("accion", "login")
-    .eq("recurso", recurso)
-    .gte("ocurrido_en", desde.toISOString())
-    .order("ocurrido_en", { ascending: false })
-    .limit(MAX_INTENTOS_FALLIDOS);
-  if (error) {
-    throw new Error(`No se pudo consultar auditoria_acceso: ${error.message}`);
-  }
-  return (data ?? []).map((fila) => fila.resultado as ResultadoAcceso);
 }

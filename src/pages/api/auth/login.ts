@@ -2,9 +2,10 @@ import type { APIContext, APIRoute } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
 import { validarOrigenPeticion } from "@/lib/origen";
-import { claveCuenta, esquemaLogin, estaBloqueada, inicioVentanaBloqueo } from "@/lib/login";
+import { claveCuenta, esquemaLogin } from "@/lib/login";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { registrarAcceso, resultadosRecientesLogin, type EntradaAuditoria } from "@/lib/supabase/auditoria";
+import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
+import { registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -113,12 +114,12 @@ export const POST: APIRoute = async (context) => {
     ocurridoEn: ahora,
   };
 
-  // CU-01: el bloqueo se decide antes de tocar Supabase Auth; sin bitácora no se autentica a ciegas.
+  // CU-01: reservar en la base antes de Auth evita que peticiones paralelas pasen juntas.
   let admin: SupabaseClient;
   try {
     admin = crearClienteAdmin();
-    const recientes = await resultadosRecientesLogin(admin, contexto.recurso, inicioVentanaBloqueo(ahora));
-    if (estaBloqueada(recientes)) {
+    const permitido = await reservarIntentoLogin(admin, contexto.recurso, ahora);
+    if (!permitido) {
       await registrarAcceso(admin, { ...contexto, usuarioId: null, accion: "login_bloqueado", resultado: "rechazo" });
       return rechazar(context, esJson, RECHAZOS.bloqueoTemporal);
     }
@@ -149,6 +150,14 @@ export const POST: APIRoute = async (context) => {
     resultado: "exito",
   });
   if (!auditado) {
+    await context.locals.supabase.auth.signOut();
+    return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
+  }
+
+  try {
+    await confirmarExitoLogin(admin, contexto.recurso);
+  } catch (error) {
+    console.error("[auth/login] no se pudo confirmar el éxito del login", error);
     await context.locals.supabase.auth.signOut();
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }

@@ -72,13 +72,19 @@ const CATALOGOS_TEXTO = (catalogos: CatalogosBase): [string, string[]][] => [
 
 const MINIMO_VALORES = 2;
 const LARGO_MINIMO = 4;
+const escaparRegex = (valor: string): string => valor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const contieneLiteralCompleto = (fuente: string, valor: string): boolean => {
+  const literal = escaparRegex(valor);
+  return new RegExp("(['\"`])\\s*" + literal + "\\s*\\1|>\\s*" + literal + "\\s*<").test(fuente);
+};
 
 const detectaCatalogo = (fuente: string, catalogos: CatalogosBase): string | null => {
   if (/INSERT\s+INTO/i.test(fuente)) return "INSERT INTO";
 
   for (const [nombre, valores] of CATALOGOS_TEXTO(catalogos)) {
     const encontrados = new Set(
-      valores.filter((valor) => valor.length >= LARGO_MINIMO && fuente.includes(valor)),
+      valores.filter((valor) => valor.length >= LARGO_MINIMO && contieneLiteralCompleto(fuente, valor)),
     );
     if (encontrados.size >= MINIMO_VALORES) return nombre;
   }
@@ -250,6 +256,10 @@ describe("catalogosBase", () => {
     // Caso negativo: el detector tiene que responder ante un catálogo escrito dentro de una isla o de un
     // componente, y no marcar código limpio ni una palabra que solo coincide por casualidad.
     expect(detectaCatalogo("const recintos = ['HHHA', 'HCUM'];", catalogosBase())).toBe("recintos");
+    expect(detectaCatalogo("<label>Código del paciente</label><label>Tipo de móvil</label>", catalogosBase()))
+      .toBeNull();
+    expect(detectaCatalogo("<option>cupo</option><option>clínico</option>", catalogosBase())).toBe("motivos");
+    expect(detectaCatalogo("const r = ['Camilla', 'Sentado'];", catalogosBase())).toBe("requerimientos");
     expect(detectaCatalogo("await db.execute(`INSERT INTO public.recinto (id) VALUES (1)`);", catalogosBase()))
       .toBe("INSERT INTO");
     expect(detectaCatalogo("const motivos = ['cupo'];", catalogosBase())).toBeNull();

@@ -78,9 +78,8 @@ export function exigirEntornoLocal(): string {
   return resolverDatabaseUrl();
 }
 
-export function resolverDatabaseUrl(runner: RunnerPnpm = runnerPorDefecto): string {
-  const url = urlDeSupabaseStatus(runner);
-
+// La suite de integración la usa antes de cada DELETE: el teardown también toca el stack local.
+export function exigirUrlLocal(url: string): string {
   if (!esUrlLocal(url)) {
     throw new Error(
       "La semilla solo corre contra la base local de Supabase. El stack reporta " +
@@ -88,4 +87,8 @@ export function resolverDatabaseUrl(runner: RunnerPnpm = runnerPorDefecto): stri
     );
   }
   return url;
+}
+
+export function resolverDatabaseUrl(runner: RunnerPnpm = runnerPorDefecto): string {
+  return exigirUrlLocal(urlDeSupabaseStatus(runner));
 }

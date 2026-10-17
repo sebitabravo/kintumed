@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import { USER_ROLES, type UserRole } from "../../src/db/enums";
 import { comandoSpawn } from "../../scripts/plataforma";
+import { exigirUrlLocal } from "../../scripts/seed/entorno";
 
 type LocalStack = {
   apiUrl: string;
@@ -52,8 +53,9 @@ const roleIds: Record<UserRole, number> = {
 };
 
 const stack = resolveLocalStack();
-export const DATABASE_URL = stack.databaseUrl;
-export const LOCAL_API_URL = stack.apiUrl;
+// El teardown borra filas y usuarios de Auth: ambas URLs deben ser el stack local, nunca una remota.
+export const DATABASE_URL = exigirUrlLocal(stack.databaseUrl);
+export const LOCAL_API_URL = exigirUrlLocal(stack.apiUrl);
 export const LOCAL_SERVICE_ROLE_KEY = stack.serviceRoleKey;
 export const pool = new Pool({ connectionString: DATABASE_URL });
 

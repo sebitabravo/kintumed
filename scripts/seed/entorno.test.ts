@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esUrlLocal, resolverDatabaseUrl, type ResultadoPnpm, type RunnerPnpm } from "./entorno";
+import { esUrlLocal, exigirUrlLocal, resolverDatabaseUrl, type ResultadoPnpm, type RunnerPnpm } from "./entorno";
 
 const URL_REMOTA = "postgresql://u:<clave>@db.abc.supabase.co:5432/postgres";
 const URL_LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -56,6 +56,15 @@ describe("guarda de base local", () => {
     expect(esUrlLocal("postgresql://postgres:postgres@localhost:54322/postgres")).toBe(true);
     expect(esUrlLocal(URL_REMOTA)).toBe(false);
     expect(esUrlLocal("no-es-una-url")).toBe(false);
+  });
+
+  it("exige la base local también fuera de la semilla, con el mismo aviso", () => {
+    expect(exigirUrlLocal(URL_LOCAL)).toBe(URL_LOCAL);
+    const mensaje = mensajeDe(() => exigirUrlLocal(URL_REMOTA));
+
+    expect(mensaje).toMatch(/solo corre contra la base local/);
+    expect(mensaje).toMatch(/db\.abc\.supabase\.co/);
+    expect(mensaje).not.toContain("<clave>");
   });
 
   it("se niega a seguir si el stack no es una base local", () => {

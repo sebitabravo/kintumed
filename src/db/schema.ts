@@ -545,3 +545,13 @@ export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   index("exportacion_estadistica_generado_por_idx").on(t.generadoPor),
   check("exportacion_estadistica_formato_largo", sql`char_length(formato) <= 4`),
 ]);
+
+// Contador de CU-01; solo lo escriben las funciones de la migración 00017.
+export const bloqueoLogin = pgTable("bloqueo_login", {
+  recurso: text("recurso").primaryKey(),
+  fallos: smallint("fallos").notNull().default(0),
+  bloqueadoHasta: timestamp("bloqueado_hasta", { withTimezone: true }),
+}, (t) => [
+  check("bloqueo_login_recurso_largo", sql`char_length(${t.recurso}) <= 80`),
+  check("bloqueo_login_fallos_no_negativos", sql`${t.fallos} >= 0`),
+]);

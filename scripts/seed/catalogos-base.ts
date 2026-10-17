@@ -1,16 +1,18 @@
 // Catálogos base de KIN-008. Son datos: la app los lee de la base y no los lleva en código.
 //
-// Contenido según D-31 (`docs/decisiones.md`), que fija el Informe 2 y las decisiones de la unidad:
-// - Claves vigentes 4, 6, 15 y 16. No se cargan las claves Excel 3, 5, 7/1 y 8: dependen de KIN-042, y
-//   `7/1` no se mapea a 7 porque la Tabla 63 define `id` como smallint.
-// - Clave 11, de significado verbal del dueño (16-oct-2026): se carga pero NO vigente, porque su
-//   semántica no está respaldada por el Informe 2 y D-31 busca evitar justo eso. El dueño la activa.
+// Contenido según D-31 (`docs/decisiones.md`) y el criterio de aceptación de KIN-008:
+// - Claves 4, 6, 15 y 16, todas vigentes. NO se cargan 3, 5, 7/1, 8 ni 11: dependen de KIN-042, y `7/1` no
+//   se mapea a 7 porque la Tabla 63 define `id` como smallint.
+// - La clave 11 («Domicilio a control hospital o procedimiento hospital», D-31) NO se carga: el issue #14 la
+//   deja fuera hasta KIN-042 y esa contradicción la resuelve el owner, no este módulo.
 // - Móviles ATS (Transporte simple), BAS (Básico) y AVA (Avanzado). AEROMÉDICO (`AEM`) sigue propuesto y
 //   sin confirmar: no se carga.
 // - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre
 //   expandido, y sigue pendiente de KIN-008.
+// - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
+//   que el nombre técnico es el código.
 //
-// El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16.
+// El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 15 y 16.
 // La migración `00018` carga estas mismas filas y `tests/integration/catalogos-base.test.ts` falla si se
 // desvían del módulo.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
@@ -25,6 +27,7 @@ export type ClaveTrasladoFila = {
   requiereCama: boolean;
   vigente: boolean;
 };
+export type BaseFila = { id: number; codigo: string; nombre: string; vigente: boolean };
 export type RecintoFila = { id: number; codigo: string; nombre: string; tipo: string; comuna: string | null };
 export type TipoMovilFila = { id: number; codigo: string; nombre: string; dotacionMinima: string | null };
 export type MotivoFila = { id: number; nombre: string };
@@ -32,13 +35,14 @@ export type RequerimientoFila = { id: number; codigo: string; nombre: string; ca
 
 export type CatalogosBase = {
   claveTraslado: ClaveTrasladoFila[];
+  base: BaseFila[];
   recinto: RecintoFila[];
   tipoMovil: TipoMovilFila[];
   motivoSuspension: MotivoFila[];
   requerimiento: RequerimientoFila[];
 };
 
-export const CLAVES_TRASLADO_BASE = [4, 6, 11, 15, 16] as const;
+export const CLAVES_TRASLADO_BASE = [4, 6, 15, 16] as const;
 
 // Ids en el rango 9001+ que reservan `semilla.ts`, y no en el de los fixtures de integración (30001+), para
 // que los catálogos del dataset de demostración sigan apuntando a filas existentes.
@@ -47,17 +51,17 @@ const id = (indice: number): number => ID_CATALOGO_BASE + indice;
 const CLAVE_TRASLADO: readonly ClaveTrasladoFila[] = [
   { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
   { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
-  // Significado verbal del dueño; D-31 lo encarga a KIN-008 pero no lo declara vigente.
-  {
-    id: 11,
-    descripcion: "Domicilio a control hospital o procedimiento hospital",
-    tipo: "destino",
-    requiereCama: false,
-    vigente: false,
-  },
   { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
   { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
 ];
+
+// Las siete bases del Excel que D-31 deja inactivas; sin nombre oficial, el nombre técnico es el código.
+const BASE: readonly BaseFila[] = ["3", "9", "13", "15", "18", "20", "ASA"].map((codigo, indice) => ({
+  id: id(indice),
+  codigo,
+  nombre: codigo,
+  vigente: false,
+}));
 
 const TIPO_MOVIL: readonly TipoMovilFila[] = VEHICLE_TYPES.map((codigo, indice) => ({
   id: id(indice),
@@ -96,6 +100,7 @@ const REQUERIMIENTO: readonly RequerimientoFila[] = [
 export function catalogosBase(): CatalogosBase {
   return {
     claveTraslado: [...CLAVE_TRASLADO],
+    base: [...BASE],
     recinto: [...RECINTO],
     tipoMovil: [...TIPO_MOVIL],
     motivoSuspension: [...MOTIVO_SUSPENSION],

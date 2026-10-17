@@ -1,6 +1,7 @@
 import { MILESTONE_TYPES, MOVIL_STATES, USER_ROLES, VEHICLE_TYPES } from "../../src/db/enums.ts";
 import {
   catalogosBase,
+  type BaseFila,
   type ClaveTrasladoFila,
   type MotivoFila,
   type RecintoFila,
@@ -38,7 +39,7 @@ export type CatalogosSeed = {
   tipoMovil: TipoMovilFila[];
   tipoHito: { id: number; codigo: string; orden: number }[];
   claveTraslado: ClaveTrasladoFila[];
-  base: { id: number; codigo: string; nombre: string; vigente: boolean }[];
+  base: BaseFila[];
   recinto: RecintoFila[];
   servicio: { id: number; recintoId: number; nombre: string; anexo: string | null }[];
   viaIngreso: { id: number; nombre: string }[];
@@ -48,7 +49,7 @@ export type CatalogosSeed = {
   movil: { id: number; numero: string; tipoMovilId: number; baseId: number; estado: EstadoMovil }[];
 };
 
-// Catálogos mínimos del dataset de demostración para cumplir FK. Los cinco catálogos base vienen de
+// Catálogos mínimos del dataset de demostración para cumplir FK. Los seis catálogos base vienen de
 // KIN-008, que los carga la migración `00018`: aquí no se inventan filas.
 const nombreCatalogo = (sufijo: string): string => `${sufijo} sintético ${MARCA_SINTETICA}`;
 
@@ -66,12 +67,7 @@ export function catalogosSinteticos(): CatalogosSeed {
       codigo,
       orden: indice + 1,
     })),
-    base: ["3", "9", "13", "15", "18", "20", "ASA"].map((codigo, indice) => ({
-      id: ID_CATALOGO_BASE + indice,
-      codigo,
-      nombre: codigo,
-      vigente: false,
-    })),
+
     servicio: [
       { id: ID_CATALOGO_BASE, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio A"), anexo: null },
       { id: ID_CATALOGO_BASE + 1, recintoId: ID_CATALOGO_BASE, nombre: nombreCatalogo("Servicio B"), anexo: null },

@@ -36,6 +36,7 @@ const huellaCatalogos = async (): Promise<string[]> => {
   const huellas: string[] = [];
   for (const [tabla, ids] of Object.entries({
     clave_traslado: CATALOGOS.claveTraslado,
+    base: CATALOGOS.base,
     recinto: CATALOGOS.recinto,
     tipo_movil: CATALOGOS.tipoMovil,
     motivo_suspension: CATALOGOS.motivoSuspension,
@@ -70,7 +71,7 @@ describe("catálogos base de KIN-008", () => {
   it("carga las claves 4, 6, 15 y 16 con el contenido del módulo versionado", async () => {
     const ids = CATALOGOS.claveTraslado.map((clave) => clave.id);
 
-    expect(ids).toEqual([4, 6, 11, 15, 16]);
+    expect(ids).toEqual([4, 6, 15, 16]);
     expect(await filasDe<Record<string, unknown>>("clave_traslado", ids)).toEqual(
       CATALOGOS.claveTraslado.map(aFila),
     );
@@ -95,14 +96,24 @@ describe("catálogos base de KIN-008", () => {
     ).toEqual(CATALOGOS.requerimiento.map(aFila));
   });
 
-  it("deja la clave 11 cargada pero no vigente, porque su significado es verbal", async () => {
+  it("carga las siete bases del Excel, todas inactivas", async () => {
+    const filas = await filasDe<{ codigo: string; vigente: boolean }>(
+      "base",
+      CATALOGOS.base.map((fila) => fila.id),
+    );
+
+    expect(filas.map((fila) => fila.codigo)).toEqual(["3", "9", "13", "15", "18", "20", "ASA"]);
+    expect(filas.every((fila) => fila.vigente === false)).toBe(true);
+  });
+
+  it("las claves 4, 6, 15 y 16 quedan vigentes con los textos de D-31", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
       CATALOGOS.claveTraslado.map((clave) => clave.id),
     );
 
-    expect(claves.find((clave) => clave.id === 11)?.vigente).toBe(false);
-    expect(claves.find((clave) => clave.id === 15)?.vigente).toBe(true);
+    expect(claves.every((clave) => clave.vigente)).toBe(true);
+    expect(claves.find((clave) => clave.id === 15)?.descripcion).toBe("Otros trámites");
     expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado suspendido");
   });
 
@@ -113,7 +124,7 @@ describe("catálogos base de KIN-008", () => {
     await cliente.query(sinTransaccion());
 
     expect(await huellaCatalogos()).toEqual(antes);
-    expect(await filasDe("clave_traslado", [4, 6, 11, 15, 16])).toHaveLength(5);
+    expect(await filasDe("clave_traslado", [4, 6, 15, 16])).toHaveLength(4);
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {

@@ -9,23 +9,36 @@
 -- `scripts/seed/catalogos-base.ts` es la fuente de verdad de las mismas filas y
 -- `tests/integration/catalogos-base.test.ts` falla si este archivo se desvía de él.
 --
--- El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16. No se
--- cargan las claves Excel 3, 5, 7/1 y 8: dependen de KIN-042, y `7/1` no se mapea a 7 porque la Tabla 63
--- define `id` como smallint. La clave 11 se carga pero no vigente: su significado es verbal del dueño y D-31
--- evita asignar semántica sin respaldo del Informe 2.
+-- El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 15 y 16. No se cargan
+-- las claves Excel 3, 5, 7/1, 8 ni 11: dependen de KIN-042, y `7/1` no se mapea a 7 porque la Tabla 63 define
+-- `id` como smallint. La clave 11 que describe D-31 queda fuera hasta que el owner resuelva esa contradicción
+-- con el criterio de aceptación de KIN-008, que la deja pendiente de KIN-042.
 
 BEGIN;
 
 INSERT INTO public.clave_traslado (id, descripcion, tipo, requiere_cama, vigente) VALUES
   (4, 'Traslado a otro centro hospitalario', 'destino', true, true),
   (6, 'Traslado a domicilio', 'destino', false, true),
-  (11, 'Domicilio a control hospital o procedimiento hospital', 'destino', false, false),
   (15, 'Otros trámites', 'destino', false, true),
   (16, 'Traslado suspendido', 'resultado', false, true)
 ON CONFLICT (id) DO UPDATE SET
   descripcion = EXCLUDED.descripcion,
   tipo = EXCLUDED.tipo,
   requiere_cama = EXCLUDED.requiere_cama,
+  vigente = EXCLUDED.vigente;
+
+-- Las siete bases del Excel que D-31 deja inactivas. Sin nombre oficial, el nombre técnico es el código.
+INSERT INTO public.base (id, codigo, nombre, vigente) VALUES
+  (9001, '3', '3', false),
+  (9002, '9', '9', false),
+  (9003, '13', '13', false),
+  (9004, '15', '15', false),
+  (9005, '18', '18', false),
+  (9006, '20', '20', false),
+  (9007, 'ASA', 'ASA', false)
+ON CONFLICT (id) DO UPDATE SET
+  codigo = EXCLUDED.codigo,
+  nombre = EXCLUDED.nombre,
   vigente = EXCLUDED.vigente;
 
 INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES

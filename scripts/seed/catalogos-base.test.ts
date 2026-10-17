@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CLAVE_EVALUACION_CAMA } from "../../src/lib/estados";
 import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
@@ -7,38 +7,97 @@ const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", 
 
 const TIPOS_CLAVE = ["destino", "resultado"];
 
+// El guard anti-hardcodeo tiene que mirar lo que la app puede leer, no solo TypeScript: un catálogo
+// escrito en un componente Astro o en una isla Preact cuenta igual. `.svelte` no existe en el repo.
+const EXTENSIONES_FUENTE = [".ts", ".tsx", ".astro"];
+
 // En SQL los literales van entre comillas simples y se duplican si el texto trae una.
 const comoLiteral = (valor: string): string => `'${valor.replaceAll("'", "''")}'`;
 
+const sqlBooleano = (valor: boolean): string => (valor ? "true" : "false");
+const sqlTexto = (valor: string | null): string => (valor === null ? "NULL" : comoLiteral(valor));
+
+// Cada fila como tupla SQL completa: comparar solo literales dejaría pasar cambios en `vigente`,
+// `requiere_cama` o `tipo`.
+const tuplasDe = (catalogos: CatalogosBase): string[] => [
+  ...catalogos.claveTraslado.map((fila) =>
+    `(${fila.id}, ${comoLiteral(fila.descripcion)}, ${comoLiteral(fila.tipo)}, `
+    + `${sqlBooleano(fila.requiereCama)}, ${sqlBooleano(fila.vigente)})`),
+  ...catalogos.base.map((fila) =>
+    `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${sqlBooleano(fila.vigente)})`),
+  ...catalogos.recinto.map((fila) =>
+    `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${comoLiteral(fila.tipo)}, `
+    + `${sqlTexto(fila.comuna)})`),
+  ...catalogos.tipoMovil.map((fila) =>
+    `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${sqlTexto(fila.dotacionMinima)})`),
+  ...catalogos.motivoSuspension.map((fila) => `(${fila.id}, ${comoLiteral(fila.nombre)})`),
+  ...catalogos.requerimiento.map((fila) =>
+    `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${comoLiteral(fila.categoria)})`),
+];
+
 const textosDelCatalogo = (catalogos: CatalogosBase): string[] => [
   ...catalogos.claveTraslado.map((clave) => clave.descripcion),
+  ...catalogos.base.map((fila) => fila.codigo),
   ...catalogos.recinto.flatMap((fila) => [fila.codigo, fila.nombre, fila.tipo]),
   ...catalogos.tipoMovil.flatMap((fila) => [fila.codigo, fila.nombre, fila.dotacionMinima ?? ""]),
   ...catalogos.motivoSuspension.map((fila) => fila.nombre),
   ...catalogos.requerimiento.flatMap((fila) => [fila.codigo, fila.nombre, fila.categoria]),
 ].filter((valor) => valor.length > 0);
 
-// El `stat` va sobre la ruta real, sin barra final: en POSIX una barra sobre un archivo que no es
-// directorio da ENOTDIR, y Windows lo tolera, así que el fallo solo aparecía en el CI de Linux.
-const archivosDeSrc = (directorio: URL): URL[] =>
-  readdirSync(directorio).flatMap((nombre): URL[] => {
-    const ruta = new URL(nombre, directorio);
+// `withFileTypes` evita el `stat` por entrada: con barra final sobre un archivo, POSIX responde ENOTDIR y
+// el fallo solo aparecía en el CI de Linux (Windows lo tolera).
+const fuentesDe = (directorio: URL): URL[] =>
+  readdirSync(directorio, { withFileTypes: true }).flatMap((entrada): URL[] => {
+    const ruta = new URL(entrada.name, directorio);
 
-    return statSync(ruta).isDirectory()
-      ? archivosDeSrc(new URL(`${nombre}/`, directorio))
-      : ruta.pathname.endsWith(".ts") ? [ruta] : [];
+    if (entrada.isDirectory()) return fuentesDe(new URL(`${entrada.name}/`, directorio));
+    return EXTENSIONES_FUENTE.some((extension) => entrada.name.endsWith(extension)) ? [ruta] : [];
   });
+
+// Devuelve el catálogo que una fuente lleva embebido, o `null` si está limpia. Se prueban sus dos casos
+// (detecta y no detecta) para que el guard no se vuelva verde por no mirar nada.
+//
+// Dos decisiones para que el guard no señale de más ni de menos:
+// - Quedan fuera los valores que el esquema ya declara por sí mismo: los códigos de `VEHICLE_TYPES` viven en
+//   `src/db/enums.ts` como conjunto acotado del CHECK, y los de `base` son numéricos.
+// - Exigimos dos o más valores distintos del mismo catálogo. Una palabra suelta como «paciente» es también
+//   el nombre de una tabla, pero una lista de recintos o de motivos sí es un catálogo hardcodeado.
+const CATALOGOS_TEXTO = (catalogos: CatalogosBase): [string, string[]][] => [
+  ["claves", catalogos.claveTraslado.map((fila) => fila.descripcion)],
+  ["recintos", catalogos.recinto.flatMap((fila) => [fila.codigo, fila.nombre])],
+  ["moviles", catalogos.tipoMovil.map((fila) => fila.nombre)],
+  ["motivos", catalogos.motivoSuspension.map((fila) => fila.nombre)],
+  ["requerimientos", catalogos.requerimiento.flatMap((fila) => [fila.codigo, fila.nombre])],
+];
+
+const MINIMO_VALORES = 2;
+const LARGO_MINIMO = 4;
+
+const detectaCatalogo = (fuente: string, catalogos: CatalogosBase): string | null => {
+  if (/INSERT\s+INTO/i.test(fuente)) return "INSERT INTO";
+
+  for (const [nombre, valores] of CATALOGOS_TEXTO(catalogos)) {
+    const encontrados = new Set(
+      valores.filter((valor) => valor.length >= LARGO_MINIMO && fuente.includes(valor)),
+    );
+    if (encontrados.size >= MINIMO_VALORES) return nombre;
+  }
+
+  return null;
+};
 
 describe("catalogosBase", () => {
-  it("carga las claves 4, 6, 11, 15 y 16 de D-31", () => {
-    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 11, 15, 16]);
-    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 11, 15, 16]);
+  it("carga las claves 4, 6, 15 y 16 de D-31", () => {
+    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 15, 16]);
+    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 15, 16]);
   });
 
-  it("no carga las claves Excel 3, 5, 7/1 y 8, pendientes de KIN-042", () => {
+  it("no carga las claves Excel 3, 5, 7/1, 8 ni 11, pendientes de KIN-042", () => {
     const ids = catalogosBase().claveTraslado.map((clave) => clave.id);
 
-    for (const pendiente of [3, 5, 7, 8]) expect(ids).not.toContain(pendiente);
+    // La 11 la describe D-31, pero el criterio de aceptación de KIN-008 la deja fuera hasta KIN-042:
+    // esa contradicción la resuelve el owner, no este módulo.
+    for (const pendiente of [3, 5, 7, 8, 11]) expect(ids).not.toContain(pendiente);
   });
 
   it("la clave 4 es la de cama que exige la máquina de estados, y 15 y 16 son las de D-31", () => {
@@ -61,22 +120,25 @@ describe("catalogosBase", () => {
     });
   });
 
-  it("la clave 11 se carga pero no vigente: su significado es verbal y D-31 no lo respalda", () => {
-    const clave11 = catalogosBase().claveTraslado.find((clave) => clave.id === 11);
+  it("carga las siete bases del Excel, todas inactivas", () => {
+    const { base } = catalogosBase();
 
-    expect(clave11).toMatchObject({
-      descripcion: "Domicilio a control hospital o procedimiento hospital",
-      requiereCama: false,
-      vigente: false,
-    });
+    expect(base.map((fila) => fila.codigo)).toEqual(["3", "9", "13", "15", "18", "20", "ASA"]);
+    expect(base.every((fila) => fila.vigente === false)).toBe(true);
+    // Sin nombre oficial en el Informe, el nombre técnico es el código.
+    expect(base.every((fila) => fila.nombre === fila.codigo)).toBe(true);
   });
 
   it("los textos caben en los CHECK de src/db/schema.ts (D-17)", () => {
-    const { claveTraslado, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
+    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
 
     for (const clave of claveTraslado) {
       expect(clave.descripcion.length).toBeLessThanOrEqual(80);
       expect(TIPOS_CLAVE).toContain(clave.tipo);
+    }
+    for (const fila of base) {
+      expect(fila.codigo.length).toBeLessThanOrEqual(10);
+      expect(fila.nombre.length).toBeLessThanOrEqual(60);
     }
     for (const fila of recinto) {
       expect(fila.codigo.length).toBeLessThanOrEqual(12);
@@ -98,15 +160,15 @@ describe("catalogosBase", () => {
   });
 
   it("no repite ids, códigos ni nombres, que son únicos en el esquema", () => {
-    const { claveTraslado, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
+    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
 
-    for (const filas of [claveTraslado, recinto, tipoMovil, motivoSuspension, requerimiento]) {
+    for (const filas of [claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento]) {
       expect(new Set(filas.map((fila) => fila.id)).size).toBe(filas.length);
     }
-    for (const filas of [recinto, tipoMovil, requerimiento]) {
+    for (const filas of [base, recinto, tipoMovil, requerimiento]) {
       expect(new Set(filas.map((fila) => fila.codigo)).size).toBe(filas.length);
     }
-    for (const filas of [recinto, motivoSuspension, requerimiento]) {
+    for (const filas of [base, recinto, motivoSuspension, requerimiento]) {
       expect(new Set(filas.map((fila) => fila.nombre)).size).toBe(filas.length);
     }
   });
@@ -121,30 +183,48 @@ describe("catalogosBase", () => {
 
   it("la migración versionada lleva las mismas filas que el módulo, y eso se comprueba sin Docker", () => {
     // El CI solo corre la suite unitaria, así que el desvío entre el módulo y el SQL tiene que fallar
-    // aquí. La integración repite la comparación contra la base real, donde además manda RLS.
+    // aquí. La comparación es por tupla completa, no por literal suelto: si cambian `vigente`,
+    // `requiere_cama` o `tipo`, la tupla deja de coincidir. La integración repite la comparación contra la
+    // base real, donde además manda RLS.
     const sql = readFileSync(MIGRACION, "utf8");
     const catalogos = catalogosBase();
 
-    for (const tabla of ["clave_traslado", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
+    for (const tabla of ["clave_traslado", "base", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
       expect(sql, tabla).toContain(`INSERT INTO public.${tabla} (`);
     }
-    for (const clave of catalogos.claveTraslado) {
-      expect(sql, `clave ${clave.id}`).toContain(`(${clave.id}, ${comoLiteral(clave.descripcion)}`);
+    for (const tupla of tuplasDe(catalogos)) {
+      expect(sql.replace(/\s+/g, " "), tupla.slice(0, 60)).toContain(tupla);
     }
     for (const texto of textosDelCatalogo(catalogos)) {
       expect(sql, texto).toContain(comoLiteral(texto));
     }
   });
 
+  it("el guard anti-hardcodeo ve fuentes reales y detecta un catálogo embebido", () => {
+    const raiz = new URL("../../src/", import.meta.url);
+    const rutas = fuentesDe(raiz).map((ruta) => decodeURIComponent(ruta.pathname));
+
+    // Caso positivo: el recorrido tiene que encontrar lo que la app puede leer de verdad, incluidos los
+    // componentes Astro y las islas, no solo los `.ts`.
+    expect(rutas.length).toBeGreaterThan(10);
+    expect(rutas.some((ruta) => ruta.endsWith("/src/middleware.ts"))).toBe(true);
+    expect(rutas.some((ruta) => ruta.endsWith(".astro"))).toBe(true);
+
+    // Caso negativo: el detector tiene que responder ante un catálogo escrito dentro de una isla o de un
+    // componente, y no marcar código limpio ni una palabra que solo coincide por casualidad.
+    expect(detectaCatalogo("const recintos = ['HHHA', 'HCUM'];", catalogosBase())).toBe("recintos");
+    expect(detectaCatalogo("await db.execute(`INSERT INTO public.recinto (id) VALUES (1)`);", catalogosBase()))
+      .toBe("INSERT INTO");
+    expect(detectaCatalogo("const motivos = ['cupo'];", catalogosBase())).toBeNull();
+    expect(detectaCatalogo("export const vacio = [];", catalogosBase())).toBeNull();
+  });
+
   it("la app no lleva el catálogo en código (KIN-008)", () => {
     const raiz = new URL("../../src/", import.meta.url);
+    const catalogos = catalogosBase();
 
-    for (const ruta of archivosDeSrc(raiz)) {
-      const fuente = readFileSync(ruta, "utf8");
-      expect(fuente, ruta.pathname).not.toMatch(/INSERT\s+INTO/i);
-      for (const clave of catalogosBase().claveTraslado) {
-        expect(fuente, `${ruta.pathname}: clave ${clave.id}`).not.toContain(clave.descripcion);
-      }
+    for (const ruta of fuentesDe(raiz)) {
+      expect(detectaCatalogo(readFileSync(ruta, "utf8"), catalogos), ruta.pathname).toBeNull();
     }
   });
 });

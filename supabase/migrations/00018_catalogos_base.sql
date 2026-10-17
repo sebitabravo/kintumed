@@ -53,7 +53,7 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO public.recinto (id, codigo, nombre, tipo, comuna) VALUES
   (9001, 'HHHA', 'Hospital Dr. Hernán Henríquez Aravena', 'hospital_red', NULL),
   (9002, 'HCUM', 'Hospital Clínico Universidad Mayor', 'clinica', NULL),
-  (9003, 'CAT', 'Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)', 'otro', NULL),
+  (9003, 'CAT', 'Sin nombre en Informe 2 (sigla CAT)', 'otro', NULL),
   (9004, 'CONAC', 'Corporación Nacional del Cáncer', 'otro', NULL),
   (9005, 'DIALISIS', 'Centros de diálisis', 'dialisis', NULL),
   (9006, 'DOMICILIO', 'Domicilio', 'domicilio', NULL)

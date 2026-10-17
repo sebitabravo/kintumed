@@ -11,7 +11,7 @@ type InsercionNormalizada = {
 };
 type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 
-const HASH_BASELINE = "efab3564509bc6ba17667bfade8cc7aa9f33a76005b6bbb036fdfa5f6f776ac3";
+const HASH_BASELINE = "fde1d2c8dee515c4bf07ad20f00d7ade4855a2ee29fd96d7405a4f36d33e1e64";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 3,

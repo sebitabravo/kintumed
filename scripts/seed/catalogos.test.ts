@@ -42,7 +42,7 @@ describe("catalogosSinteticos", () => {
       .toEqual([
         { codigo: "HHHA", nombre: "Hospital Dr. Hernán Henríquez Aravena", tipo: "hospital_red", comuna: null },
         { codigo: "HCUM", nombre: "Hospital Clínico Universidad Mayor", tipo: "clinica", comuna: null },
-        { codigo: "CAT", nombre: "Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)", tipo: "otro", comuna: null },
+        { codigo: "CAT", nombre: "Sin nombre en Informe 2 (sigla CAT)", tipo: "otro", comuna: null },
         { codigo: "CONAC", nombre: "Corporación Nacional del Cáncer", tipo: "otro", comuna: null },
         { codigo: "DIALISIS", nombre: "Centros de diálisis", tipo: "dialisis", comuna: null },
         { codigo: "DOMICILIO", nombre: "Domicilio", tipo: "domicilio", comuna: null },

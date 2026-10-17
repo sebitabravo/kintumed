@@ -6,8 +6,7 @@
 //   cargan 3, 5, 7/1 ni 8 hasta KIN-042; `7/1` no se mapea a 7 porque la Tabla 63 define `id` como smallint.
 // - Móviles ATS (Transporte simple), BAS (Básico) y AVA (Avanzado). AEROMÉDICO (`AEM`) sigue propuesto y
 //   sin confirmar: no se carga.
-// - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre
-//   expandido, y sigue pendiente de KIN-008.
+// - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre expandido.
 // - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
 //   que el nombre técnico es el código.
 //
@@ -82,7 +81,7 @@ const RECINTO: readonly RecintoFila[] = [
   {
     id: id(2),
     codigo: "CAT",
-    nombre: "Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)",
+    nombre: "Sin nombre en Informe 2 (sigla CAT)",
     tipo: "otro",
     comuna: null,
   },

@@ -107,6 +107,10 @@ Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`a
 Local omite servicios (storage, realtime, studio, etc.). `supabase/config.toml` rige el stack local; los ajustes de Auth
 de producción se cargan en el panel.
 
+Ajustes de Auth en el panel de `kintumed-staging` y `kintumed-prod` (paso humano, D-34): registro público de usuarios
+desactivado (equivale a `enable_signup = false` local), contraseña mínima de 12 caracteres, y Site URL y URL de
+redirección con la URL pública del despliegue, no con `127.0.0.1`. Verificar en el panel después de crear cada proyecto.
+
 Prueba del esquema: `pnpm test` incluye `src/db/esquema.test.ts`. Levanta `postgres:17` en un contenedor
 `kintumed-esquema-test`, aplica `drizzle/` y comprueba los rechazos. Requiere Docker corriendo; sin Docker, la suite falla.
 

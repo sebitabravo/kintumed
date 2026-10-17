@@ -200,8 +200,8 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
 3. Claves: se cargan 4, 6, 15 y 16 vigentes, y solo la 4 requiere cama. La 11 («Domicilio a control hospital o
    procedimiento hospital», destino sin cama) se carga inactiva hasta que su dueño la active (decisión del
-   dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El cuerpo actual del issue #14 aún excluye
-   la clave 11; su actualización queda a cargo del orquestador. D-31 también registra una contradicción con
+   dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El issue #14 se actualizó el
+   17-oct-2026 para reflejar la carga inactiva de la clave 11. D-31 también registra una contradicción con
    Luis sobre la clave 15. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.

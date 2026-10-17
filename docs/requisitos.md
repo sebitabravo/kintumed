@@ -48,7 +48,7 @@ RNF-13, RNF-14 y RNF-15.
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | KIN-009 |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una transacción confirma, la otra falla | KIN-014 |
 | CP-05 | E2E | Despachar y abrir FAT en la PWA: muestra datos sin digitarlos | KIN-015 |
-| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada por la máquina de estados | KIN-010 |
+| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada por la máquina de estados | KIN-015 |
 | CP-07 | Unitaria | Glasgow 18 y SAT 120: ambos rechazados con mensaje de rango | KIN-019 |
 | CP-08 | Sin conexión | Desconectar, registrar 3 hitos + 2 controles + entrega, reconectar: todo sincronizado ≤ 60 s | KIN-023 |
 | CP-09 | API | Enviar el mismo lote dos veces: segunda respuesta «duplicados», sin filas nuevas | KIN-018 |

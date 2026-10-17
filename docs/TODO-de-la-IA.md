@@ -224,3 +224,12 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
     owner la divergencia entre las fuentes.
 15. Exportación por fila frente a agregada: SP 3.2, RF-26 y CU-12 describen una exportación agregada (D-33); confirmar
     si hay otra necesidad distinta, sin incluir datos identificables.
+
+## Brechas de pruebas contra el Informe 2 (17-oct-2026)
+
+1. CP-16 no está implementado: denegar /admin a tripulación debe registrar el intento en auditoria_acceso. src/middleware.ts solo redirige. Decide el owner si va en KIN-028 o KIN-029. KIN-029 hoy cubre auditoría paginada, no esta denegación.
+2. D-32 dice que ningún rol inserta eventos directamente. Tabla 20 del Informe y los tests de RLS sí lo permiten. El owner decide la regla y corrige D-32 o la tabla.
+3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
+4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.
+5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback), KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.

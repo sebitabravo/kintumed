@@ -58,8 +58,8 @@ export const tipoHito = pgTable("tipo_hito", {
 export const claveTraslado = pgTable(
   "clave_traslado",
   {
-    // El id es el número de clave usado por la unidad; seeds en KIN-006 y claves 8 y 11
-    // pendientes de KIN-042.
+    // El id es el número de clave usado por la unidad; catálogo cargado por `00018` (KIN-008).
+    // La clave 8 sigue pendiente de KIN-042 y la 11 se carga inactiva por D-31.
     id: smallint("id").primaryKey(),
     descripcion: text("descripcion").notNull(),
     tipo: text("tipo").notNull(),

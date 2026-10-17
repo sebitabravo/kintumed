@@ -30,8 +30,15 @@ Catálogos cargados según Informe 2 y decisión del owner:
   KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
 - `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
 - `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; los siete los carga `00018` y todos están inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
-- `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT; pendiente KIN-008)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
-- Motivos de suspensión y requerimientos corresponden a RF-42 y RF-31; los valores se administran como catálogos y no se fijan en la lógica de dominio.
+- `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
+- Motivos de suspensión: Tabla 70 (cupo, clínico, administrativo, paciente, móvil).
+  Requerimientos: checklist operativo de «Requerimientos» en la Solicitud de Traslado, la Hoja de Registro de la
+  operadora y la FAT (plantillas en blanco; Informe 1, Anexo E, Tabla 28; Informe 2, Tabla 71): posicion (Camilla,
+  Sentado); dispositivo (Inmovilización, BIC, Incubadora, Oxígeno, CVC, TET, Vía venosa, SNY, SNG, Sonda Foley,
+  Contención); condicion (Aislamiento, No vidente, Hipoacúsico, Obeso, Postrado). Los códigos usan sigla cuando la
+  fuente la define; la clasificación por categoría es del orquestador y el owner puede ajustarla con una migración
+  nueva. «No indicados», «Otros» y «S. T» no se cargan; la sigla «S. T» y la expansión de CAT quedan abiertas a
+  confirmación con la unidad (KIN-042).
 
 Los seis catálogos base los carga `supabase/migrations/00018_catalogos_base.sql`: filas canónicas en una
 migración versionada e idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de

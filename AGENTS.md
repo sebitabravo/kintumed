@@ -82,7 +82,7 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 - El dominio no importa `astro`, `@astrojs/*` ni `@supabase/*`; su test corre sin navegador ni BD. Exentos: `src/lib/supabase/` y `src/lib/auth.ts` (D-07).
 - Una sola máquina de estados (`src/lib/estados.ts`); ninguna página decide transiciones. Islas Preact mínimas, solo con interacción real. Mismos esquemas Zod en cliente y servidor. Componentes por funcionalidad.
 - `service_role` solo en servidor (`src/lib/supabase/admin.ts`); islas con `anon` + RLS. Autorización doble (middleware + RLS), probadas por separado.
-- `evento` es append-only (UUID del dispositivo; nunca editar ni borrar). Catálogos en BD, no fijos en código. Las claves 8 y 11 no se inventan (KIN-042).
+- `evento` es append-only (UUID del dispositivo; nunca editar ni borrar). Catálogos en BD, no fijos en código. La clave 8 no se inventa (KIN-042); la 11 se carga inactiva por D-31.
 
 ## Migraciones (ruta única)
 

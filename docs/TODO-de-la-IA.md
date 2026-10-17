@@ -203,6 +203,8 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El issue #14 se actualizó el
    17-oct-2026 para reflejar la carga inactiva de la clave 11. La clave 15 quedó como D-31 («Otros trámites»,
    vigente) en este PR. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
+   También falta confirmar con la unidad el significado de «S. T» en la Hoja de Registro y la expansión de CAT
+   (KIN-042).
 4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
 5. Teléfono institucional y base por traslado (D-24): confirmar.
 6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el

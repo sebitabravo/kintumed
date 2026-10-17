@@ -33,6 +33,19 @@ El CI (`typecheck`, `lint`, `test`, `build`) debe estar en verde para mergear. A
 - Respaldo: `pg_dump` nocturno desde GitHub Actions (`backup.yml`, KIN-033).
 - Restauración: se ensaya en un proyecto de staging desechable y se verifica con `scripts/verify-restore.sh` (CP-15: operativo en menos de 4 h y conteos coincidentes). Un respaldo que nunca se restauró no es evidencia.
 
+## Protección de ramas y CI obligatoria (trabajo humano, D-40 y D-41)
+
+La IA no cambia la configuración de GitHub. El dueño del repositorio la aplica en *Settings → Branches*, para `develop` y para `main`:
+
+1. Activar *Require a pull request before merging* con **al menos 1 aprobación** (*Require approvals*).
+2. Activar *Dismiss stale pull request approvals when new commits are pushed*.
+3. Activar *Require status checks to pass before merging* y marcar `integration`, `typecheck`, `lint`, `test` y `build`.
+4. Activar *Require branches to be up to date before merging*.
+5. Definir revisores en `.github/CODEOWNERS`. Hoy está `* @sebitabravo`. GitHub no cuenta como aprobación la del propio autor: antes de activar el paso 1 hay que nombrar a quien aprueba.
+6. Verificar con un PR de prueba: el merge queda bloqueado hasta la aprobación y hasta que `integration` pase.
+
+El check `integration` aparece en la lista de GitHub solo después de que el job corra al menos una vez en un PR.
+
 ## Checklist previa a demo (gate G6)
 
 # TODO (KIN-034)

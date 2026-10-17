@@ -41,7 +41,7 @@ describe("obtenerRolDesdeUsuario", () => {
     app_metadata: appRole ? { role: appRole } : {},
     user_metadata: userRole ? { role: userRole } : {},
     aud: "authenticated",
-    created_at: new Date().toISOString(),
+    created_at: "2026-01-01T12:00:00.000Z",
   });
 
   it("retorna null si el usuario es null o undefined", () => {
@@ -100,7 +100,7 @@ describe("crearSesionUsuario y SesionUsuario", () => {
       app_metadata: { role: "operadora" },
       user_metadata: {},
       aud: "authenticated",
-      created_at: new Date().toISOString(),
+      created_at: "2026-01-01T12:00:00.000Z",
     };
 
     const sesion = crearSesionUsuario(user, "operadora");
@@ -118,7 +118,7 @@ describe("crearSesionUsuario y SesionUsuario", () => {
       app_metadata: { role: "admin" },
       user_metadata: {},
       aud: "authenticated",
-      created_at: new Date().toISOString(),
+      created_at: "2026-01-01T12:00:00.000Z",
     };
 
     const sesion = crearSesionUsuario(user, "admin");

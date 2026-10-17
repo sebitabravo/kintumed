@@ -1569,6 +1569,26 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     );
   });
 
+  test("tripulacion cannot update the state of its assigned request", async () => {
+    const requestId = fixtures.requestIds[0];
+    await asRole("tripulacion", async (db) => {
+      const visibleRequest = await db.query(
+        "SELECT id, estado FROM public.solicitud_traslado WHERE id = $1",
+        [requestId],
+      );
+      expect(visibleRequest.rows).toEqual([{ id: requestId, estado: "registrada" }]);
+    });
+
+    await expectZeroRowsUnchanged(
+      "tripulacion",
+      "UPDATE public.solicitud_traslado SET estado = 'en_gestion_cama' WHERE id = $1",
+      [requestId],
+      "SELECT to_jsonb(s) AS row_value FROM public.solicitud_traslado AS s WHERE id = $1",
+      [requestId],
+      "tripulacion UPDATE assigned request estado",
+    );
+  });
+
   test.each(["gestor_cama", "tripulacion"] as const)("%s cannot read operational milestones", async (role) => {
     const records = [
       ["hito_atencion", "00000000-0000-4000-8000-000000000901"],

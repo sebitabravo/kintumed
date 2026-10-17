@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import {
   aplicarMigraciones,
   assertSetupReady,
@@ -32,8 +32,21 @@ afterAll(async () => {
 
 async function iniciarTransaccion(): Promise<import("pg").PoolClient> {
   const client = await pool.connect();
-  await client.query("BEGIN");
-  return client;
+  try {
+    await client.query("BEGIN");
+    return client;
+  } catch (error) {
+    client.release();
+    throw error;
+  }
+}
+
+async function terminarTransaccion(client: import("pg").PoolClient): Promise<void> {
+  try {
+    await client.query("ROLLBACK");
+  } finally {
+    client.release();
+  }
 }
 
 async function insertarEvento(client: import("pg").PoolClient): Promise<void> {
@@ -84,8 +97,7 @@ test("UPDATE rejects the mutation and audits the attempt", async () => {
     expect(evento.rows).toEqual([{ tipo: "estado_cambiado" }]);
     expect(auditoriaDespues).toBe(auditoriaAntes + 1);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -103,8 +115,7 @@ test("DELETE rejects the mutation and audits the attempt", async () => {
     expect(evento.rows).toEqual([{ id: eventoId }]);
     expect(auditoriaDespues).toBe(auditoriaAntes + 1);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -120,8 +131,7 @@ test("INSERT remains allowed for a new event", async () => {
     );
     expect(result.rowCount).toBe(1);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -150,8 +160,7 @@ test("authenticated admin UPDATE and DELETE reach the trigger: rejected and audi
     expect(auditoriaUpdateDespues).toBe(auditoriaUpdateAntes + 1);
     expect(auditoriaDeleteDespues).toBe(auditoriaDeleteAntes + 1);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -174,8 +183,7 @@ test("tripulacion UPDATE on another user's event is audited without changing eve
     expect(auditoriaDespues).toBe(auditoriaAntes + 1);
     expect(eventoDespues).toEqual(eventoAntes);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -201,8 +209,7 @@ test("the append-only triggers stay enabled for evento", async () => {
       { tgname: "evento_rechazar_update", tgenabled: "O" },
     ]);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
   }
 });
 
@@ -224,7 +231,39 @@ test("TRUNCATE CASCADE on evento is rejected by the append-only trigger", async 
     expect(code).toBe("42501");
     expect(evento.rows).toEqual([{ id: eventoId }]);
   } finally {
-    await client.query("ROLLBACK");
-    client.release();
+    await terminarTransaccion(client);
+  }
+});
+
+test("releases the client when BEGIN fails", async () => {
+  const error = new Error("BEGIN failed");
+  const client = {
+    query: vi.fn().mockRejectedValue(error),
+    release: vi.fn(),
+  } as unknown as import("pg").PoolClient;
+  const connectSpy = vi.spyOn(pool, "connect").mockImplementation(async () => client);
+
+  try {
+    await expect(iniciarTransaccion()).rejects.toBe(error);
+    expect(client.release).toHaveBeenCalledTimes(1);
+  } finally {
+    connectSpy.mockRestore();
+  }
+});
+
+test("releases the client when ROLLBACK fails", async () => {
+  const error = new Error("ROLLBACK failed");
+  const client = {
+    query: vi.fn().mockRejectedValue(error),
+    release: vi.fn(),
+  } as unknown as import("pg").PoolClient;
+  const connectSpy = vi.spyOn(pool, "connect").mockImplementation(async () => client);
+
+  try {
+    const transactionClient = await pool.connect();
+    await expect(terminarTransaccion(transactionClient)).rejects.toBe(error);
+    expect(client.release).toHaveBeenCalledTimes(1);
+  } finally {
+    connectSpy.mockRestore();
   }
 });

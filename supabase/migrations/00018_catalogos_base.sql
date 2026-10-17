@@ -73,12 +73,24 @@ ON CONFLICT (id) DO UPDATE SET
   nombre = EXCLUDED.nombre;
 
 INSERT INTO public.requerimiento (id, codigo, nombre, categoria) VALUES
-  (9001, 'KIN006-A', 'camilla', 'sintetica'),
-  (9002, 'KIN006-B', 'oxígeno', 'sintetica'),
-  (9003, 'KIN006-C', 'vía venosa', 'sintetica'),
-  (9004, 'KIN006-D', 'sonda', 'sintetica'),
-  (9005, 'KIN006-E', 'inmovilización', 'sintetica'),
-  (9006, 'KIN006-F', 'contención', 'sintetica')
+  (9001, 'CAMILLA', 'Camilla', 'posicion'),
+  (9002, 'SENTADO', 'Sentado', 'posicion'),
+  (9003, 'INMOVILIZA', 'Inmovilización', 'dispositivo'),
+  (9004, 'BIC', 'BIC', 'dispositivo'),
+  (9005, 'INCUBADORA', 'Incubadora', 'dispositivo'),
+  (9006, 'OXIGENO', 'Oxígeno', 'dispositivo'),
+  (9007, 'CVC', 'CVC', 'dispositivo'),
+  (9008, 'TET', 'TET', 'dispositivo'),
+  (9009, 'VVP', 'Vía venosa', 'dispositivo'),
+  (9010, 'SNY', 'SNY', 'dispositivo'),
+  (9011, 'SNG', 'SNG', 'dispositivo'),
+  (9012, 'SFOLEY', 'Sonda Foley', 'dispositivo'),
+  (9013, 'CONTENCION', 'Contención', 'dispositivo'),
+  (9014, 'AISLAMIENT', 'Aislamiento', 'condicion'),
+  (9015, 'NOVIDENTE', 'No vidente', 'condicion'),
+  (9016, 'HIPOACUSIC', 'Hipoacúsico', 'condicion'),
+  (9017, 'OBESO', 'Obeso', 'condicion'),
+  (9018, 'POSTRADO', 'Postrado', 'condicion')
 ON CONFLICT (id) DO UPDATE SET
   codigo = EXCLUDED.codigo,
   nombre = EXCLUDED.nombre,

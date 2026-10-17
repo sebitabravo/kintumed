@@ -53,7 +53,9 @@ describe("catalogosSinteticos", () => {
       "cupo", "clínico", "administrativo", "paciente", "móvil",
     ]);
     expect(catalogos.requerimiento.map(({ nombre }) => nombre)).toEqual([
-      "camilla", "oxígeno", "vía venosa", "sonda", "inmovilización", "contención",
+      "Camilla", "Sentado", "Inmovilización", "BIC", "Incubadora", "Oxígeno", "CVC", "TET", "Vía venosa",
+      "SNY", "SNG", "Sonda Foley", "Contención", "Aislamiento", "No vidente", "Hipoacúsico", "Obeso",
+      "Postrado",
     ]);
   });
 });

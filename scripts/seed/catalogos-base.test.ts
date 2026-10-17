@@ -185,6 +185,35 @@ describe("catalogosBase", () => {
     expect(catalogosBase().tipoMovil.map((tipo) => tipo.codigo)).toEqual(["ATS", "BAS", "AVA"]);
   });
 
+  it("carga los requerimientos logísticos de los formularios", () => {
+    const { requerimiento } = catalogosBase();
+
+    expect(requerimiento).toEqual([
+      { id: 9001, codigo: "CAMILLA", nombre: "Camilla", categoria: "posicion" },
+      { id: 9002, codigo: "SENTADO", nombre: "Sentado", categoria: "posicion" },
+      { id: 9003, codigo: "INMOVILIZA", nombre: "Inmovilización", categoria: "dispositivo" },
+      { id: 9004, codigo: "BIC", nombre: "BIC", categoria: "dispositivo" },
+      { id: 9005, codigo: "INCUBADORA", nombre: "Incubadora", categoria: "dispositivo" },
+      { id: 9006, codigo: "OXIGENO", nombre: "Oxígeno", categoria: "dispositivo" },
+      { id: 9007, codigo: "CVC", nombre: "CVC", categoria: "dispositivo" },
+      { id: 9008, codigo: "TET", nombre: "TET", categoria: "dispositivo" },
+      { id: 9009, codigo: "VVP", nombre: "Vía venosa", categoria: "dispositivo" },
+      { id: 9010, codigo: "SNY", nombre: "SNY", categoria: "dispositivo" },
+      { id: 9011, codigo: "SNG", nombre: "SNG", categoria: "dispositivo" },
+      { id: 9012, codigo: "SFOLEY", nombre: "Sonda Foley", categoria: "dispositivo" },
+      { id: 9013, codigo: "CONTENCION", nombre: "Contención", categoria: "dispositivo" },
+      { id: 9014, codigo: "AISLAMIENT", nombre: "Aislamiento", categoria: "condicion" },
+      { id: 9015, codigo: "NOVIDENTE", nombre: "No vidente", categoria: "condicion" },
+      { id: 9016, codigo: "HIPOACUSIC", nombre: "Hipoacúsico", categoria: "condicion" },
+      { id: 9017, codigo: "OBESO", nombre: "Obeso", categoria: "condicion" },
+      { id: 9018, codigo: "POSTRADO", nombre: "Postrado", categoria: "condicion" },
+    ]);
+    expect(requerimiento.every(({ categoria }) => ["dispositivo", "posicion", "condicion"].includes(categoria)))
+      .toBe(true);
+    expect(requerimiento.every(({ codigo }) => !codigo.startsWith("KIN006-"))).toBe(true);
+    expect(requerimiento.every(({ categoria }) => categoria !== "sintetica")).toBe(true);
+  });
+
   it("es determinista: dos llamadas dan el mismo contenido", () => {
     expect(catalogosBase()).toEqual(catalogosBase());
   });

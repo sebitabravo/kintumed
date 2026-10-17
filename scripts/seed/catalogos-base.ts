@@ -94,14 +94,27 @@ const RECINTO: readonly RecintoFila[] = [
 const MOTIVO_SUSPENSION: readonly MotivoFila[] =
   ["cupo", "clínico", "administrativo", "paciente", "móvil"].map((nombre, indice) => ({ id: id(indice), nombre }));
 
+// Se carga solo el checklist operativo; categorías siguen el dominio de Tabla 71 y códigos caben en el CHECK D-17.
 const REQUERIMIENTO: readonly RequerimientoFila[] = [
-  "camilla", "oxígeno", "vía venosa", "sonda", "inmovilización", "contención",
-].map((nombre, indice) => ({
-  id: id(indice),
-  codigo: `KIN006-${String.fromCharCode(65 + indice)}`,
-  nombre,
-  categoria: "sintetica",
-}));
+  { id: id(0), codigo: "CAMILLA", nombre: "Camilla", categoria: "posicion" },
+  { id: id(1), codigo: "SENTADO", nombre: "Sentado", categoria: "posicion" },
+  { id: id(2), codigo: "INMOVILIZA", nombre: "Inmovilización", categoria: "dispositivo" },
+  { id: id(3), codigo: "BIC", nombre: "BIC", categoria: "dispositivo" },
+  { id: id(4), codigo: "INCUBADORA", nombre: "Incubadora", categoria: "dispositivo" },
+  { id: id(5), codigo: "OXIGENO", nombre: "Oxígeno", categoria: "dispositivo" },
+  { id: id(6), codigo: "CVC", nombre: "CVC", categoria: "dispositivo" },
+  { id: id(7), codigo: "TET", nombre: "TET", categoria: "dispositivo" },
+  { id: id(8), codigo: "VVP", nombre: "Vía venosa", categoria: "dispositivo" },
+  { id: id(9), codigo: "SNY", nombre: "SNY", categoria: "dispositivo" },
+  { id: id(10), codigo: "SNG", nombre: "SNG", categoria: "dispositivo" },
+  { id: id(11), codigo: "SFOLEY", nombre: "Sonda Foley", categoria: "dispositivo" },
+  { id: id(12), codigo: "CONTENCION", nombre: "Contención", categoria: "dispositivo" },
+  { id: id(13), codigo: "AISLAMIENT", nombre: "Aislamiento", categoria: "condicion" },
+  { id: id(14), codigo: "NOVIDENTE", nombre: "No vidente", categoria: "condicion" },
+  { id: id(15), codigo: "HIPOACUSIC", nombre: "Hipoacúsico", categoria: "condicion" },
+  { id: id(16), codigo: "OBESO", nombre: "Obeso", categoria: "condicion" },
+  { id: id(17), codigo: "POSTRADO", nombre: "Postrado", categoria: "condicion" },
+];
 
 export function catalogosBase(): CatalogosBase {
   return {

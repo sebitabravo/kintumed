@@ -156,6 +156,9 @@ describe("semilla sintética contra Postgres real", () => {
     expect(intentosSinEvaluar.rows).toHaveLength(0);
     expect(await contarDeAtencion("incidente")).toBe(6);
     expect(await contarDeAtencion("entrega_paciente")).toBe(40);
+    expect(await contar("SELECT count(*) AS total FROM public.requerimiento WHERE id = ANY($1::smallint[])", [
+      CASOS.catalogos.requerimiento.map((fila) => fila.id),
+    ])).toBe(18);
     expect(await contarDeSolicitud("solicitud_requerimiento")).toBe(90);
     expect(await contarDeAtencion("tripulante_atencion")).toBe(160);
   });

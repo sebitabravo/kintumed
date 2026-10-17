@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // El guard revisa force-add de `datos-reales/` y planillas (ES3, AGENTS.md).
@@ -11,6 +12,24 @@ const rutasProhibidas = (versionados: string[]) =>
   versionados.filter((ruta) =>
     ruta.replaceAll("\\", "/").split("/").includes("datos-reales") || PLANILLA.test(ruta),
   );
+
+describe("pruebas sin contraseñas literales", () => {
+  it("usa marcadores en lugar de contraseñas de ejemplo en todas las pruebas de src", () => {
+    const raizSrc = fileURLToPath(new URL(".", import.meta.url));
+    const literales = ["password123", "secret-password", "wrong-password"];
+    // Este archivo describe los literales, así que queda fuera del barrido.
+    const pruebas = readdirSync(raizSrc, { recursive: true, encoding: "utf8" }).filter(
+      (ruta) => ruta.endsWith(".test.ts") && !ruta.endsWith("repo-guardas.test.ts"),
+    );
+
+    for (const ruta of pruebas) {
+      const texto = readFileSync(path.join(raizSrc, ruta), "utf8");
+      for (const literal of literales) {
+        expect(texto.includes(literal), `${ruta} contiene ${literal}`).toBe(false);
+      }
+    }
+  });
+});
 
 describe("guardas del repositorio contra datos reales", () => {
   it("no tiene rutas reservadas ni planillas versionadas", () => {

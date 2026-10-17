@@ -17,6 +17,9 @@ const auditoria = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/auditoria", () => auditoria);
 
+const CLAVE_DE_PRUEBA = "<clave-de-prueba>";
+const CLAVE_INCORRECTA_DE_PRUEBA = "<clave-incorrecta-de-prueba>";
+
 describe("POST /api/auth/login", () => {
   let mockSignInWithPassword: ReturnType<typeof vi.fn>;
   let mockSignOut: ReturnType<typeof vi.fn>;
@@ -118,7 +121,7 @@ describe("POST /api/auth/login", () => {
 
   describe("Validación de entradas (HTTP 400 o redirección)", () => {
     it("rechaza un correo con formato inválido con HTTP 400 sin consultar Supabase", async () => {
-      const ctx = crearContextoJson({ email: "no-es-correo", password: "secret-password" });
+      const ctx = crearContextoJson({ email: "no-es-correo", password: CLAVE_DE_PRUEBA });
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(400);
@@ -127,17 +130,17 @@ describe("POST /api/auth/login", () => {
 
     it("normaliza el correo (trim y minúsculas) antes de autenticar", async () => {
       mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "x" } });
-      const ctx = crearContextoJson({ email: "  Operadora@Kintumed.Local ", password: "secret-password" });
+      const ctx = crearContextoJson({ email: "  Operadora@Kintumed.Local ", password: CLAVE_DE_PRUEBA });
       await loginPost(ctx);
 
       expect(mockSignInWithPassword).toHaveBeenCalledWith({
         email: "operadora@kintumed.local",
-        password: "secret-password",
+        password: CLAVE_DE_PRUEBA,
       });
     });
 
     it("rechaza payload JSON sin correo con HTTP 400", async () => {
-      const ctx = crearContextoJson({ password: "secret-password" });
+      const ctx = crearContextoJson({ password: CLAVE_DE_PRUEBA });
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(400);
@@ -189,7 +192,7 @@ describe("POST /api/auth/login", () => {
 
     it("redirige a /login?error=datos_invalidos si falta el correo en formulario", async () => {
       const formData = new FormData();
-      formData.set("password", "secret-password");
+      formData.set("password", CLAVE_DE_PRUEBA);
 
       const ctx = crearContextoForm(formData);
       const res = await loginPost(ctx);
@@ -227,7 +230,7 @@ describe("POST /api/auth/login", () => {
         },
         body: JSON.stringify({
           email: "operadora@kintumed.local",
-          password: "password123",
+          password: CLAVE_DE_PRUEBA,
         }),
       });
       const ctx = {
@@ -256,7 +259,7 @@ describe("POST /api/auth/login", () => {
     it("rechaza formulario con Origin de sitio externo redirigiendo a /login?error=origen_invalido", async () => {
       const formData = new FormData();
       formData.set("email", "operadora@kintumed.local");
-      formData.set("password", "password123");
+      formData.set("password", CLAVE_DE_PRUEBA);
 
       mockRedirect = vi.fn((destino: string, status = 302) => {
         return new Response(null, { status, headers: { Location: destino } });
@@ -303,7 +306,7 @@ describe("POST /api/auth/login", () => {
         },
         body: JSON.stringify({
           email: "operadora@kintumed.local",
-          password: "password123",
+          password: CLAVE_DE_PRUEBA,
         }),
       });
 
@@ -339,7 +342,7 @@ describe("POST /api/auth/login", () => {
 
       const ctx = crearContextoJson({
         email: "operadora@kintumed.local",
-        password: "wrong-password",
+        password: CLAVE_INCORRECTA_DE_PRUEBA,
       });
       const res = await loginPost(ctx);
 
@@ -356,7 +359,7 @@ describe("POST /api/auth/login", () => {
 
       const formData = new FormData();
       formData.set("email", "operadora@kintumed.local");
-      formData.set("password", "wrong-password");
+      formData.set("password", CLAVE_INCORRECTA_DE_PRUEBA);
 
       const ctx = crearContextoForm(formData);
       const res = await loginPost(ctx);

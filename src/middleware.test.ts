@@ -126,6 +126,12 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/solicitudes", "auditor")).toBe(false);
       expect(tienePermisoRuta("/api/solicitudes", "admin")).toBe(false);
     });
+
+    it("permite /api/intentos-cama solo a gestor_cama", () => {
+      expect(tienePermisoRuta("/api/intentos-cama", "gestor_cama")).toBe(true);
+      expect(tienePermisoRuta("/api/intentos-cama", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/api/intentos-cama", "tripulacion")).toBe(false);
+    });
   });
 });
 
@@ -367,6 +373,33 @@ describe("onRequest middleware", () => {
 
     expect((res as Response).status).toBe(200);
     expect(mockNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("responde JSON 401/403 en POST /api/intentos-cama y deja pasar a gestor_cama", async () => {
+    const contextoSinSesion = crearContexto("/api/intentos-cama");
+    contextoSinSesion.request = new Request(contextoSinSesion.url, { method: "POST" });
+    const resSinSesion = (await onRequest(contextoSinSesion, mockNext)) as Response;
+    expect(resSinSesion.status).toBe(401);
+    expect(resSinSesion.headers.get("content-type")).toContain("application/json");
+    expect(await resSinSesion.json()).toEqual({ error: "sesion_requerida" });
+
+    for (const rol of ["tripulacion", "operadora"] as const) {
+      mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario(`user-${rol}`, rol) }, error: null });
+      const contexto = crearContexto("/api/intentos-cama");
+      contexto.request = new Request(contexto.url, { method: "POST" });
+      const respuesta = (await onRequest(contexto, mockNext)) as Response;
+      expect(respuesta.status).toBe(403);
+      expect(respuesta.headers.get("content-type")).toContain("application/json");
+      expect(await respuesta.json()).toEqual({ error: "rol_no_autorizado" });
+    }
+
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-gc", "gestor_cama") }, error: null });
+    const contextoGestor = crearContexto("/api/intentos-cama");
+    contextoGestor.request = new Request(contextoGestor.url, { method: "POST" });
+    const resGestor = (await onRequest(contextoGestor, mockNext)) as Response;
+    expect(resGestor.status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 
   it("redirige a vista inicial del rol cuando usuario autenticado visita /login", async () => {

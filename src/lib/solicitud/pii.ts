@@ -25,9 +25,67 @@ const PATRON_NOMBRE = new RegExp(
   `\\b(?:${MARCADORES_NOMBRE})\\b[\\s:]+(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})?)`,
   "g",
 );
+const PATRON_NOMBRE_SIN_MARCADOR = new RegExp(
+  `\\b(${PALABRA_CAPITALIZADA}\\s+${PALABRA_CAPITALIZADA})\\b`,
+  "g",
+);
+
+function normalizarPalabra(valor: string): string {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
+}
+
+// Evita falsos positivos en cargos de dos palabras al optar por buscar nombres en receptorCargo.
+const VOCABULARIO_CARGO = new Set(
+  [
+    "jefe",
+    "jefa",
+    "jefatura",
+    "médico",
+    "médica",
+    "enfermero",
+    "enfermera",
+    "coordinador",
+    "coordinadora",
+    "técnico",
+    "técnica",
+    "auxiliar",
+    "tens",
+    "matrona",
+    "matrón",
+    "residente",
+    "supervisor",
+    "supervisora",
+    "encargado",
+    "encargada",
+    "director",
+    "directora",
+    "gestor",
+    "gestora",
+    "turno",
+    "camas",
+    "cama",
+    "urgencias",
+    "unidad",
+    "traslado",
+    "administrativo",
+    "administrativa",
+  ].map(normalizarPalabra),
+);
+
+type OpcionesDeteccionPii = {
+  nombresSinMarcadorEn?: readonly string[];
+};
+
+function esCargoCompleto(candidato: string): boolean {
+  const palabras = candidato.split(/\s+/);
+  return palabras.length === 2 && palabras.every((palabra) => VOCABULARIO_CARGO.has(normalizarPalabra(palabra)));
+}
 
 /** Devuelve un hallazgo por cada coincidencia; `[]` si el texto es limpio. */
-export function detectarPii(campos: Record<string, string | null | undefined>): HallazgoPii[] {
+export function detectarPii(
+  campos: Record<string, string | null | undefined>,
+  opciones: OpcionesDeteccionPii = {},
+): HallazgoPii[] {
   const hallazgos: HallazgoPii[] = [];
 
   for (const [campo, valor] of Object.entries(campos)) {
@@ -39,10 +97,21 @@ export function detectarPii(campos: Record<string, string | null | undefined>): 
       }
     }
 
+    const nombresMarcados = new Set<string>();
     for (const coincidencia of valor.matchAll(PATRON_NOMBRE)) {
       const nombre = coincidencia[1];
       if (nombre) {
+        nombresMarcados.add(nombre);
         hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });
+      }
+    }
+
+    if (opciones.nombresSinMarcadorEn?.includes(campo)) {
+      for (const coincidencia of valor.matchAll(PATRON_NOMBRE_SIN_MARCADOR)) {
+        const nombre = coincidencia[1];
+        if (nombre && !nombresMarcados.has(nombre) && !esCargoCompleto(nombre)) {
+          hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });
+        }
       }
     }
   }

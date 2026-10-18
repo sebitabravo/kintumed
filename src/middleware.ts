@@ -12,6 +12,7 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/consola": ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
   "/pwa": ["tripulacion", "admin"],
   "/api/solicitudes": ["operadora"],
+  "/api/intentos-cama": ["gestor_cama"],
 };
 
 // Rutas que solo exigen sesión, sin rol específico.

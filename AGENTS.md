@@ -99,6 +99,13 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 - Identificadores, ramas, commits y labels en inglés; docs, issues y UI en español. Comentarios en español solo para el porqué (workaround con referencia, TODO con contexto); nada que repita el código.
 - 120 caracteres por línea; más de 4 parámetros → objeto. Diff mínimo, sin refactors de paso. Nada de `eval`, `Function()` ni SQL concatenado; valida toda entrada en el servidor.
 
+## Diseño visual
+
+- Antes de crear o cambiar UI, componentes, estilos o pantallas de la consola o la PWA, lee `DESIGN.md` y usa la skill `kintumed-design`.
+- Usa solo tokens de `DESIGN.md`. Nada de hex en línea ni colores inventados.
+- Texto con contraste ≥ 4,5:1 contra su fondo. Bordes de input y foco ≥ 3:1. Objetivos táctiles ≥ 44 px.
+- Un token nuevo se agrega primero a `DESIGN.md` y después se usa. La validación es manual, según la skill: no hay linter en CI.
+
 ## Skills (usar siempre)
 
 Skills de proyecto en `.agents/skills/` (espejo en `.claude/skills`; índice
@@ -115,6 +122,7 @@ auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
 | `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
 | `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
 | `supabase-postgres-best-practices` | cambios en la BD: tipos, índices, RLS, triggers, migraciones. Manda D-04 y D-17 |
+| `kintumed-design` | crear o cambiar UI, componentes, estilos o pantallas de la consola y la PWA: tokens de DESIGN.md, 44 px táctiles, contraste AA |
 
 Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
 la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues

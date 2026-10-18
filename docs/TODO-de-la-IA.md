@@ -22,14 +22,14 @@ Riesgo: el repositorio no debe publicarse ni transferirse (KIN-040) antes de cer
 
 Ramas según la sección 4 del prompt: `main` (producción) y `develop` (integración, rama por defecto). El trabajo va en `feat/<nombre>` o `fix/<nombre>` con PR hacia `develop`.
 
-- `main`: exige PR, sin force-push ni borrado, también para administradores (sin push directo).
+- `main`: exige PR, sin force-push ni borrado; la regla puede omitirse con permisos de administrador (D-45).
 - `develop`: exige PR, sin force-push ni borrado.
 - Solo se permite merge con squash y se borra la rama tras el merge.
-- Ninguna de las dos exige aprobaciones de revisión todavía.
+- Protección aplicada el 18-oct-2026 en ambas ramas (D-45): 1 aprobación, descarte de aprobaciones obsoletas, rama actualizada y checks `typecheck`, `lint`, `test`, `build` e `integration`; aplicación a administradores y CODEOWNERS desactivadas. El dueño puede mergear su propio PR como administrador.
 
-`develop` exige los checks `typecheck`, `lint`, `test` y `build` del workflow `.github/workflows/ci.yml` (sin exigir rama al día con `develop`). El job `windows` no es check requerido.
+`develop` exige los checks `typecheck`, `lint`, `test`, `build` e `integration`; la rama debe estar al día. El job `windows` no es check requerido.
 
-`main` exige los mismos 4 checks (guía §4), y conserva el resto de la regla: incluye administradores, sin force-push ni borrado. Pendiente humano: decidir si se exige 1 aprobación ahora que Luis es colaborador, y si `windows` debe ser check requerido (Settings de GitHub). Cuando existan las pruebas E2E (KIN-022) y de RLS (KIN-013), agregar sus checks.
+`main` exige los mismos 5 checks; la rama debe estar al día y no se exige `windows`. Las reglas para PR requieren una aprobación de otra persona, salvo el bypass administrativo del dueño (D-45).
 
 ## Tablero (GitHub Projects)
 
@@ -245,13 +245,9 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lo cubra.
 4. `servicio` sigue siendo catálogo del dataset de demostración: faltan los nombres de la unidad (KIN-042). Un
    entorno sin `pnpm db:seed` no puede elegir servicio de origen; la isla lo advierte en pantalla.
-5. Endurecer el alta (auditoría externa, 17-oct-2026): con rol operadora, un INSERT directo en `solicitud_traslado`
-   vía PostgREST sigue permitido (política `solicitud_traslado_insert` de 00009 + grant de 00001) y elude
-   `public.registrar_solicitud`: crea la solicitud sin evento y con clave no vigente. Reproducido con `ROLLBACK`
-   (folio 10043, `clave_id` 11, `evento` 984→984). Decisión del dueño (17-oct-2026): diferir; seguimiento en el
-   issue #99 (creado 17-oct-2026). El fix es `REVOKE INSERT` + `DROP POLICY
-   "solicitud_traslado_insert"`, ajustar dos asserts de `tests/integration/rls.test.ts` (~907 y ~1063) y sumar
-   una regresión.
+5. Cerrado en este cambio: la migración `00022_cerrar_insert_directo_solicitud.sql` revoca INSERT directo y elimina
+   la política `solicitud_traslado_insert`; `tests/integration/rls.test.ts` verifica SQLSTATE `42501` y que no se
+   escriban ni la solicitud ni un evento. `public.registrar_solicitud` conserva el alta atómica.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

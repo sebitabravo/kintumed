@@ -131,7 +131,7 @@ skills ni dependencias sin que el issue lo pida.
 ## Git y PR
 
 - `main` y `develop` protegidas, sin push directo. Rama `feat/<nombre>` o `fix/<nombre>` desde `develop` → PR a `develop`; a `main` solo valida el docente.
-- Conventional Commits en inglés, ≤ 50 caracteres, un commit por cambio lógico, sin atribución de IA. Plantilla de PR + cita issue y RF/RNF/CU/CP. Un PR por issue, squash. Sin `--no-verify` ni `--force`; no merges propios. Revisa el diff antes de commitear (secretos, debug, generados).
+- Conventional Commits en inglés, ≤ 50 caracteres, un commit por cambio lógico, sin atribución de IA. Plantilla de PR + cita issue y RF/RNF/CU/CP. Un PR por issue, squash. Sin `--no-verify` ni `--force`; cada PR requiere 1 aprobación de alguien distinto del autor, excepto el dueño, que puede mergear su propio PR como administrador (D-45). Revisa el diff antes de commitear (secretos, debug, generados).
 
 ## Nunca hagas esto
 

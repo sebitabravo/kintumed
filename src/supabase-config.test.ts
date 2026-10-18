@@ -17,9 +17,11 @@ function valor(bloque: string, clave: string): string | undefined {
 }
 
 describe("supabase/config.toml (Auth del stack local)", () => {
-  it("cierra el registro público por correo y global", () => {
+  it("cierra el registro público global y deja activo el proveedor de correo para el login", () => {
+    // `[auth] enable_signup` es el registro público (D-34). `[auth.email] enable_signup` activa el proveedor de
+    // correo: sin él, `signInWithPassword` responde email_provider_disabled y el login por contraseña no funciona.
     expect(valor(seccion("auth"), "enable_signup")).toBe("false");
-    expect(valor(seccion("auth.email"), "enable_signup")).toBe("false");
+    expect(valor(seccion("auth.email"), "enable_signup")).toBe("true");
   });
 
   it("exige contraseñas de al menos 12 caracteres", () => {

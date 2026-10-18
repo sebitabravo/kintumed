@@ -34,7 +34,12 @@ const transicionesEsperadas: {
     contexto: { motivo: "motivo-catalogo" },
     estadoNuevo: "rechazada",
   },
-  { estadoActual: "en_gestion_cama", accion: "cama_confirmada", estadoNuevo: "programada" },
+  {
+    estadoActual: "en_gestion_cama",
+    accion: "cama_confirmada",
+    contexto: { camaAceptada: true },
+    estadoNuevo: "programada",
+  },
   {
     estadoActual: "en_gestion_cama",
     accion: "suspender",
@@ -77,6 +82,21 @@ const transicionesEsperadas: {
 ];
 
 describe("transicionar", () => {
+  it("requiere una cama aceptada para confirmar cama", () => {
+    expect(transicionar("en_gestion_cama", "cama_confirmada")).toEqual({
+      ok: false,
+      razon: "guard_failed",
+    });
+    expect(transicionar("en_gestion_cama", "cama_confirmada", { camaAceptada: false })).toEqual({
+      ok: false,
+      razon: "guard_failed",
+    });
+    expect(transicionar("en_gestion_cama", "cama_confirmada", { camaAceptada: true })).toEqual({
+      ok: true,
+      estadoNuevo: "programada",
+    });
+  });
+
   it("usa la clave de evaluación de cama de la figura 17", () => {
     expect(CLAVE_EVALUACION_CAMA).toBe(4);
   });

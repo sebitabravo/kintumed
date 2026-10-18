@@ -15,6 +15,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -323,7 +324,10 @@ export const intentoCama = pgTable(
     index("intento_cama_solicitud_id_idx").on(t.solicitudId),
     index("intento_cama_recinto_id_idx").on(t.recintoId),
     index("intento_cama_gestor_id_idx").on(t.gestorId),
+    uniqueIndex("intento_cama_una_aceptada_por_solicitud").on(t.solicitudId).where(sql`resultado = 'aceptada'`),
     check("intento_cama_resultado", inValues("resultado", ATTEMPT_RESULTS)),
+    // Sin respuesta no hay receptor; con respuesta siempre lo hay (RF-28: autorizador por rol).
+    check("intento_cama_receptor_segun_resultado", sql`(resultado = 'sin_respuesta') = (receptor_cargo IS NULL)`),
     check("intento_cama_receptor_cargo_largo", sql`char_length(receptor_cargo) <= 60`),
     check("intento_cama_resultado_largo", sql`char_length(resultado) <= 15`),
   ],

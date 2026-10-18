@@ -26,6 +26,7 @@ export type ContextoTransicion = {
   motivo?: string;
   completa?: boolean;
   solicitudOrigenId?: string;
+  camaAceptada?: boolean;
 };
 
 export type ResultadoTransicion =
@@ -67,7 +68,11 @@ const reglasTransicion = new Map<EstadoSolicitud | null, readonly ReglaTransicio
   [
     "en_gestion_cama",
     [
-      { accion: "cama_confirmada", estadoNuevo: "programada", permite: reglaSiempre },
+      {
+        accion: "cama_confirmada",
+        estadoNuevo: "programada",
+        permite: (contexto) => contexto?.camaAceptada === true,
+      },
       {
         accion: "suspender",
         estadoNuevo: "suspendida",

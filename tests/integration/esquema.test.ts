@@ -227,8 +227,8 @@ WHERE id = '${ID.solicitud}';`,
   },
   {
     caso: "resultado de intento fuera del catálogo",
-    cuerpo: `INSERT INTO intento_cama (solicitud_id, recinto_id, consultado_en, resultado, gestor_id)
-VALUES ('${ID.solicitud}', ${CAT.recintoDestino}, '2026-10-14T03:01:00Z', 'pendiente', '${ID.usuario}');`,
+    cuerpo: `INSERT INTO intento_cama (solicitud_id, recinto_id, consultado_en, receptor_cargo, resultado, gestor_id)
+VALUES ('${ID.solicitud}', ${CAT.recintoDestino}, '2026-10-14T03:01:00Z', 'Cargo sintético', 'pendiente', '${ID.usuario}');`,
     restriccion: "intento_cama_resultado",
   },
   {

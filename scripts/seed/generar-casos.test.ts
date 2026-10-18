@@ -39,7 +39,7 @@ const FORMAS_ESTRUCTURALES = [
   /^(CAMILLA|SENTADO|INMOVILIZA|BIC|INCUBADORA|OXIGENO|CVC|TET|VVP|SNY|SNG|SFOLEY|CONTENCION|AISLAMIENT|NOVIDENTE|HIPOACUSIC|OBESO|POSTRADO)$/,
   /^(pwa)$/,
   /^(web)$/,
-  /^(registrar|evaluar|programar|cama_confirmada|asignar_movil|cerrar|rechazar|suspender|reprogramar)$/,
+  /^(registrar|evaluar|programar|cama_confirmada|asignar_movil|cerrar|rechazar|suspender|reprogramar|intento_cama)$/,
   /^registrar_entrega$/,
   /^hito_[a-z_]+$/,
   /^Usuario sintético KIN-006 [\w ]+$/,
@@ -62,6 +62,10 @@ const recolectarTextos = (valor: unknown, ruta: string, salida: [string, string]
     for (const [clave, item] of Object.entries(valor)) recolectarTextos(item, `${ruta}.${clave}`, salida);
   }
 };
+
+// Un intento de cama también es evento de la solicitud; las pruebas de transiciones solo leen transiciones.
+const transicionesDe = (agregadoId: string) =>
+  CASOS.eventos.filter((evento) => evento.agregadoId === agregadoId && evento.tipo !== "intento_cama");
 
 describe("generarCasos", () => {
   it("uses active destination keys for requests and result keys for closed outcomes", () => {
@@ -360,7 +364,7 @@ describe("generarCasos", () => {
     );
 
     for (const solicitud of CASOS.solicitudes) {
-      const acciones = CASOS.eventos.filter((evento) => evento.agregadoId === solicitud.id);
+      const acciones = transicionesDe(solicitud.id);
       const programar = acciones.find((evento) => evento.tipo === "programar");
       if (programar) expect(requiereCamaPorId.get(solicitud.claveId)).toBe(false);
 
@@ -401,6 +405,43 @@ describe("generarCasos", () => {
       if (programarIndex >= 0 && evaluarIndex < 0) {
         expect(claves.get(solicitud.claveId)?.requiereCama).toBe(false);
       }
+    }
+  });
+
+  it("acepta un intento solo con cama confirmada, en el recinto del destino final", () => {
+    const aceptadas = CASOS.intentos.filter((intento) => intento.resultado === "aceptada");
+    const confirmadas = CASOS.eventos
+      .filter((evento) => evento.agregado === "solicitud_traslado" && evento.tipo === "cama_confirmada")
+      .map((evento) => evento.agregadoId);
+    expect(aceptadas.map((intento) => intento.solicitudId).sort()).toEqual([...confirmadas].sort());
+    for (const intento of aceptadas) {
+      const solicitud = CASOS.solicitudes.find((item) => item.id === intento.solicitudId)!;
+      expect(intento.recintoId).toBe(solicitud.destinoFinalId);
+    }
+  });
+
+  it("registra cargo de receptor solo cuando hubo respuesta", () => {
+    for (const intento of CASOS.intentos) {
+      if (intento.resultado === "sin_respuesta") expect(intento.receptorCargo).toBeNull();
+      else expect(intento.receptorCargo).not.toBeNull();
+    }
+  });
+
+  it("genera un evento intento_cama por intento, con las claves que escribe registrar_intento_cama", () => {
+    const eventosIntento = CASOS.eventos.filter((evento) => evento.tipo === "intento_cama");
+    expect(eventosIntento).toHaveLength(CASOS.intentos.length);
+    for (const intento of CASOS.intentos) {
+      const evento = eventosIntento.find((item) => item.datos.intento_id === intento.id);
+      expect(evento).toMatchObject({
+        agregado: "solicitud_traslado",
+        agregadoId: intento.solicitudId,
+        actorId: intento.gestorId,
+        datos: {
+          recinto_id: intento.recintoId,
+          resultado: intento.resultado,
+          receptor_cargo: intento.receptorCargo,
+        },
+      });
     }
   });
 
@@ -523,7 +564,7 @@ describe("generarCasos", () => {
 
   it("reproduce cada historia con la máquina canónica hasta el estado final", () => {
     for (const request of CASOS.solicitudes) {
-      const events = CASOS.eventos.filter((event) => event.agregadoId === request.id)
+      const events = transicionesDe(request.id)
         .sort((left, right) => left.ocurridoEn.localeCompare(right.ocurridoEn));
       expect(events.length).toBeGreaterThan(0);
       let state: EstadoSolicitud | null = null;
@@ -579,10 +620,10 @@ describe("generarCasos", () => {
         ? ["reprogramar"]
         : expectedPath(request.estado, requiereCama.get(request.claveId) === true);
       totalTransiciones += expected.length;
-      expect(CASOS.eventos.filter((event) => event.agregadoId === request.id).map((event) => event.tipo))
+      expect(transicionesDe(request.id).map((event) => event.tipo))
         .toEqual(expected);
     }
-    expect(CASOS.eventos).toHaveLength(totalTransiciones + CASOS.hitos.length);
+    expect(CASOS.eventos).toHaveLength(totalTransiciones + CASOS.hitos.length + CASOS.intentos.length);
     expect(CASOS.atenciones).toHaveLength(80);
     expect(CASOS.hitos).toHaveLength(380);
   });
@@ -592,7 +633,7 @@ describe("generarCasos", () => {
     expect(children).toHaveLength(5);
     for (const child of children) {
       const origin = CASOS.solicitudes.find((request) => request.id === child.solicitudOrigenId)!;
-      const suspension = CASOS.eventos.filter((event) => event.agregadoId === origin.id).at(-1)!;
+      const suspension = transicionesDe(origin.id).at(-1)!;
       const first = CASOS.eventos.find((event) => event.agregadoId === child.id)!;
       expect(origin.estado).toBe("suspendida");
       expect(suspension.tipo).toBe("suspender");

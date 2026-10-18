@@ -75,12 +75,8 @@ export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
 
 // Los casos 70-74 nacen registrados desde los casos suspendidos 60-64 (solicitud_origen_id).
 const REPROGRAMACIONES: Record<number, number> = { 70: 60, 71: 61, 72: 62, 73: 63, 74: 64 };
-const CON_INTENTO_DE_CAMA: readonly RequestState[] = ["en_gestion_cama", "programada"];
-const RESULTADOS_INTENTO: readonly AttemptResult[] = [
-  ...Array<AttemptResult>(24).fill("aceptada"),
-  ...Array<AttemptResult>(24).fill("rechazada"),
-  ...Array<AttemptResult>(12).fill("sin_respuesta"),
-];
+// Sin cama confirmada el intento no es aceptado: rechazo y sin respuesta se alternan (KIN-009).
+const RESULTADOS_SIN_CAMA: readonly AttemptResult[] = ["rechazada", "sin_respuesta"];
 
 // Minuto en que ocurre cada hito del turno. La entrega se fecha en el hito `entrega`, que es lo que
 // registra `entrega_paciente.entregado_en`: el rastro no puede contradecir la fila.
@@ -174,7 +170,7 @@ export type IntentoCamaSeed = {
   solicitudId: string;
   recintoId: number;
   consultadoEn: string;
-  receptorCargo: string;
+  receptorCargo: string | null;
   resultado: AttemptResult;
   gestorId: string;
 };
@@ -249,6 +245,7 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
   const atenciones = generarAtenciones(rng, contexto, solicitudes);
   const { eventos, hitos } = generarEventosYHitos(rng, contexto, solicitudes, atenciones);
   const tripulantes = generarTripulantes(contexto, atenciones);
+  const intentos = generarIntentosCama(rng, contexto, solicitudes);
 
   return {
     catalogos,
@@ -257,9 +254,9 @@ export function generarCasos(semilla: number = SEMILLA): CasosSeed {
     pacientes,
     solicitudes,
     atenciones,
-    eventos,
+    eventos: [...eventos, ...eventosDeIntentoCama(rng, intentos)],
     hitos,
-    intentos: generarIntentosCama(rng, contexto, solicitudes),
+    intentos,
     incidentes: generarIncidentes(rng, contexto, atenciones),
     entregas: generarEntregas(rng, contexto, atenciones, solicitudes),
     requerimientos: generarRequerimientos(catalogos, solicitudes),
@@ -368,7 +365,6 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
     const servicio = elegir(rng, catalogos.servicio);
     const destinoSolicitado =
       servicio.recintoId === ID_CATALOGO_BASE ? ID_CATALOGO_BASE + 1 : ID_CATALOGO_BASE;
-    const conMovimiento = ESTADOS_CON_ATENCION.includes(estado);
     const recibidaEn = minutosDesdeBase(minutos);
     const programadaPara = estado === "programada"
       ? new Date(Date.parse(recibidaEn) + enteroEnRango(rng, 5, 10 * 1440) * 60000).toISOString()
@@ -382,6 +378,8 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
     const claveId = requiereCama
       ? catalogos.claveTraslado.find((clave) => clave.vigente && clave.tipo === "destino" && clave.requiereCama)!.id
       : claveElegida.id;
+    // Una programada con clave de cama ya tiene destino final: el recinto de su intento aceptado (KIN-009).
+    const conMovimiento = ESTADOS_CON_ATENCION.includes(estado) || (estado === "programada" && requiereCama);
 
     return {
       id: crearUuid(rng),
@@ -490,6 +488,7 @@ function generarEventosYHitos(
     for (const [index, action] of actions.entries()) {
       const context: ContextoTransicion = {};
       if (action === "evaluar") context.clave = CLAVE_EVALUACION_CAMA;
+      if (action === "cama_confirmada") context.camaAceptada = true;
       if (action === "programar") context.clave = request.claveId;
       if (action === "suspender") {
         context.motivo = String(request.motivoSuspensionId ?? contexto.catalogos.motivoSuspension[0]!.id);
@@ -560,19 +559,48 @@ function generarEventosYHitos(
 function generarIntentosCama(rng: Rng, contexto: Contexto, solicitudes: SolicitudSeed[]): IntentoCamaSeed[] {
   const clavePorId = new Map(contexto.catalogos.claveTraslado.map((clave) => [clave.id, clave]));
   const candidatas = solicitudes.filter((solicitud) => {
-    if (!CON_INTENTO_DE_CAMA.includes(solicitud.estado)) return false;
     const requiereCama = clavePorId.get(solicitud.claveId)?.requiereCama === true;
-    return rutaTransicion(solicitud.estado, requiereCama).includes("evaluar");
+    return requiereCama && rutaTransicion(solicitud.estado, requiereCama).includes("evaluar");
   });
 
-  return candidatas.map((solicitud, indice) => ({
+  return candidatas.map((solicitud, indice) => {
+    const id = crearUuid(rng);
+    const cargo = elegir(rng, CARGOS);
+    // Cama confirmada exige un intento aceptado en el recinto del destino final (KIN-009).
+    const conCamaConfirmada = rutaTransicion(solicitud.estado, true).includes("cama_confirmada");
+    const resultado = conCamaConfirmada ? "aceptada" : RESULTADOS_SIN_CAMA[indice % RESULTADOS_SIN_CAMA.length]!;
+    return {
+      id,
+      solicitudId: solicitud.id,
+      recintoId: solicitud.destinoSolicitadoId,
+      consultadoEn: minutosDesdeBase(minutosDeHistoria(indice) + 120),
+      receptorCargo: resultado === "sin_respuesta" ? null : cargo,
+      resultado,
+      gestorId: contexto.gestores[indice % contexto.gestores.length]!.id,
+    };
+  });
+}
+
+// Mismas claves que escribe registrar_intento_cama (00024): el seed reproduce lo que haría la función.
+function eventosDeIntentoCama(rng: Rng, intentos: IntentoCamaSeed[]): EventoSeed[] {
+  return intentos.map((intento) => ({
     id: crearUuid(rng),
-    solicitudId: solicitud.id,
-    recintoId: solicitud.destinoSolicitadoId,
-    consultadoEn: minutosDesdeBase(minutosDeHistoria(indice) + 120),
-    receptorCargo: elegir(rng, CARGOS),
-    resultado: RESULTADOS_INTENTO[Math.floor((indice * RESULTADOS_INTENTO.length) / candidatas.length)]!,
-    gestorId: contexto.gestores[indice % contexto.gestores.length]!.id,
+    agregado: "solicitud_traslado",
+    agregadoId: intento.solicitudId,
+    tipo: "intento_cama",
+    estadoAnterior: null,
+    estadoNuevo: null,
+    datos: {
+      intento_id: intento.id,
+      recinto_id: intento.recintoId,
+      resultado: intento.resultado,
+      receptor_cargo: intento.receptorCargo,
+    },
+    actorId: intento.gestorId,
+    dispositivoId: null,
+    origen: "web",
+    ocurridoEn: intento.consultadoEn,
+    recibidoEn: new Date(Date.parse(intento.consultadoEn) + 60000).toISOString(),
   }));
 }
 

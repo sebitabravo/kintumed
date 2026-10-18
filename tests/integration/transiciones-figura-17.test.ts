@@ -112,8 +112,9 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
       await client.query(
         `INSERT INTO public.solicitud_traslado
           (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
-           paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, motivo_suspension_id, creada_en)
-         VALUES ($1, $2, $3, $4, $5, 6, $6, $7, 9001, 9001, $8, $9, $3)`,
+           paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, motivo_suspension_id, creada_en,
+           destino_final_id)
+         VALUES ($1, $2, $3, $4, $5, 6, $6, $7, 9001, 9001, $8, $9, $3, $10)`,
         [
           requestId,
           32701 + index,
@@ -124,8 +125,18 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
           patientId,
           from,
           9001,
+          pair === "en_gestion_cama->programada" ? 9001 : null,
         ],
       );
+
+      if (pair === "en_gestion_cama->programada") {
+        // La guarda de BD (KIN-009) exige una cama aceptada para el destino final antes de programar.
+        await client.query(
+          `INSERT INTO public.intento_cama (solicitud_id, recinto_id, consultado_en, receptor_cargo, resultado, gestor_id)
+           VALUES ($1, 9001, $2, 'Cargo sintético', 'aceptada', $3)`,
+          [requestId, FIXTURE_TIMESTAMP, ACTOR_ID],
+        );
+      }
 
       // Clave 6 y motivo válido evitan guardas de dominio ajenas a este contrato de transiciones.
       await client.query("SET LOCAL ROLE authenticated");

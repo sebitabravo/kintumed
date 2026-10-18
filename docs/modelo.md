@@ -8,6 +8,9 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 - `atencion_traslado`: la ejecución (la FAT). Tiene 9 hitos: despacho, salida, recepción, traslado, llegada, entrega, regreso, en_base y disponible.
 - Relación 1 a 0-1 entre solicitud y atención. La FAT referencia la solicitud y no copia sus campos (RF-39).
 - Una reprogramación crea una solicitud nueva, vinculada por `solicitud_origen_id`. El historial no se borra.
+- El alta (RF-01/RF-02/RF-03/RF-29, CU-02) entra por `public.registrar_solicitud` (`00021`, D-44): revalida rol,
+  clave vigente y código sintético, resuelve o crea el paciente y escribe la solicitud y su evento `registrar` en la
+  misma transacción. El `folio` es correlativo desde 10001 (`drizzle/0009`, D-43) y `via_ingreso` es catálogo base (`00020`).
 
 ## Historial de eventos (evento)
 
@@ -31,6 +34,8 @@ Catálogos cargados según Informe 2 y decisión del owner:
 - `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
 - `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; los siete los carga `00018` y todos están inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
 - `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
+- `via_ingreso`: «correo», «teléfono» y «presencial» (ids 9001–9003), catálogo base desde `00020` (KIN-007); el
+  formulario de alta (RF-02) lo ofrece sin depender de la semilla.
 - Motivos de suspensión: Tabla 70 (cupo, clínico, administrativo, paciente, móvil).
   Requerimientos: checklist operativo de «Requerimientos» en la Solicitud de Traslado, la Hoja de Registro de la
   operadora y la FAT (plantillas en blanco; Informe 1, Anexo E, Tabla 28; Informe 2, Tabla 71): posicion (Camilla,
@@ -40,9 +45,10 @@ Catálogos cargados según Informe 2 y decisión del owner:
   nueva. «No indicados», «Otros» y «S. T» no se cargan; la sigla «S. T» y la expansión de CAT quedan abiertas a
   confirmación con la unidad (KIN-042).
 
-Los seis catálogos base los carga `supabase/migrations/00018_catalogos_base.sql`: filas canónicas en una
-migración versionada e idempotente, como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de
-`DO NOTHING`, porque así la carga además repara bases que ya tenían otras filas en esos ids.
+Los catálogos base los carga `supabase/migrations/00018_catalogos_base.sql` (seis) y
+`00020_via_ingreso_catalogo.sql` (`via_ingreso`, KIN-007): filas canónicas en migraciones versionadas e idempotentes,
+como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de `DO NOTHING`, porque así la carga además
+repara bases que ya tenían otras filas en esos ids.
 `scripts/seed/catalogos-base.ts` es la fuente
 de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin necesitar
 Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
@@ -94,6 +100,8 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 ## Minimización de datos
 
 El paciente existe solo como código sintético (`es_sintetico = true`). Nombre y RUT no existen en el esquema.
+El alta bloquea estrictamente texto con apariencia de RUN/RUT o de nombre: responde 422 `posible_pii` y la isla pide
+corregir; nada se guarda, ni con confirmación (D-42, CP-02). La única excepción vigente es la de D-14 (personal receptor).
 
 ## Mapa del proceso
 

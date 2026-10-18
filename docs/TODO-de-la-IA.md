@@ -166,9 +166,9 @@ Estado actual:
   a la consola con esos usuarios hace falta un mecanismo de acceso demo: pendiente humano, sin contraseña en el repo.
 - Los catálogos del seed usan ids `9001+`, salvo `rol`, que usa 1-6 porque los crea la migración `00001`.
   Los seis catálogos base (claves, bases, recintos, tipos de móvil, motivos y requerimientos) los carga la
-  migración `00018`; el seed solo rellena filas faltantes y no las sobrescribe. `via_ingreso`, `servicio`,
-  `tipo_hito`, `documento_tipo`, `tipo_incidente` y `movil` siguen siendo catálogos del dataset de demostración;
-  un entorno sin `pnpm db:seed` no tiene esas filas. Ninguna fila es dato de paciente (D-11).
+  migración `00018` y `via_ingreso` la `00020` (KIN-007); el seed solo rellena filas faltantes y no las sobrescribe.
+  `servicio`, `tipo_hito`, `documento_tipo`, `tipo_incidente` y `movil` siguen siendo catálogos del dataset de
+  demostración; un entorno sin `pnpm db:seed` no tiene esas filas. Ninguna fila es dato de paciente (D-11).
 - Cargar la semilla deja filas permanentes: los `evento` son append-only y no se pueden borrar. Para limpiar la base
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
@@ -231,5 +231,17 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 2. D-32 dice que ningún rol inserta eventos directamente. Tabla 20 del Informe y los tests de RLS sí lo permiten. El owner decide la regla y corrige D-32 o la tabla.
 3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
 4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.
-5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback), KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
+   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
+
+## Pendientes de KIN-007 (17-oct-2026)
+
+1. CP-01 queda parcial: falta la verificación «visible en bandeja ≤ 5 s». La bandeja llega con KIN-011 y el E2E con
+   Playwright cuando existan los E2E (D-08).
+2. `solicitud_traslado.solicitante_cargo` y `solicitante_telefono` (D-24) están modelados, pero ningún issue los
+   captura en el formulario de alta.
+3. El checklist de requerimientos de la Solicitud de Traslado no aparece en el formulario de alta y no hay issue que
+   lo cubra.
+4. `servicio` sigue siendo catálogo del dataset de demostración: faltan los nombres de la unidad (KIN-042). Un
+   entorno sin `pnpm db:seed` no puede elegir servicio de origen; la isla lo advierte en pantalla.

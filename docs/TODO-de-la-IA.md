@@ -245,3 +245,13 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lo cubra.
 4. `servicio` sigue siendo catálogo del dataset de demostración: faltan los nombres de la unidad (KIN-042). Un
    entorno sin `pnpm db:seed` no puede elegir servicio de origen; la isla lo advierte en pantalla.
+
+## Hallazgo de la verificación de KIN-007 (17-oct-2026)
+
+- El login con contraseña no funciona en el stack local: `[auth.email] enable_signup = false` (D-34) deja
+  `GOTRUE_EXTERNAL_EMAIL_ENABLED=false` en el contenedor de auth y GoTrue responde `email_provider_disabled` al
+  grant de contraseña, para cualquier cuenta, aunque exista y esté confirmada. El registro cerrado ya lo garantiza
+  `[auth] enable_signup = false` (`GOTRUE_DISABLE_SIGNUP`); `[auth.email]` debe habilitar el proveedor para que las
+  cuentas creadas por el administrador puedan entrar. Pendiente: decisión del owner y corrección de `config.toml`.
+- Por eso la verificación visible usó la cookie de sesión real de `@supabase/ssr` (sesión obtenida con el enlace de
+  la Admin API), no el formulario de login.

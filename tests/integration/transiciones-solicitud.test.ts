@@ -102,6 +102,7 @@ test("allows a new registered request linked to a suspended origin", async () =>
   try {
     const originId = fixtures.requestIds[0];
     await suspenderSolicitudFixture(client, originId);
+    await client.query("RESET ROLE");
     const inserted = await client.query(
       `INSERT INTO public.solicitud_traslado
         (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
@@ -114,6 +115,7 @@ test("allows a new registered request linked to a suspended origin", async () =>
        RETURNING estado, solicitud_origen_id`,
       ["00000000-0000-4000-8000-000000000103", 4999, originId],
     );
+    await client.query("SET LOCAL ROLE authenticated");
 
     expect(inserted.rows).toEqual([{ estado: "registrada", solicitud_origen_id: originId }]);
   } finally {

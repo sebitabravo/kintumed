@@ -1,9 +1,10 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
+import { asegurarUsuarioSintetico, iniciarSesion } from "./_sesion";
 
 // CP-03 (E2E) y suspensión por cupo (D-48). Datos sintéticos: el gestor y los pacientes son de prueba.
 const CORREO_GESTOR = "gestor-cama.e2e@kintumed.local";
@@ -18,17 +19,6 @@ const pacientesCreados: string[] = [];
 
 const consultar = async <T extends pg.QueryResultRow>(sql: string, valores: unknown[] = []): Promise<T[]> =>
   (await db.query<T>(sql, valores)).rows;
-
-const admin = (metodo: string, ruta: string, cuerpo: unknown) =>
-  fetch(`${process.env.PUBLIC_SUPABASE_URL}${ruta}`, {
-    method: metodo,
-    headers: {
-      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(cuerpo),
-  });
 
 const crearSolicitudEnCama = async (): Promise<string> => {
   const [paciente] = await consultar<{ id: string }>(
@@ -57,14 +47,6 @@ const crearSolicitudEnCama = async (): Promise<string> => {
   return id;
 };
 
-const iniciarSesion = async (page: Page): Promise<void> => {
-  await page.goto("/login");
-  await page.locator("#email").fill(CORREO_GESTOR);
-  await page.locator("#password").fill(clave);
-  await page.getByTestId("login-submit-button").click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-};
-
 // Las islas Preact se hidratan después de cargar la página; interactuar antes pierde la selección.
 const abrirDetalle = async (page: Page, solicitud: string): Promise<void> => {
   await page.goto(`/consola/cama/${solicitud}`);
@@ -80,27 +62,14 @@ test.beforeAll(async () => {
   await db.connect();
   mkdirSync(CAPTURAS, { recursive: true });
 
-  clave = `${randomUUID()}-Aa1`;
-  const existente = await consultar<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [CORREO_GESTOR]);
-  if (existente[0]) {
-    gestorId = existente[0].id;
-    await admin("PUT", `/auth/v1/admin/users/${gestorId}`, { password: clave });
-  } else {
-    const respuesta = await admin("POST", "/auth/v1/admin/users", {
-      email: CORREO_GESTOR,
-      password: clave,
-      email_confirm: true,
-    });
-    gestorId = ((await respuesta.json()) as { id: string }).id;
-  }
-  // El trigger usuario_sincronizar_rol_jwt copia el rol a app_metadata: el JWT del login lo trae.
-  await db.query(
-    `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
-     VALUES ($1, (SELECT id FROM public.rol WHERE codigo = 'gestor_cama'), 'Gestor sintético E2E',
-             'Gestión de cama', (SELECT id FROM public.base ORDER BY id LIMIT 1), TRUE, now())
-     ON CONFLICT (id) DO UPDATE SET rol_id = EXCLUDED.rol_id, activo = TRUE`,
-    [gestorId],
-  );
+  const gestor = await asegurarUsuarioSintetico(db, {
+    correo: CORREO_GESTOR,
+    rol: "gestor_cama",
+    nombre: "Gestor sintético E2E",
+    cargo: "Gestión de cama",
+  });
+  gestorId = gestor.id;
+  clave = gestor.clave;
 });
 
 test.afterEach(async () => {
@@ -120,7 +89,7 @@ test.afterAll(async () => {
 test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el recinto aceptante", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama();
   await page.setViewportSize({ width: 360, height: 800 });
-  await iniciarSesion(page);
+  await iniciarSesion(page, CORREO_GESTOR, clave);
   await abrirDetalle(page, solicitud);
   await page.screenshot({ path: `${CAPTURAS}/detalle-360-inicial.png`, fullPage: true });
 
@@ -164,7 +133,7 @@ test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el r
 
 test("suspende por cupo tras un intento y deja la solicitud sin acciones de cama (D-48)", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama();
-  await iniciarSesion(page);
+  await iniciarSesion(page, CORREO_GESTOR, clave);
   await abrirDetalle(page, solicitud);
 
   await page.getByLabel("Recinto").selectOption({ index: 1 });

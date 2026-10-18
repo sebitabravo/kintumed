@@ -475,3 +475,157 @@ test("keeps the intento_cama event append-only: an UPDATE by the owner affects n
     client.release();
   }
 });
+
+const SUSPENDER_CUPO = "SELECT estado FROM public.suspender_solicitud_por_cupo($1)";
+
+async function idMotivo(client: PoolClient, nombre: string): Promise<number> {
+  const [motivo] = await comoAdmin<{ id: number }>(
+    client,
+    "SELECT id FROM public.motivo_suspension WHERE nombre = $1",
+    [nombre],
+  );
+  return motivo?.id ?? -1;
+}
+
+test("suspends an en_gestion_cama request with motivo cupo after at least one attempt (D-48)", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await dejarEnGestionCama(client);
+    await client.query(LLAMAR_RPC, RECHAZO);
+    const { rows } = await client.query(SUSPENDER_CUPO, [SOLICITUD]);
+    const [solicitud] = await comoAdmin<{ estado: string; motivo_nombre: string }>(
+      client,
+      `SELECT s.estado, m.nombre AS motivo_nombre
+       FROM public.solicitud_traslado AS s
+       JOIN public.motivo_suspension AS m ON m.id = s.motivo_suspension_id
+       WHERE s.id = $1`,
+      [SOLICITUD],
+    );
+    const eventos = await comoAdmin<{ datos: Record<string, unknown> }>(
+      client,
+      "SELECT datos FROM public.evento WHERE agregado_id = $1 AND tipo = 'suspender'",
+      [SOLICITUD],
+    );
+
+    expect(rows).toEqual([{ estado: "suspendida" }]);
+    expect(solicitud).toEqual({ estado: "suspendida", motivo_nombre: "cupo" });
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]?.datos).toEqual({
+      motivo_suspension_id: await idMotivo(client, "cupo"),
+      motivo: "cupo",
+    });
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects a suspension without any attempt with sin_intentos", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await dejarEnGestionCama(client);
+    const error = await capturarError(client, SUSPENDER_CUPO, [SOLICITUD]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "sin_intentos" });
+    const [solicitud] = await comoAdmin<{ estado: string }>(
+      client,
+      "SELECT estado FROM public.solicitud_traslado WHERE id = $1",
+      [SOLICITUD],
+    );
+    expect(solicitud?.estado).toBe("en_gestion_cama");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects a suspension outside en_gestion_cama with estado_invalido", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    const error = await capturarError(client, SUSPENDER_CUPO, [SOLICITUD]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "estado_invalido" });
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects roles other than gestor_cama with rol_no_autorizado and suspends nothing", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await dejarEnGestionCama(client);
+    await client.query(LLAMAR_RPC, RECHAZO);
+    for (const rol of ["operadora", "tripulacion", "jefatura", "admin", "auditor"] as const) {
+      await actuarComo(client, rol);
+      const error = await capturarError(client, SUSPENDER_CUPO, [SOLICITUD]);
+      expect(error, rol).toMatchObject({ code: "42501", message: "rol_no_autorizado" });
+    }
+    const [solicitud] = await comoAdmin<{ estado: string }>(
+      client,
+      "SELECT estado FROM public.solicitud_traslado WHERE id = $1",
+      [SOLICITUD],
+    );
+    expect(solicitud?.estado).toBe("en_gestion_cama");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("lets the gestor set a motivo only as part of a cupo suspension (D-48)", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await dejarEnGestionCama(client);
+    await client.query(LLAMAR_RPC, RECHAZO);
+    const cupo = await idMotivo(client, "cupo");
+    const clinico = await idMotivo(client, "clínico");
+    const sinCambioDeEstado = await capturarError(
+      client,
+      "UPDATE public.solicitud_traslado SET motivo_suspension_id = $2 WHERE id = $1",
+      [SOLICITUD, cupo],
+    );
+    const suspensionOtroMotivo = await capturarError(
+      client,
+      "UPDATE public.solicitud_traslado SET estado = 'suspendida', motivo_suspension_id = $2 WHERE id = $1",
+      [SOLICITUD, clinico],
+    );
+    const [solicitud] = await comoAdmin<{ estado: string }>(
+      client,
+      "SELECT estado FROM public.solicitud_traslado WHERE id = $1",
+      [SOLICITUD],
+    );
+
+    expect(sinCambioDeEstado).toMatchObject({ code: "42501" });
+    expect(suspensionOtroMotivo).toMatchObject({ code: "42501" });
+    expect(solicitud?.estado).toBe("en_gestion_cama");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects a suspension of a clave that does not require a bed with clave_no_requiere_cama", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await preparar(
+      client,
+      `INSERT INTO public.clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
+       VALUES (30003, 'Clave sin cama sintética KIN-009 suspensión', 'destino', FALSE, TRUE)`,
+    );
+    await preparar(client, "UPDATE public.solicitud_traslado SET clave_id = 30003 WHERE id = $1", [SOLICITUD]);
+    await dejarEnGestionCama(client);
+    const error = await capturarError(client, SUSPENDER_CUPO, [SOLICITUD]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "clave_no_requiere_cama" });
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});

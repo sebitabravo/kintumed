@@ -2,9 +2,9 @@ import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
 import {
   esquemaIntentoCama,
-  puedeRegistrarIntentoCama,
+  puedeGestionarCama,
   revisarPiiIntento,
-  traducirErrorIntentoCama,
+  traducirErrorCama,
 } from "@/lib/cama/intento";
 
 const json = (estado: number, cuerpo: unknown): Response =>
@@ -19,7 +19,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!usuario) {
     return json(401, { error: "sesion_requerida" });
   }
-  if (!puedeRegistrarIntentoCama(usuario.rol)) {
+  if (!puedeGestionarCama(usuario.rol)) {
     return json(403, { error: "rol_no_autorizado" });
   }
 
@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   });
 
   if (error) {
-    const traducido = traducirErrorIntentoCama(error);
+    const traducido = traducirErrorCama(error);
     return json(traducido.status, { error: traducido.codigo });
   }
 

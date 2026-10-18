@@ -1,0 +1,96 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+
+const { supabase, user } = Astro.locals;
+const autorizado = user?.rol === "gestor_cama";
+const mensajeError = "No se pudo cargar la gestión de camas. Intente nuevamente.";
+
+let solicitudes: Array<Record<string, unknown>> = [];
+let claves = new Map<number, string>();
+let recintos = new Map<number, string>();
+let errorCarga = false;
+
+if (autorizado) {
+  const [solicitudesResp, clavesResp, recintosResp] = await Promise.all([
+    supabase
+      .from("solicitud_traslado")
+      .select("id, folio, recibida_en, clave_id, destino_solicitado_id")
+      .eq("estado", "en_gestion_cama")
+      .order("recibida_en"),
+    supabase.from("clave_traslado").select("id, descripcion"),
+    supabase.from("recinto").select("id, nombre"),
+  ]);
+
+  if (solicitudesResp.error || clavesResp.error || recintosResp.error) {
+    errorCarga = true;
+  } else {
+    solicitudes = Array.isArray(solicitudesResp.data) ? solicitudesResp.data as Array<Record<string, unknown>> : [];
+    claves = new Map(
+      (Array.isArray(clavesResp.data) ? clavesResp.data : []).map((fila) => {
+        const registro = fila as { id: number; descripcion: string };
+        return [registro.id, registro.descripcion];
+      }),
+    );
+    recintos = new Map(
+      (Array.isArray(recintosResp.data) ? recintosResp.data : []).map((fila) => {
+        const registro = fila as { id: number; nombre: string };
+        return [registro.id, registro.nombre];
+      }),
+    );
+  }
+}
+
+const fechaHora = (valor: unknown): string => {
+  const fecha = new Date(String(valor));
+  return Number.isNaN(fecha.getTime())
+    ? "Fecha no disponible"
+    : new Intl.DateTimeFormat("es-CL", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "America/Santiago",
+      }).format(fecha);
+};
+---
+
+<ConsolaLayout title="Gestión de cama">
+  <main class="mx-auto max-w-4xl space-y-6 p-6">
+    <h1 class="text-heading-large font-semibold text-ink">Gestión de cama</h1>
+    {!autorizado ? (
+      <p role="alert" class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+        Esta pantalla es para la gestión de camas.
+      </p>
+    ) : errorCarga ? (
+      <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+        {mensajeError}
+      </p>
+    ) : solicitudes.length === 0 ? (
+      <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+        No hay solicitudes en gestión de cama.
+      </p>
+    ) : (
+      <ul
+        class="divide-y divide-input-border rounded-control border border-input-border bg-canvas"
+      >
+        {solicitudes.map((solicitud) => {
+          const id = String(solicitud.id);
+          return (
+            <li class="p-4">
+              <a
+                href={`/consola/cama/${encodeURIComponent(id)}`}
+                class="block min-h-11 rounded-control text-base text-ink underline focus-visible:ring-2
+                  focus-visible:ring-focus focus-visible:ring-offset-2"
+              >
+                <span class="block font-semibold">Folio N.º {String(solicitud.folio ?? "No disponible")}</span>
+                <span class="mt-1 block">{fechaHora(solicitud.recibida_en)}</span>
+                <span class="mt-1 block">{claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}</span>
+                <span class="mt-1 block">
+                  {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </main>
+</ConsolaLayout>

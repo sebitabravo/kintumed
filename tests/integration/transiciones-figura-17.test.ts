@@ -138,6 +138,15 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
         );
       }
 
+      if (pair === "en_gestion_cama->suspendida") {
+        // La suspensión por cupo exige al menos un intento de cama (D-48, guarda de BD).
+        await client.query(
+          `INSERT INTO public.intento_cama (solicitud_id, recinto_id, consultado_en, receptor_cargo, resultado, gestor_id)
+           VALUES ($1, 9001, $2, 'Cargo sintético', 'rechazada', $3)`,
+          [requestId, FIXTURE_TIMESTAMP, ACTOR_ID],
+        );
+      }
+
       // Clave 6 y motivo válido evitan guardas de dominio ajenas a este contrato de transiciones.
       await client.query("SET LOCAL ROLE authenticated");
       await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [ACTOR_ID]);

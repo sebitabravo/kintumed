@@ -132,6 +132,12 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/intentos-cama", "operadora")).toBe(false);
       expect(tienePermisoRuta("/api/intentos-cama", "tripulacion")).toBe(false);
     });
+
+    it("permite /api/suspensiones-cama solo a gestor_cama", () => {
+      expect(tienePermisoRuta("/api/suspensiones-cama", "gestor_cama")).toBe(true);
+      expect(tienePermisoRuta("/api/suspensiones-cama", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/api/suspensiones-cama", "tripulacion")).toBe(false);
+    });
   });
 });
 
@@ -395,6 +401,31 @@ describe("onRequest middleware", () => {
 
     mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-gc", "gestor_cama") }, error: null });
     const contextoGestor = crearContexto("/api/intentos-cama");
+    contextoGestor.request = new Request(contextoGestor.url, { method: "POST" });
+    const resGestor = (await onRequest(contextoGestor, mockNext)) as Response;
+    expect(resGestor.status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("responde JSON 401/403 en POST /api/suspensiones-cama y deja pasar a gestor_cama", async () => {
+    const contextoSinSesion = crearContexto("/api/suspensiones-cama");
+    contextoSinSesion.request = new Request(contextoSinSesion.url, { method: "POST" });
+    const resSinSesion = (await onRequest(contextoSinSesion, mockNext)) as Response;
+    expect(resSinSesion.status).toBe(401);
+    expect(await resSinSesion.json()).toEqual({ error: "sesion_requerida" });
+
+    for (const rol of ["tripulacion", "operadora"] as const) {
+      mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario(`user-${rol}`, rol) }, error: null });
+      const contexto = crearContexto("/api/suspensiones-cama");
+      contexto.request = new Request(contexto.url, { method: "POST" });
+      const respuesta = (await onRequest(contexto, mockNext)) as Response;
+      expect(respuesta.status).toBe(403);
+      expect(await respuesta.json()).toEqual({ error: "rol_no_autorizado" });
+    }
+
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-gc", "gestor_cama") }, error: null });
+    const contextoGestor = crearContexto("/api/suspensiones-cama");
     contextoGestor.request = new Request(contextoGestor.url, { method: "POST" });
     const resGestor = (await onRequest(contextoGestor, mockNext)) as Response;
     expect(resGestor.status).toBe(200);

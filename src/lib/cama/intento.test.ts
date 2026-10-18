@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { USER_ROLES } from "@/db/enums";
 import {
   esquemaIntentoCama,
-  puedeRegistrarIntentoCama,
+  esquemaSuspensionCupo,
+  puedeGestionarCama,
   revisarPiiIntento,
-  traducirErrorIntentoCama,
+  traducirErrorCama,
 } from "./intento";
+
+const SOLICITUD_ID = "00000000-0000-4000-8000-000000000001";
 
 const intentoBase = {
   solicitudId: "00000000-0000-4000-8000-000000000001",
@@ -54,13 +57,28 @@ describe("revisarPiiIntento", () => {
   });
 });
 
-describe("puedeRegistrarIntentoCama", () => {
-  it.each(USER_ROLES)("autoriza solo gestor_cama (%s)", (rol) => {
-    expect(puedeRegistrarIntentoCama(rol)).toBe(rol === "gestor_cama");
+describe("esquemaSuspensionCupo", () => {
+  it("acepta un identificador de solicitud válido", () => {
+    expect(esquemaSuspensionCupo.safeParse({ solicitudId: SOLICITUD_ID }).success).toBe(true);
+  });
+
+  it.each([
+    ["sin solicitud", {}],
+    ["identificador que no es UUID", { solicitudId: "no-es-uuid" }],
+    ["clave extra gestorId", { solicitudId: SOLICITUD_ID, gestorId: "usr-1" }],
+    ["motivo enviado por el cliente", { solicitudId: SOLICITUD_ID, motivo: "clínico" }],
+  ])("rechaza %s", (_nombre, datos) => {
+    expect(esquemaSuspensionCupo.safeParse(datos).success).toBe(false);
   });
 });
 
-describe("traducirErrorIntentoCama", () => {
+describe("puedeGestionarCama", () => {
+  it.each(USER_ROLES)("autoriza solo gestor_cama (%s)", (rol) => {
+    expect(puedeGestionarCama(rol)).toBe(rol === "gestor_cama");
+  });
+});
+
+describe("traducirErrorCama", () => {
   const mensajesP0001 = [
     "clave_no_requiere_cama",
     "resultado_invalido",
@@ -68,10 +86,12 @@ describe("traducirErrorIntentoCama", () => {
     "receptor_no_aplica",
     "servicio_requerido",
     "servicio_no_aplica",
+    "sin_intentos",
   ];
   const errores: [{ code?: string; message?: string }, number, string][] = [
     [{ code: "42501", message: "arbitrary" }, 403, "rol_no_autorizado"],
     [{ code: "P0002", message: "arbitrary" }, 404, "solicitud_no_encontrada"],
+    [{ code: "P0002", message: "motivo_cupo_no_existe" }, 500, "error_interno"],
     [{ code: "P0001", message: "estado_invalido" }, 409, "estado_invalido"],
     ...mensajesP0001.map((message): [{ code: string; message: string }, number, string] => [
       { code: "P0001", message },
@@ -87,6 +107,6 @@ describe("traducirErrorIntentoCama", () => {
   ];
 
   it.each(errores)("traduce %o sin exponer mensajes", (error, status, codigo) => {
-    expect(traducirErrorIntentoCama(error)).toEqual({ status, codigo });
+    expect(traducirErrorCama(error)).toEqual({ status, codigo });
   });
 });

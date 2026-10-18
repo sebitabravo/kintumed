@@ -1,12 +1,14 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
 
 // CP-03 (E2E) y suspensión por cupo (D-48). Datos sintéticos: el gestor y los pacientes son de prueba.
 const CORREO_GESTOR = "gestor-cama.e2e@kintumed.local";
 const SERVICIO_DESTINO = "Medicina interna, sala 3, cama 12";
-const CAPTURAS = "/tmp/kin009-capturas";
+const CAPTURAS = join(tmpdir(), "kintumed-e2e-capturas");
 
 let db: pg.Client;
 let gestorId = "";

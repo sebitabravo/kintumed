@@ -1,0 +1,58 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import FormularioAltaSolicitud, { type Opcion } from "@/components/consola/FormularioAltaSolicitud";
+import { puedeRegistrarSolicitud } from "@/lib/solicitud/alta";
+
+const { supabase, user } = Astro.locals;
+
+const puedeRegistrar = user ? puedeRegistrarSolicitud(user.rol) : false;
+
+// Los catálogos se leen de la base (KIN-008); la isla nunca los lleva en código.
+const aOpciones = (data: unknown, columna: string): Opcion[] =>
+  (Array.isArray(data) ? data : []).map((fila) => {
+    const registro = fila as Record<string, unknown>;
+    return { id: Number(registro.id), etiqueta: String(registro[columna]) };
+  });
+
+let claves: Opcion[] = [];
+let vias: Opcion[] = [];
+let servicios: Opcion[] = [];
+let destinos: Opcion[] = [];
+let tiposMovil: Opcion[] = [];
+
+if (puedeRegistrar) {
+  const [clavesResp, viasResp, serviciosResp, recintosResp, tiposResp] = await Promise.all([
+    supabase.from("clave_traslado").select("id, descripcion").eq("vigente", true).order("id"),
+    supabase.from("via_ingreso").select("id, nombre").order("id"),
+    supabase.from("servicio").select("id, nombre").order("id"),
+    supabase.from("recinto").select("id, nombre").order("id"),
+    supabase.from("tipo_movil").select("id, nombre").order("id"),
+  ]);
+
+  claves = aOpciones(clavesResp.data, "descripcion");
+  vias = aOpciones(viasResp.data, "nombre");
+  servicios = aOpciones(serviciosResp.data, "nombre");
+  destinos = aOpciones(recintosResp.data, "nombre");
+  tiposMovil = aOpciones(tiposResp.data, "nombre");
+}
+---
+
+<ConsolaLayout title="Nueva solicitud de traslado">
+  <main class="mx-auto max-w-2xl p-6">
+    <h1 class="text-xl font-semibold text-slate-900">Nueva solicitud de traslado</h1>
+    {puedeRegistrar ? (
+      <FormularioAltaSolicitud
+        client:load
+        claves={claves}
+        vias={vias}
+        servicios={servicios}
+        destinos={destinos}
+        tiposMovil={tiposMovil}
+      />
+    ) : (
+      <p role="alert" class="mt-6 rounded border border-slate-300 bg-slate-50 p-4 text-slate-700">
+        Solo la operadora puede registrar solicitudes.
+      </p>
+    )}
+  </main>
+</ConsolaLayout>

@@ -1,0 +1,311 @@
+import type { PoolClient } from "pg";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import type { UserRole } from "../../src/db/enums";
+import {
+  aplicarMigraciones,
+  assertSetupReady,
+  crearUsuariosSinteticos,
+  fixtures,
+  limpiar,
+  pool,
+} from "./_bootstrap";
+
+let setupError: unknown;
+
+beforeAll(async () => {
+  try {
+    await aplicarMigraciones();
+    await crearUsuariosSinteticos();
+  } catch (error) {
+    setupError = error;
+  }
+});
+
+afterAll(async () => {
+  try {
+    await limpiar();
+  } finally {
+    await pool.end();
+  }
+});
+
+type PgError = { code?: string; message?: string; constraint?: string };
+
+type ParametrosAlta = {
+  p_clave_id: number;
+  p_via_ingreso_id: number;
+  p_servicio_origen_id: number;
+  p_destino_solicitado_id: number;
+  p_tipo_movil_req_id: number;
+  p_paciente_codigo: string;
+  p_sala_cama_origen: string | null;
+  p_observaciones: string | null;
+};
+
+const ALTA_VALIDA: ParametrosAlta = {
+  p_clave_id: 30001,
+  p_via_ingreso_id: 30001,
+  p_servicio_origen_id: 30001,
+  p_destino_solicitado_id: 30001,
+  p_tipo_movil_req_id: 30001,
+  p_paciente_codigo: "PAC-0001",
+  p_sala_cama_origen: "Sala 4",
+  p_observaciones: null,
+};
+
+const LLAMADA = `SELECT id, folio FROM public.registrar_solicitud(
+  p_clave_id => $1, p_via_ingreso_id => $2, p_servicio_origen_id => $3,
+  p_destino_solicitado_id => $4, p_tipo_movil_req_id => $5,
+  p_paciente_codigo => $6, p_sala_cama_origen => $7, p_observaciones => $8)`;
+
+const ordenado = (parametros: ParametrosAlta): unknown[] => [
+  parametros.p_clave_id,
+  parametros.p_via_ingreso_id,
+  parametros.p_servicio_origen_id,
+  parametros.p_destino_solicitado_id,
+  parametros.p_tipo_movil_req_id,
+  parametros.p_paciente_codigo,
+  parametros.p_sala_cama_origen,
+  parametros.p_observaciones,
+];
+
+async function iniciarTransaccion(rol: UserRole = "operadora"): Promise<PoolClient> {
+  const client = await pool.connect();
+  await client.query("BEGIN");
+  await client.query("SET LOCAL ROLE authenticated");
+  await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [fixtures.users[rol]]);
+  return client;
+}
+
+// Deja el savepoint intacto cuando el alta funciona, para poder inspeccionar las filas.
+async function intentarAlta(
+  client: PoolClient,
+  parametros: ParametrosAlta = ALTA_VALIDA,
+): Promise<{ id?: string; folio?: number; error?: PgError }> {
+  await client.query("SAVEPOINT alta_intento");
+  try {
+    const resultado = await client.query(LLAMADA, ordenado(parametros));
+    return resultado.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK TO SAVEPOINT alta_intento");
+    return { error: error as PgError };
+  }
+}
+
+async function contarEscrituras(client: PoolClient): Promise<Record<string, number>> {
+  const resultado = await client.query(
+    `SELECT (SELECT count(*) FROM public.solicitud_traslado)::int AS solicitudes,
+            (SELECT count(*) FROM public.evento)::int AS eventos,
+            (SELECT count(*) FROM public.paciente)::int AS pacientes`,
+  );
+  return resultado.rows[0];
+}
+
+async function cerrar(client: PoolClient): Promise<void> {
+  await client.query("ROLLBACK");
+  client.release();
+}
+
+test("registra la solicitud y su evento en la misma llamada, con folio de identidad", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const alta = await intentarAlta(client);
+    expect(alta.error).toBeUndefined();
+    expect(alta.id).toEqual(expect.any(String));
+    expect(alta.folio).toBeGreaterThanOrEqual(10001);
+
+    // Las inspecciones corren como postgres: RLS ocultaría el evento a la operadora.
+    await client.query("RESET ROLE");
+    const solicitud = await client.query(
+      `SELECT folio, estado, operadora_id, paciente_id, sala_cama_origen, observaciones,
+              recibida_en = creada_en AS timestamps_coinciden
+       FROM public.solicitud_traslado WHERE id = $1`,
+      [alta.id],
+    );
+    expect(solicitud.rows).toEqual([
+      {
+        folio: alta.folio,
+        estado: "registrada",
+        operadora_id: fixtures.users.operadora,
+        paciente_id: fixtures.patientIds[0],
+        sala_cama_origen: "Sala 4",
+        observaciones: null,
+        timestamps_coinciden: true,
+      },
+    ]);
+
+    const eventos = await client.query(
+      `SELECT agregado, agregado_id, tipo, estado_anterior, estado_nuevo, actor_id, origen,
+              ocurrido_en = (SELECT recibida_en FROM public.solicitud_traslado WHERE id = $1) AS ocurrido_coincide,
+              recibido_en = (SELECT recibida_en FROM public.solicitud_traslado WHERE id = $1) AS recibido_coincide
+       FROM public.evento WHERE agregado_id = $1`,
+      [alta.id],
+    );
+    expect(eventos.rows).toEqual([
+      {
+        agregado: "solicitud_traslado",
+        agregado_id: alta.id,
+        tipo: "registrar",
+        estado_anterior: null,
+        estado_nuevo: "registrada",
+        actor_id: fixtures.users.operadora,
+        origen: "web",
+        ocurrido_coincide: true,
+        recibido_coincide: true,
+      },
+    ]);
+
+    const despues = await contarEscrituras(client);
+    expect(despues.solicitudes).toBe(antes.solicitudes + 1);
+    expect(despues.eventos).toBe(antes.eventos + 1);
+    expect(despues.pacientes).toBe(antes.pacientes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("dos altas generan folios distintos y crecientes", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const primera = await intentarAlta(client);
+    const segunda = await intentarAlta(client);
+
+    expect(primera.error).toBeUndefined();
+    expect(segunda.error).toBeUndefined();
+    expect(segunda.folio).toBeGreaterThan(primera.folio!);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("crea el paciente sintético ausente y reutiliza el existente", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const primera = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "PAC-9001" });
+    const segunda = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "PAC-9001" });
+    expect(primera.error).toBeUndefined();
+    expect(segunda.error).toBeUndefined();
+
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues.pacientes).toBe(antes.pacientes + 1);
+
+    const pacientes = await client.query(
+      "SELECT DISTINCT paciente_id FROM public.solicitud_traslado WHERE id = ANY($1::uuid[])",
+      [[primera.id, segunda.id]],
+    );
+    expect(pacientes.rows).toHaveLength(1);
+
+    const sintetico = await client.query("SELECT es_sintetico FROM public.paciente WHERE codigo_sintetico = $1", [
+      "PAC-9001",
+    ]);
+    expect(sintetico.rows).toEqual([{ es_sintetico: true }]);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("solo la operadora registra: otro rol recibe 42501 sin escribir nada", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion("gestor_cama");
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const alta = await intentarAlta(client);
+
+    expect(alta.error).toMatchObject({ code: "42501", message: "rol_no_autorizado" });
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues).toEqual(antes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("sin sesión autenticada el rol no autoriza (defensa de la función)", async () => {
+  assertSetupReady(setupError);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL ROLE authenticated");
+    const alta = await intentarAlta(client);
+
+    expect(alta.error).toMatchObject({ code: "42501", message: "rol_no_autorizado" });
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("exige una clave vigente y existente", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    // La clave 11 se carga inactiva (D-31) y la 9999 no existe en el catálogo.
+    const inactiva = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: 11 });
+    const ausente = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: 9999 });
+
+    expect(inactiva.error).toMatchObject({ code: "P0001", message: "clave_no_vigente" });
+    expect(ausente.error).toMatchObject({ code: "P0001", message: "clave_no_vigente" });
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues).toEqual(antes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("exige el patrón PAC-numérico sin escribir nada", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const minusculas = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "pac-0001" });
+    const sufijo = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "PAC-0001x" });
+
+    expect(minusculas.error).toMatchObject({ code: "P0001", message: "paciente_invalido" });
+    expect(sufijo.error).toMatchObject({ code: "P0001", message: "paciente_invalido" });
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues).toEqual(antes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("una falla a mitad del alta no deja efectos parciales", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const falla = await intentarAlta(client, { ...ALTA_VALIDA, p_tipo_movil_req_id: 3999 });
+
+    expect(falla.error).toMatchObject({ code: "23503" });
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues).toEqual(antes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("anon no puede ejecutar la función", async () => {
+  assertSetupReady(setupError);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL ROLE anon");
+    const alta = await intentarAlta(client);
+
+    expect(alta.error).toMatchObject({ code: "42501" });
+  } finally {
+    await cerrar(client);
+  }
+});
+
+// Las cuentas se hacen como postgres para que RLS no oculte filas de otros roles.
+async function contarEscriturasAlRolear(client: PoolClient): Promise<Record<string, number>> {
+  await client.query("RESET ROLE");
+  const conteo = await contarEscrituras(client);
+  await client.query("SET LOCAL ROLE authenticated");
+  return conteo;
+}

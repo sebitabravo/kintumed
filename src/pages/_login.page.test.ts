@@ -59,6 +59,11 @@ describe("login.astro (página de login)", () => {
     });
 
     expect(html).toContain('role="alert"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toContain('focus-visible:ring-focus');
+    expect(html).toMatch(
+      /<div[^>]*class="[^"]*focus-visible:ring-focus[^"]*"[^>]*data-testid="login-error-alert"/,
+    );
     expect(html).toMatch(/(credenciales inválidas|contraseña)/i);
   });
 
@@ -112,11 +117,54 @@ describe("login.astro (página de login)", () => {
     expect(html).toContain("Solicitud rechazada por seguridad");
   });
 
+  it("indica cómo continuar tras rechazar una solicitud de origen no verificado", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request("http://localhost:4321/login?error=origen_invalido"),
+    });
+
+    expect(html).toContain("Recargue la página e inténtelo nuevamente.");
+  });
+
+  it("muestra el estado de carga al enviar el formulario", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).toContain("Iniciando sesión…");
+    expect(html).toContain("disabled:bg-muted");
+  });
+
   it("no muestra el contenedor de alerta cuando no hay parámetro de error", async () => {
     const html = await container.renderToString(LoginPage, {
       request: new Request("http://localhost:4321/login"),
     });
 
     expect(html).not.toContain('role="alert"');
+  });
+
+  it("aplica tokens de diseño y objetivos accesibles a los controles de acceso", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).toContain("min-h-screen");
+    expect(html).toContain("justify-start");
+    expect(html).toContain("sm:justify-center");
+    expect(html).toContain("max-w-xs");
+    expect(html).toContain("text-base");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("border-input-border");
+    expect(html).toContain("focus-visible:ring-2");
+    expect(html).toContain("focus-visible:ring-focus");
+  });
+
+  it("permite que la tarjeta se reduzca al ancho disponible", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).toMatch(/<div[^>]*class="(?=[^"]*max-w-xs)(?=[^"]*min-w-0)[^"]*"/);
+  });
+
+  it("usa el acento semántico del token de alerta en el icono decorativo", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request("http://localhost:4321/login?error=credenciales_invalidas"),
+    });
+
+    expect(html).toContain("text-alert-accent");
   });
 });

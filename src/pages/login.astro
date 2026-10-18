@@ -131,21 +131,16 @@ const mensajeError = errorParam
 </BaseLayout>
 
 <script>
+  import { marcarEnvio } from "@/components/ui/envio";
+
   const errorAlert = document.querySelector<HTMLElement>('[data-testid="login-error-alert"]');
   errorAlert?.focus();
 
   const loginForm = document.querySelector<HTMLFormElement>('[data-testid="login-form"]');
-  loginForm?.addEventListener("submit", () => {
-    const submitButton = loginForm.querySelector<HTMLButtonElement>(
-      '[data-testid="login-submit-button"]',
-    );
-
-    if (submitButton) {
-      const loadingText = submitButton.dataset.loadingText;
-
-      // Evita envíos duplicados del formulario de acceso.
-      submitButton.disabled = true;
-      if (loadingText) submitButton.textContent = loadingText;
-    }
-  });
+  const submitButton = loginForm?.querySelector<HTMLButtonElement>(
+    '[data-testid="login-submit-button"]',
+  );
+  if (loginForm && submitButton) {
+    loginForm.addEventListener("submit", () => marcarEnvio(submitButton));
+  }
 </script>

@@ -118,13 +118,13 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/logout", "admin")).toBe(true);
     });
 
-    it("permite /api/solicitudes a cualquier rol autenticado: el rol lo exige el endpoint", () => {
+    it("permite /api/solicitudes solo a operadora", () => {
       expect(tienePermisoRuta("/api/solicitudes", "operadora")).toBe(true);
-      expect(tienePermisoRuta("/api/solicitudes", "gestor_cama")).toBe(true);
-      expect(tienePermisoRuta("/api/solicitudes", "tripulacion")).toBe(true);
-      expect(tienePermisoRuta("/api/solicitudes", "jefatura")).toBe(true);
-      expect(tienePermisoRuta("/api/solicitudes", "auditor")).toBe(true);
-      expect(tienePermisoRuta("/api/solicitudes", "admin")).toBe(true);
+      expect(tienePermisoRuta("/api/solicitudes", "gestor_cama")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes", "tripulacion")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes", "jefatura")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes", "auditor")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes", "admin")).toBe(false);
     });
   });
 });
@@ -336,17 +336,33 @@ describe("onRequest middleware", () => {
     },
   );
 
-  it("exige sesión para POST /api/solicitudes y deja pasar al autenticado", async () => {
+  it("responde JSON 401 y 403 en POST /api/solicitudes y deja pasar a operadora", async () => {
     const contextoSinSesion = crearContexto("/api/solicitudes");
+    contextoSinSesion.request = new Request(contextoSinSesion.url, { method: "POST" });
     const resSinSesion = await onRequest(contextoSinSesion, mockNext);
 
-    expect((resSinSesion as Response).status).toBe(302);
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect((resSinSesion as Response).status).toBe(401);
+    expect((resSinSesion as Response).headers.get("content-type")).toContain("application/json");
+    expect(await (resSinSesion as Response).json()).toEqual({ error: "sesion_requerida" });
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(mockNext).not.toHaveBeenCalled();
+
+    const tripulacion = crearUsuario("user-trip", "tripulacion");
+    mockGetUser.mockResolvedValueOnce({ data: { user: tripulacion }, error: null });
+    const contextoTripulacion = crearContexto("/api/solicitudes");
+    contextoTripulacion.request = new Request(contextoTripulacion.url, { method: "POST" });
+    const resTripulacion = await onRequest(contextoTripulacion, mockNext);
+
+    expect((resTripulacion as Response).status).toBe(403);
+    expect((resTripulacion as Response).headers.get("content-type")).toContain("application/json");
+    expect(await (resTripulacion as Response).json()).toEqual({ error: "rol_no_autorizado" });
+    expect(mockRedirect).not.toHaveBeenCalled();
     expect(mockNext).not.toHaveBeenCalled();
 
     const user = crearUsuario("user-op", "operadora");
     mockGetUser.mockResolvedValueOnce({ data: { user }, error: null });
     const context = crearContexto("/api/solicitudes");
+    context.request = new Request(context.url, { method: "POST" });
     const res = await onRequest(context, mockNext);
 
     expect((res as Response).status).toBe(200);

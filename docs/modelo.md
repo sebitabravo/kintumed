@@ -8,7 +8,7 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 - `atencion_traslado`: la ejecución (la FAT). Tiene 9 hitos: despacho, salida, recepción, traslado, llegada, entrega, regreso, en_base y disponible.
 - Relación 1 a 0-1 entre solicitud y atención. La FAT referencia la solicitud y no copia sus campos (RF-39).
 - Una reprogramación crea una solicitud nueva, vinculada por `solicitud_origen_id`. El historial no se borra.
-- El alta (RF-01/RF-02/RF-03/RF-29, CU-02) entra por `public.registrar_solicitud` (`00021`, D-44): revalida rol,
+- El alta (RF-01/RF-02/RF-29, CU-02; RF-03 no aplica, D-46) entra por `public.registrar_solicitud` (`00021`, D-44): revalida rol,
   clave vigente y código sintético, resuelve o crea el paciente y escribe la solicitud y su evento `registrar` en la
   misma transacción. El `folio` es correlativo desde 10001 (`drizzle/0009`, D-43) y `via_ingreso` es catálogo base (`00020`).
 

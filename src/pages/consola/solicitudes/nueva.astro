@@ -39,7 +39,7 @@ if (puedeRegistrar) {
 
 <ConsolaLayout title="Nueva solicitud de traslado">
   <main class="mx-auto max-w-2xl p-6">
-    <h1 class="text-xl font-semibold text-slate-900">Nueva solicitud de traslado</h1>
+    <h1 class="text-heading-large font-semibold text-ink">Nueva solicitud de traslado</h1>
     {puedeRegistrar ? (
       <FormularioAltaSolicitud
         client:load
@@ -50,7 +50,7 @@ if (puedeRegistrar) {
         tiposMovil={tiposMovil}
       />
     ) : (
-      <p role="alert" class="mt-6 rounded border border-slate-300 bg-slate-50 p-4 text-slate-700">
+      <p role="alert" class="mt-6 rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
         Solo la operadora puede registrar solicitudes.
       </p>
     )}

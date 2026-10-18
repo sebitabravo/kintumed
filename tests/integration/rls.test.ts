@@ -904,21 +904,36 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     },
   );
 
-  test("operadora can create and update a request state", async () => {
+  test("rechaza el INSERT directo de operadora en solicitud_traslado (42501, sin fila ni evento)", async () => {
     await asRole("operadora", async (db) => {
-      const inserted = await db.query(
+      const solicitudId = "00000000-0000-4000-8000-000000000952";
+      const antes = await privilegedRows(
+        db,
+        `SELECT (SELECT count(*) FROM public.solicitud_traslado WHERE id = $1)::int AS solicitudes,
+                (SELECT count(*) FROM public.evento)::int AS eventos`,
+        [solicitudId],
+      );
+      await setRole(db, "operadora");
+
+      await expectPgCode(
+        db,
         `INSERT INTO public.solicitud_traslado
           (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
            paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, creada_en)
          VALUES ('00000000-0000-4000-8000-000000000952', 4952, $1, 30001, $2, 30001, 30001,
                  $3, 30001, 30001, 'registrada', $1)`,
         [timestamp, fixtures.users.operadora, fixtures.patientIds[3]],
+        "42501",
+        "el INSERT directo de operadora debe rechazarse",
       );
-      expect(inserted.rowCount).toBe(1);
-      const updated = await db.query(
-        "UPDATE public.solicitud_traslado SET estado = 'en_gestion_cama' WHERE folio = 4952",
+
+      const despues = await privilegedRows(
+        db,
+        `SELECT (SELECT count(*) FROM public.solicitud_traslado WHERE id = $1)::int AS solicitudes,
+                (SELECT count(*) FROM public.evento)::int AS eventos`,
+        [solicitudId],
       );
-      expect(updated.rowCount).toBe(1);
+      expect(despues.rows).toEqual(antes.rows);
     });
   });
 
@@ -1060,7 +1075,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
-  test("authorized inserts still reject invalid enum values at the database constraint", async () => {
+  test("rechaza INSERT directo de solicitud antes de validar el estado", async () => {
     await asRole("operadora", async (db) => {
       await expectPgCode(
         db,
@@ -1070,8 +1085,8 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
          VALUES ('00000000-0000-4000-8000-000000000998', 4998, $1, 30001, $2,
            30001, 30001, $3, 30001, 30001, 'estado-invalido', $1)`,
         [timestamp, fixtures.users.operadora, fixtures.patientIds[3]],
-        "23514",
-        "authorized request insert with invalid state",
+        "42501",
+        "direct request insert is denied before state validation",
       );
     });
     await asRole("gestor_cama", async (db) => {

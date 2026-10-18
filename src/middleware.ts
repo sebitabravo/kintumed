@@ -11,12 +11,17 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/admin": ["admin"],
   "/consola": ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
   "/pwa": ["tripulacion", "admin"],
+  "/api/solicitudes": ["operadora"],
 };
 
-// Rutas que solo exigen sesión, sin rol específico: /api/solicitudes (el alta de KIN-007) deja que el
-// endpoint y la función de BD exijan el rol operadora y respondan 403 JSON, en vez de un redirect que
-// la petición del formulario interpretaría como HTML.
-const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/solicitudes"]);
+// Rutas que solo exigen sesión, sin rol específico.
+const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout"]);
+
+const respuestaErrorApi = (estado: number, error: string): Response =>
+  new Response(JSON.stringify({ error }), {
+    status: estado,
+    headers: { "Content-Type": "application/json" },
+  });
 
 // Solo frame-ancestors: una CSP completa rompería los scripts de Astro sin prueba de navegador.
 const CABECERAS_SEGURIDAD: Record<string, string> = {
@@ -139,11 +144,17 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   }
 
   if (!context.locals.user) {
+    if (rutaNormalizada.startsWith("/api/")) {
+      return respuestaErrorApi(401, "sesion_requerida");
+    }
     return context.redirect("/login");
   }
 
   // Control de autorización por roles (RBAC)
   if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol)) {
+    if (rutaNormalizada.startsWith("/api/")) {
+      return respuestaErrorApi(403, "rol_no_autorizado");
+    }
     return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
   }
 

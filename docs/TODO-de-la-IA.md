@@ -188,7 +188,7 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
-| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Reproducido con log: Test timed out in 5000ms en dominio-imports.test.ts:43; la corrida siguiente dio verde. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca src/. Reabrir en el carril técnico |
+| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Reproducido con log: Test timed out in 5000ms en dominio-imports.test.ts:43; la corrida siguiente dio verde. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca src/. Reapareció el 17-oct bajo carga: 3 corridas seguidas del suite completo (5,4–5,7 s); en aislado pasa (26/26) y con `--maxWorkers=4`, 315/315. Reabrir en el carril técnico |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.

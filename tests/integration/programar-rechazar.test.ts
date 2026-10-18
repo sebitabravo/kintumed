@@ -1,0 +1,318 @@
+// KIN-010 (CU-03, CU-04, CU-06; D-49): evaluación de la solicitud registrada desde la base. Cada
+// prueba corre dentro de una transacción que se revierte, como el resto de la suite: la solicitud
+// del fixture vuelve a `registrada` y los eventos no quedan. PostgreSQL real de `pnpm test:integration`.
+import type { PoolClient } from "pg";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import type { UserRole } from "../../src/db/enums";
+import {
+  aplicarMigraciones,
+  assertSetupReady,
+  crearUsuariosSinteticos,
+  fixtures,
+  limpiar,
+  pool,
+} from "./_bootstrap";
+
+type ErrorBd = { code?: string; message?: string };
+
+const SOLICITUD = fixtures.requestIds[0];
+const CLAVE_CAMA = 4;
+const CLAVE_SIN_CAMA = 6;
+const LLAMAR_RPC = "SELECT estado FROM public.evaluar_solicitud($1, $2, $3, $4)";
+const PROGRAMADA_PARA = "2026-10-20T15:00:00Z";
+const MOTIVO = "No hay cupo en destino";
+const INEXISTENTE = "00000000-0000-4000-8000-00000000ffff";
+
+let setupError: unknown;
+
+beforeAll(async () => {
+  try {
+    await aplicarMigraciones();
+    await crearUsuariosSinteticos();
+  } catch (error) {
+    setupError = error;
+  }
+});
+
+afterAll(async () => {
+  try {
+    await limpiar();
+  } finally {
+    await pool.end();
+  }
+});
+
+async function iniciarComo(rol: UserRole): Promise<PoolClient> {
+  const client = await pool.connect();
+  await client.query("BEGIN");
+  await client.query("SET LOCAL ROLE authenticated");
+  await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [fixtures.users[rol]]);
+  return client;
+}
+
+// La clave no está en las columnas que `00012` concede a la operadora: se prepara como administrador.
+async function comoAdmin<T = Record<string, unknown>>(
+  client: PoolClient,
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  await client.query("RESET ROLE");
+  const resultado = await client.query(sql, params);
+  await client.query("SET LOCAL ROLE authenticated");
+  return resultado.rows as T[];
+}
+
+async function dejarClave(client: PoolClient, clave: number): Promise<void> {
+  await comoAdmin(client, "UPDATE public.solicitud_traslado SET clave_id = $2 WHERE id = $1", [
+    SOLICITUD,
+    clave,
+  ]);
+}
+
+async function capturarError(
+  client: PoolClient,
+  sql: string,
+  params: unknown[] = [],
+): Promise<ErrorBd | undefined> {
+  await client.query("SAVEPOINT intento_kin010");
+  try {
+    await client.query(sql, params);
+    await client.query("RELEASE SAVEPOINT intento_kin010");
+    return undefined;
+  } catch (caught) {
+    await client.query("ROLLBACK TO SAVEPOINT intento_kin010");
+    return caught as ErrorBd;
+  }
+}
+
+async function leerSolicitud(client: PoolClient): Promise<{ estado: string; programada_para: string | null }> {
+  const [solicitud] = await comoAdmin<{ estado: string; programada_para: string | null }>(
+    client,
+    "SELECT estado, programada_para FROM public.solicitud_traslado WHERE id = $1",
+    [SOLICITUD],
+  );
+  return solicitud;
+}
+
+async function leerEventos(
+  client: PoolClient,
+  tipo: string,
+): Promise<Array<{ tipo: string; datos: Record<string, unknown> | null; estado_anterior: string | null; estado_nuevo: string | null; actor_id: string }>> {
+  return comoAdmin(
+    client,
+    `SELECT tipo, datos, estado_anterior, estado_nuevo, actor_id FROM public.evento
+     WHERE agregado = 'solicitud_traslado' AND agregado_id = $1 AND tipo = $2
+     ORDER BY ocurrido_en`,
+    [SOLICITUD, tipo],
+  );
+}
+
+test("rejects the request and records the motive and the operator in one immutable event", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+
+    expect(error).toBeUndefined();
+    expect((await leerSolicitud(client)).estado).toBe("rechazada");
+    expect(await leerEventos(client, "rechazar")).toEqual([
+      {
+        tipo: "rechazar",
+        datos: { motivo: MOTIVO },
+        estado_anterior: "registrada",
+        estado_nuevo: "rechazada",
+        actor_id: fixtures.users.operadora,
+      },
+    ]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("keeps the rejection out of the event log when the motive is blank", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "   "]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "motivo_requerido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "rechazar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("leaves the rejected event immutable after the rejection", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+    await comoAdmin(client, "DELETE FROM public.evento WHERE agregado_id = $1 AND tipo = 'rechazar'", [
+      SOLICITUD,
+    ]);
+
+    expect((await leerEventos(client, "rechazar")).length).toBe(1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("programs the request with its scheduled time when the key needs no bed", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+
+    expect(error).toBeUndefined();
+    const solicitud = await leerSolicitud(client);
+    expect(solicitud.estado).toBe("programada");
+    expect(new Date(solicitud.programada_para ?? "").toISOString()).toBe("2026-10-20T15:00:00.000Z");
+    const eventos = await leerEventos(client, "programar");
+    expect(eventos.length).toBe(1);
+    expect(eventos[0]).toMatchObject({ estado_anterior: "registrada", estado_nuevo: "programada" });
+    expect(eventos[0]?.datos?.clave).toBe(CLAVE_SIN_CAMA);
+    expect(typeof eventos[0]?.datos?.programada_para).toBe("string");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects programming a bed request without touching the row", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "clave_no_programable" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "programar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects programming without a scheduled time", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", null, null]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "programada_para_requerido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "programar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("sends a bed request to bed management with its key in the event", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null]);
+
+    expect(error).toBeUndefined();
+    expect((await leerSolicitud(client)).estado).toBe("en_gestion_cama");
+    expect(await leerEventos(client, "evaluar")).toEqual([
+      {
+        tipo: "evaluar",
+        datos: { clave: CLAVE_CAMA },
+        estado_anterior: "registrada",
+        estado_nuevo: "en_gestion_cama",
+        actor_id: fixtures.users.operadora,
+      },
+    ]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("refuses to send a request without bed to bed management", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "clave_no_evaluable" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "evaluar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test.each(["gestor_cama", "tripulacion", "jefatura", "auditor", "admin"] as const)(
+  "refuses the role %s without writing anything",
+  async (rol) => {
+    assertSetupReady(setupError);
+    const client = await iniciarComo(rol);
+    try {
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+
+      expect(error).toMatchObject({ code: "42501" });
+      expect((await leerSolicitud(client)).estado).toBe("registrada");
+      expect(await leerEventos(client, "rechazar")).toEqual([]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  },
+);
+
+test("refuses a request that is no longer registered", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "estado_invalido" });
+    expect(await leerEventos(client, "rechazar")).toHaveLength(1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("refuses an action that the state machine does not list", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "cerrar", null, null]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "accion_invalida" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("reports a request that does not exist", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    const error = await capturarError(client, LLAMAR_RPC, [INEXISTENTE, "rechazar", null, MOTIVO]);
+
+    expect(error).toMatchObject({ code: "P0002", message: "solicitud_no_encontrada" });
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});

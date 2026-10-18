@@ -93,4 +93,18 @@ describe("nueva.astro (alta de solicitud, KIN-007)", () => {
 
     expect(html).toContain("No hay servicios cargados en este entorno");
   });
+
+  it("aplica tokens de diseño y descripciones accesibles a los errores de campo", async () => {
+    const html = await renderizar(OPERADORA);
+
+    expect(html).not.toMatch(/(?:slate-|emerald-|amber-|red-|cyan-|green-|blue-|text-sm|text-xs|rounded-md|rounded-lg|shadow-|#[0-9a-fA-F]{3,8}\b)/);
+    expect(html).toContain("text-heading-large");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("text-base");
+    expect(html).toContain("rounded-control");
+    expect(html).toContain("focus-visible:ring-2");
+    expect(html).toContain("focus-visible:ring-focus");
+    expect(html).toContain('aria-describedby="pacienteCodigo-error"');
+    expect(html).toContain('aria-describedby="claveId-error"');
+  });
 });

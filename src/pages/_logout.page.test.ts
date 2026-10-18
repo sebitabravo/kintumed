@@ -30,6 +30,25 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
     expect(html).toMatch(/<form[^>]*action="\/api\/auth\/logout"[^>]*method="POST"/);
     expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="confirmar"[^>]*value="si"/);
     expect(html).toContain("Cerrar sesión");
-    expect(html).toContain('href="/"');
+    expect(html).toContain('action="/"');
+    expect(html).toContain("Cancelar");
+    expect(html.indexOf('Cancelar')).toBeLessThan(html.indexOf('data-testid="logout-confirmar"'));
+  });
+
+  it("aplica tokens de diseño, foco visible y objetivos táctiles", async () => {
+    const html = await container.renderToString(LogoutPage);
+
+    expect(html).toContain("min-h-screen");
+    expect(html).toContain("text-base");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("border-input-border");
+    expect(html).toContain("focus-visible:ring-2");
+    expect(html).toContain("focus-visible:ring-focus");
+  });
+
+  it("permite que la tarjeta se reduzca al ancho disponible", async () => {
+    const html = await container.renderToString(LogoutPage);
+
+    expect(html).toMatch(/<div[^>]*class="(?=[^"]*max-w-md)(?=[^"]*min-w-0)[^"]*"/);
   });
 });

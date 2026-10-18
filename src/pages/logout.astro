@@ -8,34 +8,38 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 ---
 
 <BaseLayout title="Cerrar sesión | Kintumed">
-  <main class="flex min-h-[calc(100vh-2.5rem)] items-center justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
-    <div class="w-full max-w-md space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Cerrar sesión</h1>
+  <main class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
+    <div class="w-full min-w-0 max-w-md space-y-6 rounded-control border border-input-border bg-canvas p-8">
+      <h1 class="text-heading-large font-bold tracking-tight text-ink">Cerrar sesión</h1>
 
       <p
         role="alert"
-        class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
         data-testid="logout-aviso"
       >
         {AVISO_CIERRE_SESION}
       </p>
 
-      <form action="/api/auth/logout" method="POST" class="flex flex-col gap-3 sm:flex-row-reverse">
-        <input type="hidden" name="confirmar" value="si" />
-        <button
-          type="submit"
-          class="flex w-full justify-center rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
-          data-testid="logout-confirmar"
-        >
-          Cerrar sesión
-        </button>
-        <a
-          href={rutaVolver}
-          class="flex w-full justify-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Volver
-        </a>
-      </form>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <form action={rutaVolver} method="GET" class="w-full">
+          <button
+            type="submit"
+            class="flex min-h-11 w-full justify-center rounded-control border border-input-border px-4 py-2.5 text-base font-semibold text-body hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
+          >
+            Cancelar
+          </button>
+        </form>
+        <form action="/api/auth/logout" method="POST" class="w-full">
+          <input type="hidden" name="confirmar" value="si" />
+          <button
+            type="submit"
+            class="flex min-h-11 w-full justify-center rounded-control bg-primary px-4 py-2.5 text-base font-semibold text-canvas hover:bg-body active:bg-body focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
+            data-testid="logout-confirmar"
+          >
+            Cerrar sesión
+          </button>
+        </form>
+      </div>
     </div>
   </main>
 </BaseLayout>

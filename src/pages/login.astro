@@ -8,13 +8,13 @@ const MENSAJES_ERROR: Record<string, string> = {
   credenciales_invalidas:
     "Credenciales inválidas. Verifique su correo electrónico y contraseña.",
   datos_invalidos:
-    "Por favor ingrese un correo electrónico y una contraseña válidos.",
+    "Ingrese un correo electrónico y una contraseña válidos.",
   sesion_expirada:
-    "Su sesión ha expirado. Por favor ingrese nuevamente.",
+    "Su sesión ha expirado. Inicie sesión nuevamente.",
   sin_rol:
     "Su cuenta no posee un rol institucional asignado. Contacte al administrador.",
   origen_invalido:
-    "Solicitud rechazada por seguridad (origen no autorizado o posible intento CSRF).",
+    "Solicitud rechazada por seguridad. Recargue la página e inténtelo nuevamente.",
   bloqueo_temporal:
     `Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en ${MINUTOS_BLOQUEO} minutos.`,
   servicio_no_disponible:
@@ -28,11 +28,13 @@ const mensajeError = errorParam
 ---
 
 <BaseLayout title="Iniciar sesión | Kintumed">
-  <main class="flex min-h-[calc(100vh-2.5rem)] items-center justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
-    <div class="w-full max-w-md space-y-8 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+  <main
+    class="flex min-h-screen items-center justify-start bg-surface-soft px-4 py-12 sm:justify-center sm:px-6 lg:px-8"
+  >
+    <div class="w-full min-w-0 max-w-xs space-y-8 rounded-control border border-input-border bg-canvas p-8 sm:max-w-md">
       <div class="text-center">
-        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Kintumed</h1>
-        <p class="mt-2 text-sm text-slate-600">
+        <h1 class="text-heading-large font-bold tracking-tight text-ink">Kintumed</h1>
+        <p class="mt-2 text-base text-body">
           Coordinación y trazabilidad de traslados de pacientes
         </p>
       </div>
@@ -40,12 +42,13 @@ const mensajeError = errorParam
       {mensajeError && (
         <div
           role="alert"
-          class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          tabindex="-1"
+          class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           data-testid="login-error-alert"
         >
           <div class="flex items-center gap-2">
             <svg
-              class="h-5 w-5 text-red-500 shrink-0"
+              class="h-5 w-5 text-alert-accent shrink-0"
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
@@ -72,11 +75,11 @@ const mensajeError = errorParam
           <div>
             <label
               for="email"
-              class="block text-sm font-medium text-slate-700"
+              class="block text-base font-medium text-body"
             >
               Correo electrónico institucional
             </label>
-            <div class="mt-1">
+            <div class="mt-2">
               <input
                 id="email"
                 name="email"
@@ -84,7 +87,7 @@ const mensajeError = errorParam
                 autocomplete="email"
                 required
                 placeholder="operadora@kintumed.local"
-                class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 shadow-sm focus:border-cyan-600 focus:outline-none focus:ring-1 focus:ring-cyan-600 sm:text-sm"
+                class="block min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-base text-ink placeholder-muted focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
                 data-testid="email-input"
               />
             </div>
@@ -93,11 +96,11 @@ const mensajeError = errorParam
           <div>
             <label
               for="password"
-              class="block text-sm font-medium text-slate-700"
+              class="block text-base font-medium text-body"
             >
               Contraseña
             </label>
-            <div class="mt-1">
+            <div class="mt-2">
               <input
                 id="password"
                 name="password"
@@ -105,7 +108,7 @@ const mensajeError = errorParam
                 autocomplete="current-password"
                 required
                 placeholder="••••••••"
-                class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 shadow-sm focus:border-cyan-600 focus:outline-none focus:ring-1 focus:ring-cyan-600 sm:text-sm"
+                class="block min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-base text-ink placeholder-muted focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
                 data-testid="password-input"
               />
             </div>
@@ -115,8 +118,9 @@ const mensajeError = errorParam
         <div>
           <button
             type="submit"
-            class="flex w-full justify-center rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 transition-colors"
+            class="flex min-h-11 w-full justify-center rounded-control bg-primary px-4 py-2.5 text-base font-semibold text-canvas hover:bg-body active:bg-body disabled:bg-muted disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
             data-testid="login-submit-button"
+            data-loading-text="Iniciando sesión…"
           >
             Iniciar sesión
           </button>
@@ -125,3 +129,23 @@ const mensajeError = errorParam
     </div>
   </main>
 </BaseLayout>
+
+<script>
+  const errorAlert = document.querySelector<HTMLElement>('[data-testid="login-error-alert"]');
+  errorAlert?.focus();
+
+  const loginForm = document.querySelector<HTMLFormElement>('[data-testid="login-form"]');
+  loginForm?.addEventListener("submit", () => {
+    const submitButton = loginForm.querySelector<HTMLButtonElement>(
+      '[data-testid="login-submit-button"]',
+    );
+
+    if (submitButton) {
+      const loadingText = submitButton.dataset.loadingText;
+
+      // Evita envíos duplicados del formulario de acceso.
+      submitButton.disabled = true;
+      if (loadingText) submitButton.textContent = loadingText;
+    }
+  });
+</script>

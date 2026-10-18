@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink: #111111;
+  --color-body: #374151;
+  --color-muted: #6b7280;
+  --color-canvas: #ffffff;
+  --color-surface-soft: #f8f9fa;
+  --color-primary: #111111;
+  --color-focus: #111111;
+  --color-input-border: #6b7280;
+  --color-alert-background: #fef2f2;
+  --color-alert-accent: #ef4444;
+  --font-sans: "Inter Variable", Inter, sans-serif;
+  --radius-control: 8px;
+  --text-heading-large: 28px;
+}

@@ -1,0 +1,95 @@
+// Alta de solicitud (CU-02): esquema compartido por el endpoint y la isla, guarda de rol e
+// intérprete de la respuesta. Dominio puro: sin framework ni base de datos (D-03).
+
+import { z } from "zod";
+import type { UserRole } from "../../db/enums.ts";
+import { detectarPii, type HallazgoPii } from "./pii.ts";
+
+// smallint: el mismo límite de las columnas de catálogo del esquema (D-17).
+const idCatalogo = z.number().int().min(1).max(32767);
+
+// Replica el CHECK `^PAC-[0-9]+$` y el largo 12 de `paciente` en `src/db/schema.ts`.
+export const CODIGO_PACIENTE = /^PAC-[0-9]+$/;
+
+export const esquemaAltaSolicitud = z.object({
+  claveId: idCatalogo,
+  viaIngresoId: idCatalogo,
+  servicioOrigenId: idCatalogo,
+  destinoSolicitadoId: idCatalogo,
+  tipoMovilReqId: idCatalogo,
+  pacienteCodigo: z.string().trim().max(12).regex(CODIGO_PACIENTE, "Código sintético inválido (PAC-0000)"),
+  salaCamaOrigen: z
+    .string()
+    .trim()
+    .max(20)
+    .nullish()
+    .transform((valor) => valor || null),
+  observaciones: z
+    .string()
+    .trim()
+    .max(2000)
+    .nullish()
+    .transform((valor) => valor || null),
+});
+
+export type AltaSolicitud = z.infer<typeof esquemaAltaSolicitud>;
+
+/** Tabla 20 y CU-02: solo la operadora crea solicitudes. La función de BD lo vuelve a exigir (D-44). */
+export function puedeRegistrarSolicitud(rol: UserRole): boolean {
+  return rol === "operadora";
+}
+
+/** Misma revisión en cliente y servidor (mismos esquemas): campos de texto libre del alta (D-42). */
+export function revisarPiiAlta(datos: {
+  salaCamaOrigen?: string | null;
+  observaciones?: string | null;
+}): HallazgoPii[] {
+  return detectarPii({ observaciones: datos.observaciones, salaCamaOrigen: datos.salaCamaOrigen });
+}
+
+export type RespuestaAlta = {
+  estado: number;
+  cuerpo: unknown;
+  redirigidoALogin?: boolean;
+};
+
+export type ResultadoEnvioAlta =
+  | { tipo: "exito"; folio: number }
+  | { tipo: "pii"; hallazgos: HallazgoPii[] }
+  | { tipo: "error"; mensaje: string };
+
+const MENSAJE_GENERICO = "No se pudo registrar la solicitud. Intenta nuevamente.";
+
+export const MENSAJES_ERROR: Record<string, string> = {
+  datos_invalidos: "Revisa los datos del formulario.",
+  dato_invalido: "Algún dato no es válido o ya no está vigente.",
+  rol_no_autorizado: "Tu rol no puede registrar solicitudes.",
+  sesion_requerida: "La sesión expiró; vuelve a iniciar sesión.",
+  origen_invalido: "La solicitud fue rechazada por seguridad; vuelve a intentarlo.",
+  error_interno: MENSAJE_GENERICO,
+};
+
+const esquemaHallazgos = z.array(
+  z.object({ campo: z.string(), tipo: z.enum(["run", "nombre"]), fragmento: z.string() }),
+);
+
+/** Traduce la respuesta del endpoint al estado que muestra la isla. Solo decide, no toca la red. */
+export function interpretarRespuestaAlta(respuesta: RespuestaAlta): ResultadoEnvioAlta {
+  if (respuesta.redirigidoALogin) {
+    return { tipo: "error", mensaje: MENSAJES_ERROR.sesion_requerida ?? MENSAJE_GENERICO };
+  }
+
+  const registro = (respuesta.cuerpo ?? {}) as Record<string, unknown>;
+
+  if (respuesta.estado === 201 && registro.ok === true && typeof registro.folio === "number") {
+    return { tipo: "exito", folio: registro.folio };
+  }
+
+  if (respuesta.estado === 422 && registro.error === "posible_pii") {
+    const hallazgos = esquemaHallazgos.safeParse(registro.hallazgos);
+    return { tipo: "pii", hallazgos: hallazgos.success ? hallazgos.data : [] };
+  }
+
+  const codigo = typeof registro.error === "string" ? registro.error : "";
+  return { tipo: "error", mensaje: MENSAJES_ERROR[codigo] ?? MENSAJE_GENERICO };
+}

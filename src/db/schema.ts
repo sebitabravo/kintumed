@@ -215,7 +215,9 @@ export const solicitudTraslado = pgTable(
   "solicitud_traslado",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    folio: integer("folio").notNull().unique(),
+    // Folio sintético del piloto: correlativo de la identidad desde 10001 (los rangos 4xxx de las
+    // pruebas y 6xxx–7xxx de la semilla quedan libres). Insertar folios explícitos sigue permitido.
+    folio: integer("folio").notNull().unique().generatedByDefaultAsIdentity({ startWith: 10001 }),
     recibidaEn: timestamp("recibida_en", { withTimezone: true }).notNull(),
     viaIngresoId: smallint("via_ingreso_id")
       .notNull()

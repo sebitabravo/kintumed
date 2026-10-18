@@ -13,7 +13,10 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/pwa": ["tripulacion", "admin"],
 };
 
-const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout"]);
+// Rutas que solo exigen sesión, sin rol específico: /api/solicitudes (el alta de KIN-007) deja que el
+// endpoint y la función de BD exijan el rol operadora y respondan 403 JSON, en vez de un redirect que
+// la petición del formulario interpretaría como HTML.
+const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/solicitudes"]);
 
 // Solo frame-ancestors: una CSP completa rompería los scripts de Astro sin prueba de navegador.
 const CABECERAS_SEGURIDAD: Record<string, string> = {

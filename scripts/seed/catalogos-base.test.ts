@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { CLAVE_EVALUACION_CAMA } from "../../src/lib/estados";
 import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
 
-const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
+const MIGRACION_BASE = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
+const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 
 const TIPOS_CLAVE = ["destino", "resultado"];
 
@@ -34,6 +35,10 @@ const tuplasDe = (catalogos: CatalogosBase): string[] => [
   ...catalogos.requerimiento.map((fila) =>
     `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${comoLiteral(fila.categoria)})`),
 ];
+
+// La vía de ingreso vive en la migración `00020` (KIN-007), aparte de las seis tablas de `00018`.
+const tuplasDeVia = (catalogos: CatalogosBase): string[] =>
+  catalogos.viaIngreso.map((fila) => `(${fila.id}, ${comoLiteral(fila.nombre)})`);
 
 const textosDelCatalogo = (catalogos: CatalogosBase): string[] => [
   ...catalogos.claveTraslado.map((clave) => clave.descripcion),
@@ -68,6 +73,7 @@ const CATALOGOS_TEXTO = (catalogos: CatalogosBase): [string, string[]][] => [
   ["moviles", catalogos.tipoMovil.map((fila) => fila.nombre)],
   ["motivos", catalogos.motivoSuspension.map((fila) => fila.nombre)],
   ["requerimientos", catalogos.requerimiento.flatMap((fila) => [fila.codigo, fila.nombre])],
+  ["vias", catalogos.viaIngreso.map((fila) => fila.nombre)],
 ];
 
 const MINIMO_VALORES = 2;
@@ -143,8 +149,16 @@ describe("catalogosBase", () => {
     expect(base.every((fila) => fila.nombre === fila.codigo)).toBe(true);
   });
 
+  it("carga las vías de ingreso del Informe 2 (RF-02)", () => {
+    expect(catalogosBase().viaIngreso).toEqual([
+      { id: 9001, nombre: "correo" },
+      { id: 9002, nombre: "teléfono" },
+      { id: 9003, nombre: "presencial" },
+    ]);
+  });
+
   it("los textos caben en los CHECK de src/db/schema.ts (D-17)", () => {
-    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
+    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento, viaIngreso } = catalogosBase();
 
     for (const clave of claveTraslado) {
       expect(clave.descripcion.length).toBeLessThanOrEqual(80);
@@ -171,18 +185,21 @@ describe("catalogosBase", () => {
       expect(fila.nombre.length).toBeLessThanOrEqual(60);
       expect(fila.categoria.length).toBeLessThanOrEqual(15);
     }
+    for (const fila of viaIngreso) {
+      expect(fila.nombre.length).toBeLessThanOrEqual(30);
+    }
   });
 
   it("no repite ids, códigos ni nombres, que son únicos en el esquema", () => {
-    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento } = catalogosBase();
+    const { claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento, viaIngreso } = catalogosBase();
 
-    for (const filas of [claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento]) {
+    for (const filas of [claveTraslado, base, recinto, tipoMovil, motivoSuspension, requerimiento, viaIngreso]) {
       expect(new Set(filas.map((fila) => fila.id)).size).toBe(filas.length);
     }
     for (const filas of [base, recinto, tipoMovil, requerimiento]) {
       expect(new Set(filas.map((fila) => fila.codigo)).size).toBe(filas.length);
     }
-    for (const filas of [base, recinto, motivoSuspension, requerimiento]) {
+    for (const filas of [base, recinto, motivoSuspension, requerimiento, viaIngreso]) {
       expect(new Set(filas.map((fila) => fila.nombre)).size).toBe(filas.length);
     }
   });
@@ -224,12 +241,12 @@ describe("catalogosBase", () => {
     expect(catalogosBase()).toEqual(catalogosBase());
   });
 
-  it("la migración versionada lleva las mismas filas que el módulo, y eso se comprueba sin Docker", () => {
+  it("la migración 00018 lleva las mismas filas que el módulo, y eso se comprueba sin Docker", () => {
     // El CI solo corre la suite unitaria, así que el desvío entre el módulo y el SQL tiene que fallar
     // aquí. La comparación es por tupla completa, no por literal suelto: si cambian `vigente`,
     // `requiere_cama` o `tipo`, la tupla deja de coincidir. La integración repite la comparación contra la
     // base real, donde además manda RLS.
-    const sql = readFileSync(MIGRACION, "utf8");
+    const sql = readFileSync(MIGRACION_BASE, "utf8");
     const catalogos = catalogosBase();
 
     for (const tabla of ["clave_traslado", "base", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
@@ -239,6 +256,19 @@ describe("catalogosBase", () => {
       expect(sql.replace(/\s+/g, " "), tupla.slice(0, 60)).toContain(tupla);
     }
     for (const texto of textosDelCatalogo(catalogos)) {
+      expect(sql, texto).toContain(comoLiteral(texto));
+    }
+  });
+
+  it("la migración 00020 lleva las mismas vías de ingreso que el módulo", () => {
+    const sql = readFileSync(MIGRACION_VIA, "utf8");
+    const catalogos = catalogosBase();
+
+    expect(sql).toContain("INSERT INTO public.via_ingreso (");
+    for (const tupla of tuplasDeVia(catalogos)) {
+      expect(sql.replace(/\s+/g, " "), tupla).toContain(tupla);
+    }
+    for (const texto of catalogos.viaIngreso.map((fila) => fila.nombre)) {
       expect(sql, texto).toContain(comoLiteral(texto));
     }
   });
@@ -263,6 +293,7 @@ describe("catalogosBase", () => {
     expect(detectaCatalogo("await db.execute(`INSERT INTO public.recinto (id) VALUES (1)`);", catalogosBase()))
       .toBe("INSERT INTO");
     expect(detectaCatalogo("const motivos = ['cupo'];", catalogosBase())).toBeNull();
+    expect(detectaCatalogo("const vias = ['correo', 'teléfono'];", catalogosBase())).toBe("vias");
     expect(detectaCatalogo("export const vacio = [];", catalogosBase())).toBeNull();
   });
 

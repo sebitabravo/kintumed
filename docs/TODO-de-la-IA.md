@@ -234,15 +234,15 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
    cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
-7. KIN-009 (#15, D-47) cubierto en `tests/integration/gestion-cama.test.ts` (RPC, guarda, CHECK, índice único, rollback y
-   evento) y en `tests/integration/seed.test.ts` (eventos de intento persistidos). Pendiente fuera de alcance:
-   - RF-28 («rol que autoriza», Informe 1, Tabla 23) no está en los criterios de #15, aunque CU-05 lo cita. Agregarlo al
-     issue requiere aprobación del owner.
-   - El banner de #15 sigue diciendo «BLOQUEADA». Sus dependencias #13 y #14 están cerradas. Actualizarlo requiere aprobación.
-   - Suspensión con motivo «cupo» (SP 1.3, clave 16): la RLS de `00012` impide que el gestor fije `motivo_suspension_id`. Va con KIN-021.
-   - E2E de navegador de CP-03: se cubre a nivel de integración y de API. Va con KIN-022.
-   - El filtro de nombres en `receptorCargo` usa un vocabulario de cargos. Un nombre con dos palabras del vocabulario no se
-     detecta (`src/lib/solicitud/pii.ts`).
+7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
+   (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
+   Playwright (`tests/e2e/gestion-cama.spec.ts`, job `e2e` en CI) y el criterio RF-28 en #15.
+   Residuales conocidos, sin deuda abierta del PR:
+   - Suspensión con otros motivos (SP 3.1, operadora) queda en KIN-021. El Informe se contradice entre SP 1.3 (gestor) y
+     SP 3.1 (operadora); D-48 toma la lectura de D-32.
+   - Filtro de nombres en `receptorCargo` (`src/lib/solicitud/pii.ts`): un nombre cuyas dos palabras estén en el
+     vocabulario de cargos no se detecta. Cerrarlo del todo requiere una lista de cargos del dueño.
+   - `DIGITACION 2026` (12 hojas mensuales) no contiene el bloque «Solicitud Cama»: sus campos se rigen por el Informe.
 
 ## Pendientes de KIN-007 (17-oct-2026)
 

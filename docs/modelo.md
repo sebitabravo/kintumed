@@ -71,6 +71,11 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 - Guarda: `en_gestion_cama → programada` exige un intento `aceptada` cuyo `recinto_id` es el `destino_final_id`
   (`solicitud_exigir_cama_confirmada`, `00023`). Aplica a cualquier rol y a cualquier ruta.
 - El rol autorizado sale de `rol_actual()`, que lee `auth.uid()`. El cliente nunca envía gestor ni hora.
+- Suspensión por cupo (D-48, SP 1.3): `public.suspender_solicitud_por_cupo(p_solicitud_id)` (`00025`). Solo gestor, solo
+  desde `en_gestion_cama`, con clave que requiere cama y al menos un intento (`sin_intentos`). Fija `estado = suspendida` y
+  `motivo_suspension_id` = «cupo». El evento `suspender` guarda `motivo_suspension_id` y `motivo`. Errores: 42501
+  `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `estado_invalido`, `clave_no_requiere_cama`, `sin_intentos`.
+- El gestor no puede fijar otro motivo ni cambiar `motivo_suspension_id` fuera de esa suspensión (42501).
 
 ## Roles y políticas de acceso (RBAC + RLS)
 

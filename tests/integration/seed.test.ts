@@ -218,6 +218,10 @@ describe("semilla sintética contra Postgres real", () => {
 
   it("reproduce todas las historias persistidas hasta el estado de la solicitud", async () => {
     await aplicarCasos(cliente, CASOS);
+    const claves = await cliente.query<{ id: number; requiere_cama: boolean }>(
+      "SELECT id, requiere_cama FROM public.clave_traslado",
+    );
+    const requiereCamaPorClave = new Map(claves.rows.map((clave) => [clave.id, clave.requiere_cama]));
     const requests = await cliente.query<{
       id: string; estado: EstadoSolicitud; solicitud_origen_id: string | null;
     }>(
@@ -257,7 +261,8 @@ describe("semilla sintética contra Postgres real", () => {
           expect(event.ocurrido_en.getTime()).toBeGreaterThan(suspension.ocurrido_en.getTime());
           source = origin.estado;
         }
-        const result = transicionar(source, event.tipo, event.datos);
+        const claveRequiereCama = requiereCamaPorClave.get(event.datos.clave as number);
+        const result = transicionar(source, event.tipo, { ...event.datos, claveRequiereCama });
         expect(result.ok, `${request.id}: ${event.tipo}`).toBe(true);
         if (!result.ok) throw new Error("Historia persistida inválida");
         expect(event.estado_nuevo).toBe(result.estadoNuevo);

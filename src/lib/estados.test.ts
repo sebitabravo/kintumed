@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { REQUEST_STATES, type RequestState } from "@/db/enums";
 import {
   ACCIONES_SOLICITUD,
-  CLAVE_EVALUACION_CAMA,
   accionesPermitidas,
   transicionar,
   type AccionSolicitud,
@@ -19,13 +18,13 @@ const transicionesEsperadas: {
   {
     estadoActual: "registrada",
     accion: "evaluar",
-    contexto: { clave: 4 },
+    contexto: { claveRequiereCama: true },
     estadoNuevo: "en_gestion_cama",
   },
   {
     estadoActual: "registrada",
     accion: "programar",
-    contexto: { clave: 6 },
+    contexto: { claveRequiereCama: false },
     estadoNuevo: "programada",
   },
   {
@@ -97,10 +96,6 @@ describe("transicionar", () => {
     });
   });
 
-  it("usa la clave de evaluación de cama de la figura 17", () => {
-    expect(CLAVE_EVALUACION_CAMA).toBe(4);
-  });
-
   it.each(transicionesEsperadas)("aplica $accion desde $estadoActual", ({
     estadoActual,
     accion,
@@ -111,8 +106,9 @@ describe("transicionar", () => {
   });
 
   it.each([
-    { estadoActual: "registrada", accion: "evaluar", contexto: { clave: 3 } },
-    { estadoActual: "registrada", accion: "programar", contexto: { clave: 4 } },
+    { estadoActual: "registrada", accion: "evaluar", contexto: { claveRequiereCama: false } },
+    { estadoActual: "registrada", accion: "evaluar", contexto: {} },
+    { estadoActual: "registrada", accion: "programar", contexto: { claveRequiereCama: true } },
     { estadoActual: "registrada", accion: "programar", contexto: {} },
     { estadoActual: "registrada", accion: "rechazar", contexto: { motivo: "" } },
     { estadoActual: "en_gestion_cama", accion: "suspender", contexto: { motivo: "" } },
@@ -125,21 +121,6 @@ describe("transicionar", () => {
     expect(transicionar(estadoActual, accion, contexto)).toEqual({
       ok: false,
       razon: "guard_failed",
-    });
-  });
-
-  it("acepta claves distintas de la clave de evaluación de cama al programar", () => {
-    expect(transicionar("registrada", "programar", { clave: 15 })).toEqual({
-      ok: true,
-      estadoNuevo: "programada",
-    });
-    expect(transicionar("registrada", "programar", { clave: 999 })).toEqual({
-      ok: true,
-      estadoNuevo: "programada",
-    });
-    expect(transicionar("registrada", "programar", { clave: 2.5 })).toEqual({
-      ok: true,
-      estadoNuevo: "programada",
     });
   });
 

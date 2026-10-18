@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLAVE_EVALUACION_CAMA } from "../../src/lib/estados";
 import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
 
 const MIGRACION_BASE = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
@@ -124,7 +123,6 @@ describe("catalogosBase", () => {
     const { claveTraslado } = catalogosBase();
     const clave4 = claveTraslado.find((clave) => clave.id === 4);
 
-    expect(CLAVE_EVALUACION_CAMA).toBe(4);
     expect(clave4).toMatchObject({
       descripcion: "Traslado a otro centro hospitalario",
       requiereCama: true,

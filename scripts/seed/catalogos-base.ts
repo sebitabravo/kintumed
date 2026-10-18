@@ -9,10 +9,13 @@
 // - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre expandido.
 // - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
 //   que el nombre técnico es el código.
+// - Vías de ingreso del Informe 2 (RF-02): correo, teléfono y presencial. KIN-008 las difirió; KIN-007 las
+//   canoniza porque el alta las necesita en un entorno sin semilla.
 //
 // El `id` de `clave_traslado` es el número de clave que usa la unidad: por eso van 4, 6, 11, 15 y 16.
-// La migración `00018` carga estas mismas filas y `tests/integration/catalogos-base.test.ts` falla si se
-// desvían del módulo.
+// La migración `00018` carga las seis tablas de KIN-008 y la `00020` la vía de ingreso; el test
+// `scripts/seed/catalogos-base.test.ts` falla si se desvían del módulo, y `tests/integration/catalogos-base.test.ts`
+// repite la comparación contra la base real.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
 import { ID_CATALOGO_BASE } from "./semilla.ts";
 
@@ -30,6 +33,7 @@ export type RecintoFila = { id: number; codigo: string; nombre: string; tipo: st
 export type TipoMovilFila = { id: number; codigo: string; nombre: string; dotacionMinima: string | null };
 export type MotivoFila = { id: number; nombre: string };
 export type RequerimientoFila = { id: number; codigo: string; nombre: string; categoria: string };
+export type ViaIngresoFila = { id: number; nombre: string };
 
 export type CatalogosBase = {
   claveTraslado: ClaveTrasladoFila[];
@@ -38,6 +42,7 @@ export type CatalogosBase = {
   tipoMovil: TipoMovilFila[];
   motivoSuspension: MotivoFila[];
   requerimiento: RequerimientoFila[];
+  viaIngreso: ViaIngresoFila[];
 };
 
 export const CLAVES_TRASLADO_BASE = [4, 6, 11, 15, 16] as const;
@@ -93,6 +98,12 @@ const RECINTO: readonly RecintoFila[] = [
 const MOTIVO_SUSPENSION: readonly MotivoFila[] =
   ["cupo", "clínico", "administrativo", "paciente", "móvil"].map((nombre, indice) => ({ id: id(indice), nombre }));
 
+// Canales del Informe 2 (RF-02); los ids 9001–9003 son los que ya usaba la semilla de demostración.
+const VIA_INGRESO: readonly ViaIngresoFila[] = ["correo", "teléfono", "presencial"].map((nombre, indice) => ({
+  id: id(indice),
+  nombre,
+}));
+
 // Se carga solo el checklist operativo; categorías siguen el dominio de Tabla 71 y códigos caben en el CHECK D-17.
 const REQUERIMIENTO: readonly RequerimientoFila[] = [
   { id: id(0), codigo: "CAMILLA", nombre: "Camilla", categoria: "posicion" },
@@ -123,5 +134,6 @@ export function catalogosBase(): CatalogosBase {
     tipoMovil: [...TIPO_MOVIL],
     motivoSuspension: [...MOTIVO_SUSPENSION],
     requerimiento: [...REQUERIMIENTO],
+    viaIngreso: [...VIA_INGRESO],
   };
 }

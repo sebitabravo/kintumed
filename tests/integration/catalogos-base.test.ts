@@ -5,15 +5,17 @@ import { catalogosBase } from "../../scripts/seed/catalogos-base";
 import { aplicarMigraciones, pool } from "./_bootstrap";
 
 const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
+const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 const CATALOGOS = catalogosBase();
 
 let cliente: PoolClient;
 
-const contenido = (): string => readFileSync(MIGRACION, "utf8");
+const contenido = (migracion: URL = MIGRACION): string => readFileSync(migracion, "utf8");
 
 // La migración se ejecuta como una transacción propia; el test la corre dentro de la suya para poder
 // revertirla, así que le quita el BEGIN/COMMIT.
-const sinTransaccion = (): string => contenido().replace(/^\s*(BEGIN|COMMIT);\s*$/gm, "");
+const sinTransaccion = (migracion: URL = MIGRACION): string =>
+  contenido(migracion).replace(/^\s*(BEGIN|COMMIT);\s*$/gm, "");
 
 const aFila = (fila: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(
@@ -41,6 +43,7 @@ const huellaCatalogos = async (): Promise<string[]> => {
     tipo_movil: CATALOGOS.tipoMovil,
     motivo_suspension: CATALOGOS.motivoSuspension,
     requerimiento: CATALOGOS.requerimiento,
+    via_ingreso: CATALOGOS.viaIngreso,
   })) {
     const resultado = await cliente.query<{ huella: string }>(
       `SELECT md5(string_agg(to_jsonb(c)::text, ',' ORDER BY c.id)) AS huella
@@ -106,6 +109,11 @@ describe("catálogos base de KIN-008", () => {
     expect(filas.every((fila) => fila.vigente === false)).toBe(true);
   });
 
+  it("carga la vía de ingreso desde el módulo versionado (KIN-007)", async () => {
+    expect(await filasDe<Record<string, unknown>>("via_ingreso", CATALOGOS.viaIngreso.map((fila) => fila.id)))
+      .toEqual(CATALOGOS.viaIngreso.map(aFila));
+  });
+
   it("mantiene la clave 11 inactiva y las claves definidas por D-31", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
@@ -126,16 +134,20 @@ describe("catálogos base de KIN-008", () => {
 
     await cliente.query(sinTransaccion());
     await cliente.query(sinTransaccion());
+    await cliente.query(sinTransaccion(MIGRACION_VIA));
+    await cliente.query(sinTransaccion(MIGRACION_VIA));
 
     expect(await huellaCatalogos()).toEqual(antes);
     expect(await filasDe("clave_traslado", [4, 6, 11, 15, 16])).toHaveLength(5);
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {
-    const archivo = contenido();
+    for (const migracion of [MIGRACION, MIGRACION_VIA]) {
+      const archivo = contenido(migracion);
 
-    expect(archivo).toMatch(/^\s*BEGIN;/m);
-    expect(archivo).toMatch(/COMMIT;\s*$/);
+      expect(archivo).toMatch(/^\s*BEGIN;/m);
+      expect(archivo).toMatch(/COMMIT;\s*$/);
+    }
   });
 
   it("rechaza un tipo fuera de catálogo (clave_traslado_tipo)", async () => {

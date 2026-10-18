@@ -7,6 +7,7 @@ import {
   type RecintoFila,
   type RequerimientoFila,
   type TipoMovilFila,
+  type ViaIngresoFila,
 } from "./catalogos-base.ts";
 import { ID_CATALOGO_BASE, MARCA_SINTETICA } from "./semilla.ts";
 
@@ -42,15 +43,15 @@ export type CatalogosSeed = {
   base: BaseFila[];
   recinto: RecintoFila[];
   servicio: { id: number; recintoId: number; nombre: string; anexo: string | null }[];
-  viaIngreso: { id: number; nombre: string }[];
+  viaIngreso: ViaIngresoFila[];
   motivoSuspension: MotivoFila[];
   requerimiento: RequerimientoFila[];
   tipoIncidente: { id: number; nombre: string; impideContinuarDef: boolean }[];
   movil: { id: number; numero: string; tipoMovilId: number; baseId: number; estado: EstadoMovil }[];
 };
 
-// Catálogos mínimos del dataset de demostración para cumplir FK. Los seis catálogos base vienen de
-// KIN-008, que los carga la migración `00018`: aquí no se inventan filas.
+// Catálogos mínimos del dataset de demostración para cumplir FK. Los catálogos base (seis de KIN-008 en
+// `00018` y la vía de ingreso en `00020`) vienen de `catalogos-base.ts`: aquí no se inventan filas.
 const nombreCatalogo = (sufijo: string): string => `${sufijo} sintético ${MARCA_SINTETICA}`;
 
 export function catalogosSinteticos(): CatalogosSeed {
@@ -77,10 +78,6 @@ export function catalogosSinteticos(): CatalogosSeed {
         anexo: null,
       },
     ],
-    viaIngreso: ["correo", "teléfono", "presencial"].map((nombre, indice) => ({
-      id: ID_CATALOGO_BASE + indice,
-      nombre,
-    })),
     tipoIncidente: [
       { id: ID_CATALOGO_BASE, nombre: nombreCatalogo("Incidente A"), impideContinuarDef: false },
       { id: ID_CATALOGO_BASE + 1, nombre: nombreCatalogo("Incidente B"), impideContinuarDef: true },

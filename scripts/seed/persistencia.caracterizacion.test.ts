@@ -11,7 +11,9 @@ type InsercionNormalizada = {
 };
 type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 
-const HASH_BASELINE = "fde1d2c8dee515c4bf07ad20f00d7ade4855a2ee29fd96d7405a4f36d33e1e64";
+// Actualizada en KIN-007: `via_ingreso` pasó a `ON CONFLICT (id) DO NOTHING` al volverse catálogo de la
+// migración `00020`, igual que el resto de los catálogos base.
+const HASH_BASELINE = "1572e11668cc7cba941666ae55a338483969a85a475344f181c5d875cdbfc706";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 3,

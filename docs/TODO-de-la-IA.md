@@ -227,7 +227,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 
 ## Brechas de pruebas contra el Informe 2 (17-oct-2026)
 
-1. CP-16 no está implementado: denegar /admin a tripulación debe registrar el intento en auditoria_acceso. src/middleware.ts solo redirige. Sin asignar a ningún issue por decisión del owner; queda documentado aquí.
+1. CP-16 cerrado (D-49): denegar /admin a tripulación redirige y registra `acceso_denegado` en auditoria_acceso. Pruebas: `src/middleware.test.ts` y `tests/e2e/acceso-admin.spec.ts`.
 2. D-32 dice que ningún rol inserta eventos directamente. Tabla 20 del Informe y los tests de RLS sí lo permiten. El owner decide la regla y corrige D-32 o la tabla.
 3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
 4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.

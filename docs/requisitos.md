@@ -58,7 +58,7 @@ RNF-13, RNF-14 y RNF-15.
 | CP-13 | E2E | Exportar noviembre: sin columnas identificables, hash registrado, < 30 s | KIN-027 |
 | CP-14 | Carga | 50 usuarios virtuales 10 min en bandeja y detalle: p95 < 2 s, 0 % errores | KIN-031 |
 | CP-15 | Recuperación | Restaurar respaldo de la noche anterior en staging: operativo < 4 h, conteos coincidentes | KIN-033 |
-| CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | Sin asignar (ver docs/TODO-de-la-IA.md) |
+| CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | KIN-003 (D-49) |
 | CP-17 | Aceptación | Reconstruir desde eventos las 200 solicitudes de la semilla: 100 % en orden, con actor y resultado | KIN-039 |
 
 ## Historias de usuario (HU)

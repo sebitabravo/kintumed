@@ -111,6 +111,14 @@ Ajustes de Auth en el panel de `kintumed-staging` y `kintumed-prod` (paso humano
 desactivado (equivale a `enable_signup = false` local), contraseña mínima de 12 caracteres, y Site URL y URL de
 redirección con la URL pública del despliegue, no con `127.0.0.1`. Verificar en el panel después de crear cada proyecto.
 
+Paridad de Auth local (KIN-009): `supabase/config.toml` declara `[auth.email] enable_signup = true`, que activa el proveedor
+de correo para el inicio de sesión con contraseña, como en producción. El registro público sigue cerrado con
+`[auth] enable_signup = false`. Con el proveedor apagado, `signInWithPassword` responde `email_provider_disabled`.
+
+E2E de gestión de cama (`pnpm test:e2e`, Playwright): requiere Docker, `pnpm db:start`, migraciones y semilla como en el
+paso 5. El servidor lo levanta `scripts/e2e/servidor-dev.mjs` en el puerto 4331 y toma las claves de `supabase status` en
+memoria; no escribe `.env`. El job `e2e` de CI corre el mismo flujo.
+
 Prueba del esquema: `pnpm test` incluye `src/db/esquema.test.ts`. Levanta `postgres:17` en un contenedor
 `kintumed-esquema-test`, aplica `drizzle/` y comprueba los rechazos. Requiere Docker corriendo; sin Docker, la suite falla.
 

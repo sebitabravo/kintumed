@@ -6,7 +6,7 @@ import type { UserRole } from "../../db/enums.ts";
 import { detectarPii, type HallazgoPii } from "./pii.ts";
 
 // smallint: el mismo límite de las columnas de catálogo del esquema (D-17).
-const idCatalogo = z.number().int().min(1).max(32767);
+export const idCatalogo = z.number().int().min(1).max(32767);
 
 // Replica el CHECK `^PAC-[0-9]+$` y el largo 12 de `paciente` en `src/db/schema.ts`.
 export const CODIGO_PACIENTE = /^PAC-[0-9]+$/;

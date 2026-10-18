@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "intento_cama_una_aceptada_por_solicitud" ON "intento_cama" USING btree ("solicitud_id") WHERE resultado = 'aceptada';--> statement-breakpoint
+ALTER TABLE "intento_cama" ADD CONSTRAINT "intento_cama_receptor_segun_resultado" CHECK ((resultado = 'sin_respuesta') = (receptor_cargo IS NULL));

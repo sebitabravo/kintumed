@@ -44,4 +44,29 @@ describe("detectarPii", () => {
   it("ignora campos vacíos o ausentes", () => {
     expect(detectarPii({ observaciones: null, salaCamaOrigen: undefined, otro: "" })).toEqual([]);
   });
+
+  it.each(["Jefe Turno", "Médico Residente", "Enfermera Jefa", "Coordinadora Camas", "Médico Residénte"])(
+    "no marca el cargo %s con la detección optativa de nombres",
+    (receptorCargo) => {
+      expect(
+        detectarPii({ receptorCargo }, { nombresSinMarcadorEn: ["receptorCargo"] }),
+      ).toEqual([]);
+    },
+  );
+
+  it("marca candidatos que no son cargos completos del vocabulario", () => {
+    expect(
+      detectarPii({ receptorCargo: "Jefe Ramírez" }, { nombresSinMarcadorEn: ["receptorCargo"] }),
+    ).toEqual([{ campo: "receptorCargo", tipo: "nombre", fragmento: "Jefe Ramírez" }]);
+  });
+
+  it("conserva la detección optativa de nombres sin marcador", () => {
+    expect(
+      detectarPii({ receptorCargo: "Juan Pérez" }, { nombresSinMarcadorEn: ["receptorCargo"] }),
+    ).toEqual([{ campo: "receptorCargo", tipo: "nombre", fragmento: "Juan Pérez" }]);
+  });
+
+  it("no activa la detección de nombres sin marcador por defecto", () => {
+    expect(detectarPii({ receptorCargo: "Juan Pérez" })).toEqual([]);
+  });
 });

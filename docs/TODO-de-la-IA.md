@@ -234,6 +234,15 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
    cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
+7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
+   (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
+   Playwright (`tests/e2e/gestion-cama.spec.ts`, job `e2e` en CI) y el criterio RF-28 en #15.
+   Residuales conocidos, sin deuda abierta del PR:
+   - Suspensión con otros motivos (SP 3.1, operadora) queda en KIN-021. El Informe se contradice entre SP 1.3 (gestor) y
+     SP 3.1 (operadora); D-48 toma la lectura de D-32.
+   - Filtro de nombres en `receptorCargo` (`src/lib/solicitud/pii.ts`): un nombre cuyas dos palabras estén en el
+     vocabulario de cargos no se detecta. Cerrarlo del todo requiere una lista de cargos del dueño.
+   - `DIGITACION 2026` (12 hojas mensuales) no contiene el bloque «Solicitud Cama»: sus campos se rigen por el Informe.
 
 ## Pendientes de KIN-007 (17-oct-2026)
 

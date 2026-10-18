@@ -624,6 +624,22 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     "gestor_cama can transition en_gestion_cama to $nextState only (CU-05)",
     async ({ requestId, nextState }) => {
       await asRole("gestor_cama", async (db) => {
+        if (nextState === "programada") {
+          // La guarda de BD (KIN-009) exige una cama aceptada; el INSERT directo es solo de owner (D-47).
+          await db.query("RESET ROLE");
+          await db.query(
+            `INSERT INTO public.intento_cama (solicitud_id, recinto_id, consultado_en, receptor_cargo, resultado, gestor_id)
+             VALUES ($1, 30001, now(), 'Cargo sintético', 'aceptada', $2)`,
+            [requestId, fixtures.users.gestor_cama],
+          );
+          await setRole(db, "gestor_cama");
+          await db.query(
+            `UPDATE public.solicitud_traslado
+             SET destino_final_id = 30001, servicio_sala_cama_destino = 'Cama sintética 42'
+             WHERE id = $1`,
+            [requestId],
+          );
+        }
         const updated = await db.query(
           "UPDATE public.solicitud_traslado SET estado = $2 WHERE id = $1",
           [requestId, nextState],
@@ -937,15 +953,16 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
-  test("gestor_cama can create an attempt using their own actor identity", async () => {
+  test("gestor_cama cannot insert an attempt directly: only registrar_intento_cama writes it (D-47)", async () => {
     await asRole("gestor_cama", async (db) => {
-      const result = await db.query(
+      await expectDenied(
+        db,
         `INSERT INTO public.intento_cama
           (id, solicitud_id, recinto_id, consultado_en, receptor_cargo, resultado, gestor_id)
-         VALUES ('00000000-0000-4000-8000-000000000953', $1, 30001, $2, 'Cargo sintético', 'sin_respuesta', $3)`,
+         VALUES ('00000000-0000-4000-8000-000000000953', $1, 30001, $2, 'Cargo sintético', 'rechazada', $3)`,
         [fixtures.requestIds[0], timestamp, fixtures.users.gestor_cama],
+        "gestor_cama direct INSERT intento_cama",
       );
-      expect(result.rowCount).toBe(1);
     });
   });
 
@@ -1090,6 +1107,8 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
       );
     });
     await asRole("gestor_cama", async (db) => {
+      // El CHECK de catálogo se prueba como owner: ningún rol lo ejecuta por INSERT directo (D-47).
+      await db.query("RESET ROLE");
       await expectPgCode(
         db,
         `INSERT INTO public.intento_cama
@@ -1097,7 +1116,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
          VALUES ('00000000-0000-4000-8000-000000000999', $1, 30001, $2, 'resultado-invalido', $3)`,
         [fixtures.requestIds[0], timestamp, fixtures.users.gestor_cama],
         "23514",
-        "authorized bed-attempt insert with invalid result",
+        "owner-level bed-attempt insert with invalid result (catalog CHECK)",
       );
     });
   });

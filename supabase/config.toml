@@ -218,8 +218,9 @@ web3 = 30
 # secret = ""
 
 [auth.email]
-# Allow/disallow new user signups via email to your project.
-enable_signup = false
+# Proveedor de correo activo: habilita el inicio de sesión con contraseña, como en producción (D-34).
+# El registro público sigue cerrado en `[auth] enable_signup = false`; no se abre con esta opción.
+enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true

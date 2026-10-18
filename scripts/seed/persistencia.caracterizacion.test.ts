@@ -13,7 +13,7 @@ type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 
 // Actualizada en KIN-007: `via_ingreso` pasó a `ON CONFLICT (id) DO NOTHING` al volverse catálogo de la
 // migración `00020`, igual que el resto de los catálogos base.
-const HASH_BASELINE = "1572e11668cc7cba941666ae55a338483969a85a475344f181c5d875cdbfc706";
+const HASH_BASELINE = "1ea966dec5450271b90722906b24ca28b924f0a7dfb45b858626bfcbe4946a1f";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 3,
@@ -35,10 +35,10 @@ const COUNTS_BASELINE = {
   atencion_traslado: 80,
   tripulante_atencion: 160,
   control_signos: 40,
-  evento: 983,
+  evento: 1060,
   hito_atencion: 380,
   incidente: 6,
-  intento_cama: 38,
+  intento_cama: 75,
   entrega_paciente: 40,
 };
 

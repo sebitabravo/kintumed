@@ -230,9 +230,17 @@ describe("semilla sintética contra Postgres real", () => {
     }>(
       `SELECT agregado_id, tipo, estado_anterior, estado_nuevo, datos, ocurrido_en
        FROM public.evento WHERE agregado = 'solicitud_traslado' AND agregado_id = ANY($1::uuid[])
+         AND tipo <> 'intento_cama'
        ORDER BY ocurrido_en`,
       [IDS_SOLICITUD],
     );
+    // Los intentos no son transiciones: se cuentan aparte, uno por intento persistido.
+    const intentosPersistidos = await cliente.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM public.evento
+       WHERE agregado = 'solicitud_traslado' AND tipo = 'intento_cama' AND agregado_id = ANY($1::uuid[])`,
+      [IDS_SOLICITUD],
+    );
+    expect(intentosPersistidos.rows[0]?.total).toBe(CASOS.intentos.length);
     expect(requests.rows).toHaveLength(CASOS.solicitudes.length);
     for (const request of requests.rows) {
       const history = events.rows.filter((event) => event.agregado_id === request.id);

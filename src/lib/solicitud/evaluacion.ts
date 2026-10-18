@@ -1,0 +1,101 @@
+// Evaluación de la solicitud registrada (CU-03, CU-04, CU-06; KIN-010): la operadora deriva a
+// gestión de cama, programa con fecha o rechaza con motivo. Dominio puro: sin framework ni base de
+// datos (D-03). Las transiciones no se deciden aquí: `accionesDisponibles` consulta la máquina de
+// `src/lib/estados.ts` y la base vuelve a validarlas en `validar_transicion_solicitud`.
+
+import { z } from "zod";
+import type { UserRole } from "../../db/enums.ts";
+import { accionesPermitidas, transicionar } from "../estados.ts";
+import type { EstadoSolicitud } from "../estados.ts";
+import { detectarPii, type HallazgoPii } from "./pii.ts";
+
+export const ACCIONES_EVALUACION = ["evaluar", "programar", "rechazar"] as const;
+export type AccionEvaluacion = (typeof ACCIONES_EVALUACION)[number];
+
+// Texto libre del motivo: el Informe 2 no define un catálogo de rechazo (D-49), así que se acota
+// solo para que el evento sea legible.
+export const MOTIVO_RECHAZO_MAX = 200;
+
+export const esquemaEvaluacion = z.discriminatedUnion("accion", [
+  z.object({ solicitudId: z.uuid(), accion: z.literal("evaluar") }).strict(),
+  z
+    .object({
+      solicitudId: z.uuid(),
+      accion: z.literal("programar"),
+      programadaPara: z
+        .string()
+        .trim()
+        .min(1, "programada_para_requerido")
+        .pipe(z.iso.datetime({ offset: true, message: "programada_para_invalida" })),
+    })
+    .strict(),
+  z
+    .object({
+      solicitudId: z.uuid(),
+      accion: z.literal("rechazar"),
+      motivo: z
+        .string()
+        .trim()
+        .min(1, "motivo_requerido")
+        .max(MOTIVO_RECHAZO_MAX, "motivo_largo"),
+    })
+    .strict(),
+]);
+
+export type Evaluacion = z.infer<typeof esquemaEvaluacion>;
+
+/** Tabla 20 y CU-03/CU-04/CU-06: solo la operadora resuelve solicitudes y actualiza su estado. */
+export function puedeEvaluarSolicitud(rol: UserRole): boolean {
+  return rol === "operadora";
+}
+
+/** El motivo es texto libre: la misma revisión de PII del alta y del intento, en cliente y servidor. */
+export function revisarPiiEvaluacion(datos: { motivo?: string | null }): HallazgoPii[] {
+  return detectarPii({ motivo: datos.motivo });
+}
+
+// `rechazar` exige motivo, que es un dato que el formulario recoge, no un estado del agregado:
+// para consultarla se simula el motivo informado. La guarda de verdad es la de la base.
+const MOTIVO_INFORMADO = "Motivo informado por la operadora";
+
+/** Acciones de evaluación que la máquina admite en ese estado con esa clave (CU-03, CU-04, CU-06). */
+export function accionesDisponibles(
+  estado: EstadoSolicitud | null,
+  clave: number | null,
+): AccionEvaluacion[] {
+  if (estado === null || clave === null) return [];
+
+  return accionesPermitidas(estado).filter((accion): accion is AccionEvaluacion => {
+    if (!(ACCIONES_EVALUACION as readonly string[]).includes(accion)) return false;
+    return transicionar(estado, accion, { clave, motivo: MOTIVO_INFORMADO }).ok;
+  });
+}
+
+// Códigos que la RPC de `00026` lanza con P0001; cualquier otro mensaje es un dato inválido.
+const CODIGOS_DATO = new Set([
+  "accion_invalida",
+  "clave_no_evaluable",
+  "clave_no_programable",
+  "programada_para_requerido",
+  "motivo_requerido",
+]);
+
+export function traducirErrorEvaluacion(error: {
+  code?: string;
+  message?: string;
+}): { status: number; codigo: string } {
+  if (error.code === "42501") return { status: 403, codigo: "rol_no_autorizado" };
+  if (error.code === "P0002") return { status: 404, codigo: "solicitud_no_encontrada" };
+  if (error.code === "P0001") {
+    // La transición ya no es posible o la máquina no la lista: no es un error de formulario.
+    if (error.message === "estado_invalido" || error.message === "transicion_invalida") {
+      return { status: 409, codigo: "estado_invalido" };
+    }
+    return {
+      status: 422,
+      codigo: error.message && CODIGOS_DATO.has(error.message) ? error.message : "dato_invalido",
+    };
+  }
+  if (error.code === "23503" || error.code === "23514") return { status: 422, codigo: "dato_invalido" };
+  return { status: 500, codigo: "error_interno" };
+}

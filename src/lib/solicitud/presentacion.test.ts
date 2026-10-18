@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  ETIQUETA_ACCION_EVALUACION,
+  MENSAJES_ERROR_EVALUACION,
+  construirPayloadEvaluacion,
+} from "./presentacion.ts";
+
+const SOLICITUD = "00000000-0000-4000-8000-000000000001";
+
+describe("ETIQUETA_ACCION_EVALUACION", () => {
+  it("describe las tres acciones sin nombres técnicos", () => {
+    expect(ETIQUETA_ACCION_EVALUACION).toEqual({
+      evaluar: "Evaluar factibilidad",
+      programar: "Programar traslado",
+      rechazar: "Rechazar solicitud",
+    });
+  });
+});
+
+describe("MENSAJES_ERROR_EVALUACION", () => {
+  it("tiene mensaje propio para cada código y un respaldo para el desconocido", () => {
+    expect(MENSAJES_ERROR_EVALUACION.estado_invalido).toBe(
+      "La solicitud ya no está disponible para esta acción.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.motivo_requerido).toBe("Ingrese el motivo del rechazo.");
+    expect(MENSAJES_ERROR_EVALUACION.programada_para_requerido).toBe(
+      "Indique la fecha y hora de la programación.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.clave_no_programable).toBe(
+      "La clave de la solicitud requiere gestión de cama.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.clave_no_evaluable).toBe(
+      "Solo las solicitudes de cama se derivan a gestión de cama.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.accion_invalida).toBe("Seleccione una acción disponible.");
+    expect(MENSAJES_ERROR_EVALUACION.programada_para_invalida).toBe(
+      "Indique una fecha y hora válidas.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.motivo_largo).toBe("Reduzca el motivo a 200 caracteres como máximo.");
+    expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBe(
+      "No se pudo actualizar la solicitud. Intente nuevamente.",
+    );
+  });
+});
+
+describe("construirPayloadEvaluacion", () => {
+  it("arma evaluar sin datos de la transición", () => {
+    expect(construirPayloadEvaluacion({ accion: "evaluar" }, SOLICITUD)).toEqual({
+      ok: true,
+      datos: { solicitudId: SOLICITUD, accion: "evaluar" },
+    });
+  });
+
+  it("convierte la fecha con desfase a ISO en UTC", () => {
+    const resultado = construirPayloadEvaluacion(
+      { accion: "programar", programadaPara: "2026-10-20T12:00:00-03:00" },
+      SOLICITUD,
+    );
+
+    expect(resultado).toEqual({
+      ok: true,
+      datos: { solicitudId: SOLICITUD, accion: "programar", programadaPara: "2026-10-20T15:00:00.000Z" },
+    });
+  });
+
+  it("acepta la fecha local que entrega el campo de hora del navegador", () => {
+    const resultado = construirPayloadEvaluacion(
+      { accion: "programar", programadaPara: "2026-10-20T15:00" },
+      SOLICITUD,
+    );
+
+    expect(resultado.ok).toBe(true);
+  });
+
+  it("rechaza con el motivo ingresado", () => {
+    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+      ok: true,
+      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" },
+    });
+  });
+
+  it("devuelve errores por campo: sin acción, sin fecha, sin motivo y motivo largo", () => {
+    expect(construirPayloadEvaluacion({}, SOLICITUD)).toEqual({
+      ok: false,
+      errores: { accion: "Seleccione una acción disponible." },
+    });
+    expect(construirPayloadEvaluacion({ accion: "programar", programadaPara: "" }, SOLICITUD)).toEqual({
+      ok: false,
+      errores: { programadaPara: "Indique la fecha y hora de la programación." },
+    });
+    expect(construirPayloadEvaluacion({ accion: "programar", programadaPara: "20/10/2026" }, SOLICITUD)).toEqual({
+      ok: false,
+      errores: { programadaPara: "Indique una fecha y hora válidas." },
+    });
+    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "   " }, SOLICITUD)).toEqual({
+      ok: false,
+      errores: { motivo: "Ingrese el motivo del rechazo." },
+    });
+    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "a".repeat(201) }, SOLICITUD)).toEqual({
+      ok: false,
+      errores: { motivo: "Reduzca el motivo a 200 caracteres como máximo." },
+    });
+  });
+
+  it("no envía el motivo ni la fecha cuando la acción no los usa", () => {
+    expect(construirPayloadEvaluacion({ accion: "evaluar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+      ok: true,
+      datos: { solicitudId: SOLICITUD, accion: "evaluar" },
+    });
+    expect(
+      construirPayloadEvaluacion({ accion: "rechazar", motivo: "No hay cupo", programadaPara: "" }, SOLICITUD),
+    ).toEqual({ ok: true, datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" } });
+  });
+});

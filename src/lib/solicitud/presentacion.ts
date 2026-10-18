@@ -1,0 +1,96 @@
+// Formulario de evaluación de la solicitud (CU-03, CU-04, CU-06; KIN-010): etiquetas, mensajes y
+// armado del payload. Dominio puro: la isla y el endpoint comparten los mismos esquemas Zod.
+
+import {
+  ACCIONES_EVALUACION,
+  MOTIVO_RECHAZO_MAX,
+  esquemaEvaluacion,
+  type AccionEvaluacion,
+  type Evaluacion,
+} from "./evaluacion.ts";
+
+export const ETIQUETA_ACCION_EVALUACION: Record<AccionEvaluacion, string> = {
+  evaluar: "Evaluar factibilidad",
+  programar: "Programar traslado",
+  rechazar: "Rechazar solicitud",
+};
+
+const MENSAJES_BASE: Record<string, string> = {
+  sesion_requerida: "Inicie sesión para continuar.",
+  rol_no_autorizado: "Su rol no permite realizar esta acción.",
+  origen_invalido: "Verifique el origen de la solicitud.",
+  datos_invalidos: "Verifique los datos ingresados.",
+  posible_pii: "Use solo datos sintéticos en el motivo del rechazo.",
+  solicitud_no_encontrada: "No se encontró la solicitud.",
+  estado_invalido: "La solicitud ya no está disponible para esta acción.",
+  accion_invalida: "Seleccione una acción disponible.",
+  clave_no_evaluable: "Solo las solicitudes de cama se derivan a gestión de cama.",
+  clave_no_programable: "La clave de la solicitud requiere gestión de cama.",
+  programada_para_requerido: "Indique la fecha y hora de la programación.",
+  programada_para_invalida: "Indique una fecha y hora válidas.",
+  motivo_requerido: "Ingrese el motivo del rechazo.",
+  motivo_largo: `Reduzca el motivo a ${MOTIVO_RECHAZO_MAX} caracteres como máximo.`,
+  dato_invalido: "Verifique los datos ingresados.",
+  error_interno: "No se pudo actualizar la solicitud. Intente nuevamente.",
+};
+
+export const MENSAJES_ERROR_EVALUACION: Record<string, string> = new Proxy(MENSAJES_BASE, {
+  get: (mensajes, codigo: string) =>
+    typeof codigo === "string" ? mensajes[codigo] ?? MENSAJES_BASE.error_interno : undefined,
+});
+
+export interface ValoresEvaluacion {
+  accion?: string;
+  programadaPara?: string;
+  motivo?: string;
+}
+
+export type ErroresEvaluacion = Partial<Record<keyof ValoresEvaluacion, string>>;
+
+export type ResultadoPayloadEvaluacion =
+  | { ok: true; datos: Evaluacion }
+  | { ok: false; errores: ErroresEvaluacion };
+
+const CAMPOS: readonly (keyof ValoresEvaluacion)[] = ["accion", "programadaPara", "motivo"];
+
+// `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-44).
+function aIsoConDesfase(valor: string): string {
+  const fecha = new Date(valor);
+  return Number.isNaN(fecha.getTime()) ? valor : fecha.toISOString();
+}
+
+function mensajeCampo(mensaje: string): string {
+  return MENSAJES_ERROR_EVALUACION[mensaje] ?? "Verifique el dato ingresado.";
+}
+
+/** Arma el payload de la acción elegida y devuelve errores por campo para la isla. */
+export function construirPayloadEvaluacion(
+  valores: ValoresEvaluacion,
+  solicitudId: string,
+): ResultadoPayloadEvaluacion {
+  // El discriminante inválido de Zod trae un mensaje en inglés: se decide aquí, en el dominio.
+  if (!(ACCIONES_EVALUACION as readonly string[]).includes(valores.accion ?? "")) {
+    return { ok: false, errores: { accion: MENSAJES_ERROR_EVALUACION.accion_invalida } };
+  }
+
+  const accion = valores.accion as AccionEvaluacion;
+  const base = { solicitudId, accion };
+  const candidato =
+    accion === "programar"
+      ? { ...base, programadaPara: aIsoConDesfase(valores.programadaPara ?? "") }
+      : accion === "rechazar"
+        ? { ...base, motivo: valores.motivo ?? "" }
+        : base;
+
+  const validacion = esquemaEvaluacion.safeParse(candidato);
+  if (validacion.success) return { ok: true, datos: validacion.data };
+
+  const errores: ErroresEvaluacion = {};
+  for (const issue of validacion.error.issues) {
+    const campo = String(issue.path[0] ?? "");
+    if (CAMPOS.includes(campo as keyof ValoresEvaluacion) && !(campo in errores)) {
+      errores[campo as keyof ValoresEvaluacion] = mensajeCampo(issue.message);
+    }
+  }
+  return { ok: false, errores };
+}

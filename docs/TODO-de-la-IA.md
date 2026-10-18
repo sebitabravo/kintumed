@@ -113,7 +113,7 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 Resuelta (D-50). La Tabla 20 del Informe 2 dice «propios» para `evento` y «en sus atenciones» para hitos,
 controles, incidentes y entrega, así que `evento` se limita por actor (`actor_id = auth.uid()`). No cambia el
-requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 en `odd/tasks/informe-digest-pruebas.md`; migración
+requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 del Informe 2; migración
 `supabase/migrations/00026_evento_sin_insert_cliente.sql` y prueba `tests/integration/rls.test.ts`.
 
 ## Pendientes de integración de KIN-004
@@ -202,7 +202,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    además, faltan confirmar con la unidad «S. T» y la expansión de CAT. La clave 11 permanece inactiva hasta que el
    dueño la active (D-31; `docs/decisiones.md` D-31; KIN-042).
 4. Cerrado (D-23): `suspendida` es terminal; reprogramar crea una nueva solicitud vinculada. Confirmada por el dueño,
-   16-oct-2026. Evidencia: `docs/decisiones.md` D-23 y Figura 17 del Informe 2 (`odd/tasks/informe-digest-pruebas.md`).
+   16-oct-2026. Evidencia: `docs/decisiones.md` D-23 y Figura 17 del Informe 2.
 5. Cerrado (D-24): se modela el teléfono del solicitante, no el teléfono familiar; la base del traslado sigue siendo
    la del móvil. Decisión del dueño, 16-oct-2026. La formulación «base por atención» sigue pendiente de confirmación
    y no sustituye la decisión vigente. Evidencia: `docs/decisiones.md` D-24.
@@ -212,7 +212,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 7. Cerrado (D-38): el dueño confirmó el bloqueo de 15 minutos el 16-oct-2026. Evidencia: `docs/decisiones.md` D-38.
 8. Acceso demo al seed: pendiente que el dueño elija el mecanismo de acceso a la consola con usuarios sintéticos;
    el seed no crea cuentas Supabase Auth y crear una cuenta es un paso separado
-   (`odd/tasks/issues-lote-7/issue-12-despues.md:60`; `docs/configuracion-supabase.md:27`).
+   (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
 9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan un token efímero del endpoint interno; decisión del
    dueño, 17-oct-2026. Evidencia: `docs/decisiones.md` D-37.
 10. Cronograma: pendiente replanificación con el dueño; es planificación, no deuda técnica. El plan se cita en la
@@ -224,7 +224,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
     no se ha verificado aquí. Evidencia de contexto: Informe 2, figura 24 y estado de suite arriba.
 13. Reset local de la semilla (C6): operación pendiente del dueño, que debe hacer respaldo y reset después del lote 3;
     es una tarea operativa, no deuda técnica. El procedimiento requiere confirmación contra la base local correcta
-    (`odd/tasks/auditoria-lote-3.md:127-134`; `docs/configuracion-supabase.md:90-92`). No ejecutar
+    (`docs/configuracion-supabase.md:90-92`). No ejecutar
     seed/reset/DROP/TRUNCATE en esta actualización.
 14. Cerrado (D-32): el gestor de cama conserva el permiso acotado para intentos, destino y resultado. Confirmado por
     el dueño, 16-oct-2026. Evidencia: `docs/decisiones.md` D-32 y `supabase/migrations/00012_permisos_cu_solicitud.sql`.
@@ -306,7 +306,8 @@ Migraciones de este cierre:
 - Validación de Apache-2.0 por el académico guía y comunicación pendiente a Transferencia; la conformidad de Luis
   consta por WhatsApp según D-16 (`docs/TODO-de-la-IA.md`, «Licencia»).
 - Código/equivalencia de AEROMÉDICO y datos faltantes de claves/catálogos: unidad y backlog abierto KIN-042 (D-31).
-- Mecanismo de acceso demo al seed: decisión del dueño (`docs/TODO-de-la-IA.md`, «Semilla sintética»).
+- Mecanismo de acceso demo al seed: decisión del dueño; el seed no crea cuentas Supabase Auth y crear la cuenta es
+  un paso separado (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
 - Base legal para signos vitales: validación humana vinculada a KIN-045 (`docs/despliegue.md:59-65`;
   `docs/requisitos.md:35`).
 - Validación real de `db:start` y del flujo en Windows 11: persona con ese entorno; el pendiente identifica a Luis
@@ -322,5 +323,5 @@ Migraciones de este cierre:
 - Confirmación de la formulación «base por atención» de D-24; la decisión vigente mantiene la base del móvil
   (`docs/decisiones.md:32`).
 - Replanificación del cronograma con el dueño y operación de backup/reset local por el dueño; son planificación y
-  operación, no deuda técnica (Informe 2, figura 26; `odd/tasks/auditoria-lote-3.md:127-134`;
+  operación, no deuda técnica (Informe 2, figura 26;
   `docs/configuracion-supabase.md:90-92`).

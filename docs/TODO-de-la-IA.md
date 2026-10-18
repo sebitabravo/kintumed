@@ -248,8 +248,8 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Endurecer el alta (auditoría externa, 17-oct-2026): con rol operadora, un INSERT directo en `solicitud_traslado`
    vía PostgREST sigue permitido (política `solicitud_traslado_insert` de 00009 + grant de 00001) y elude
    `public.registrar_solicitud`: crea la solicitud sin evento y con clave no vigente. Reproducido con `ROLLBACK`
-   (folio 10043, `clave_id` 11, `evento` 984→984). Decisión del dueño (17-oct-2026): diferir a un issue de
-   endurecimiento que debe crear el equipo (la IA no crea issues); el fix es `REVOKE INSERT` + `DROP POLICY
+   (folio 10043, `clave_id` 11, `evento` 984→984). Decisión del dueño (17-oct-2026): diferir; seguimiento en el
+   issue #99 (creado 17-oct-2026). El fix es `REVOKE INSERT` + `DROP POLICY
    "solicitud_traslado_insert"`, ajustar dos asserts de `tests/integration/rls.test.ts` (~907 y ~1063) y sumar
    una regresión.
 

@@ -14,7 +14,10 @@ const bloqueo = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: vi.fn(() => ({})) }));
-vi.mock("@/lib/supabase/auditoria", () => auditoria);
+vi.mock("@/lib/supabase/auditoria", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/supabase/auditoria")>()),
+  ...auditoria,
+}));
 vi.mock("@/lib/supabase/bloqueo", () => bloqueo);
 
 const CLAVE_DE_PRUEBA = "<clave-de-prueba>";

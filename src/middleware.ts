@@ -3,6 +3,8 @@ import { defineMiddleware } from "astro:middleware";
 import type { UserRole } from "@/db/enums";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearSesionUsuario, obtenerRolDesdeUsuario } from "@/lib/auth";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
 
 /**
  * Matriz de reglas de acceso por rol según prefijo de ruta protegida.
@@ -133,6 +135,23 @@ export function tienePermisoRuta(pathname: string, rol: UserRole): boolean {
     : RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO.has(normalizada);
 }
 
+// Un fallo de auditoría no altera la denegación: el usuario recibe la misma respuesta con o sin registro.
+async function registrarAccesoDenegado(context: APIContext, usuarioId: string): Promise<void> {
+  try {
+    await registrarAcceso(crearClienteAdmin(), {
+      usuarioId,
+      accion: "acceso_denegado",
+      recurso: normalizarRuta(context.url.pathname),
+      resultado: "rechazo",
+      ip: direccionCliente(context),
+      userAgent: context.request.headers.get("user-agent"),
+      ocurridoEn: new Date(),
+    });
+  } catch (error) {
+    console.error("[middleware] auditoria_acceso no disponible", error);
+  }
+}
+
 async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const rutaNormalizada = normalizarRuta(context.url.pathname);
 
@@ -154,6 +173,7 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
 
   // Control de autorización por roles (RBAC)
   if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol)) {
+    await registrarAccesoDenegado(context, context.locals.user.id);
     if (rutaNormalizada.startsWith("/api/")) {
       return respuestaErrorApi(403, "rol_no_autorizado");
     }

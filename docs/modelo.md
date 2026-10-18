@@ -54,6 +54,24 @@ de verdad de esas mismas filas: el test unitario comprueba que la migración lle
 Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
 demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 
+## Cama y clave 4 (KIN-009, D-47)
+
+- `intento_cama`: `consultado_en` (hora del servidor), `recinto_id`, `resultado` (`aceptada`, `rechazada`, `sin_respuesta`),
+  `receptor_cargo` (rol que responde; nulo solo en `sin_respuesta`) y `gestor_id`. Hay a lo sumo una `aceptada` por solicitud
+  (índice único parcial).
+- Escritura: solo `public.registrar_intento_cama(p_solicitud_id, p_recinto_id, p_resultado, p_receptor_cargo,
+  p_servicio_sala_cama)` (`00024`). `authenticated` no tiene INSERT directo sobre `intento_cama`. Errores: 42501
+  `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `estado_invalido` y los códigos de dato
+  (`resultado_invalido`, `receptor_requerido`, `receptor_no_aplica`, `servicio_requerido`, `servicio_no_aplica`,
+  `clave_no_requiere_cama`).
+- Evento: cada intento escribe un `evento` en la misma transacción (agregado `solicitud_traslado`, tipo `intento_cama`,
+  `datos` con `intento_id`, `recinto_id`, `resultado` y `receptor_cargo`).
+- Aceptar fija `destino_final_id`, `servicio_sala_cama_destino` (obligatorio, RF-27) y `estado = programada` en la misma
+  transacción.
+- Guarda: `en_gestion_cama → programada` exige un intento `aceptada` cuyo `recinto_id` es el `destino_final_id`
+  (`solicitud_exigir_cama_confirmada`, `00023`). Aplica a cualquier rol y a cualquier ruta.
+- El rol autorizado sale de `rol_actual()`, que lee `auth.uid()`. El cliente nunca envía gestor ni hora.
+
 ## Roles y políticas de acceso (RBAC + RLS)
 
 - Supabase concede `TRUNCATE`, `REFERENCES` y `TRIGGER` a `anon` y `authenticated` por defecto. `00008` los revoca:

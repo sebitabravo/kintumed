@@ -127,6 +127,13 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/solicitudes", "admin")).toBe(false);
     });
 
+    it("mantiene /api/solicitudes/evaluacion solo para operadora por el prefijo", () => {
+      expect(tienePermisoRuta("/api/solicitudes/evaluacion", "operadora")).toBe(true);
+      expect(tienePermisoRuta("/api/solicitudes/evaluacion", "gestor_cama")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes/evaluacion", "jefatura")).toBe(false);
+      expect(tienePermisoRuta("/api/solicitudes/evaluacion", "auditor")).toBe(false);
+    });
+
     it("permite /api/intentos-cama solo a gestor_cama", () => {
       expect(tienePermisoRuta("/api/intentos-cama", "gestor_cama")).toBe(true);
       expect(tienePermisoRuta("/api/intentos-cama", "operadora")).toBe(false);

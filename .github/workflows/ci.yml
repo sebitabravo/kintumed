@@ -57,6 +57,23 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm db:start
       - run: pnpm test:integration
+  # E2E de gestión de cama (KIN-009, CP-03): Chromium contra el stack local. Orden de D-41: drizzle, luego supabase.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm db:start
+      - name: Migraciones y semilla sintética
+        run: |
+          URL="$(pnpm exec supabase status -o json | jq -r .DB_URL)"
+          DATABASE_URL="$URL" pnpm db:migrate
+          pnpm exec supabase migration up --db-url "$URL"
+          pnpm db:seed
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
   # El runner Windows corre la suite unitaria completa: valida el shim pnpm.cmd y las rutas de Windows.
   windows:
     name: windows

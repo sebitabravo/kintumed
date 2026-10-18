@@ -77,6 +77,22 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `estado_invalido`, `clave_no_requiere_cama`, `sin_intentos`.
 - El gestor no puede fijar otro motivo ni cambiar `motivo_suspension_id` fuera de esa suspensión (42501).
 
+## Evaluación, programación y rechazo (KIN-010, D-49)
+
+- Escritura: solo `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo)`
+  (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva la clave 4 a
+  `en_gestion_cama`; `programar` exige clave sin cama y `programada_para` y pasa a `programada`;
+  `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.
+- Errores: 42501 `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `accion_invalida`,
+  `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`, `programada_para_requerido`,
+  `motivo_requerido` y `transicion_invalida` del trigger.
+- Eventos: el mismo trigger escribe `evaluar` con `clave`, `programar` con `clave` y
+  `programada_para`, y `rechazar` con `motivo`. El motivo llega en el GUC de transacción
+  `kin.motivo_rechazo` porque no hay columna de motivo de rechazo (D-25, D-49).
+- La pantalla `/consola/solicitudes/[id]` ofrece solo las acciones que la máquina admite para el
+  estado y la clave (`accionesDisponibles` en `src/lib/solicitud/evaluacion.ts`); el alta enlaza a
+  esa pantalla. La bandeja que las listará es KIN-011.
+
 ## Roles y políticas de acceso (RBAC + RLS)
 
 - Supabase concede `TRUNCATE`, `REFERENCES` y `TRIGGER` a `anon` y `authenticated` por defecto. `00008` los revoca:

@@ -232,7 +232,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
 4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
-   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
 7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
    (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
@@ -257,6 +257,26 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Cerrado en este cambio: la migración `00022_cerrar_insert_directo_solicitud.sql` revoca INSERT directo y elimina
    la política `solicitud_traslado_insert`; `tests/integration/rls.test.ts` verifica SQLSTATE `42501` y que no se
    escriban ni la solicitud ni un evento. `public.registrar_solicitud` conserva el alta atómica.
+
+## Pendientes de KIN-010 (18-oct-2026)
+
+1. El motivo del rechazo solo existe en `evento.datos.motivo` (D-49). El `UPDATE` directo a `rechazada` que `00012`
+   concede a la operadora produce su evento sin `datos`, porque `transiciones-figura-17.test.ts` exige que ese camino
+   funcione y cerrarlo exigiría revocar ese `UPDATE`. Cerrarlo de verdad, y poder filtrar por motivo en KPI-P4
+   (KPI de solicitudes rechazadas con motivo, KIN-021), requiere una columna `motivo_rechazo`: decisión del owner.
+2. Programar exige `programada_para` y solo claves sin cama; no se exige que la fecha sea futura ni que sea posterior a
+   `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe haber alguna de las dos reglas.
+3. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL. La lista
+   que la enlazará es KIN-011 (CU-08), junto con la verificación «visible en bandeja ≤ 5 s» de CP-01.
+4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento (`00026`),
+   endpoint `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
+   `EvaluacionSolicitud.tsx`, pantalla `/consola/solicitudes/[id]` y 16 pruebas de integración en
+   `tests/integration/programar-rechazar.test.ts` (motivo persistido, append-only del evento, rollback sin motivo,
+   clave no programable, fecha ausente, rol ajeno, estado inválido, solicitud inexistente, acción fuera de la máquina).
+5. Entorno local: `pnpm test:integration` requiere un `.env` con valores y la semilla al día. Con la semilla de
+   demostración anterior al generador actual, `tests/integration/seed.test.ts` falla con «La semilla local no coincide
+   con el generador»; se comprobó que ya fallaba sin estos cambios. Reconstruir la base local es decisión del owner
+   (punto 13 de la lista de pendientes humanos), no de la ejecución.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

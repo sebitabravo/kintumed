@@ -19,8 +19,12 @@ const PATRONES_RUN: readonly RegExp[] = [
 
 // Sin diccionario de nombres, una seguidilla de palabras capitalizadas marcaría recintos y servicios.
 // Solo se advierte cuando un marcador de persona precede al nombre.
-const PATRON_NOMBRE =
-  /\b(?:nombre|paciente|se[ñn]or(?:a)?|srta?\.?|sra?\.?|don|do[ñn]a|madre|padre|hij[oa])\b[\s:]+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})?)/g;
+const MARCADORES_NOMBRE = "nombre|paciente|se[ñn]or(?:a)?|srta?\\.?|sra?\\.?|don|do[ñn]a|madre|padre|hij[oa]";
+const PALABRA_CAPITALIZADA = "[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}";
+const PATRON_NOMBRE = new RegExp(
+  `\\b(?:${MARCADORES_NOMBRE})\\b[\\s:]+(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})?)`,
+  "g",
+);
 
 /** Devuelve un hallazgo por cada coincidencia; `[]` si el texto es limpio. */
 export function detectarPii(campos: Record<string, string | null | undefined>): HallazgoPii[] {

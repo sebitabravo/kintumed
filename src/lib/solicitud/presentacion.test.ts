@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { REQUEST_STATES } from "../../db/enums.ts";
 import {
   ETIQUETA_ACCION_EVALUACION,
+  ETIQUETA_ESTADO_SOLICITUD,
   MENSAJES_ERROR_EVALUACION,
   construirPayloadEvaluacion,
+  etiquetaEstadoSolicitud,
 } from "./presentacion.ts";
 
 const SOLICITUD = "00000000-0000-4000-8000-000000000001";
@@ -40,6 +43,27 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
     expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBe(
       "No se pudo actualizar la solicitud. Intente nuevamente.",
     );
+  });
+});
+
+describe("etiquetaEstadoSolicitud", () => {
+  it("etiqueta los nueve estados en español y nunca muestra el nombre técnico", () => {
+    expect(ETIQUETA_ESTADO_SOLICITUD).toEqual({
+      registrada: "Registrada",
+      en_gestion_cama: "En gestión de cama",
+      programada: "Programada",
+      despachada: "Despachada",
+      en_curso: "En curso",
+      entregada: "Entregada",
+      cerrada: "Cerrada",
+      rechazada: "Rechazada",
+      suspendida: "Suspendida",
+    });
+
+    for (const estado of REQUEST_STATES) {
+      expect(etiquetaEstadoSolicitud(estado)).toBe(ETIQUETA_ESTADO_SOLICITUD[estado]);
+    }
+    expect(etiquetaEstadoSolicitud("estado_futuro")).toBe("Estado no disponible");
   });
 });
 

@@ -1,0 +1,177 @@
+import { useState } from "preact/hooks";
+import {
+  ETIQUETA_ACCION_EVALUACION,
+  MENSAJES_ERROR_EVALUACION,
+  construirPayloadEvaluacion,
+} from "@/lib/solicitud/presentacion";
+import type { AccionEvaluacion } from "@/lib/solicitud/evaluacion";
+
+interface Props {
+  solicitudId: string;
+  acciones: AccionEvaluacion[];
+}
+
+const ERRORES_ANCLADOS: { campo: "accion" | "programadaPara" | "motivo"; etiqueta: string }[] = [
+  { campo: "accion", etiqueta: "Acción" },
+  { campo: "programadaPara", etiqueta: "Fecha y hora" },
+  { campo: "motivo", etiqueta: "Motivo" },
+];
+
+export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
+  const [accion, setAccion] = useState("");
+  const [programadaPara, setProgramadaPara] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [errores, setErrores] = useState<Record<string, string | undefined>>({});
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const elegirAccion = (opcion: string) => {
+    setAccion(opcion);
+    setErrores({});
+    setMotivo(opcion === "rechazar" ? motivo : "");
+    setProgramadaPara(opcion === "programar" ? programadaPara : "");
+  };
+
+  const enviar = async (evento: Event) => {
+    evento.preventDefault();
+    setError(null);
+    const validacion = construirPayloadEvaluacion({ accion, programadaPara, motivo }, solicitudId);
+    if (!validacion.ok) {
+      setErrores(validacion.errores);
+      const primerCampo = ERRORES_ANCLADOS.find((item) => validacion.errores[item.campo] !== undefined);
+      document.getElementById(primerCampo?.campo ?? "")?.focus();
+      return;
+    }
+
+    setErrores({});
+    setEnviando(true);
+    try {
+      const respuesta = await fetch("/api/solicitudes/evaluacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validacion.datos),
+      });
+      if (respuesta.status === 201) {
+        window.location.reload();
+        return;
+      }
+      const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string } | null;
+      setError(MENSAJES_ERROR_EVALUACION[cuerpo?.error ?? ""] ?? MENSAJES_ERROR_EVALUACION.error_interno);
+    } catch {
+      setError(MENSAJES_ERROR_EVALUACION.error_interno);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const resumenErrores = ERRORES_ANCLADOS.filter((item) => errores[item.campo] !== undefined);
+  const elegida = acciones.find((item) => item === accion);
+
+  return (
+    <form class="space-y-5" onSubmit={enviar} noValidate>
+      {resumenErrores.length > 0 && (
+        <div
+          role="alert"
+          class="space-y-2 rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
+        >
+          <p>Corrija los siguientes datos antes de continuar:</p>
+          <ul class="list-disc pl-5">
+            {resumenErrores.map((item) => (
+              <li key={item.campo}>
+                <a
+                  class="underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  href={`#${item.campo}`}
+                >
+                  {item.etiqueta}: {errores[item.campo]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <fieldset>
+        <legend class="block text-base font-medium text-body">Acción</legend>
+        <div class="mt-2 space-y-2">
+          {acciones.map((opcion, indice) => (
+            <label key={opcion} class="flex min-h-11 items-center gap-2 text-base text-ink">
+              <input
+                id={indice === 0 ? "accion" : `${opcion}-accion`}
+                type="radio"
+                name="accion"
+                value={opcion}
+                checked={accion === opcion}
+                onChange={() => elegirAccion(opcion)}
+                aria-invalid={errores.accion ? "true" : undefined}
+                aria-describedby="accion-error"
+                class="min-h-5 min-w-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              />
+              {ETIQUETA_ACCION_EVALUACION[opcion]}
+            </label>
+          ))}
+        </div>
+        <p id="accion-error" class="mt-1 text-base text-ink">{errores.accion}</p>
+      </fieldset>
+
+      {elegida === "programar" && (
+        <div>
+          <label for="programadaPara" class="block text-base font-medium text-body">
+            Fecha y hora de la programación
+          </label>
+          <input
+            id="programadaPara"
+            type="datetime-local"
+            required
+            value={programadaPara}
+            onInput={(evento) => setProgramadaPara(evento.currentTarget.value)}
+            aria-invalid={errores.programadaPara ? "true" : undefined}
+            aria-describedby="programadaPara-error"
+            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+              text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          />
+          <p id="programadaPara-error" class="mt-1 text-base text-ink">{errores.programadaPara}</p>
+        </div>
+      )}
+
+      {elegida === "rechazar" && (
+        <div>
+          <label for="motivo" class="block text-base font-medium text-body">
+            Motivo del rechazo
+          </label>
+          <textarea
+            id="motivo"
+            required
+            rows={3}
+            maxlength={200}
+            value={motivo}
+            onInput={(evento) => setMotivo(evento.currentTarget.value)}
+            aria-invalid={errores.motivo ? "true" : undefined}
+            aria-describedby="motivo-error"
+            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+              py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          />
+          <p id="motivo-error" class="mt-1 text-base text-ink">{errores.motivo}</p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={enviando}
+        class="min-h-11 rounded-control bg-primary px-4 py-2 text-base text-canvas disabled:bg-muted
+          disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        {enviando
+          ? "Guardando la evaluación"
+          : elegida
+            ? ETIQUETA_ACCION_EVALUACION[elegida]
+            : "Guardar evaluación"}
+      </button>
+    </form>
+  );
+}

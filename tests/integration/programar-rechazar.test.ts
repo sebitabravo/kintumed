@@ -94,10 +94,15 @@ async function leerSolicitud(client: PoolClient): Promise<{ estado: string; prog
   return solicitud;
 }
 
-async function leerEventos(
-  client: PoolClient,
-  tipo: string,
-): Promise<Array<{ tipo: string; datos: Record<string, unknown> | null; estado_anterior: string | null; estado_nuevo: string | null; actor_id: string }>> {
+type Evento = {
+  tipo: string;
+  datos: Record<string, unknown> | null;
+  estado_anterior: string | null;
+  estado_nuevo: string | null;
+  actor_id: string;
+};
+
+async function leerEventos(client: PoolClient, tipo: string): Promise<Evento[]> {
   return comoAdmin(
     client,
     `SELECT tipo, datos, estado_anterior, estado_nuevo, actor_id FROM public.evento
@@ -139,6 +144,22 @@ test("keeps the rejection out of the event log when the motive is blank", async 
     const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "   "]);
 
     expect(error).toMatchObject({ code: "P0001", message: "motivo_requerido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "rechazar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects a motive longer than the maximum even when the RPC is called directly", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "a".repeat(201)]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "motivo_largo" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
     expect(await leerEventos(client, "rechazar")).toEqual([]);
   } finally {

@@ -12,7 +12,11 @@
 --
 -- Errores: 42501 rol_no_autorizado; P0002 solicitud_no_encontrada; P0001 con MESSAGE de dato o estado
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
--- `programada_para_requerido`, `motivo_requerido`, `transicion_invalida`).
+-- `programada_para_requerido`, `motivo_requerido`, `motivo_largo`, `transicion_invalida`).
+--
+-- Las guardas de clave y de fecha de `evaluar` y `programar` viven en la función, no en el trigger:
+-- el `UPDATE` directo que `00012` concede a la operadora las evita, y `transiciones-figura-17.test.ts`
+-- exige que ese camino siga produciendo su evento. Cerrarlo es decisión del owner (D-49, pendiente).
 -- Migración hacia adelante: 00012, 00019, 00023 y 00025 ya están aplicadas y no se editan.
 BEGIN;
 
@@ -183,6 +187,12 @@ BEGIN
     v_motivo := NULLIF(btrim(p_motivo), '');
     IF v_motivo IS NULL THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_requerido';
+    END IF;
+
+    -- La RPC está concedida a `authenticated` y es llamable sin pasar por el endpoint, así que el
+    -- largo del texto libre también se valida aquí (D-17, igual que los CHECK de columna).
+    IF char_length(v_motivo) > 200 THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_largo';
     END IF;
 
     PERFORM set_config('kin.motivo_rechazo', v_motivo, true);

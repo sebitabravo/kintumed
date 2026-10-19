@@ -260,23 +260,37 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 
 ## Pendientes de KIN-010 (18-oct-2026)
 
-1. El motivo del rechazo solo existe en `evento.datos.motivo` (D-49). El `UPDATE` directo a `rechazada` que `00012`
+1. **El `UPDATE` directo no aplica las guardas de clave ni de fecha (decisión del owner, 18-oct-2026).**
+   `00026` deja `evaluar` y `programar` con sus reglas solo en la RPC: un `PATCH` directo a
+   `solicitud_traslado` con `{"estado":"en_gestion_cama"}` sobre una clave sin cama, o con
+   `{"estado":"programada"}` sin `programada_para`, se acepta y escribe su evento. La razón de no cerrarlo
+   en el trigger es que `tests/integration/transiciones-figura-17.test.ts` exige que ese camino produzca
+   evento. Cerrarlo pide corregir los datos de entrada de ese test (clave de cama y fecha para esos dos
+   pares) y agregar las guardas, o revocar `UPDATE(estado)` a la operadora, que es lo que haría la
+   máquina y lo que D-32 concede hoy. Queda abierto por decisión del owner, con el motivo de rechazo en
+   el mismo punto.
+2. El motivo del rechazo solo existe en `evento.datos.motivo` (D-49). El `UPDATE` directo a `rechazada` que `00012`
    concede a la operadora produce su evento sin `datos`, porque `transiciones-figura-17.test.ts` exige que ese camino
    funcione y cerrarlo exigiría revocar ese `UPDATE`. Cerrarlo de verdad, y poder filtrar por motivo en KPI-P4
    (KPI de solicitudes rechazadas con motivo, KIN-021), requiere una columna `motivo_rechazo`: decisión del owner.
-2. Programar exige `programada_para` y solo claves sin cama; no se exige que la fecha sea futura ni que sea posterior a
-   `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe haber alguna de las dos reglas.
-3. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL. La lista
+3. Programar exige `programada_para` y solo claves sin cama en la vía de la aplicación (punto 1); no se exige que la fecha
+   sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe haber alguna.
+4. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL. La lista
    que la enlazará es KIN-011 (CU-08), junto con la verificación «visible en bandeja ≤ 5 s» de CP-01.
-4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento (`00026`),
+5. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento (`00026`),
    endpoint `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
-   `EvaluacionSolicitud.tsx`, pantalla `/consola/solicitudes/[id]` y 16 pruebas de integración en
-   `tests/integration/programar-rechazar.test.ts` (motivo persistido, append-only del evento, rollback sin motivo,
-   clave no programable, fecha ausente, rol ajeno, estado inválido, solicitud inexistente, acción fuera de la máquina).
-5. Entorno local: `pnpm test:integration` requiere un `.env` con valores y la semilla al día. Con la semilla de
+   `EvaluacionSolicitud.tsx`, pantalla `/consola/solicitudes/[id]`, prueba de página
+   `src/pages/_solicitud-detalle.page.test.ts`, revisión de PII del motivo también en el navegador
+   (`prepararEnvioEvaluacion`) y 17 pruebas de integración en `tests/integration/programar-rechazar.test.ts`
+   (motivo persistido, append-only del evento, rollback sin motivo, motivo más largo que el máximo, clave no
+   programable, fecha ausente, rol ajeno, estado inválido, solicitud inexistente, acción fuera de la máquina).
+6. Entorno local: `pnpm test:integration` requiere un `.env` con valores y la semilla al día. Con la semilla de
    demostración anterior al generador actual, `tests/integration/seed.test.ts` falla con «La semilla local no coincide
    con el generador»; se comprobó que ya fallaba sin estos cambios. Reconstruir la base local es decisión del owner
    (punto 13 de la lista de pendientes humanos), no de la ejecución.
+7. El `UPDATE` directo a `solicitud_traslado` permite a la operadora saltarse la revisión de PII del motivo, igual
+   que en las demás RPC del patrón (`registrar_solicitud`, `registrar_intento_cama`): el texto llega a `evento.datos`.
+   Detectarlo en SQL duplicaría `src/lib/solicitud/pii.ts` fuera del dominio; queda para decisión del owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

@@ -168,6 +168,76 @@ test("rejects a motive longer than the maximum even when the RPC is called direc
   }
 });
 
+const CAMBIAR_ESTADO = "UPDATE public.solicitud_traslado SET estado = $2 WHERE id = $1";
+const PROGRAMAR_CON_FECHA =
+  "UPDATE public.solicitud_traslado SET estado = 'programada', programada_para = $2 WHERE id = $1";
+const A_GESTION_CAMA = "en_gestion_cama";
+const A_PROGRAMADA = "programada";
+
+test("la vía directa no deriva a gestión de cama una clave que no la requiere y no deja evento", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, CAMBIAR_ESTADO, [SOLICITUD, A_GESTION_CAMA]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "clave_no_evaluable" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "evaluar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("la vía directa no programa sin fecha y no deja evento", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, CAMBIAR_ESTADO, [SOLICITUD, A_PROGRAMADA]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "programada_para_requerido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "programar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("la vía directa sigue admitiendo la derivación a cama cuando la clave la requiere", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_CAMA);
+    const error = await capturarError(client, CAMBIAR_ESTADO, [SOLICITUD, A_GESTION_CAMA]);
+
+    expect(error).toBeUndefined();
+    expect((await leerSolicitud(client)).estado).toBe("en_gestion_cama");
+    expect(await leerEventos(client, "evaluar")).toHaveLength(1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("la vía directa sigue admitiendo la programación cuando hay fecha", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, PROGRAMAR_CON_FECHA, [SOLICITUD, PROGRAMADA_PARA]);
+
+    expect(error).toBeUndefined();
+    expect((await leerSolicitud(client)).estado).toBe("programada");
+    expect(await leerEventos(client, "programar")).toHaveLength(1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
 test("leaves the rejected event immutable after the rejection", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");

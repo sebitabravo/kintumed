@@ -14,9 +14,10 @@
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
 -- `programada_para_requerido`, `motivo_requerido`, `motivo_largo`, `transicion_invalida`).
 --
--- Las guardas de clave y de fecha de `evaluar` y `programar` viven en la función, no en el trigger:
--- el `UPDATE` directo que `00012` concede a la operadora las evita, y `transiciones-figura-17.test.ts`
--- exige que ese camino siga produciendo su evento. Cerrarlo es decisión del owner (D-49, pendiente).
+-- Las guardas de `evaluar` (clave que requiere cama) y de `programar` (fecha) están en el trigger y no
+-- solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el trigger, no por
+-- la RPC, y la máquina de `src/lib/estados.ts` no distingue rutas. La del motivo no puede estar en el
+-- trigger porque no hay columna que lo lleve (D-49, pendiente abierto con el owner).
 -- Migración hacia adelante: 00012, 00019, 00023 y 00025 ya están aplicadas y no se editan.
 BEGIN;
 
@@ -63,6 +64,22 @@ BEGIN
          AND clave.requiere_cama IS FALSE
      ) THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'transicion_invalida';
+  END IF;
+
+  -- Guardas contextuales de la máquina (`src/lib/estados.ts`), también para el UPDATE directo que
+  -- `00012` concede a la operadora: derivar a cama exige clave que la requiera y programar exige fecha.
+  IF accion = 'evaluar'
+     AND NOT EXISTS (
+       SELECT 1
+       FROM public.clave_traslado AS clave
+       WHERE clave.id = NEW.clave_id
+         AND clave.requiere_cama IS TRUE
+     ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'clave_no_evaluable';
+  END IF;
+
+  IF accion = 'programar' AND NEW.programada_para IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_requerido';
   END IF;
 
   IF accion = 'rechazar' THEN

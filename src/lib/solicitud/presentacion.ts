@@ -53,10 +53,7 @@ const MENSAJES_BASE: Record<string, string> = {
   error_interno: "No se pudo actualizar la solicitud. Intente nuevamente.",
 };
 
-export const MENSAJES_ERROR_EVALUACION: Record<string, string> = new Proxy(MENSAJES_BASE, {
-  get: (mensajes, codigo: string) =>
-    typeof codigo === "string" ? mensajes[codigo] ?? MENSAJES_BASE.error_interno : undefined,
-});
+export const MENSAJES_ERROR_EVALUACION: Record<string, string> = MENSAJES_BASE;
 
 export interface ValoresEvaluacion {
   accion?: string;

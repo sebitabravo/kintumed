@@ -22,7 +22,7 @@ describe("ETIQUETA_ACCION_EVALUACION", () => {
 });
 
 describe("MENSAJES_ERROR_EVALUACION", () => {
-  it("tiene mensaje propio para cada código y un respaldo para el desconocido", () => {
+  it("tiene mensaje propio para cada código y deja el desconocido al respaldo de la vista", () => {
     expect(MENSAJES_ERROR_EVALUACION.estado_invalido).toBe(
       "La solicitud ya no está disponible para esta acción.",
     );
@@ -41,9 +41,7 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
       "Indique una fecha y hora válidas.",
     );
     expect(MENSAJES_ERROR_EVALUACION.motivo_largo).toBe("Reduzca el motivo a 200 caracteres como máximo.");
-    expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBe(
-      "No se pudo actualizar la solicitud. Intente nuevamente.",
-    );
+    expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBeUndefined();
   });
 });
 

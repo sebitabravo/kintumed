@@ -123,6 +123,12 @@ describe("prepararEnvioEvaluacion", () => {
     expect(resultado.tipo).toBe("pii");
   });
 
+  it("detiene el envío con un tratamiento en mayúscula y punto", () => {
+    const resultado = prepararEnvioEvaluacion({ accion: "rechazar", motivo: "Sra. María" }, SOLICITUD);
+
+    expect(resultado.tipo).toBe("pii");
+  });
+
   it("no revisa el motivo cuando la acción elegida no lo usa", () => {
     expect(prepararEnvioEvaluacion({ accion: "evaluar", motivo: "12.345.678-5" }, SOLICITUD).tipo).toBe("exito");
   });

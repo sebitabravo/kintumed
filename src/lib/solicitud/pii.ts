@@ -21,9 +21,12 @@ const PATRONES_RUN: readonly RegExp[] = [
 // Solo se advierte cuando un marcador de persona precede al nombre.
 const MARCADORES_NOMBRE = "nombre|paciente|se[ñn]or(?:a)?|srta?\\.?|sra?\\.?|don|do[ñn]a|madre|padre|hij[oa]";
 const PALABRA_CAPITALIZADA = "[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}";
-const PATRON_NOMBRE = new RegExp(
-  `\\b(?:${MARCADORES_NOMBRE})\\b[\\s:]+(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})?)`,
-  "g",
+// El marcador se busca sin distinguir mayúsculas; el nombre conserva la exigencia de inicial mayúscula
+// para no marcar palabras comunes como «Paciente estable». El límite es (?=\s|:|$) y no \b porque
+// «Sra.» termina en punto y no hay transición de palabra.
+const PATRON_MARCADOR = new RegExp(`\\b(?:${MARCADORES_NOMBRE})(?=\\s|:|$)`, "gi");
+const PATRON_NOMBRE_DESPUES = new RegExp(
+  `^[\\s:]+(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})?)`,
 );
 const PATRON_NOMBRE_SIN_MARCADOR = new RegExp(
   `\\b(${PALABRA_CAPITALIZADA}\\s+${PALABRA_CAPITALIZADA})\\b`,
@@ -98,8 +101,9 @@ export function detectarPii(
     }
 
     const nombresMarcados = new Set<string>();
-    for (const coincidencia of valor.matchAll(PATRON_NOMBRE)) {
-      const nombre = coincidencia[1];
+    for (const marcador of valor.matchAll(PATRON_MARCADOR)) {
+      const resto = valor.slice((marcador.index ?? 0) + marcador[0].length);
+      const nombre = PATRON_NOMBRE_DESPUES.exec(resto)?.[1];
       if (nombre) {
         nombresMarcados.add(nombre);
         hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });

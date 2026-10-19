@@ -1,0 +1,178 @@
+import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import preactRenderer from "@astrojs/preact/server.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import SolicitudDetallePage from "./consola/solicitudes/[id].astro";
+
+const SOLICITUD_ID = "550e8400-e29b-41d4-a716-446655440000";
+const OPERADORA = { id: "usr-op", rol: "operadora", email: "operadora@kintumed.local" };
+const GESTOR = { id: "usr-gc", rol: "gestor_cama", email: "gestor@kintumed.local" };
+
+type Filas = Record<string, unknown[]>;
+
+const FILAS: Filas = {
+  solicitud_traslado: [
+    {
+      id: SOLICITUD_ID,
+      folio: 6001,
+      recibida_en: "2026-10-18T15:30:00.000Z",
+      clave_id: 6,
+      destino_solicitado_id: 30002,
+      estado: "registrada",
+      programada_para: null,
+    },
+  ],
+  clave_traslado: [{ id: 6, descripcion: "Clave demo sin cama" }],
+  recinto: [{ id: 30002, nombre: "Recinto demo solicitado" }],
+  evento: [
+        {
+          agregado: "solicitud_traslado",
+          agregado_id: SOLICITUD_ID,
+          tipo: "rechazar",
+          datos: { motivo: "No hay cupo en destino" },
+        },
+      ],
+};
+
+const conClave = (claveId: number, extra: Record<string, unknown> = {}): Filas => ({
+  ...FILAS,
+  solicitud_traslado: [{ ...(FILAS.solicitud_traslado[0] as Record<string, unknown>), clave_id: claveId, ...extra }],
+  clave_traslado: [{ id: claveId, descripcion: claveId === 4 ? "Clave demo de cama" : "Clave demo sin cama" }],
+});
+
+/** Supabase falso con las cadenas que usa la página: select, eq, order, limit, maybeSingle y error. */
+const crearSupabaseFalso = (filas: Filas, error: unknown = null) => {
+  const consultas: string[] = [];
+  return {
+    consultas,
+    from(tabla: string) {
+      consultas.push(tabla);
+      const filtros: Array<[string, unknown]> = [];
+      let orden: string | undefined;
+      let limite: number | undefined;
+      const builder: Record<string, unknown> = {};
+      builder.select = () => builder;
+      builder.eq = (campo: string, valor: unknown) => {
+        filtros.push([campo, valor]);
+        return builder;
+      };
+      builder.order = (campo: string) => {
+        orden = campo;
+        return builder;
+      };
+      builder.limit = (maximo: number) => {
+        limite = maximo;
+        return builder;
+      };
+      const resolver = () => {
+        if (error) return { data: null, error };
+        let data = [...(filas[tabla] ?? [])] as Array<Record<string, unknown>>;
+        for (const [campo, valor] of filtros) data = data.filter((fila) => fila[campo] === valor);
+        if (orden) data.sort((a, b) => String(b[orden!] ?? "").localeCompare(String(a[orden!] ?? "")));
+        if (limite !== undefined) data = data.slice(0, limite);
+        return { data, error: null };
+      };
+      builder.maybeSingle = async () => {
+        const { data, error: fallo } = resolver();
+        return { data: Array.isArray(data) ? (data[0] ?? null) : null, error: fallo };
+      };
+      builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve(resolver()).then(resolve, reject);
+      return builder;
+    },
+  };
+};
+
+describe("detalle de solicitud para la operadora (KIN-010)", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+    container.addServerRenderer({ renderer: preactRenderer });
+    container.addClientRenderer({ name: "@astrojs/preact", entrypoint: "@astrojs/preact/client.js" });
+  });
+
+  const render = (user: unknown, filas: Filas = FILAS, id = SOLICITUD_ID, error: unknown = null) => {
+    const supabase = crearSupabaseFalso(filas, error);
+    const renderizado = container.renderToResponse(SolicitudDetallePage, {
+      request: new Request(`http://localhost:4321/consola/solicitudes/${id}`),
+      params: { id },
+      locals: { supabase, user } as unknown as App.Locals,
+    });
+    return { supabase, renderizado };
+  };
+
+  it("no entrega datos ni consulta la base a quien no sea operadora", async () => {
+    const { supabase, renderizado } = render(GESTOR);
+
+    expect(await (await renderizado).text()).toContain("Esta pantalla es para la operadora de solicitudes.");
+    expect(supabase.consultas).toEqual([]);
+  });
+
+  it("muestra los datos de la solicitud con la etiqueta del estado y la clave del catálogo", async () => {
+    const texto = await (await render(OPERADORA).renderizado).text();
+
+    expect(texto).toContain("Detalle de solicitud");
+    expect(texto).toContain("6001");
+    expect(texto).toContain("Clave demo sin cama");
+    expect(texto).toContain("Recinto demo solicitado");
+    expect(texto).toContain("Estado: Registrada");
+    expect(texto).not.toContain("registrada: Registrada");
+  });
+
+  it("ofrece programar y rechazar a una clave sin cama, y evaluar solo a una clave de cama", async () => {
+    const sinCama = await (await render(OPERADORA, conClave(6)).renderizado).text();
+    expect(sinCama).toContain("Evaluar la solicitud");
+    expect(sinCama).toContain("Programar traslado");
+    expect(sinCama).toContain("Rechazar solicitud");
+    expect(sinCama).not.toContain("Evaluar factibilidad");
+
+    const conCamaDeCama = await (await render(OPERADORA, conClave(4)).renderizado).text();
+    expect(conCamaDeCama).toContain("Evaluar factibilidad");
+    expect(conCamaDeCama).toContain("Rechazar solicitud");
+    expect(conCamaDeCama).not.toContain("Programar traslado");
+  });
+
+  it("no ofrece el panel cuando la solicitud ya se resolvió", async () => {
+    const programada = await (
+      await render(OPERADORA, conClave(6, { estado: "programada", programada_para: "2026-10-22T17:00:00.000Z" }))
+        .renderizado
+    ).text();
+
+    expect(programada).toContain("Estado: Programada");
+    expect(programada).toContain("Programada para:");
+    expect(programada).not.toContain("Evaluar la solicitud");
+  });
+
+  it("muestra el motivo del rechazo y ninguna acción", async () => {
+    const rechazada = await (
+      await render(OPERADORA, conClave(6, { estado: "rechazada" })).renderizado
+    ).text();
+
+    expect(rechazada).toContain("Estado: Rechazada");
+    expect(rechazada).toContain("Motivo del rechazo: No hay cupo en destino");
+    expect(rechazada).not.toContain("Evaluar la solicitud");
+  });
+
+  it("devuelve 404 sin consultar la base cuando el identificador no es un UUID", async () => {
+    const { supabase, renderizado } = render(OPERADORA, FILAS, "no-es-uuid");
+
+    expect((await renderizado).status).toBe(404);
+    expect(supabase.consultas).toEqual([]);
+  });
+
+  it("devuelve 404 cuando la solicitud no existe", async () => {
+    const respuesta = await render(OPERADORA, { ...FILAS, solicitud_traslado: [] }).renderizado;
+
+    expect(respuesta.status).toBe(404);
+    expect(await respuesta.text()).toContain("No se encontró la solicitud.");
+  });
+
+  it("avisa cuando la consulta falla, sin dejar el panel de evaluación", async () => {
+    const respuesta = await render(OPERADORA, FILAS, SOLICITUD_ID, { message: "boom" }).renderizado;
+
+    expect(respuesta.status).toBe(200);
+    const texto = await respuesta.text();
+    expect(texto).toContain("No se pudo cargar la solicitud. Intente nuevamente.");
+    expect(texto).not.toContain("Evaluar la solicitud");
+  });
+});

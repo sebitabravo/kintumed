@@ -19,6 +19,8 @@
 -- solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el trigger, no por
 -- la RPC, y la máquina de `src/lib/estados.ts` no distingue rutas. La del motivo no puede estar en el
 -- trigger porque no hay columna que lo lleve (D-49, pendiente abierto con el owner).
+-- El trigger de transición solo escucha `estado`; un segundo trigger sobre `programada_para` rechaza
+-- una fecha no finita aunque el UPDATE no cambie de estado.
 -- Migración hacia adelante: 00012, 00019, 00023 y 00025 ya están aplicadas y no se editan.
 BEGIN;
 
@@ -140,6 +142,25 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+CREATE FUNCTION public.validar_fecha_programada()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.programada_para IS NOT NULL AND NOT isfinite(NEW.programada_para) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_invalida';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.validar_fecha_programada() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER solicitud_validar_fecha_programada
+BEFORE UPDATE OF programada_para ON public.solicitud_traslado
+FOR EACH ROW EXECUTE FUNCTION public.validar_fecha_programada();
 
 CREATE FUNCTION public.evaluar_solicitud(
   p_solicitud_id uuid,

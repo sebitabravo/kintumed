@@ -85,9 +85,10 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   `programada`; `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.
 - **Lo que no cubre esa vía:** el `UPDATE` directo que `00012` concede a la operadora sigue llegando al
   trigger, y el trigger exige lo mismo que la función: la transición listada, clave que requiera cama para
-  `evaluar`, `requiere_cama IS FALSE` y una `programada_para` finita para `programar`. La única
-  guarda que ese camino puede saltarse es la del motivo del rechazo, porque no hay columna que lo
-  lleve (D-49, pendiente abierto).
+  `evaluar`, `requiere_cama IS FALSE` y una `programada_para` finita para `programar`. Un trigger
+  adicional sobre `programada_para` aplica la misma guarda cuando el `UPDATE` solo cambia la fecha.
+  La única guarda que ese camino puede saltarse es la del motivo del rechazo, porque no hay columna
+  que lo lleve (D-49, pendiente abierto).
 - Errores: 42501 `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `accion_invalida`,
   `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`, `programada_para_requerido`,
   `programada_para_invalida`, `motivo_requerido`, `motivo_largo` y `transicion_invalida` del trigger.

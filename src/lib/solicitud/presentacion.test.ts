@@ -5,6 +5,7 @@ import {
   ETIQUETA_ESTADO_SOLICITUD,
   MENSAJES_ERROR_EVALUACION,
   construirPayloadEvaluacion,
+  esFechaPasada,
   etiquetaEstadoSolicitud,
   prepararEnvioEvaluacion,
 } from "./presentacion.ts";
@@ -42,6 +43,26 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
     );
     expect(MENSAJES_ERROR_EVALUACION.motivo_largo).toBe("Reduzca el motivo a 200 caracteres como máximo.");
     expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBeUndefined();
+  });
+});
+
+describe("esFechaPasada", () => {
+  const ahora = new Date("2026-10-20T12:00:00.000Z");
+
+  it("detecta una fecha anterior y respeta el instante exacto", () => {
+    expect(esFechaPasada("2026-10-20T11:59:00.000Z", ahora)).toBe(true);
+    expect(esFechaPasada("2026-10-20T12:00:00.000Z", ahora)).toBe(false);
+    expect(esFechaPasada("2026-10-20T12:01:00.000Z", ahora)).toBe(false);
+  });
+
+  it("compara fechas con desplazamiento horario", () => {
+    expect(esFechaPasada("2026-10-20T08:59:00-03:00", ahora)).toBe(true);
+    expect(esFechaPasada("2026-10-20T09:01:00-03:00", ahora)).toBe(false);
+  });
+
+  it("no advierte cuando el valor está vacío o no es una fecha", () => {
+    expect(esFechaPasada("", ahora)).toBe(false);
+    expect(esFechaPasada("no-es-fecha", ahora)).toBe(false);
   });
 });
 

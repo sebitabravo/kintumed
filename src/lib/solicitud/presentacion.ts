@@ -75,6 +75,12 @@ function aIsoConDesfase(valor: string): string {
   return Number.isNaN(fecha.getTime()) ? valor : fecha.toISOString();
 }
 
+/** Una fecha vacía o inválida no genera el aviso de CU-06; solo una fecha anterior a `ahora`. */
+export function esFechaPasada(valor: string, ahora: Date): boolean {
+  const fecha = new Date(valor);
+  return !Number.isNaN(fecha.getTime()) && fecha.getTime() < ahora.getTime();
+}
+
 function mensajeCampo(mensaje: string): string {
   return MENSAJES_ERROR_EVALUACION[mensaje] ?? "Verifique el dato ingresado.";
 }

@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import {
   ETIQUETA_ACCION_EVALUACION,
   MENSAJES_ERROR_EVALUACION,
+  esFechaPasada,
   prepararEnvioEvaluacion,
 } from "@/lib/solicitud/presentacion";
 import type { AccionEvaluacion } from "@/lib/solicitud/evaluacion";
@@ -70,6 +71,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
 
   const resumenErrores = ERRORES_ANCLADOS.filter((item) => errores[item.campo] !== undefined);
   const elegida = acciones.find((item) => item === accion);
+  const fechaPasada = elegida === "programar" && esFechaPasada(programadaPara, new Date());
 
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
@@ -129,10 +131,21 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
             value={programadaPara}
             onInput={(evento) => setProgramadaPara(evento.currentTarget.value)}
             aria-invalid={errores.programadaPara ? "true" : undefined}
-            aria-describedby="programadaPara-error"
+            aria-describedby={
+              fechaPasada ? "programadaPara-error programadaPara-aviso" : "programadaPara-error"
+            }
             class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
               text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           />
+          {fechaPasada && (
+            <p
+              id="programadaPara-aviso"
+              role="status"
+              class="mt-2 rounded-control border border-input-border bg-surface-soft p-3 text-base text-ink"
+            >
+              La fecha indicada ya pasó. Puede continuar, pero verifique que sea la fecha correcta.
+            </p>
+          )}
           <p id="programadaPara-error" class="mt-1 text-base text-ink">{errores.programadaPara}</p>
         </div>
       )}

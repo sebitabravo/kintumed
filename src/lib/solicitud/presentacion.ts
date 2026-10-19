@@ -5,6 +5,7 @@ import type { EstadoSolicitud } from "../estados.ts";
 import {
   ACCIONES_EVALUACION,
   MOTIVO_RECHAZO_MAX,
+  revisarPiiEvaluacion,
   esquemaEvaluacion,
   type AccionEvaluacion,
   type Evaluacion,
@@ -71,7 +72,7 @@ export type ResultadoPayloadEvaluacion =
 
 const CAMPOS: readonly (keyof ValoresEvaluacion)[] = ["accion", "programadaPara", "motivo"];
 
-// `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-44).
+// `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-49).
 function aIsoConDesfase(valor: string): string {
   const fecha = new Date(valor);
   return Number.isNaN(fecha.getTime()) ? valor : fecha.toISOString();
@@ -111,4 +112,27 @@ export function construirPayloadEvaluacion(
     }
   }
   return { ok: false, errores };
+}
+
+/** Lo que la isla hace antes de enviar: payload, PII o errores por campo (D-42). */
+export type ResultadoEnvioEvaluacion =
+  | { tipo: "exito"; datos: Evaluacion }
+  | { tipo: "pii" }
+  | { tipo: "datos"; errores: ErroresEvaluacion };
+
+/**
+ * Une el armado del payload con la revisión de PII, para que un motivo con apariencia de RUN o de
+ * nombre no salga del navegador (D-42). El endpoint repite la revisión antes de guardar.
+ */
+export function prepararEnvioEvaluacion(
+  valores: ValoresEvaluacion,
+  solicitudId: string,
+): ResultadoEnvioEvaluacion {
+  const payload = construirPayloadEvaluacion(valores, solicitudId);
+  if (!payload.ok) return { tipo: "datos", errores: payload.errores };
+
+  const motivo = payload.datos.accion === "rechazar" ? payload.datos.motivo : null;
+  if (revisarPiiEvaluacion({ motivo }).length > 0) return { tipo: "pii" };
+
+  return { tipo: "exito", datos: payload.datos };
 }

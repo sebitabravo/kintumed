@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import {
   ETIQUETA_ACCION_EVALUACION,
   MENSAJES_ERROR_EVALUACION,
-  construirPayloadEvaluacion,
+  prepararEnvioEvaluacion,
 } from "@/lib/solicitud/presentacion";
 import type { AccionEvaluacion } from "@/lib/solicitud/evaluacion";
 
@@ -35,10 +35,14 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
   const enviar = async (evento: Event) => {
     evento.preventDefault();
     setError(null);
-    const validacion = construirPayloadEvaluacion({ accion, programadaPara, motivo }, solicitudId);
-    if (!validacion.ok) {
-      setErrores(validacion.errores);
-      const primerCampo = ERRORES_ANCLADOS.find((item) => validacion.errores[item.campo] !== undefined);
+    const preparacion = prepararEnvioEvaluacion({ accion, programadaPara, motivo }, solicitudId);
+    if (preparacion.tipo === "pii") {
+      setError(MENSAJES_ERROR_EVALUACION.posible_pii);
+      return;
+    }
+    if (preparacion.tipo === "datos") {
+      setErrores(preparacion.errores);
+      const primerCampo = ERRORES_ANCLADOS.find((item) => preparacion.errores[item.campo] !== undefined);
       document.getElementById(primerCampo?.campo ?? "")?.focus();
       return;
     }
@@ -49,7 +53,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
       const respuesta = await fetch("/api/solicitudes/evaluacion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validacion.datos),
+        body: JSON.stringify(preparacion.datos),
       });
       if (respuesta.status === 201) {
         window.location.reload();

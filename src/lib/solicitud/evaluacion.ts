@@ -49,7 +49,10 @@ export function puedeEvaluarSolicitud(rol: UserRole): boolean {
   return rol === "operadora";
 }
 
-/** El motivo es texto libre: la misma revisión de PII del alta y del intento, en cliente y servidor. */
+/**
+ * El motivo es texto libre: la isla corre esta revisión antes de enviar (D-42) y el endpoint la
+ * repite antes de guardar, porque la RPC de `00026` está concedida a `authenticated`.
+ */
 export function revisarPiiEvaluacion(datos: { motivo?: string | null }): HallazgoPii[] {
   return detectarPii({ motivo: datos.motivo });
 }
@@ -78,6 +81,7 @@ const CODIGOS_DATO = new Set([
   "clave_no_programable",
   "programada_para_requerido",
   "motivo_requerido",
+  "motivo_largo",
 ]);
 
 export function traducirErrorEvaluacion(error: {

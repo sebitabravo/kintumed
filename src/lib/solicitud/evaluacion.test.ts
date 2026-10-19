@@ -58,7 +58,11 @@ describe("esquemaEvaluacion", () => {
   it("rechaza programar sin fecha y con fecha que no es ISO", () => {
     expect(esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "programar" }).success).toBe(false);
     expect(
-      esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "programar", programadaPara: "20/10/2026" }).success,
+      esquemaEvaluacion.safeParse({
+        solicitudId: SOLICITUD,
+        accion: "programar",
+        programadaPara: "20/10/2026",
+      }).success,
     ).toBe(false);
   });
 
@@ -119,6 +123,7 @@ describe("traducirErrorEvaluacion", () => {
     [{ code: "P0001", message: "clave_no_programable" }, 422, "clave_no_programable"],
     [{ code: "P0001", message: "programada_para_requerido" }, 422, "programada_para_requerido"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
+    [{ code: "P0001", message: "motivo_largo" }, 422, "motivo_largo"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],
     [{ code: "23503", message: "violacion de clave foranea" }, 422, "dato_invalido"],
     [{ code: "23514", message: "violacion de check" }, 422, "dato_invalido"],

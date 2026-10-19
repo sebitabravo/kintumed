@@ -6,6 +6,7 @@ import {
   MENSAJES_ERROR_EVALUACION,
   construirPayloadEvaluacion,
   etiquetaEstadoSolicitud,
+  prepararEnvioEvaluacion,
 } from "./presentacion.ts";
 
 const SOLICITUD = "00000000-0000-4000-8000-000000000001";
@@ -64,6 +65,54 @@ describe("etiquetaEstadoSolicitud", () => {
       expect(etiquetaEstadoSolicitud(estado)).toBe(ETIQUETA_ESTADO_SOLICITUD[estado]);
     }
     expect(etiquetaEstadoSolicitud("estado_futuro")).toBe("Estado no disponible");
+  });
+});
+
+describe("prepararEnvioEvaluacion", () => {
+  it("entrega el payload cuando la acción no usa texto libre", () => {
+    expect(prepararEnvioEvaluacion({ accion: "evaluar" }, SOLICITUD)).toEqual({
+      tipo: "exito",
+      datos: { solicitudId: SOLICITUD, accion: "evaluar" },
+    });
+    expect(prepararEnvioEvaluacion({ accion: "programar", programadaPara: "2026-10-22T14:00" }, SOLICITUD).tipo).toBe(
+      "exito",
+    );
+  });
+
+  it("entrega el payload de un rechazo con motivo limpio", () => {
+    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+      tipo: "exito",
+      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" },
+    });
+  });
+
+  it("detiene el envío cuando el motivo parece un dato personal (D-42)", () => {
+    const resultado = prepararEnvioEvaluacion(
+      { accion: "rechazar", motivo: "No factible: paciente 12.345.678-5" },
+      SOLICITUD,
+    );
+
+    expect(resultado.tipo).toBe("pii");
+  });
+
+  it("detiene el envío cuando el motivo lleva el nombre del paciente (D-42)", () => {
+    const resultado = prepararEnvioEvaluacion(
+      { accion: "rechazar", motivo: "No factible para paciente Juan Pérez" },
+      SOLICITUD,
+    );
+
+    expect(resultado.tipo).toBe("pii");
+  });
+
+  it("no revisa el motivo cuando la acción elegida no lo usa", () => {
+    expect(prepararEnvioEvaluacion({ accion: "evaluar", motivo: "12.345.678-5" }, SOLICITUD).tipo).toBe("exito");
+  });
+
+  it("devuelve los errores por campo antes de mirar el motivo", () => {
+    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivo: "  " }, SOLICITUD)).toEqual({
+      tipo: "datos",
+      errores: { motivo: "Ingrese el motivo del rechazo." },
+    });
   });
 });
 

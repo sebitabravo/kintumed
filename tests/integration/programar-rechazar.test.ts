@@ -171,6 +171,7 @@ test("rejects a motive longer than the maximum even when the RPC is called direc
 const CAMBIAR_ESTADO = "UPDATE public.solicitud_traslado SET estado = $2 WHERE id = $1";
 const PROGRAMAR_CON_FECHA =
   "UPDATE public.solicitud_traslado SET estado = 'programada', programada_para = $2 WHERE id = $1";
+const ACTUALIZAR_FECHA = "UPDATE public.solicitud_traslado SET programada_para = $2 WHERE id = $1";
 const A_GESTION_CAMA = "en_gestion_cama";
 const A_PROGRAMADA = "programada";
 
@@ -232,6 +233,44 @@ test("la vía directa sigue admitiendo la programación cuando hay fecha", async
     expect(error).toBeUndefined();
     expect((await leerSolicitud(client)).estado).toBe("programada");
     expect(await leerEventos(client, "programar")).toHaveLength(1);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("la vía directa no programa con una fecha infinita", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    for (const fecha of ["infinity", "-infinity"]) {
+      const error = await capturarError(client, PROGRAMAR_CON_FECHA, [SOLICITUD, fecha]);
+
+      expect(error).toMatchObject({ code: "P0001", message: "programada_para_invalida" });
+      expect((await leerSolicitud(client)).estado).toBe("registrada");
+      expect(await leerEventos(client, "programar")).toEqual([]);
+    }
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("la vía directa no reemplaza una fecha programada por una infinita", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const programada = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+    expect(programada).toBeUndefined();
+
+    const error = await capturarError(client, ACTUALIZAR_FECHA, [SOLICITUD, "infinity"]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "programada_para_invalida" });
+    const solicitud = await leerSolicitud(client);
+    expect(solicitud.estado).toBe("programada");
+    expect(new Date(solicitud.programada_para ?? "").toISOString()).toBe("2026-10-20T15:00:00.000Z");
   } finally {
     await client.query("ROLLBACK");
     client.release();
@@ -302,6 +341,24 @@ test("rejects programming without a scheduled time", async () => {
     expect(error).toMatchObject({ code: "P0001", message: "programada_para_requerido" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
     expect(await leerEventos(client, "programar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects programming with a non-finite scheduled time even through the RPC", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    for (const fecha of ["infinity", "-infinity"]) {
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", fecha, null]);
+
+      expect(error).toMatchObject({ code: "P0001", message: "programada_para_invalida" });
+      expect((await leerSolicitud(client)).estado).toBe("registrada");
+      expect(await leerEventos(client, "programar")).toEqual([]);
+    }
   } finally {
     await client.query("ROLLBACK");
     client.release();

@@ -80,6 +80,7 @@ const CODIGOS_DATO = new Set([
   "clave_no_evaluable",
   "clave_no_programable",
   "programada_para_requerido",
+  "programada_para_invalida",
   "motivo_requerido",
   "motivo_largo",
 ]);

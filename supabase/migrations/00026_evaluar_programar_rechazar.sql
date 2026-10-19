@@ -12,7 +12,8 @@
 --
 -- Errores: 42501 rol_no_autorizado; P0002 solicitud_no_encontrada; P0001 con MESSAGE de dato o estado
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
--- `programada_para_requerido`, `motivo_requerido`, `motivo_largo`, `transicion_invalida`).
+-- `programada_para_requerido`, `programada_para_invalida`, `motivo_requerido`, `motivo_largo`,
+-- `transicion_invalida`).
 --
 -- Las guardas de `evaluar` (clave que requiere cama) y de `programar` (fecha) están en el trigger y no
 -- solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el trigger, no por
@@ -31,6 +32,11 @@ DECLARE
   accion text;
   v_motivo_rechazo text;
 BEGIN
+  -- Una fecha no finita no es una programación válida ni siquiera cuando el estado no cambia.
+  IF NEW.programada_para IS NOT NULL AND NOT isfinite(NEW.programada_para) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_invalida';
+  END IF;
+
   IF OLD.estado = NEW.estado THEN
     RETURN NEW;
   END IF;
@@ -194,6 +200,10 @@ BEGIN
 
     IF p_programada_para IS NULL THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_requerido';
+    END IF;
+
+    IF NOT isfinite(p_programada_para) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_invalida';
     END IF;
 
     UPDATE public.solicitud_traslado AS solicitud

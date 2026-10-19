@@ -81,15 +81,16 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 
 - **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo)`
   (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva la clave 4 a
-  `en_gestion_cama`; `programar` exige clave sin cama y `programada_para` y pasa a `programada`;
-  `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.
+  `en_gestion_cama`; `programar` exige clave sin cama y una `programada_para` finita y pasa a
+  `programada`; `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.
 - **Lo que no cubre esa vía:** el `UPDATE` directo que `00012` concede a la operadora sigue llegando al
   trigger, y el trigger exige lo mismo que la función: la transición listada, clave que requiera cama para
-  `evaluar`, `requiere_cama IS FALSE` y `programada_para` para `programar`. La única guarda que ese camino
-  puede saltarse es la del motivo del rechazo, porque no hay columna que lo lleve (D-49, pendiente abierto).
+  `evaluar`, `requiere_cama IS FALSE` y una `programada_para` finita para `programar`. La única
+  guarda que ese camino puede saltarse es la del motivo del rechazo, porque no hay columna que lo
+  lleve (D-49, pendiente abierto).
 - Errores: 42501 `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `accion_invalida`,
   `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`, `programada_para_requerido`,
-  `motivo_requerido`, `motivo_largo` y `transicion_invalida` del trigger.
+  `programada_para_invalida`, `motivo_requerido`, `motivo_largo` y `transicion_invalida` del trigger.
 - Eventos: el mismo trigger escribe `evaluar` con `clave`, `programar` con `clave` y
   `programada_para`, y `rechazar` con `motivo`. El motivo llega en el GUC de transacción
   `kin.motivo_rechazo` porque no hay columna de motivo de rechazo (D-25, D-49).

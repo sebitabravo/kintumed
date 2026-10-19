@@ -122,6 +122,7 @@ describe("traducirErrorEvaluacion", () => {
     [{ code: "P0001", message: "clave_no_evaluable" }, 422, "clave_no_evaluable"],
     [{ code: "P0001", message: "clave_no_programable" }, 422, "clave_no_programable"],
     [{ code: "P0001", message: "programada_para_requerido" }, 422, "programada_para_requerido"],
+    [{ code: "P0001", message: "programada_para_invalida" }, 422, "programada_para_invalida"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
     [{ code: "P0001", message: "motivo_largo" }, 422, "motivo_largo"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],

@@ -5,25 +5,41 @@
 --  2. evaluar_solicitud: RPC que llama `POST /api/solicitudes/evaluacion`; revalida rol, estado, clave,
 --     fecha y motivo, y hace un solo UPDATE (el evento lo sigue escribiendo el trigger: un escritor).
 --
--- El motivo del rechazo no es una columna: el Informe 2 solo define catálogo de motivos para la
--- suspensión (RF-42) y la semilla ya lo registra como texto en `evento.datos` (D-25, D-55). Para que
--- el trigger lo reciba sin cambiar el modelo, la RPC lo deja en el GUC de transacción
--- `kin.motivo_rechazo` y el trigger lo lee con `current_setting`.
+-- El motivo del rechazo es un catálogo propio, `motivo_rechazo` (D-55: valores oficiales de la unidad). No
+-- es columna de `solicitud_traslado`: la RPC deja el id en el GUC `kin.motivo_rechazo_id` y la observación
+-- en `kin.observacion_rechazo`, y el trigger los lee con `current_setting`.
 --
 -- Errores: 42501 rol_no_autorizado; P0002 solicitud_no_encontrada; P0001 con MESSAGE de dato o estado
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
--- `programada_para_requerido`, `programada_para_invalida`, `motivo_requerido`, `motivo_largo`,
--- `motivo_con_pii`, `transicion_invalida`).
+-- `programada_para_requerido`, `programada_para_invalida`, `motivo_requerido`,
+-- `motivo_rechazo_invalido`, `observacion_larga`, `observacion_con_pii`, `transicion_invalida`).
 --
 -- Las guardas de `evaluar` (clave que requiere cama), `programar` (fecha) y `rechazar` (motivo) están en
 -- el trigger y no solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el
 -- trigger, no por la RPC, y la máquina de `src/lib/estados.ts` no distingue rutas. El motivo llega por el
--- GUC, así que un rechazo sin RPC no tiene motivo y se bloquea (CU-04, D-55). El PII del motivo se revisa
+-- GUC, así que un rechazo sin RPC no tiene motivo y se bloquea (CU-04, D-55). El PII de la observación se revisa
 -- en la RPC con `detectar_pii_motivo` (D-55): el trigger no ve el texto libre sin el GUC.
 -- El trigger de transición solo escucha `estado`; un segundo trigger sobre `programada_para` rechaza
 -- una fecha no finita aunque el UPDATE no cambie de estado.
 -- Migración hacia adelante: 00012, 00019, 00023 y 00025 ya están aplicadas y no se editan.
 BEGIN;
+
+-- Catálogo oficial de motivos de rechazo de la unidad (D-55; cancelación de traslado). La tabla sale de
+-- `src/db/schema.ts`; estas filas son datos, no DDL. Esta migración es su única fuente: el seed demo no las repite.
+ALTER TABLE public.motivo_rechazo ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.motivo_rechazo FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY motivo_rechazo_select ON public.motivo_rechazo FOR SELECT TO authenticated
+  USING (public.rol_actual() IN ('operadora', 'gestor_cama', 'tripulacion', 'jefatura', 'admin', 'auditor'));
+GRANT SELECT ON public.motivo_rechazo TO authenticated;
+
+INSERT INTO public.motivo_rechazo (id, nombre) VALUES
+  (1, 'Falta de cama'),
+  (2, 'Falta de móvil'),
+  (3, 'Rechazo de traslado'),
+  (4, 'Por indicaciones del médico')
+ON CONFLICT (id) DO UPDATE SET
+  nombre = EXCLUDED.nombre;
 
 CREATE OR REPLACE FUNCTION public.validar_transicion_solicitud()
 RETURNS trigger
@@ -33,7 +49,8 @@ SET search_path = ''
 AS $$
 DECLARE
   accion text;
-  v_motivo_rechazo text;
+  v_motivo_rechazo_id text;
+  v_observacion text;
 BEGIN
   -- Una fecha no finita no es una programación válida ni siquiera cuando el estado no cambia.
   IF NEW.programada_para IS NOT NULL AND NOT isfinite(NEW.programada_para) THEN
@@ -94,10 +111,11 @@ BEGIN
   IF accion = 'rechazar' THEN
     -- El motivo llega en el GUC solo desde `evaluar_solicitud`. Sin él, el UPDATE directo que `00012`
     -- concede a la operadora rechazaría sin motivo, y CU-04 lo bloquea.
-    v_motivo_rechazo := NULLIF(btrim(current_setting('kin.motivo_rechazo', true)), '');
-    IF v_motivo_rechazo IS NULL THEN
+    v_motivo_rechazo_id := NULLIF(btrim(current_setting('kin.motivo_rechazo_id', true)), '');
+    IF v_motivo_rechazo_id IS NULL THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_requerido';
     END IF;
+    v_observacion := NULLIF(btrim(current_setting('kin.observacion_rechazo', true)), '');
   END IF;
 
   INSERT INTO public.evento (
@@ -120,7 +138,10 @@ BEGIN
     OLD.estado,
     NEW.estado,
     CASE
-      WHEN accion = 'rechazar' AND v_motivo_rechazo IS NOT NULL THEN jsonb_build_object('motivo', v_motivo_rechazo)
+      WHEN accion = 'rechazar' THEN jsonb_strip_nulls(jsonb_build_object(
+        'motivo_rechazo_id', v_motivo_rechazo_id::smallint,
+        'observacion', v_observacion
+      ))
       WHEN accion = 'evaluar' THEN jsonb_build_object('clave', NEW.clave_id)
       WHEN accion = 'programar' THEN jsonb_build_object(
         'clave', NEW.clave_id,
@@ -210,7 +231,8 @@ CREATE FUNCTION public.evaluar_solicitud(
   p_solicitud_id uuid,
   p_accion text,
   p_programada_para timestamptz,
-  p_motivo text
+  p_motivo_rechazo_id smallint,
+  p_observacion text
 )
 RETURNS TABLE (estado text)
 LANGUAGE plpgsql
@@ -220,7 +242,7 @@ AS $$
 DECLARE
   v_solicitud public.solicitud_traslado;
   v_requiere_cama boolean;
-  v_motivo text;
+  v_observacion text;
 BEGIN
   -- Doble autorización: el endpoint ya exige el rol, la función no confía en el cliente.
   IF auth.uid() IS NULL OR public.rol_actual() IS DISTINCT FROM 'operadora' THEN
@@ -276,22 +298,29 @@ BEGIN
         programada_para = p_programada_para
     WHERE solicitud.id = p_solicitud_id;
   ELSE
-    v_motivo := NULLIF(btrim(p_motivo), '');
-    IF v_motivo IS NULL THEN
+    IF p_motivo_rechazo_id IS NULL THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_requerido';
     END IF;
 
     -- La RPC está concedida a `authenticated` y es llamable sin pasar por el endpoint, así que el
-    -- largo y el PII del texto libre también se validan aquí (D-17, D-55).
-    IF char_length(v_motivo) > 200 THEN
-      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_largo';
+    -- catálogo, el largo y el PII de la observación también se validan aquí (D-17, D-55).
+    IF NOT EXISTS (SELECT 1 FROM public.motivo_rechazo AS motivo WHERE motivo.id = p_motivo_rechazo_id) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_rechazo_invalido';
     END IF;
 
-    IF public.detectar_pii_motivo(v_motivo) THEN
-      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_con_pii';
+    v_observacion := NULLIF(btrim(p_observacion), '');
+    IF v_observacion IS NOT NULL THEN
+      IF char_length(v_observacion) > 200 THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'observacion_larga';
+      END IF;
+
+      IF public.detectar_pii_motivo(v_observacion) THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'observacion_con_pii';
+      END IF;
     END IF;
 
-    PERFORM set_config('kin.motivo_rechazo', v_motivo, true);
+    PERFORM set_config('kin.motivo_rechazo_id', p_motivo_rechazo_id::text, true);
+    PERFORM set_config('kin.observacion_rechazo', coalesce(v_observacion, ''), true);
 
     UPDATE public.solicitud_traslado AS solicitud
     SET estado = 'rechazada'
@@ -305,8 +334,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, text)
+REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, smallint, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, smallint, text) TO authenticated;
 
 COMMIT;

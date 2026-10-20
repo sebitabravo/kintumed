@@ -20,7 +20,8 @@ const CLAVE_CAMA = 4;
 const CLAVE_SIN_CAMA = 6;
 const LLAMAR_RPC = "SELECT estado FROM public.evaluar_solicitud($1, $2, $3, $4)";
 const PROGRAMADA_PARA = "2026-10-20T15:00:00Z";
-const MOTIVO = "No hay cupo en destino";
+const MOTIVO = 1;
+const OBSERVACION = "No hay cupo en destino";
 const INEXISTENTE = "00000000-0000-4000-8000-00000000ffff";
 
 let setupError: unknown;
@@ -117,14 +118,14 @@ test("rejects the request and records the motive and the operator in one immutab
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, OBSERVACION]);
 
     expect(error).toBeUndefined();
     expect((await leerSolicitud(client)).estado).toBe("rechazada");
     expect(await leerEventos(client, "rechazar")).toEqual([
       {
         tipo: "rechazar",
-        datos: { motivo: MOTIVO },
+        datos: { motivo_rechazo_id: MOTIVO, observacion: OBSERVACION },
         estado_anterior: "registrada",
         estado_nuevo: "rechazada",
         actor_id: fixtures.users.operadora,
@@ -136,12 +137,12 @@ test("rejects the request and records the motive and the operator in one immutab
   }
 });
 
-test("keeps the rejection out of the event log when the motive is blank", async () => {
+test("keeps the rejection out of the event log when the motive id is missing", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "   "]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, null, null]);
 
     expect(error).toMatchObject({ code: "P0001", message: "motivo_requerido" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -152,14 +153,30 @@ test("keeps the rejection out of the event log when the motive is blank", async 
   }
 });
 
-test("rejects a motive longer than the maximum even when the RPC is called directly", async () => {
+test("rejects a motive id that is not in the official catalog", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "a".repeat(201)]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, 99, null]);
 
-    expect(error).toMatchObject({ code: "P0001", message: "motivo_largo" });
+    expect(error).toMatchObject({ code: "P0001", message: "motivo_rechazo_invalido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "rechazar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects an observation longer than the maximum even when the RPC is called directly", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, "a".repeat(201)]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "observacion_larga" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
     expect(await leerEventos(client, "rechazar")).toEqual([]);
   } finally {
@@ -191,15 +208,15 @@ test("rejects a rejection without motive through the direct update path", async 
   }
 });
 
-test("rejects a motive with a run or a marked name even when the RPC is called directly", async () => {
+test("rejects an observation with a run or a marked name even when the RPC is called directly", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
     for (const motivo of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez", "Sra. María"]) {
-      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, motivo]);
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, motivo]);
 
-      expect(error, motivo).toMatchObject({ code: "P0001", message: "motivo_con_pii" });
+      expect(error, motivo).toMatchObject({ code: "P0001", message: "observacion_con_pii" });
     }
     expect((await leerSolicitud(client)).estado).toBe("registrada");
     expect(await leerEventos(client, "rechazar")).toEqual([]);
@@ -214,7 +231,7 @@ test("accepts a clinical state after a person marker that is not a name", async 
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "Paciente Estable"]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, "Paciente Estable"]);
 
     expect(error).toBeUndefined();
     expect((await leerSolicitud(client)).estado).toBe("rechazada");
@@ -330,7 +347,7 @@ test("leaves the rejected event immutable after the rejection", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
-    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, OBSERVACION]);
     await comoAdmin(client, "DELETE FROM public.evento WHERE agregado_id = $1 AND tipo = 'rechazar'", [
       SOLICITUD,
     ]);
@@ -460,7 +477,7 @@ test.each(["gestor_cama", "tripulacion", "jefatura", "auditor", "admin"] as cons
     assertSetupReady(setupError);
     const client = await iniciarComo(rol);
     try {
-      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, OBSERVACION]);
 
       expect(error).toMatchObject({ code: "42501" });
       expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -476,8 +493,8 @@ test("refuses a request that is no longer registered", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
-    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO]);
+    await client.query(LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, OBSERVACION]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, OBSERVACION]);
 
     expect(error).toMatchObject({ code: "P0001", message: "estado_invalido" });
     expect(await leerEventos(client, "rechazar")).toHaveLength(1);
@@ -505,7 +522,7 @@ test("reports a request that does not exist", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
-    const error = await capturarError(client, LLAMAR_RPC, [INEXISTENTE, "rechazar", null, MOTIVO]);
+    const error = await capturarError(client, LLAMAR_RPC, [INEXISTENTE, "rechazar", null, MOTIVO, null]);
 
     expect(error).toMatchObject({ code: "P0002", message: "solicitud_no_encontrada" });
   } finally {

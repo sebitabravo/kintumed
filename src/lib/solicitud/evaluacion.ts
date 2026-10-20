@@ -12,7 +12,7 @@ import { detectarPii, type HallazgoPii } from "./pii.ts";
 export const ACCIONES_EVALUACION = ["evaluar", "programar", "rechazar"] as const;
 export type AccionEvaluacion = (typeof ACCIONES_EVALUACION)[number];
 
-// Texto libre del motivo: el Informe 2 no define un catálogo de rechazo (D-49), así que se acota
+// Texto libre del motivo: el Informe 2 no define un catálogo de rechazo (D-55), así que se acota
 // solo para que el evento sea legible.
 export const MOTIVO_RECHAZO_MAX = 200;
 
@@ -83,6 +83,7 @@ const CODIGOS_DATO = new Set([
   "programada_para_invalida",
   "motivo_requerido",
   "motivo_largo",
+  "motivo_con_pii",
 ]);
 
 export function traducirErrorEvaluacion(error: {

@@ -125,6 +125,7 @@ describe("traducirErrorEvaluacion", () => {
     [{ code: "P0001", message: "programada_para_invalida" }, 422, "programada_para_invalida"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
     [{ code: "P0001", message: "motivo_largo" }, 422, "motivo_largo"],
+    [{ code: "P0001", message: "motivo_con_pii" }, 422, "motivo_con_pii"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],
     [{ code: "23503", message: "violacion de clave foranea" }, 422, "dato_invalido"],
     [{ code: "23514", message: "violacion de check" }, 422, "dato_invalido"],

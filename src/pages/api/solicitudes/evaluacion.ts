@@ -1,6 +1,6 @@
 // Evaluación de la solicitud (CU-03, CU-04, CU-06; KIN-010): Zod compartido, bloqueo de PII en el
 // motivo y una sola llamada a la RPC `evaluar_solicitud`, que aplica la transición y escribe el
-// evento en la misma transacción (D-44, D-49). El middleware ya exige `operadora` en
+// evento en la misma transacción (D-44, D-55). El middleware ya exige `operadora` en
 // `/api/solicitudes`; esto es la segunda mitad de la autorización doble.
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";

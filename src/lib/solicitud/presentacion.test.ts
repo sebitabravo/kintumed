@@ -7,6 +7,7 @@ import {
   construirPayloadEvaluacion,
   esFechaPasada,
   etiquetaEstadoSolicitud,
+  mensajeErrorEvaluacion,
   prepararEnvioEvaluacion,
 } from "./presentacion.ts";
 
@@ -43,6 +44,20 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
     );
     expect(MENSAJES_ERROR_EVALUACION.motivo_largo).toBe("Reduzca el motivo a 200 caracteres como máximo.");
     expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBeUndefined();
+  });
+
+  it("explica que el motivo rechazado contiene datos personales", () => {
+    expect(MENSAJES_ERROR_EVALUACION.motivo_con_pii).toBe(
+      "El motivo contiene datos personales. Quite nombres o RUT; use solo datos sintéticos.",
+    );
+  });
+});
+
+describe("mensajeErrorEvaluacion", () => {
+  it("no devuelve mensajes para claves heredadas del objeto", () => {
+    for (const codigo of ["constructor", "toString", "__proto__"]) {
+      expect(mensajeErrorEvaluacion(codigo)).toBeUndefined();
+    }
   });
 });
 

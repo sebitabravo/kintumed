@@ -49,11 +49,18 @@ const MENSAJES_BASE: Record<string, string> = {
   programada_para_invalida: "Indique una fecha y hora válidas.",
   motivo_requerido: "Ingrese el motivo del rechazo.",
   motivo_largo: `Reduzca el motivo a ${MOTIVO_RECHAZO_MAX} caracteres como máximo.`,
+  motivo_con_pii: "El motivo contiene datos personales. Quite nombres o RUT; use solo datos sintéticos.",
   dato_invalido: "Verifique los datos ingresados.",
   error_interno: "No se pudo actualizar la solicitud. Intente nuevamente.",
 };
 
 export const MENSAJES_ERROR_EVALUACION: Record<string, string> = MENSAJES_BASE;
+
+export function mensajeErrorEvaluacion(codigo: string): string | undefined {
+  return Object.hasOwn(MENSAJES_ERROR_EVALUACION, codigo)
+    ? MENSAJES_ERROR_EVALUACION[codigo]
+    : undefined;
+}
 
 export interface ValoresEvaluacion {
   accion?: string;
@@ -69,7 +76,7 @@ export type ResultadoPayloadEvaluacion =
 
 const CAMPOS: readonly (keyof ValoresEvaluacion)[] = ["accion", "programadaPara", "motivo"];
 
-// `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-49).
+// `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-55).
 function aIsoConDesfase(valor: string): string {
   const fecha = new Date(valor);
   return Number.isNaN(fecha.getTime()) ? valor : fecha.toISOString();
@@ -82,7 +89,7 @@ export function esFechaPasada(valor: string, ahora: Date): boolean {
 }
 
 function mensajeCampo(mensaje: string): string {
-  return MENSAJES_ERROR_EVALUACION[mensaje] ?? "Verifique el dato ingresado.";
+  return mensajeErrorEvaluacion(mensaje) ?? "Verifique el dato ingresado.";
 }
 
 /** Arma el payload de la acción elegida y devuelve errores por campo para la isla. */

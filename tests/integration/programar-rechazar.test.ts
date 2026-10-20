@@ -209,6 +209,21 @@ test("rejects a motive with a run or a marked name even when the RPC is called d
   }
 });
 
+test("accepts a clinical state after a person marker that is not a name", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, "Paciente Estable"]);
+
+    expect(error).toBeUndefined();
+    expect((await leerSolicitud(client)).estado).toBe("rechazada");
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
 test("la vía directa no deriva a gestión de cama una clave que no la requiere y no deja evento", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");

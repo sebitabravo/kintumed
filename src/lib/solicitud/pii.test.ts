@@ -36,6 +36,12 @@ describe("detectarPii", () => {
     expect(detectarPii({ motivo: "Paciente estable, sin cambios" })).toEqual([]);
   });
 
+  it("no marca estado clínico ni logística con mayúscula inicial después del marcador", () => {
+    expect(detectarPii({ motivo: "Paciente Estable" })).toEqual([]);
+    expect(detectarPii({ motivo: "Paciente Traslado urgente" })).toEqual([]);
+    expect(detectarPii({ motivo: "Paciente Crítico, sin cambios" })).toEqual([]);
+  });
+
   it("no marca logística limpia ni códigos sintéticos", () => {
     expect(
       detectarPii({

@@ -1,4 +1,4 @@
-// KIN-010 (CU-03, CU-04, CU-06; D-49): evaluación de la solicitud registrada desde la base. Cada
+// KIN-010 (CU-03, CU-04, CU-06; D-55): evaluación de la solicitud registrada desde la base. Cada
 // prueba corre dentro de una transacción que se revierte, como el resto de la suite: la solicitud
 // del fixture vuelve a `registrada` y los eventos no quedan. PostgreSQL real de `pnpm test:integration`.
 import type { PoolClient } from "pg";

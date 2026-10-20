@@ -1,4 +1,4 @@
--- KIN-010 (CU-03, CU-04, CU-06; D-49): la operadora evalúa la solicitud registrada y la resuelve por
+-- KIN-010 (CU-03, CU-04, CU-06; D-55): la operadora evalúa la solicitud registrada y la resuelve por
 -- una sola vía. Dos piezas:
 --  1. validar_transicion_solicitud: el evento de rechazo guarda el motivo cuando la transición viene
 --     de la RPC, y el de evaluación y programación guarda la clave y la fecha.
@@ -6,19 +6,20 @@
 --     fecha y motivo, y hace un solo UPDATE (el evento lo sigue escribiendo el trigger: un escritor).
 --
 -- El motivo del rechazo no es una columna: el Informe 2 solo define catálogo de motivos para la
--- suspensión (RF-42) y la semilla ya lo registra como texto en `evento.datos` (D-25, D-49). Para que
+-- suspensión (RF-42) y la semilla ya lo registra como texto en `evento.datos` (D-25, D-55). Para que
 -- el trigger lo reciba sin cambiar el modelo, la RPC lo deja en el GUC de transacción
 -- `kin.motivo_rechazo` y el trigger lo lee con `current_setting`.
 --
 -- Errores: 42501 rol_no_autorizado; P0002 solicitud_no_encontrada; P0001 con MESSAGE de dato o estado
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
 -- `programada_para_requerido`, `programada_para_invalida`, `motivo_requerido`, `motivo_largo`,
--- `transicion_invalida`).
+-- `motivo_con_pii`, `transicion_invalida`).
 --
--- Las guardas de `evaluar` (clave que requiere cama) y de `programar` (fecha) están en el trigger y no
--- solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el trigger, no por
--- la RPC, y la máquina de `src/lib/estados.ts` no distingue rutas. La del motivo no puede estar en el
--- trigger porque no hay columna que lo lleve (D-49, pendiente abierto con el owner).
+-- Las guardas de `evaluar` (clave que requiere cama), `programar` (fecha) y `rechazar` (motivo) están en
+-- el trigger y no solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el
+-- trigger, no por la RPC, y la máquina de `src/lib/estados.ts` no distingue rutas. El motivo llega por el
+-- GUC, así que un rechazo sin RPC no tiene motivo y se bloquea (CU-04, D-55). El PII del motivo se revisa
+-- en la RPC con `detectar_pii_motivo` (D-55): el trigger no ve el texto libre sin el GUC.
 -- El trigger de transición solo escucha `estado`; un segundo trigger sobre `programada_para` rechaza
 -- una fecha no finita aunque el UPDATE no cambie de estado.
 -- Migración hacia adelante: 00012, 00019, 00023 y 00025 ya están aplicadas y no se editan.
@@ -91,10 +92,12 @@ BEGIN
   END IF;
 
   IF accion = 'rechazar' THEN
-    -- El motivo solo existe si la transición viene de `evaluar_solicitud`, que lo deja en el GUC.
-    -- El UPDATE directo que `00012` sigue concediendo a la operadora se conserva (D-32) y su evento
-    -- queda sin `datos`; cerrar ese camino exige la columna `motivo_rechazo` (D-49, TODO abierto).
+    -- El motivo llega en el GUC solo desde `evaluar_solicitud`. Sin él, el UPDATE directo que `00012`
+    -- concede a la operadora rechazaría sin motivo, y CU-04 lo bloquea.
     v_motivo_rechazo := NULLIF(btrim(current_setting('kin.motivo_rechazo', true)), '');
+    IF v_motivo_rechazo IS NULL THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_requerido';
+    END IF;
   END IF;
 
   INSERT INTO public.evento (
@@ -161,6 +164,21 @@ REVOKE ALL ON FUNCTION public.validar_fecha_programada() FROM PUBLIC, anon, auth
 CREATE TRIGGER solicitud_validar_fecha_programada
 BEFORE UPDATE OF programada_para ON public.solicitud_traslado
 FOR EACH ROW EXECUTE FUNCTION public.validar_fecha_programada();
+
+-- Floor de PII del motivo (B3, D-55). PostgreSQL no admite `(?i:)` con alcance, así que cada letra del
+-- marcador lista sus dos casos. Replica las dos primeras reglas de `src/lib/solicitud/pii.ts` (RUN y
+-- marcador de persona seguido de nombre); las reglas de nombre sin marcador siguen en la aplicación.
+CREATE FUNCTION public.detectar_pii_motivo(p_texto text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT p_texto ~ '\m[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}-[0-9kK]\M|\m[0-9]{7,8}-[0-9kK]\M'
+    OR p_texto ~ '\m(?:[Nn][Oo][Mm][Bb][Rr][Ee]|[Pp][Aa][Cc][Ii][Ee][Nn][Tt][Ee]|[Ss][Ee][ñÑnN][Oo][Rr][Aa]?|[Ss][Rr][Tt][Aa]?\.?|[Ss][Rr][Aa]?\.?|[Dd][Oo][Nn]|[Dd][Oo][ñÑnN][Aa]|[Mm][Aa][Dd][Rr][Ee]|[Pp][Aa][Dd][Rr][Ee]|[Hh][Ii][Jj][OoAa])(\s|:)+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}';
+$$;
+
+REVOKE ALL ON FUNCTION public.detectar_pii_motivo(text) FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION public.evaluar_solicitud(
   p_solicitud_id uuid,
@@ -238,9 +256,13 @@ BEGIN
     END IF;
 
     -- La RPC está concedida a `authenticated` y es llamable sin pasar por el endpoint, así que el
-    -- largo del texto libre también se valida aquí (D-17, igual que los CHECK de columna).
+    -- largo y el PII del texto libre también se validan aquí (D-17, D-55).
     IF char_length(v_motivo) > 200 THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_largo';
+    END IF;
+
+    IF public.detectar_pii_motivo(v_motivo) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_con_pii';
     END IF;
 
     PERFORM set_config('kin.motivo_rechazo', v_motivo, true);

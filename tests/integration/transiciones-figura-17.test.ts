@@ -159,6 +159,10 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
         "SELECT count(*)::int AS count FROM public.evento WHERE agregado_id = $1",
         [requestId],
       );
+      if (pair === "registrada->rechazada") {
+        // El rechazo sin motivo está bloqueado (CU-04); el motivo llega por la RPC, aquí por el GUC.
+        await client.query("SELECT set_config('kin.motivo_rechazo', 'Motivo sintético', true)");
+      }
       await client.query("SAVEPOINT update_attempt");
       let error: TransitionError | undefined;
       try {

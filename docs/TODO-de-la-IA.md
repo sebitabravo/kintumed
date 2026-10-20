@@ -260,11 +260,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 
 ## Pendientes de KIN-010 (18-oct-2026)
 
-1. **El motivo del rechazo vive en `evento.datos.motivo` (D-55).** El trigger exige el GUC
-   `kin.motivo_rechazo` para `rechazada`, así que el `UPDATE` directo de `00012` ya no rechaza sin motivo.
-   Filtrar por motivo en KPI-P4 (KPI de solicitudes rechazadas con motivo, KIN-021) puede requerir una
-   columna `motivo_rechazo`: decisión del owner, no bloquea KIN-010. Las guardas de clave de `evaluar`
-   y de fecha de `programar` ya están en el trigger.
+1. **Motivo del rechazo: catálogo `motivo_rechazo` (D-55, valores oficiales de la unidad).** El trigger exige el id en el GUC `kin.motivo_rechazo_id` para `rechazada`, así que el `UPDATE` directo de `00012` ya no rechaza sin motivo. El evento guarda `datos.motivo_rechazo_id`. KPI-P4 (KIN-021) filtra por ese id. Las guardas de clave de `evaluar` y de fecha de `programar` están en el trigger.
 2. Programar exige `programada_para` y solo claves sin cama, en cualquier ruta; no se exige que la fecha
    sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe
    haber alguna de las dos reglas.
@@ -290,13 +286,11 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
    owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
    pasó 223/223, incluida la migración `00026` aplicada desde cero.
-6. PII del motivo de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
+6. PII de la observación de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
    RUN y marcador de persona seguido de nombre); el endpoint y la isla aplican el detector completo de
    `pii.ts`. Residual: un nombre sin marcador enviado directo a la RPC pasa. Las RPC `registrar_solicitud` y
    `registrar_intento_cama` no tienen floor SQL: deuda abierta, extender el mismo floor requiere decisión del owner.
-7. Alcance de CU-04 y CU-06 sin implementar y sin decisión: observación además del motivo (CU-04), notificar al
-   servicio solicitante (CU-04) y fijar el tipo de móvil al programar (CU-06, SP 1.2). Va a KIN-010, KIN-014 o un
-   issue nuevo: decisión del owner. No se crea issue sin aprobación.
+7. CU-04 y CU-06 (D-55): la observación se implementa (opcional, máximo 200, con filtro PII). Notificar al servicio: el Informe 2 (P1) dice que el servicio envía por correo o teléfono y no define mecanismo; no se implementa, confirmar con el owner que es un paso humano. Tipo de móvil: el alta ya lo registra (`tipo_movil_req_id`, CU-02) y el móvil concreto lo asigna KIN-014; confirmar con el owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

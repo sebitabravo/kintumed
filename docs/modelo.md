@@ -87,17 +87,17 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   trigger, y el trigger exige lo mismo que la función: la transición listada, clave que requiera cama para
   `evaluar`, `requiere_cama IS FALSE` y una `programada_para` finita para `programar`. Un trigger
   adicional sobre `programada_para` aplica la misma guarda cuando el `UPDATE` solo cambia la fecha.
-  `rechazada` sin `kin.motivo_rechazo` en el GUC se bloquea (`motivo_requerido`, CU-04).
-- **PII del motivo:** la RPC aplica `detectar_pii_motivo` (RUN y marcador de persona seguido de nombre)
-  y responde `motivo_con_pii`. El detector completo de `pii.ts` corre en el endpoint y en la isla; los
+  `rechazada` sin `kin.motivo_rechazo_id` en el GUC se bloquea (`motivo_requerido`, CU-04).
+- **Catálogo y observación:** `rechazar` exige `p_motivo_rechazo_id` del catálogo `motivo_rechazo` (valores oficiales de la unidad) y acepta `p_observacion` opcional (máximo 200). **PII de la observación:** la RPC aplica `detectar_pii_motivo` (RUN y marcador de persona seguido de nombre)
+  y responde `observacion_con_pii`. El detector completo de `pii.ts` corre en el endpoint y en la isla; los
   nombres sin marcador solo se revisan ahí (D-55).
 - Errores: 42501 `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `accion_invalida`,
   `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`, `programada_para_requerido`,
-  `programada_para_invalida`, `motivo_requerido`, `motivo_largo`, `motivo_con_pii` y
+  `programada_para_invalida`, `motivo_requerido`, `motivo_rechazo_invalido`, `observacion_larga`, `observacion_con_pii` y
   `transicion_invalida` del trigger.
 - Eventos: el mismo trigger escribe `evaluar` con `clave`, `programar` con `clave` y
-  `programada_para`, y `rechazar` con `motivo`. El motivo llega en el GUC de transacción
-  `kin.motivo_rechazo` porque no hay columna de motivo de rechazo (D-25, D-55).
+  `programada_para`, y `rechazar` con `motivo_rechazo_id` y `observacion`. El id llega en el GUC de transacción
+  `kin.motivo_rechazo_id` y la observación en `kin.observacion_rechazo` (D-25, D-55).
 - La pantalla `/consola/solicitudes/[id]` ofrece solo las acciones que la máquina admite para el
   estado y la clave (`accionesDisponibles` en `src/lib/solicitud/evaluacion.ts`); el alta enlaza a
   esa pantalla. La bandeja que las listará es KIN-011.

@@ -304,10 +304,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
    owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
    pasó 223/223, incluida la migración `00026` aplicada desde cero.
-6. PII de la observación de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
-   RUN y marcador de persona seguido de nombre); el endpoint y la isla aplican el detector completo de
-   `pii.ts`. Residual: un nombre sin marcador enviado directo a la RPC pasa. Las RPC `registrar_solicitud` y
-   `registrar_intento_cama` no tienen floor SQL: deuda abierta, extender el mismo floor requiere decisión del owner.
+6. PII de texto libre (D-55, D-56): floor SQL en `evaluar_solicitud` (observación) y en el trigger `solicitud_rechazar_pii_texto` (`observaciones`, `sala_cama_origen`, `servicio_sala_cama_destino`). Cubre RUN y marcador de persona seguido de nombre. `receptor_cargo` de `registrar_intento_cama` es dato sintético (D-14). Residual: un nombre sin marcador pasa en SQL. Cerrarlo sin excepción escrita del usuario exige NER (dependencia nueva) o retirar el texto libre: decisión del owner.
 7. CU-04 y CU-06 (D-55): la observación se implementa (opcional, máximo 200, con filtro PII). Notificar al servicio: el Informe 2 (P1) dice que el servicio envía por correo o teléfono y no define mecanismo; no se implementa, confirmar con el owner que es un paso humano. Tipo de móvil: el alta ya lo registra (`tipo_movil_req_id`, CU-02) y el móvil concreto lo asigna KIN-014; confirmar con el owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)

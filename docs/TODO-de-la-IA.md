@@ -194,6 +194,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 
 ## Pendientes humanos (no se cierran con código)
 
+0. Instrucción operativa a la unidad (D-57, excepción escrita del usuario, 20-oct-2026): en el texto libre de alta, rechazo y cama usar solo códigos sintéticos (`PAC-0001`), nunca nombres ni RUT reales de pacientes. Responsable: dueño del proyecto con la operadora. Sin esta instrucción, el residual de D-57 no está cubierto.
 1. Licencia (D-16): pendiente la validación del académico guía y la comunicación a Transferencia; la conformidad de
    Luis consta por WhatsApp según el registro local. Ver `docs/decisiones.md` D-16 y «Licencia» arriba.
 2. Tipo de móvil: falta que la unidad confirme el código y equivalencia de AEROMÉDICO. No se inventa ni se carga hasta
@@ -304,7 +305,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
    owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
    pasó 223/223, incluida la migración `00026` aplicada desde cero.
-6. PII de texto libre (D-55, D-56, D-57): floor SQL en `evaluar_solicitud` (observación) y en el trigger `solicitud_rechazar_pii_texto` (`observaciones`, `sala_cama_origen`, `servicio_sala_cama_destino`). Marca RUN, marcador de persona seguido de nombre y par de palabras capitalizadas en observaciones (criterio conservador). `receptor_cargo` de `registrar_intento_cama` es dato sintético (D-14). Residual declarado (D-57): un nombre de una sola palabra sin marcador pasa. Cerrarlo exige NER (dependencia nueva) o una excepción escrita del usuario.
+6. PII de texto libre (D-55, D-56, D-57): floor SQL en `evaluar_solicitud` y en el trigger `solicitud_rechazar_pii_texto`, con criterio conservador para pares de palabras capitalizadas en observaciones. Residual aceptado por excepción escrita del usuario (D-57), con la instrucción operativa de la sección «Pendientes humanos», punto 0.
 7. CU-04 y CU-06 (D-55): la observación se implementa (opcional, máximo 200, con filtro PII). Notificar al servicio: el Informe 2 (P1) dice que el servicio envía por correo o teléfono y no define mecanismo; no se implementa, confirmar con el owner que es un paso humano. Tipo de móvil: el alta ya lo registra (`tipo_movil_req_id`, CU-02) y el móvil concreto lo asigna KIN-014; confirmar con el owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)

@@ -56,7 +56,7 @@ export function puedeEvaluarSolicitud(rol: UserRole): boolean {
  * repite antes de guardar, porque la RPC de `00026` está concedida a `authenticated`.
  */
 export function revisarPiiEvaluacion(datos: { observacion?: string | null }): HallazgoPii[] {
-  return detectarPii({ observacion: datos.observacion });
+  return detectarPii({ observacion: datos.observacion }, { nombresSinMarcadorEn: ["observacion"] });
 }
 
 // `rechazar` exige motivo, que es un dato que el formulario recoge, no un estado del agregado:

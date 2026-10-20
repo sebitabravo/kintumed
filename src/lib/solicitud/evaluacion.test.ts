@@ -185,3 +185,9 @@ describe("traducirErrorEvaluacion", () => {
     expect(traducirErrorEvaluacion(error)).toEqual({ status, codigo });
   });
 });
+
+describe("revisarPiiEvaluacion: observación sin marcador (D-57)", () => {
+  it("marca un nombre sin marcador en la observación", () => {
+    expect(revisarPiiEvaluacion({ observacion: "Juan Perez confirmó" })).toHaveLength(1);
+  });
+});

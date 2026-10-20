@@ -314,7 +314,7 @@ test("rechaza un texto libre con RUN o nombre marcado aunque la llamada no pase 
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
-    for (const observaciones of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez"]) {
+    for (const observaciones of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez", "Juan Perez llegó estable"]) {
       const alta = await intentarAlta(client, { ...ALTA_VALIDA, p_observaciones: observaciones });
 
       expect(alta.error, observaciones).toMatchObject({ code: "P0001", message: "texto_con_pii" });

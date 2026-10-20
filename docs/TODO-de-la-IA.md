@@ -260,12 +260,11 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 
 ## Pendientes de KIN-010 (18-oct-2026)
 
-1. **El motivo del rechazo solo existe en `evento.datos.motivo` (D-49).** Es la única guarda de la
-   máquina que el `UPDATE` directo de `00012` puede saltarse: el trigger no puede leer el motivo porque
-   no hay columna que lo lleve. Cerrarlo, y poder filtrar por motivo en KPI-P4 (KPI de solicitudes
-   rechazadas con motivo, KIN-021), requiere una columna `motivo_rechazo` o revocar `UPDATE(estado)` a la
-   operadora: decisión del owner. Las guardas de clave de `evaluar` y de fecha de `programar` ya están en
-   el trigger y no comparten este problema.
+1. **El motivo del rechazo vive en `evento.datos.motivo` (D-55).** El trigger exige el GUC
+   `kin.motivo_rechazo` para `rechazada`, así que el `UPDATE` directo de `00012` ya no rechaza sin motivo.
+   Filtrar por motivo en KPI-P4 (KPI de solicitudes rechazadas con motivo, KIN-021) puede requerir una
+   columna `motivo_rechazo`: decisión del owner, no bloquea KIN-010. Las guardas de clave de `evaluar`
+   y de fecha de `programar` ya están en el trigger.
 2. Programar exige `programada_para` y solo claves sin cama, en cualquier ruta; no se exige que la fecha
    sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe
    haber alguna de las dos reglas.
@@ -291,9 +290,13 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
    owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
    pasó 223/223, incluida la migración `00026` aplicada desde cero.
-6. El `UPDATE` directo a `solicitud_traslado` permite a la operadora saltarse la revisión de PII del motivo, igual
-   que en las demás RPC del patrón (`registrar_solicitud`, `registrar_intento_cama`): el texto llega a `evento.datos`.
-   Detectarlo en SQL duplicaría `src/lib/solicitud/pii.ts` fuera del dominio; queda para decisión del owner.
+6. PII del motivo de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
+   RUN y marcador de persona seguido de nombre); el endpoint y la isla aplican el detector completo de
+   `pii.ts`. Residual: un nombre sin marcador enviado directo a la RPC pasa. Las RPC `registrar_solicitud` y
+   `registrar_intento_cama` no tienen floor SQL: deuda abierta, extender el mismo floor requiere decisión del owner.
+7. Alcance de CU-04 y CU-06 sin implementar y sin decisión: observación además del motivo (CU-04), notificar al
+   servicio solicitante (CU-04) y fijar el tipo de móvil al programar (CU-06, SP 1.2). Va a KIN-010, KIN-014 o un
+   issue nuevo: decisión del owner. No se crea issue sin aprobación.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

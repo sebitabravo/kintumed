@@ -77,7 +77,7 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `estado_invalido`, `clave_no_requiere_cama`, `sin_intentos`.
 - El gestor no puede fijar otro motivo ni cambiar `motivo_suspension_id` fuera de esa suspensión (42501).
 
-## Evaluación, programación y rechazo (KIN-010, D-49)
+## Evaluación, programación y rechazo (KIN-010, D-55)
 
 - **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo)`
   (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva una clave con
@@ -87,14 +87,17 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   trigger, y el trigger exige lo mismo que la función: la transición listada, clave que requiera cama para
   `evaluar`, `requiere_cama IS FALSE` y una `programada_para` finita para `programar`. Un trigger
   adicional sobre `programada_para` aplica la misma guarda cuando el `UPDATE` solo cambia la fecha.
-  La única guarda que ese camino puede saltarse es la del motivo del rechazo, porque no hay columna
-  que lo lleve (D-49, pendiente abierto).
+  `rechazada` sin `kin.motivo_rechazo` en el GUC se bloquea (`motivo_requerido`, CU-04).
+- **PII del motivo:** la RPC aplica `detectar_pii_motivo` (RUN y marcador de persona seguido de nombre)
+  y responde `motivo_con_pii`. El detector completo de `pii.ts` corre en el endpoint y en la isla; los
+  nombres sin marcador solo se revisan ahí (D-55).
 - Errores: 42501 `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `accion_invalida`,
   `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`, `programada_para_requerido`,
-  `programada_para_invalida`, `motivo_requerido`, `motivo_largo` y `transicion_invalida` del trigger.
+  `programada_para_invalida`, `motivo_requerido`, `motivo_largo`, `motivo_con_pii` y
+  `transicion_invalida` del trigger.
 - Eventos: el mismo trigger escribe `evaluar` con `clave`, `programar` con `clave` y
   `programada_para`, y `rechazar` con `motivo`. El motivo llega en el GUC de transacción
-  `kin.motivo_rechazo` porque no hay columna de motivo de rechazo (D-25, D-49).
+  `kin.motivo_rechazo` porque no hay columna de motivo de rechazo (D-25, D-55).
 - La pantalla `/consola/solicitudes/[id]` ofrece solo las acciones que la máquina admite para el
   estado y la clave (`accionesDisponibles` en `src/lib/solicitud/evaluacion.ts`); el alta enlaza a
   esa pantalla. La bandeja que las listará es KIN-011.

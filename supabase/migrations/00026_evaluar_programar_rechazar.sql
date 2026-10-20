@@ -12,7 +12,8 @@
 -- Errores: 42501 rol_no_autorizado; P0002 solicitud_no_encontrada; P0001 con MESSAGE de dato o estado
 -- (`accion_invalida`, `estado_invalido`, `clave_no_evaluable`, `clave_no_programable`,
 -- `programada_para_requerido`, `programada_para_invalida`, `motivo_requerido`,
--- `motivo_rechazo_invalido`, `observacion_larga`, `observacion_con_pii`, `transicion_invalida`).
+-- `motivo_rechazo_invalido`, `motivo_no_aplica_a_clave`, `observacion_requerida`, `servicio_no_notificado`,
+-- `observacion_larga`, `observacion_con_pii`, `transicion_invalida`).
 --
 -- Las guardas de `evaluar` (clave que requiere cama), `programar` (fecha) y `rechazar` (motivo) están en
 -- el trigger y no solo en la función: el UPDATE directo que `00012` concede a la operadora pasa por el
@@ -33,13 +34,15 @@ CREATE POLICY motivo_rechazo_select ON public.motivo_rechazo FOR SELECT TO authe
   USING ((SELECT public.rol_actual()) IN ('operadora', 'gestor_cama', 'tripulacion', 'jefatura', 'admin', 'auditor'));
 GRANT SELECT ON public.motivo_rechazo TO authenticated;
 
-INSERT INTO public.motivo_rechazo (id, nombre) VALUES
-  (1, 'Falta de cama'),
-  (2, 'Falta de móvil'),
-  (3, 'Rechazo de traslado'),
-  (4, 'Por indicaciones del médico')
+INSERT INTO public.motivo_rechazo (id, nombre, exige_clave_con_cama, exige_observacion) VALUES
+  (1, 'Falta de cama', TRUE, FALSE),
+  (2, 'Falta de móvil', FALSE, FALSE),
+  (3, 'Rechazo de traslado', FALSE, TRUE),
+  (4, 'Por indicaciones del médico', FALSE, TRUE)
 ON CONFLICT (id) DO UPDATE SET
-  nombre = EXCLUDED.nombre;
+  nombre = EXCLUDED.nombre,
+  exige_clave_con_cama = EXCLUDED.exige_clave_con_cama,
+  exige_observacion = EXCLUDED.exige_observacion;
 
 CREATE OR REPLACE FUNCTION public.validar_transicion_solicitud()
 RETURNS trigger
@@ -51,6 +54,7 @@ DECLARE
   accion text;
   v_motivo_rechazo_id text;
   v_observacion text;
+  v_servicio_notificado boolean;
 BEGIN
   -- Una fecha no finita no es una programación válida ni siquiera cuando el estado no cambia.
   IF NEW.programada_para IS NOT NULL AND NOT isfinite(NEW.programada_para) THEN
@@ -116,6 +120,7 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_requerido';
     END IF;
     v_observacion := NULLIF(btrim(current_setting('kin.observacion_rechazo', true)), '');
+    v_servicio_notificado := current_setting('kin.servicio_notificado', true) = 'true';
   END IF;
 
   INSERT INTO public.evento (
@@ -140,7 +145,8 @@ BEGIN
     CASE
       WHEN accion = 'rechazar' THEN jsonb_strip_nulls(jsonb_build_object(
         'motivo_rechazo_id', v_motivo_rechazo_id::smallint,
-        'observacion', v_observacion
+        'observacion', v_observacion,
+        'servicio_notificado', v_servicio_notificado
       ))
       WHEN accion = 'evaluar' THEN jsonb_build_object('clave', NEW.clave_id)
       WHEN accion = 'programar' THEN jsonb_build_object(
@@ -232,7 +238,8 @@ CREATE FUNCTION public.evaluar_solicitud(
   p_accion text,
   p_programada_para timestamptz,
   p_motivo_rechazo_id integer,
-  p_observacion text
+  p_observacion text,
+  p_servicio_notificado boolean
 )
 RETURNS TABLE (estado text)
 LANGUAGE plpgsql
@@ -242,6 +249,7 @@ AS $$
 DECLARE
   v_solicitud public.solicitud_traslado;
   v_requiere_cama boolean;
+  v_motivo public.motivo_rechazo;
   v_observacion text;
 BEGIN
   -- Doble autorización: el endpoint ya exige el rol, la función no confía en el cliente.
@@ -304,11 +312,35 @@ BEGIN
 
     -- La RPC está concedida a `authenticated` y es llamable sin pasar por el endpoint, así que el
     -- catálogo, el largo y el PII de la observación también se validan aquí (D-17, D-55).
-    IF NOT EXISTS (SELECT 1 FROM public.motivo_rechazo AS motivo WHERE motivo.id = p_motivo_rechazo_id) THEN
+    SELECT motivo.* INTO v_motivo
+    FROM public.motivo_rechazo AS motivo
+    WHERE motivo.id = p_motivo_rechazo_id;
+
+    IF NOT FOUND THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_rechazo_invalido';
     END IF;
 
+    -- Motivo de cama: solo aplica a claves que requieren cama (regla del catálogo, D-55).
+    IF v_motivo.exige_clave_con_cama THEN
+      SELECT clave.requiere_cama INTO v_requiere_cama
+      FROM public.clave_traslado AS clave
+      WHERE clave.id = v_solicitud.clave_id;
+
+      IF v_requiere_cama IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'motivo_no_aplica_a_clave';
+      END IF;
+    END IF;
+
+    -- CU-04 y P1: el servicio solicitante se notifica al rechazar; la confirmación queda en el evento.
+    IF NOT coalesce(p_servicio_notificado, FALSE) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'servicio_no_notificado';
+    END IF;
+
     v_observacion := NULLIF(btrim(p_observacion), '');
+    IF v_motivo.exige_observacion AND v_observacion IS NULL THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'observacion_requerida';
+    END IF;
+
     IF v_observacion IS NOT NULL THEN
       IF char_length(v_observacion) > 200 THEN
         RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'observacion_larga';
@@ -321,6 +353,7 @@ BEGIN
 
     PERFORM set_config('kin.motivo_rechazo_id', p_motivo_rechazo_id::text, true);
     PERFORM set_config('kin.observacion_rechazo', coalesce(v_observacion, ''), true);
+    PERFORM set_config('kin.servicio_notificado', 'true', true);
 
     UPDATE public.solicitud_traslado AS solicitud
     SET estado = 'rechazada'
@@ -334,8 +367,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text)
+REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text, boolean)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text, boolean) TO authenticated;
 
 COMMIT;

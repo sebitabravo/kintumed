@@ -1,5 +1,5 @@
 {
-  "id": "ba41c043-07c3-45cc-a611-fcd58b6c6fba",
+  "id": "88d72abb-6bf1-4776-801a-2cd2337d203c",
   "prevId": "7d9a234b-12ea-45c8-ad96-38f4b210a1c0",
   "version": "7",
   "dialect": "postgresql",
@@ -1641,6 +1641,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "exige_clave_con_cama": {
+          "name": "exige_clave_con_cama",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "exige_observacion": {
+          "name": "exige_observacion",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},

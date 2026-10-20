@@ -110,6 +110,8 @@ export const motivoSuspension = pgTable("motivo_suspension", {
 export const motivoRechazo = pgTable("motivo_rechazo", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
+  exigeClaveConCama: boolean("exige_clave_con_cama").notNull().default(false),
+  exigeObservacion: boolean("exige_observacion").notNull().default(false),
 }, () => [check("motivo_rechazo_nombre_largo", sql`char_length(nombre) <= 30`)]);
 
 export const requerimiento = pgTable("requerimiento", {

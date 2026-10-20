@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResultadoAcceso } from "@/lib/login";
 
-export type AccionAuditada = "login" | "login_bloqueado";
+export type AccionAuditada = "login" | "login_bloqueado" | "acceso_denegado";
 
 export interface EntradaAuditoria {
   usuarioId: string | null;
@@ -26,5 +26,14 @@ export async function registrarAcceso(admin: SupabaseClient, entrada: EntradaAud
   });
   if (error) {
     throw new Error(`No se pudo registrar el acceso en auditoria_acceso: ${error.message}`);
+  }
+}
+
+// Astro lanza si el adaptador no expone la IP; la auditoría la admite nula.
+export function direccionCliente(contexto: { readonly clientAddress: string }): string | null {
+  try {
+    return contexto.clientAddress || null;
+  } catch {
+    return null;
   }
 }

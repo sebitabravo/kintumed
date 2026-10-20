@@ -1,5 +1,4 @@
 import {
-  CLAVE_EVALUACION_CAMA,
   transicionar,
   type AccionSolicitud,
   type ContextoTransicion,
@@ -487,16 +486,18 @@ function generarEventosYHitos(
     let state: RequestState | null = null;
     for (const [index, action] of actions.entries()) {
       const context: ContextoTransicion = {};
-      if (action === "evaluar") context.clave = CLAVE_EVALUACION_CAMA;
       if (action === "cama_confirmada") context.camaAceptada = true;
-      if (action === "programar") context.clave = request.claveId;
       if (action === "suspender") {
         context.motivo = String(request.motivoSuspensionId ?? contexto.catalogos.motivoSuspension[0]!.id);
       }
       if (action === "rechazar") context.motivo = MOTIVO_RECHAZO;
       if (action === "cerrar") context.completa = true;
       if (action === "reprogramar") context.solicitudOrigenId = request.solicitudOrigenId!;
-      const result = transicionar(action === "reprogramar" ? "suspendida" : state, action, context);
+      const result = transicionar(
+        action === "reprogramar" ? "suspendida" : state,
+        action,
+        { ...context, claveRequiereCama: clave?.requiereCama },
+      );
       if (!result.ok) throw new Error(`Historia sintética inválida: ${request.folio}, ${action}`);
       const occurredAt = fechaAccion(request, action, index);
       eventos.push({
@@ -506,7 +507,10 @@ function generarEventosYHitos(
         tipo: action,
         estadoAnterior: state,
         estadoNuevo: result.estadoNuevo,
-        datos: { ...context },
+        datos: {
+          ...context,
+          ...(action === "evaluar" || action === "programar" ? { clave: request.claveId } : {}),
+        },
         // Tabla 20 del Informe 2: solo operadora crea y actualiza estado de solicitud_traslado.
         actorId: contexto.operativa.id,
         dispositivoId: null,

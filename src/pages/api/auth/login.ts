@@ -5,7 +5,7 @@ import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin } from "@/lib/login";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
-import { registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
+import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -60,16 +60,6 @@ async function leerEntrada(request: Request, esJson: boolean): Promise<unknown> 
     return null;
   }
 }
-
-// Astro lanza si el adaptador no expone la IP; la auditoría la admite nula.
-function direccionCliente(context: APIContext): string | null {
-  try {
-    return context.clientAddress || null;
-  } catch {
-    return null;
-  }
-}
-
 async function auditar(admin: SupabaseClient, entrada: EntradaAuditoria): Promise<boolean> {
   try {
     await registrarAcceso(admin, entrada);

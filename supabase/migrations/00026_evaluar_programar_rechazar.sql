@@ -276,8 +276,12 @@ BEGIN
   END IF;
 
   IF p_accion = 'evaluar' THEN
-    -- CLAVE_EVALUACION_CAMA de `src/lib/estados.ts`: solo la clave 4 es de gestión de cama (figura 17).
-    IF v_solicitud.clave_id IS DISTINCT FROM 4 THEN
+    -- Solo las claves que requieren cama se evalúan: el flag del catálogo, no el id 4 (D-52, D-55).
+    SELECT clave.requiere_cama INTO v_requiere_cama
+    FROM public.clave_traslado AS clave
+    WHERE clave.id = v_solicitud.clave_id;
+
+    IF v_requiere_cama IS DISTINCT FROM TRUE THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'clave_no_evaluable';
     END IF;
 

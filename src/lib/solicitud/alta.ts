@@ -44,7 +44,11 @@ export function revisarPiiAlta(datos: {
   salaCamaOrigen?: string | null;
   observaciones?: string | null;
 }): HallazgoPii[] {
-  return detectarPii({ observaciones: datos.observaciones, salaCamaOrigen: datos.salaCamaOrigen });
+  // Las observaciones son texto libre: también marcan nombres sin marcador (D-57). La sala es una etiqueta.
+  return [
+    ...detectarPii({ observaciones: datos.observaciones }, { nombresSinMarcadorEn: ["observaciones"] }),
+    ...detectarPii({ salaCamaOrigen: datos.salaCamaOrigen }),
+  ];
 }
 
 export type RespuestaAlta = {

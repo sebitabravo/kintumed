@@ -573,7 +573,10 @@ describe("generarCasos", () => {
         expect(event.estadoAnterior).toBe(state);
         const origin = CASOS.solicitudes.find((item) => item.id === request.solicitudOrigenId);
         const source = event.tipo === "reprogramar" && index === 0 ? origin!.estado : state;
-        const result = transicionar(source, event.tipo as AccionSolicitud, event.datos);
+        // El flag sale del catálogo por la clave persistida: el seed no guarda claveRequiereCama en datos.
+        const claveRequiereCama = CASOS.catalogos.claveTraslado.find((clave) => clave.id === event.datos.clave)
+          ?.requiereCama;
+        const result = transicionar(source, event.tipo as AccionSolicitud, { ...event.datos, claveRequiereCama });
         expect(result.ok, `${request.folio}: ${event.tipo}`).toBe(true);
         if (!result.ok) throw new Error("Transición inválida");
         expect(event.estadoNuevo).toBe(result.estadoNuevo);

@@ -97,9 +97,13 @@ type OpcionesDeteccionPii = {
   nombresSinMarcadorEn?: readonly string[];
 };
 
-function esCargoCompleto(candidato: string): boolean {
-  const palabras = candidato.split(/\s+/);
-  return palabras.length === 2 && palabras.every((palabra) => VOCABULARIO_CARGO.has(normalizarPalabra(palabra)));
+// Un par de palabras no es un nombre si ambas son cargo o si alguna es estado clínico/logística (D-57).
+function esNoNombre(candidato: string): boolean {
+  const palabras = candidato.split(/\s+/).map(normalizarPalabra);
+  return (
+    palabras.every((palabra) => VOCABULARIO_CARGO.has(palabra)) ||
+    palabras.some((palabra) => PALABRAS_CLINICAS_O_LOGISTICAS.has(palabra))
+  );
 }
 
 /** Devuelve un hallazgo por cada coincidencia; `[]` si el texto es limpio. */
@@ -131,7 +135,7 @@ export function detectarPii(
     if (opciones.nombresSinMarcadorEn?.includes(campo)) {
       for (const coincidencia of valor.matchAll(PATRON_NOMBRE_SIN_MARCADOR)) {
         const nombre = coincidencia[1];
-        if (nombre && !nombresMarcados.has(nombre) && !esCargoCompleto(nombre)) {
+        if (nombre && !nombresMarcados.has(nombre) && !esNoNombre(nombre)) {
           hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });
         }
       }

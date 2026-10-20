@@ -1,8 +1,5 @@
 import { REQUEST_STATES } from "../db/enums.ts";
 
-// Clave de evaluación de cama indicada en la figura 17 del Informe 2.
-export const CLAVE_EVALUACION_CAMA = 4;
-
 export type EstadoSolicitud = (typeof REQUEST_STATES)[number];
 
 export const ACCIONES_SOLICITUD = [
@@ -22,7 +19,7 @@ export const ACCIONES_SOLICITUD = [
 export type AccionSolicitud = (typeof ACCIONES_SOLICITUD)[number];
 
 export type ContextoTransicion = {
-  clave?: number;
+  claveRequiereCama?: boolean;
   motivo?: string;
   completa?: boolean;
   solicitudOrigenId?: string;
@@ -50,13 +47,12 @@ const reglasTransicion = new Map<EstadoSolicitud | null, readonly ReglaTransicio
       {
         accion: "evaluar",
         estadoNuevo: "en_gestion_cama",
-        permite: (contexto) => contexto?.clave === CLAVE_EVALUACION_CAMA,
+        permite: (contexto) => contexto?.claveRequiereCama === true,
       },
       {
         accion: "programar",
         estadoNuevo: "programada",
-        permite: (contexto) =>
-          contexto?.clave !== undefined && contexto.clave !== CLAVE_EVALUACION_CAMA,
+        permite: (contexto) => contexto?.claveRequiereCama === false,
       },
       {
         accion: "rechazar",

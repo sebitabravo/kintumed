@@ -9,6 +9,7 @@ import {
   obtenerRolesPermitidos,
 } from "./middleware";
 import * as serverSupabase from "./lib/supabase/server";
+import * as adminSupabase from "./lib/supabase/admin";
 
 describe("middleware helpers", () => {
   describe("esRutaPublica", () => {
@@ -152,6 +153,7 @@ describe("onRequest middleware", () => {
   let mockNext: MiddlewareNext;
   let mockRedirect: ReturnType<typeof vi.fn>;
   let mockGetUser: ReturnType<typeof vi.fn>;
+  let insertarAuditoria: ReturnType<typeof vi.fn>;
 
   const crearUsuario = (id: string, rol?: string): User => ({
     id,
@@ -196,6 +198,11 @@ describe("onRequest middleware", () => {
         getUser: mockGetUser,
       },
     } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>);
+
+    insertarAuditoria = vi.fn().mockResolvedValue({ error: null });
+    vi.spyOn(adminSupabase, "crearClienteAdmin").mockReturnValue({
+      from: vi.fn(() => ({ insert: insertarAuditoria })),
+    } as unknown as ReturnType<typeof adminSupabase.crearClienteAdmin>);
   });
 
   it("permite acceso a ruta pública sin autenticación e inyecta supabase y user: null", async () => {
@@ -516,5 +523,61 @@ describe("onRequest middleware", () => {
     expect((res as Response).status).toBe(302);
     expect(mockRedirect).toHaveBeenCalledWith("/login");
     expect(context.locals.user).toBeNull();
+  });
+
+  it("registra en auditoría la denegación de tripulación a /admin y redirige a su vista (CP-16)", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-trip", "tripulacion") }, error: null });
+    const context = Object.assign(crearContexto("/admin"), {
+      clientAddress: "203.0.113.7",
+      request: new Request("http://localhost:4321/admin", { headers: { "user-agent": "navegador-sintetico" } }),
+    });
+
+    const res = (await onRequest(context, mockNext)) as Response;
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/pwa");
+    expect(mockNext).not.toHaveBeenCalled();
+    expect(insertarAuditoria).toHaveBeenCalledWith({
+      usuario_id: "user-trip",
+      accion: "acceso_denegado",
+      recurso: "/admin",
+      resultado: "rechazo",
+      ip: "203.0.113.7",
+      user_agent: "navegador-sintetico",
+      ocurrido_en: expect.any(String),
+    });
+  });
+
+  it("responde 403 JSON y registra la denegación de tripulación en la API de otro rol", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-trip", "tripulacion") }, error: null });
+
+    const res = (await onRequest(crearContexto("/api/solicitudes"), mockNext)) as Response;
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "rol_no_autorizado" });
+    expect(insertarAuditoria).toHaveBeenCalledWith(
+      expect.objectContaining({ usuario_id: "user-trip", accion: "acceso_denegado", recurso: "/api/solicitudes" }),
+    );
+  });
+
+  it("mantiene la redirección si la auditoría falla y deja el error en consola", async () => {
+    const errorConsola = vi.spyOn(console, "error").mockImplementation(() => {});
+    insertarAuditoria.mockResolvedValueOnce({ error: { message: "sin conexión" } });
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-trip", "tripulacion") }, error: null });
+
+    const res = (await onRequest(crearContexto("/admin"), mockNext)) as Response;
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/pwa");
+    expect(errorConsola).toHaveBeenCalledWith("[middleware] auditoria_acceso no disponible", expect.any(Error));
+  });
+
+  it("no registra auditoría para visitas sin sesión ni para accesos permitidos", async () => {
+    await onRequest(crearContexto("/admin"), mockNext);
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-adm", "admin") }, error: null });
+    await onRequest(crearContexto("/admin"), mockNext);
+
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(insertarAuditoria).not.toHaveBeenCalled();
   });
 });

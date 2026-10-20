@@ -146,15 +146,15 @@ describe("revisarPiiEvaluacion", () => {
 
 describe("accionesDisponibles", () => {
   it("ofrece evaluar y rechazar a una clave de cama, y programar a una clave sin cama", () => {
-    expect(accionesDisponibles("registrada", 4)).toEqual(["evaluar", "rechazar"]);
-    expect(accionesDisponibles("registrada", 6)).toEqual(["programar", "rechazar"]);
+    expect(accionesDisponibles("registrada", true)).toEqual(["evaluar", "rechazar"]);
+    expect(accionesDisponibles("registrada", false)).toEqual(["programar", "rechazar"]);
   });
 
   it("no ofrece ninguna acción fuera de registrada o sin clave conocida", () => {
-    expect(accionesDisponibles("programada", 6)).toEqual([]);
-    expect(accionesDisponibles("rechazada", 6)).toEqual([]);
+    expect(accionesDisponibles("programada", false)).toEqual([]);
+    expect(accionesDisponibles("rechazada", false)).toEqual([]);
     expect(accionesDisponibles("registrada", null)).toEqual([]);
-    expect(accionesDisponibles(null, 6)).toEqual([]);
+    expect(accionesDisponibles(null, false)).toEqual([]);
   });
 });
 
@@ -183,5 +183,11 @@ describe("traducirErrorEvaluacion", () => {
     [{}, 500, "error_interno"],
   ])("traduce %o a HTTP %i con %s", (error, status, codigo) => {
     expect(traducirErrorEvaluacion(error)).toEqual({ status, codigo });
+  });
+});
+
+describe("revisarPiiEvaluacion: observación sin marcador (D-57)", () => {
+  it("marca un nombre sin marcador en la observación", () => {
+    expect(revisarPiiEvaluacion({ observacion: "Juan Perez confirmó" })).toHaveLength(1);
   });
 });

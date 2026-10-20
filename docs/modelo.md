@@ -79,7 +79,7 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 
 ## Evaluación, programación y rechazo (KIN-010, D-55)
 
-- **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo)`
+- **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo_rechazo_id, p_observacion, p_servicio_notificado)`
   (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva una clave con
   `requiere_cama = true` a `en_gestion_cama`; `programar` exige clave sin cama y una `programada_para` finita y pasa a
   `programada`; `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.

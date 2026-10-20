@@ -56,7 +56,7 @@ export function puedeEvaluarSolicitud(rol: UserRole): boolean {
  * repite antes de guardar, porque la RPC de `00026` está concedida a `authenticated`.
  */
 export function revisarPiiEvaluacion(datos: { observacion?: string | null }): HallazgoPii[] {
-  return detectarPii({ observacion: datos.observacion });
+  return detectarPii({ observacion: datos.observacion }, { nombresSinMarcadorEn: ["observacion"] });
 }
 
 // `rechazar` exige motivo, que es un dato que el formulario recoge, no un estado del agregado:
@@ -66,13 +66,13 @@ const MOTIVO_INFORMADO = "Motivo informado por la operadora";
 /** Acciones de evaluación que la máquina admite en ese estado con esa clave (CU-03, CU-04, CU-06). */
 export function accionesDisponibles(
   estado: EstadoSolicitud | null,
-  clave: number | null,
+  claveRequiereCama: boolean | null,
 ): AccionEvaluacion[] {
-  if (estado === null || clave === null) return [];
+  if (estado === null || claveRequiereCama === null) return [];
 
   return accionesPermitidas(estado).filter((accion): accion is AccionEvaluacion => {
     if (!(ACCIONES_EVALUACION as readonly string[]).includes(accion)) return false;
-    return transicionar(estado, accion, { clave, motivo: MOTIVO_INFORMADO }).ok;
+    return transicionar(estado, accion, { claveRequiereCama, motivo: MOTIVO_INFORMADO }).ok;
   });
 }
 

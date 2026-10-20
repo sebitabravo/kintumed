@@ -987,48 +987,56 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
-  test("allowed actors append events and assigned crew creates attention records", async () => {
-    for (const role of ["operadora", "gestor_cama", "tripulacion"] as const) {
+  test("ningún rol inserta evento desde el cliente: lo generan funciones y triggers (D-32, D-50)", async () => {
+    for (const role of USER_ROLES) {
       await asRole(role, async (db) => {
-        const suffix = { operadora: "61", gestor_cama: "62", tripulacion: "63" }[role];
-        const eventId = `00000000-0000-4000-8000-0000000009${suffix}`;
-        const insertedEvent = await db.query(
+        await expectDenied(
+          db,
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
            VALUES ($1, 'atencion', $2, 'prueba', $3, 'prueba', $4, $4)`,
-          [eventId, fixtures.attentionIds[0], fixtures.users[role], timestamp],
+          ["00000000-0000-4000-8000-000000000961", fixtures.attentionIds[0], fixtures.users[role], timestamp],
+          `${role} cannot insert evento directly`,
         );
-        expect(insertedEvent.rowCount).toBe(1);
-        expect((await db.query("SELECT id FROM public.evento WHERE id = $1", [eventId])).rowCount).toBe(1);
-        if (role === "tripulacion") {
-          const milestone = await db.query(
-            `INSERT INTO public.hito_atencion (id, atencion_id, tipo_hito_id, ocurrido_en, registrado_por, evento_id)
-             VALUES ('00000000-0000-4000-8000-000000000964', $1, 30002, $2, $3, $4)`,
-            [fixtures.attentionIds[0], timestamp, fixtures.users.tripulacion, eventId],
-          );
-          expect(milestone.rowCount).toBe(1);
-          const vitals = await db.query(
-            `INSERT INTO public.control_signos (id, atencion_id, medido_en, fc, sat, registrado_por)
-             VALUES ('00000000-0000-4000-8000-000000000965', $1, $2, 80, 98, $3)`,
-            [fixtures.attentionIds[0], timestamp, fixtures.users.tripulacion],
-          );
-          expect(vitals.rowCount).toBe(1);
-          expect((await db.query(
-            `INSERT INTO public.incidente
-              (id, atencion_id, tipo_incidente_id, ocurrido_en, descripcion, impide_continuar)
-             VALUES ('00000000-0000-4000-8000-000000000966', $1, 30001, $2, 'Incidente sintético', FALSE)`,
-            [fixtures.attentionIds[0], timestamp],
-          )).rowCount).toBe(1);
-          expect((await db.query(
-            `INSERT INTO public.entrega_paciente
-              (id, atencion_id, recinto_id, receptor_nombre, receptor_cargo, entregado_en, conforme)
-             VALUES ('00000000-0000-4000-8000-000000000967', $1, 30001,
-               'Receptor sintético', 'Cargo sintético', $2, TRUE)`,
-            [fixtures.attentionIds[0], timestamp],
-          )).rowCount).toBe(1);
-        }
       });
     }
+  });
+
+  test("tripulacion registra hito, signos, incidente y entrega sobre un evento generado por el sistema", async () => {
+    const eventId = "00000000-0000-4000-8000-000000000963";
+    await activeClient().query(
+      `INSERT INTO public.evento
+        (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
+       VALUES ($1, 'atencion', $2, 'prueba', $3, 'prueba', $4, $4)`,
+      [eventId, fixtures.attentionIds[0], fixtures.users.tripulacion, timestamp],
+    );
+    await asRole("tripulacion", async (db) => {
+      const milestone = await db.query(
+        `INSERT INTO public.hito_atencion (id, atencion_id, tipo_hito_id, ocurrido_en, registrado_por, evento_id)
+         VALUES ('00000000-0000-4000-8000-000000000964', $1, 30002, $2, $3, $4)`,
+        [fixtures.attentionIds[0], timestamp, fixtures.users.tripulacion, eventId],
+      );
+      expect(milestone.rowCount).toBe(1);
+      const vitals = await db.query(
+        `INSERT INTO public.control_signos (id, atencion_id, medido_en, fc, sat, registrado_por)
+         VALUES ('00000000-0000-4000-8000-000000000965', $1, $2, 80, 98, $3)`,
+        [fixtures.attentionIds[0], timestamp, fixtures.users.tripulacion],
+      );
+      expect(vitals.rowCount).toBe(1);
+      expect((await db.query(
+        `INSERT INTO public.incidente
+          (id, atencion_id, tipo_incidente_id, ocurrido_en, descripcion, impide_continuar)
+         VALUES ('00000000-0000-4000-8000-000000000966', $1, 30001, $2, 'Incidente sintético', FALSE)`,
+        [fixtures.attentionIds[0], timestamp],
+      )).rowCount).toBe(1);
+      expect((await db.query(
+        `INSERT INTO public.entrega_paciente
+          (id, atencion_id, recinto_id, receptor_nombre, receptor_cargo, entregado_en, conforme)
+         VALUES ('00000000-0000-4000-8000-000000000967', $1, 30001,
+           'Receptor sintético', 'Cargo sintético', $2, TRUE)`,
+        [fixtures.attentionIds[0], timestamp],
+      )).rowCount).toBe(1);
+    });
   });
 
   test("operational roles cannot forge evento actors and crew cannot read another crew member's event", async () => {

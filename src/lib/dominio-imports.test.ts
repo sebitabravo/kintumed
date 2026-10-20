@@ -32,9 +32,12 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     );
   };
 
-  beforeAll(() => {
+  // El primer lintText carga configuración y parsers (arranque en frío de ESLint, TODO ítem 10). Se paga aquí,
+  // con su propio límite, y no dentro de la primera prueba, que tiene 5 s.
+  beforeAll(async () => {
     eslint = new ESLint({ cwd: process.cwd() });
-  });
+    await eslint.lintText("", { filePath: "src/lib/estados.ts" });
+  }, 60_000);
 
   it.each([
     "src/lib/estados.ts",
@@ -108,6 +111,7 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     ).toEqual([]);
   });
 
+  // Lanza un proceso Node que arranca ESLint en frío: su costo no cabe en el límite de 5 s por defecto.
   it("anchors the rule to the config when ESLint runs from another cwd", () => {
     const repoRoot = process.cwd();
     const isolatedCwd = mkdtempSync(path.join(os.tmpdir(), "kintumed-eslint-cwd-"));
@@ -140,5 +144,5 @@ describe("regla de imports del dominio (eslint.config.js)", () => {
     } finally {
       rmSync(isolatedCwd, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

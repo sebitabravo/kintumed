@@ -146,3 +146,17 @@ describe("interpretarRespuestaAlta", () => {
     }
   });
 });
+
+describe("revisarPiiAlta: nombres sin marcador en observaciones (D-57)", () => {
+  it("marca un nombre sin marcador en las observaciones", () => {
+    expect(revisarPiiAlta({ observaciones: "Juan Perez llegó estable" })).toEqual([
+      { campo: "observaciones", tipo: "nombre", fragmento: "Juan Perez" },
+    ]);
+  });
+
+  it("no marca dos palabras de cargo ni la sala de origen", () => {
+    expect(
+      revisarPiiAlta({ observaciones: "Jefe Turno coordinó el traslado", salaCamaOrigen: "Sala Cuidados" }),
+    ).toEqual([]);
+  });
+});

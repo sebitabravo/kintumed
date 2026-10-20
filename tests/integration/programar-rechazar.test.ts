@@ -213,7 +213,7 @@ test("rejects an observation with a run or a marked name even when the RPC is ca
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    for (const motivo of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez", "Sra. María"]) {
+    for (const motivo of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez", "Sra. María", "Juan Perez confirmó"]) {
       const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, MOTIVO, motivo, true]);
 
       expect(error, motivo).toMatchObject({ code: "P0001", message: "observacion_con_pii" });

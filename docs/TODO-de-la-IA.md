@@ -1,6 +1,6 @@
 # TODO de la IA
 
-Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 16-oct-2026: lo que
+Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 18-oct-2026: lo que
 sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes humanos» (no se cierra con código).
 
 ## Colaboradores y CODEOWNERS
@@ -111,34 +111,33 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 ## Pregunta abierta para el docente: alcance de `evento`
 
-La fila 5 de la Tabla 20 define para `tripulacion` “Crear y leer propios”. KIN-004 interpreta “propios” por
-actor (`evento.actor_id = auth.uid()`). La fila 4 usa otra formulación: “Crear en sus atenciones”.
-
-**Pregunta:** ¿Debe limitarse también el agregado de un evento al agregado de una atención asignada a la
-tripulación?
-Si la respuesta es sí, hace falta una fila nueva en la Tabla 20. Eso sería un cambio de requisito del Informe 2, no un
-ajuste implícito de KIN-004. Hasta que el docente lo defina, se conserva la política actual.
+Resuelta (D-50). La Tabla 20 del Informe 2 dice «propios» para `evento` y «en sus atenciones» para hitos,
+controles, incidentes y entrega, así que `evento` se limita por actor (`actor_id = auth.uid()`). No cambia el
+requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 del Informe 2; migración
+`supabase/migrations/00027_evento_sin_insert_cliente.sql` y prueba `tests/integration/rls.test.ts`.
 
 ## Pendientes de integración de KIN-004
 
 - **Fuente del rol entre RLS y middleware. Resuelta en KIN-003.** El trigger de
   `supabase/migrations/00004_sincronizar_rol_jwt.sql` publica `usuario.rol_id` como `app_metadata.role`
   y lo quita al desactivar la cuenta; middleware y RLS leen el mismo rol.
-- **Escrituras en tablas derivadas.** La Tabla 20 no tiene fila para `paciente`, `solicitud_requerimiento`,
-  `tripulante_atencion`, `documento_atencion` ni `dispositivo`, y KIN-004 no les concede escrituras.
-  CU-02 (registrar solicitud) y CU-07 (despacho) las necesitan; el issue que implemente cada caso de uso
-  define si escribe con la sesión del usuario (nueva política) o desde el servidor.
+- **Escrituras en tablas derivadas. Resuelta (D-54).** Tienen política de escritura `solicitud_requerimiento` y
+  `tripulante_atencion` (operadora, según D-32) y `paciente` (operadora, solo sintético, al registrar la solicitud).
+  No tienen política de escritura `documento_atencion` ni `dispositivo`; quedan pendientes hasta que su caso de uso
+  defina cómo escribirlas. Evidencia: `docs/decisiones.md` D-54; migraciones
+  `supabase/migrations/00012_permisos_cu_solicitud.sql` y `00013_paciente_insert_operadora.sql`; prueba
+  `tests/integration/rls.test.ts`.
 
 ## Pendientes de KIN-003
 
-- **Duración del bloqueo temporal.** El Informe 2 (Tabla 76, CU-01) exige bloqueo tras 5 intentos fallidos, pero no
-  fija cuánto dura. Se usan 15 minutos (`MINUTOS_BLOQUEO` en `src/lib/login.ts`); duración confirmada por el dueño
-  el 16-oct-2026 (D-38).
-  El bloqueo por cuenta permite que un tercero bloquee una cuenta ajena con 5 intentos: es el costo conocido de este
-  control y queda acotado a esa ventana.
-- **Islas y cookie `HttpOnly`.** CU-01 exige la sesión en cookie `HttpOnly`, por lo que el cliente del navegador
-  (`crearClienteBrowser`) no ve la sesión. Las islas que lean datos protegidos por RLS (por ejemplo la bandeja con
-  Realtime de KIN-011) deben pedirlos a un endpoint del servidor o recibir el token por otra vía; se decide en ese issue.
+- **Duración del bloqueo temporal. Cerrada (D-38).** Cinco fallos consecutivos por cuenta bloquean durante
+  15 minutos desde el quinto; la duración fue confirmada por el dueño el 16-oct-2026. El bloqueo por cuenta permite
+  que un tercero bloquee una cuenta ajena durante esa ventana; es el costo conocido del control. Evidencia:
+  `docs/decisiones.md` D-38, Tabla 76/CU-01 del Informe 2 y `src/lib/login.ts`.
+- **Islas y cookie `HttpOnly`. Cerrada (D-37).** La cookie de sesión sigue siendo `HttpOnly`; las islas que
+  necesitan JWT solicitan un token efímero a `GET /api/auth/token`, mantenido solo en memoria y renovado antes de
+  expirar. La implementación entra con KIN-011; la decisión ya no queda pendiente de ese issue. Evidencia:
+  `docs/decisiones.md` D-37.
 
 ## Suite de integración en Windows: estado
 
@@ -173,7 +172,7 @@ Estado actual:
   local hay que reconstruirla según `docs/configuracion-supabase.md`; `supabase db reset` directo no sirve (aplica
   migraciones antes que Drizzle). Las pruebas de integración se anclan a los ids que genera el semillero.
 
-## Deuda técnica (al 16-oct-2026)
+## Deuda técnica (al 18-oct-2026)
 
 Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su comentario.
 
@@ -188,60 +187,80 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
 | 9 | Criterios de #7 y #11 cambiados sin comentario | Cerrado: comentarios en #7 y #11 con D-04, D-20, D-21 y el README |
-| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Reproducido con log: Test timed out in 5000ms en dominio-imports.test.ts:43; la corrida siguiente dio verde. Sospecha: la instancia de ESLint no cabe en 5 s al cold start. No lo arregla KIN-008, que no toca src/. Reapareció el 17-oct bajo carga: 3 corridas seguidas del suite completo (5,4–5,7 s); en aislado pasa (26/26) y con `--maxWorkers=4`, 315/315. Reabrir en el carril técnico |
+| 10 | src/lib/dominio-imports.test.ts falla en la primera corrida en frío (16-oct-2026) | Cerrado: warm-up de ESLint en `beforeAll` con límite de 60 s (`src/lib/dominio-imports.test.ts:36-40`, commit `52d24be`); CI aplica umbrales de cobertura con `pnpm test:coverage` (`.github/workflows/ci.yml:33-42`, commit `5c91e29`; `vitest.config.ts:26-33`). |
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
 
 ## Pendientes humanos (no se cierran con código)
 
-1. Licencia: validación del académico guía, conformidad escrita de Luis y comunicación a Transferencia (ver «Licencia»).
-2. Tipo de móvil: el Informe 2 define ATS/BAS/AVA (Tabla 67: transporte simple, básico y avanzado); el Excel también
-   lista AEROMÉDICO, pero no hay código ni equivalencia definidos para ese tipo. No se carga hasta resolverlo.
-3. Claves: se cargan 4, 6, 15 y 16 vigentes, y solo la 4 requiere cama. La 11 («Domicilio a control hospital o
-   procedimiento hospital», destino sin cama) se carga inactiva hasta que el owner la active (decisión del
-   dueño, 17-oct-2026). Quedan fuera 3, 5, 7/1 y 8 hasta KIN-042. El issue #14 se actualizó el
-   17-oct-2026 para reflejar la carga inactiva de la clave 11. La clave 15 quedó como D-31 («Otros trámites»,
-   vigente) en este PR. `7/1` es no numérico frente al `smallint` de la Tabla 63: no se mapea a 7.
-   También falta confirmar con la unidad el significado de «S. T» en la Hoja de Registro y la expansión de CAT
-   (KIN-042).
-4. Suspendida terminal (D-23): confirmar contra las figuras 10 y 12.
-5. Teléfono institucional y base por traslado (D-24): confirmar.
-6. Signos vitales: base legal (Ley 21.719, art. 16 bis y 16 quinquies) con KIN-045. El Anexo E los excluye y el
-   Informe 2 los incluye.
-7. Bloqueo de 15 minutos (KIN-003): duración confirmada por el dueño, 16-oct-2026 (D-38).
-8. Acceso demo al seed: mecanismo para entrar a la consola con usuarios sintéticos (contraseña demo en `.env` local o
-   magic link). Sin contraseñas en el repo.
-9. Realtime y cookie `HttpOnly`: decidir antes de KIN-011.
-10. Cronograma: el plan ajustado (Informe 2, fig 26) ubica F5·I1 entre el 7 y el 14 de octubre; a hoy quedan KIN-007 a
-    KIN-011 abiertas. Replanificar con el dueño.
-11. Protección de ramas: aprobaciones y check `windows` (Settings de GitHub).
-12. Validación real de `db:start` y del flujo completo en Windows 11. Luis tiene equipo con Windows 11 (Informe 2, fig 24).
-13. Reset local para regenerar la semilla (C6): el owner hará el backup y reset después del lote 3; esta ejecución
-    no los realiza. No ejecutar `pnpm db:seed`, reset, DROP ni TRUNCATE.
-14. CU-05 frente a Tabla 20: la matriz presenta al gestor de cama como lector de solicitudes, mientras CU-05/SP 1.3
-    requieren gestionar intentos, destino y resultado. D-32 registra el permiso acotado de `00012`; confirmar con el
-    owner la divergencia entre las fuentes.
-15. Exportación por fila frente a agregada: SP 3.2, RF-26 y CU-12 describen una exportación agregada (D-33); confirmar
-    si hay otra necesidad distinta, sin incluir datos identificables.
+0. Instrucción operativa a la unidad (D-57, excepción escrita del usuario, 20-oct-2026): en el texto libre de alta, rechazo y cama usar solo códigos sintéticos (`PAC-0001`), nunca nombres ni RUT reales de pacientes. Responsable: dueño del proyecto con la operadora. Sin esta instrucción, el residual de D-57 no está cubierto.
+1. Licencia (D-16): pendiente la validación del académico guía y la comunicación a Transferencia; la conformidad de
+   Luis consta por WhatsApp según el registro local. Ver `docs/decisiones.md` D-16 y «Licencia» arriba.
+2. Tipo de móvil: falta que la unidad confirme el código y equivalencia de AEROMÉDICO. No se inventa ni se carga hasta
+   confirmarlo (Informe 2, Tabla 67; `docs/decisiones.md` D-31).
+3. Claves y catálogos: 3, 5, 7/1 y 8 corresponden al backlog abierto KIN-042, no son deuda de un issue cerrado;
+   además, faltan confirmar con la unidad «S. T» y la expansión de CAT. La clave 11 permanece inactiva hasta que el
+   dueño la active (D-31; `docs/decisiones.md` D-31; KIN-042).
+4. Cerrado (D-23): `suspendida` es terminal; reprogramar crea una nueva solicitud vinculada. Confirmada por el dueño,
+   16-oct-2026. Evidencia: `docs/decisiones.md` D-23 y Figura 17 del Informe 2.
+5. Cerrado (D-24): se modela el teléfono del solicitante, no el teléfono familiar; la base del traslado sigue siendo
+   la del móvil. Decisión del dueño, 16-oct-2026. La formulación «base por atención» sigue pendiente de confirmación
+   y no sustituye la decisión vigente. Evidencia: `docs/decisiones.md` D-24.
+6. Signos vitales: pendiente definir la base legal (Ley 21.719, arts. 16 bis y 16 quinquies) con KIN-045; requiere
+   validación humana. El Anexo E los excluye y el Informe 2 los incluye (`docs/despliegue.md:59-65`); CU-18 está
+   trazado a KIN-019 (`docs/requisitos.md:35`).
+7. Cerrado (D-38): el dueño confirmó el bloqueo de 15 minutos el 16-oct-2026. Evidencia: `docs/decisiones.md` D-38.
+8. Acceso demo al seed: pendiente que el dueño elija el mecanismo de acceso a la consola con usuarios sintéticos;
+   el seed no crea cuentas Supabase Auth y crear una cuenta es un paso separado
+   (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
+9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan un token efímero del endpoint interno; decisión del
+   dueño, 17-oct-2026. Evidencia: `docs/decisiones.md` D-37.
+10. Cronograma: pendiente replanificación con el dueño; es planificación, no deuda técnica. El plan se cita en la
+    Figura 26 del Informe 2.
+11. Protección de ramas: sigue pendiente que el dueño confirme que Settings de GitHub coincide con D-45: una
+    aprobación de otra persona y los checks requeridos `typecheck`, `lint`, `test`, `build` e `integration`.
+    No se verificó remotamente esta configuración; `windows` no figura como check requerido en D-45.
+12. Validación real de `db:start` y flujo completo en Windows 11: pendiente de una persona con Windows 11 (Luis);
+    no se ha verificado aquí. Evidencia de contexto: Informe 2, figura 24 y estado de suite arriba.
+13. Reset local de la semilla (C6): operación pendiente del dueño, que debe hacer respaldo y reset después del lote 3;
+    es una tarea operativa, no deuda técnica. El procedimiento requiere confirmación contra la base local correcta
+    (`docs/configuracion-supabase.md:90-92`). No ejecutar
+    seed/reset/DROP/TRUNCATE en esta actualización.
+14. Cerrado (D-32): el gestor de cama conserva el permiso acotado para intentos, destino y resultado. Confirmado por
+    el dueño, 16-oct-2026. Evidencia: `docs/decisiones.md` D-32 y `supabase/migrations/00012_permisos_cu_solicitud.sql`.
+15. Cerrado (D-33): la exportación estadística de CU-12 es agregada, no por traslado. Decisión del dueño,
+    16-oct-2026. Evidencia: `docs/decisiones.md` D-33; Informe 2, SP 3.2, RF-26 y CU-12.
 
 ## Brechas de pruebas contra el Informe 2 (17-oct-2026)
 
-1. CP-16 no está implementado: denegar /admin a tripulación debe registrar el intento en auditoria_acceso. src/middleware.ts solo redirige. Sin asignar a ningún issue por decisión del owner; queda documentado aquí.
-2. D-32 dice que ningún rol inserta eventos directamente. Tabla 20 del Informe y los tests de RLS sí lo permiten. El owner decide la regla y corrige D-32 o la tabla.
-3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
-4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.
+1. CP-16 cerrado (D-49): denegar `/admin` a tripulación redirige y registra `acceso_denegado` en
+   `auditoria_acceso`. Evidencia: `docs/decisiones.md` D-49; `src/middleware.test.ts` y
+   `tests/e2e/acceso-admin.spec.ts`.
+2. Cerrado (D-50): ningún rol inserta `evento` directamente; `00027` elimina la política y revoca INSERT de cliente.
+   Evidencia: `docs/decisiones.md` D-50; `supabase/migrations/00027_evento_sin_insert_cliente.sql`;
+   `tests/integration/rls.test.ts`.
+3. Cerrado (D-32): se mantienen los desvíos acotados de la Tabla 20 para actualizaciones de `solicitud_traslado`.
+   Confirmado por el dueño, 16-oct-2026. Evidencia: `docs/decisiones.md` D-32 y migración `00012`.
+4. Sigue abierto: confirmación del dueño sobre PK `bloqueo_login(recurso)`, UK `base(nombre)`, `recinto(nombre)` y
+   `requerimiento(nombre)`, y FK `control_signos(registrado_por)` y `usuario(base_id)`. La prueba declara que están
+   fuera de las Figuras 18–22 (`tests/integration/restricciones-informe.test.ts:111-135`). La copia local del
+   Informe 2 no está disponible; el digest no incluye el pasaje citado sobre el principio de integridad, `CHECK` y
+   `ON DELETE RESTRICT`, así que no se afirma aquí que esa comparación esté verificada. Requiere confirmación del dueño.
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
-   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
-6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
+   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento
+   aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012
+   (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015 (`docs/requisitos.md:50-51`). Estado de la línea:
+   **corrección aprobada por el dueño; pendiente de aplicar en #16**. No se consultó GitHub, por lo que no se pudo
+   verificar si #16 ya fue corregida.
 7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
    (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
    Playwright (`tests/e2e/gestion-cama.spec.ts`, job `e2e` en CI) y el criterio RF-28 en #15.
    Residuales conocidos, sin deuda abierta del PR:
-   - Suspensión con otros motivos (SP 3.1, operadora) queda en KIN-021. El Informe se contradice entre SP 1.3 (gestor) y
-     SP 3.1 (operadora); D-48 toma la lectura de D-32.
+   - Suspensión con otros motivos (SP 3.1, operadora) queda en KIN-021 (D-48).
    - Filtro de nombres en `receptorCargo` (`src/lib/solicitud/pii.ts`): un nombre cuyas dos palabras estén en el
-     vocabulario de cargos no se detecta. Cerrarlo del todo requiere una lista de cargos del dueño.
+     vocabulario de cargos no se detecta. Sigue abierto hasta que el dueño proporcione la lista de cargos.
    - `DIGITACION 2026` (12 hojas mensuales) no contiene el bloque «Solicitud Cama»: sus campos se rigen por el Informe.
 
 ## Pendientes de KIN-007 (17-oct-2026)
@@ -286,10 +305,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
    owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
    pasó 223/223, incluida la migración `00026` aplicada desde cero.
-6. PII de la observación de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
-   RUN y marcador de persona seguido de nombre); el endpoint y la isla aplican el detector completo de
-   `pii.ts`. Residual: un nombre sin marcador enviado directo a la RPC pasa. Las RPC `registrar_solicitud` y
-   `registrar_intento_cama` no tienen floor SQL: deuda abierta, extender el mismo floor requiere decisión del owner.
+6. PII de texto libre (D-55, D-56, D-57): floor SQL en `evaluar_solicitud` y en el trigger `solicitud_rechazar_pii_texto`, con criterio conservador para pares de palabras capitalizadas en observaciones. Residual aceptado por excepción escrita del usuario (D-57), con la instrucción operativa de la sección «Pendientes humanos», punto 0.
 7. CU-04 y CU-06 (D-55): la observación se implementa (opcional, máximo 200, con filtro PII). Notificar al servicio: el Informe 2 (P1) dice que el servicio envía por correo o teléfono y no define mecanismo; no se implementa, confirmar con el owner que es un paso humano. Tipo de móvil: el alta ya lo registra (`tipo_movil_req_id`, CU-02) y el móvil concreto lo asigna KIN-014; confirmar con el owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
@@ -301,3 +317,43 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
   cuentas creadas por el administrador puedan entrar. Pendiente: decisión del owner y corrección de `config.toml`.
 - Por eso la verificación visible usó la cookie de sesión real de `@supabase/ssr` (sesión obtenida con el enlace de
   la Admin API), no el formulario de login.
+
+## Cierre de deuda técnica (18-oct-2026)
+
+Decisiones registradas en `docs/decisiones.md`:
+
+- D-49: Cierre de CP-16 (KIN-003)
+- D-50: Eventos sin inserción desde el cliente (KIN-004, D-32).
+- D-51: Auditoría de catálogos (KIN-008, EC-04).
+- D-52: Clave de evaluación de cama desde el catálogo.
+- D-53: Sin límite de intentos por IP en `POST /api/auth/login`.
+- D-54: Escrituras de cliente sobre tablas derivadas (KIN-004).
+
+Migraciones de este cierre:
+- `supabase/migrations/00027_evento_sin_insert_cliente.sql`: elimina INSERT directo de cliente sobre `evento` (D-50).
+- `supabase/migrations/00028_auditoria_cambios_catalogo.sql`: audita cambios en catálogos (D-51).
+
+### Solo pueden cerrarlo personas o terceros
+
+- Validación de Apache-2.0 por el académico guía y comunicación pendiente a Transferencia; la conformidad de Luis
+  consta por WhatsApp según D-16 (`docs/TODO-de-la-IA.md`, «Licencia»).
+- Código/equivalencia de AEROMÉDICO y datos faltantes de claves/catálogos: unidad y backlog abierto KIN-042 (D-31).
+- Mecanismo de acceso demo al seed: decisión del dueño; el seed no crea cuentas Supabase Auth y crear la cuenta es
+  un paso separado (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
+- Base legal para signos vitales: validación humana vinculada a KIN-045 (`docs/despliegue.md:59-65`;
+  `docs/requisitos.md:35`).
+- Validación real de `db:start` y del flujo en Windows 11: persona con ese entorno; el pendiente identifica a Luis
+  (Informe 2, figura 24; estado de suite arriba).
+- Confirmación del dueño en Settings de GitHub de que se cumple D-45: aprobación de otra persona y checks requeridos
+  `typecheck`, `lint`, `test`, `build` e `integration`; `windows` no figura en D-45 como check requerido. No se
+  verificó remotamente (`docs/decisiones.md:53`).
+- Confirmación del dueño de D-20 (`docs/decisiones.md:28`) y de las restricciones extra fuera de las figuras
+  (prueba `tests/integration/restricciones-informe.test.ts:111-135`). El Informe 2 original no está en el repo; queda
+  pendiente verificar en la fuente el pasaje de integridad, `CHECK` y `ON DELETE RESTRICT`.
+- Lista de cargos que debe proveer el dueño para cerrar el residual de detección PII de `receptorCargo`
+  (`src/lib/solicitud/pii.ts`).
+- Confirmación de la formulación «base por atención» de D-24; la decisión vigente mantiene la base del móvil
+  (`docs/decisiones.md:32`).
+- Replanificación del cronograma con el dueño y operación de backup/reset local por el dueño; son planificación y
+  operación, no deuda técnica (Informe 2, figura 26;
+  `docs/configuracion-supabase.md:90-92`).

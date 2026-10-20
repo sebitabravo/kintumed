@@ -13,7 +13,7 @@ const mensajeError = "No se pudo cargar la solicitud. Intente nuevamente.";
 
 let solicitud: Record<string, unknown> | null = null;
 let clave: string | null = null;
-let claveRequiereCama = false;
+let claveRequiereCama: boolean | null = null;
 let recintos = new Map<number, string>();
 let motivosRechazo: { id: number; nombre: string; exigeObservacion: boolean }[] = [];
 let motivoRechazo: string | null = null;
@@ -62,7 +62,7 @@ if (autorizado && idValido) {
         ? (clavesResp.data[0] as { descripcion?: string; requiere_cama?: boolean } | undefined)
         : undefined;
       clave = claveFila?.descripcion ?? null;
-      claveRequiereCama = claveFila?.requiere_cama === true;
+      claveRequiereCama = claveFila ? claveFila.requiere_cama === true : null;
       recintos = new Map(
         (Array.isArray(recintosResp.data) ? recintosResp.data : []).map((fila) => {
           const registro = fila as { id: number; nombre: string };
@@ -84,7 +84,7 @@ if (autorizado && idValido) {
             exigeObservacion: registro.exige_observacion,
           };
         })
-        .filter((motivo) => claveRequiereCama || !motivo.exigeClaveConCama)
+        .filter((motivo) => claveRequiereCama === true || !motivo.exigeClaveConCama)
         .map(({ id, nombre, exigeObservacion }) => ({ id, nombre, exigeObservacion }));
       const eventoRechazo = Array.isArray(eventosResp.data) ? eventosResp.data[0] : undefined;
       const datos = eventoRechazo as {
@@ -115,11 +115,10 @@ const fechaHora = (valor: unknown): string => {
 };
 
 const estado = typeof solicitud?.estado === "string" ? solicitud.estado : "";
-const claveNumero = typeof solicitud?.clave_id === "number" ? solicitud.clave_id : null;
 // La máquina de `src/lib/estados.ts` decide qué acciones existen: la página no las inventa.
 const acciones = accionesDisponibles(
   solicitud ? (estado as Parameters<typeof accionesDisponibles>[0]) : null,
-  claveNumero,
+  claveRequiereCama,
 );
 ---
 

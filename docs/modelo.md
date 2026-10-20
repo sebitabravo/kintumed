@@ -80,8 +80,8 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 ## Evaluación, programación y rechazo (KIN-010, D-49)
 
 - **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo)`
-  (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva la clave 4 a
-  `en_gestion_cama`; `programar` exige clave sin cama y una `programada_para` finita y pasa a
+  (`00026`), llamada por `POST /api/solicitudes/evaluacion`. `evaluar` deriva una clave con
+  `requiere_cama = true` a `en_gestion_cama`; `programar` exige clave sin cama y una `programada_para` finita y pasa a
   `programada`; `rechazar` exige motivo y pasa a `rechazada`. `rechazada` es terminal.
 - **Lo que no cubre esa vía:** el `UPDATE` directo que `00012` concede a la operadora sigue llegando al
   trigger, y el trigger exige lo mismo que la función: la transición listada, clave que requiera cama para

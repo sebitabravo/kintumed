@@ -277,19 +277,20 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
    `EvaluacionSolicitud.tsx`, pantalla `/consola/solicitudes/[id]`, prueba de página
    `src/pages/_solicitud-detalle.page.test.ts`, revisión de PII del motivo también en el navegador
-   (`prepararEnvioEvaluacion`) y 21 pruebas de integración en `tests/integration/programar-rechazar.test.ts`
+   (`prepararEnvioEvaluacion`) y 24 pruebas de integración en `tests/integration/programar-rechazar.test.ts`
    (motivo persistido, append-only del evento, rollback sin motivo, motivo más largo que el máximo, clave
-   no programable, fecha ausente, rol ajeno, estado inválido, solicitud inexistente, acción fuera de la
-   máquina y las cuatro regresiones de la vía directa). Al cerrar las guardas del trigger hubo que
+   no programable, fecha ausente, fecha no finita, rol ajeno, estado inválido, solicitud inexistente, acción
+   fuera de la máquina y las cuatro regresiones de la vía directa). Al cerrar las guardas del trigger hubo que
    corregir los datos de entrada de dos pruebas que armaban estados que la máquina no admite:
    `transiciones-figura-17.test.ts` (clave de cama y fecha para los pares `registrada → en_gestion_cama`
    y `registrada → programada`) y `gestion-cama.test.ts` (entrar a gestión de cama con la clave de cama y
    cambiarla después). Sus asserts no se tocaron.
-5. Entorno local: `pnpm test:integration` requiere un `.env` con valores y la semilla al día. Con la
-   semilla de demostración anterior al generador actual, `tests/integration/seed.test.ts` falla con «La
-   semilla local no coincide con el generador»; se comprobó que ya fallaba sin estos cambios.
-   Reconstruir la base local es decisión del owner (punto 13 de la lista de pendientes humanos), no de la
-   ejecución.
+5. Entorno local: `pnpm test:integration` requiere el stack local y la semilla al día. Con la semilla
+   de demostración anterior al generador actual, `tests/integration/seed.test.ts` falla con «La semilla
+   local no coincide con el generador». Reconstruir la base local es decisión del owner (punto 13 de la
+   lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
+   owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
+   pasó 223/223, incluida la migración `00026` aplicada desde cero.
 6. El `UPDATE` directo a `solicitud_traslado` permite a la operadora saltarse la revisión de PII del motivo, igual
    que en las demás RPC del patrón (`registrar_solicitud`, `registrar_intento_cama`): el texto llega a `evento.datos`.
    Detectarlo en SQL duplicaría `src/lib/solicitud/pii.ts` fuera del dominio; queda para decisión del owner.

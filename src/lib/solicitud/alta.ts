@@ -54,7 +54,7 @@ export type RespuestaAlta = {
 };
 
 export type ResultadoEnvioAlta =
-  | { tipo: "exito"; folio: number }
+  | { tipo: "exito"; id: string; folio: number }
   | { tipo: "pii"; hallazgos: HallazgoPii[] }
   | { tipo: "error"; mensaje: string };
 
@@ -81,8 +81,14 @@ export function interpretarRespuestaAlta(respuesta: RespuestaAlta): ResultadoEnv
 
   const registro = (respuesta.cuerpo ?? {}) as Record<string, unknown>;
 
-  if (respuesta.estado === 201 && registro.ok === true && typeof registro.folio === "number") {
-    return { tipo: "exito", folio: registro.folio };
+  if (
+    respuesta.estado === 201 &&
+    registro.ok === true &&
+    typeof registro.id === "string" &&
+    typeof registro.folio === "number"
+  ) {
+    // El `id` permite abrir el detalle de la solicitud; la bandeja todavía no existe (KIN-011).
+    return { tipo: "exito", id: registro.id, folio: registro.folio };
   }
 
   if (respuesta.estado === 422 && registro.error === "posible_pii") {

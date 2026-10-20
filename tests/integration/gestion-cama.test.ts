@@ -249,8 +249,10 @@ test("rejects a clave that does not require a bed with clave_no_requiere_cama", 
       `INSERT INTO public.clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
        VALUES (30002, 'Clave sin cama sintética KIN-009', 'destino', FALSE, TRUE)`,
     );
-    await preparar(client, "UPDATE public.solicitud_traslado SET clave_id = 30002 WHERE id = $1", [SOLICITUD]);
+    // La solicitud entra a gestión de cama con la clave que sí requiere cama (KIN-010): cambiar la
+    // clave después es lo que permite comprobar que la RPC rechaza una clave sin cama.
     await dejarEnGestionCama(client);
+    await preparar(client, "UPDATE public.solicitud_traslado SET clave_id = 30002 WHERE id = $1", [SOLICITUD]);
     const error = await capturarError(client, LLAMAR_RPC, RECHAZO);
 
     expect(error).toMatchObject({ code: "P0001", message: "clave_no_requiere_cama" });
@@ -619,8 +621,8 @@ test("rejects a suspension of a clave that does not require a bed with clave_no_
       `INSERT INTO public.clave_traslado (id, descripcion, tipo, requiere_cama, vigente)
        VALUES (30003, 'Clave sin cama sintética KIN-009 suspensión', 'destino', FALSE, TRUE)`,
     );
-    await preparar(client, "UPDATE public.solicitud_traslado SET clave_id = 30003 WHERE id = $1", [SOLICITUD]);
     await dejarEnGestionCama(client);
+    await preparar(client, "UPDATE public.solicitud_traslado SET clave_id = 30003 WHERE id = $1", [SOLICITUD]);
     const error = await capturarError(client, SUSPENDER_CUPO, [SOLICITUD]);
 
     expect(error).toMatchObject({ code: "P0001", message: "clave_no_requiere_cama" });

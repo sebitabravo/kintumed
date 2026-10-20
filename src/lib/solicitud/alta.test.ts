@@ -85,10 +85,18 @@ describe("revisarPiiAlta", () => {
 });
 
 describe("interpretarRespuestaAlta", () => {
-  it("reconoce el alta exitosa", () => {
+  it("reconoce el alta exitosa con su identificador para abrir el detalle", () => {
     expect(interpretarRespuestaAlta({ estado: 201, cuerpo: { ok: true, id: "uuid", folio: 10001 } })).toEqual({
       tipo: "exito",
+      id: "uuid",
       folio: 10001,
+    });
+  });
+
+  it("no acepta un alta sin identificador", () => {
+    expect(interpretarRespuestaAlta({ estado: 201, cuerpo: { ok: true, folio: 10001 } })).toEqual({
+      tipo: "error",
+      mensaje: MENSAJES_ERROR.error_interno,
     });
   });
 

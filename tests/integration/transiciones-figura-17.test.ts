@@ -109,23 +109,28 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
          VALUES ($1, $2, TRUE, 'sintética', 40)`,
         [patientId, code],
       );
+      // Los datos de entrada dependen del par (KIN-010): derivar a cama exige clave que requiera cama
+      // y programar exige `programada_para`, en cualquier ruta. Con una sola clave y sin fecha, esos
+      // dos pares serían transiciones que la máquina no admite y el test afirmaría un hueco.
       await client.query(
         `INSERT INTO public.solicitud_traslado
           (id, folio, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
            paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, motivo_suspension_id, creada_en,
-           destino_final_id)
-         VALUES ($1, $2, $3, $4, $5, 6, $6, $7, 9001, 9001, $8, $9, $3, $10)`,
+           destino_final_id, programada_para)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 9001, 9001, $9, $10, $3, $11, $12)`,
         [
           requestId,
           32701 + index,
           FIXTURE_TIMESTAMP,
           FIXTURE_BASE,
           ACTOR_ID,
+          pair === "registrada->en_gestion_cama" ? 4 : 6,
           FIXTURE_BASE,
           patientId,
           from,
           9001,
           pair === "en_gestion_cama->programada" ? 9001 : null,
+          pair === "registrada->programada" ? FIXTURE_TIMESTAMP : null,
         ],
       );
 
@@ -154,6 +159,10 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
         "SELECT count(*)::int AS count FROM public.evento WHERE agregado_id = $1",
         [requestId],
       );
+      if (pair === "registrada->rechazada") {
+        // El rechazo sin motivo está bloqueado (CU-04); el id del motivo llega por la RPC, aquí por el GUC.
+        await client.query("SELECT set_config('kin.motivo_rechazo_id', '1', true)");
+      }
       await client.query("SAVEPOINT update_attempt");
       let error: TransitionError | undefined;
       try {

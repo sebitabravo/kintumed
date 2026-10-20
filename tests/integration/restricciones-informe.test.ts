@@ -32,6 +32,7 @@ const EXPECTED_PRIMARY_KEYS = [
   "via_ingreso(id)",
   "clave_traslado(id)",
   "motivo_suspension(id)",
+  "motivo_rechazo(id)", // D-55: catálogo oficial de la unidad, fuera de las Figuras 18–22
   "tipo_movil(id)",
   "recinto(id)",
   "servicio(id)",
@@ -62,6 +63,7 @@ const EXPECTED_UNIQUE_KEYS = [
   "documento_tipo(nombre)",
   "tipo_incidente(nombre)",
   "motivo_suspension(nombre)",
+  "motivo_rechazo(nombre)", // D-55
 ] as const;
 
 const EXPECTED_FOREIGN_KEYS = [
@@ -218,8 +220,8 @@ test("matches Informe 2 primary, unique, and foreign-key constraints exactly", a
   };
 
   expect(actual).toEqual({
-    primaryKeys: { expectedCount: 30, actualCount: 30, missing: [], extra: [] },
-    uniqueKeys: { expectedCount: 20, actualCount: 20, missing: [], extra: [] },
+    primaryKeys: { expectedCount: 31, actualCount: 31, missing: [], extra: [] },
+    uniqueKeys: { expectedCount: 21, actualCount: 21, missing: [], extra: [] },
     foreignKeys: { expectedCount: 43, actualCount: 43, missing: [], extra: [] },
   });
   expect(authConstraintPresent, `Unexpected auth FK found: ${DOCUMENTED_ABSENT_AUTH_FOREIGN_KEY}`).toBe(false);

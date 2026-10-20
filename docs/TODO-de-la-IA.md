@@ -232,7 +232,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 3. D-32 documenta desvíos de Tabla 20 en solicitud_traslado para operadora (campos de programación, suspensión y clave final) y gestor de cama (destino, servicio y cama). Confirmar que se mantienen.
 4. Restricciones fuera de las Figuras 18 a 22 (declaradas en tests/integration/restricciones-informe.test.ts): PK bloqueo_login(recurso); UK base(nombre), recinto(nombre) y requerimiento(nombre); FK control_signos(registrado_por) y usuario(base_id). Confirmar que siguen en el modelo.
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
-   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+   cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012 (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015. Corregir el issue en GitHub requiere aprobación del owner.
 7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
    (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
@@ -257,6 +257,40 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 5. Cerrado en este cambio: la migración `00022_cerrar_insert_directo_solicitud.sql` revoca INSERT directo y elimina
    la política `solicitud_traslado_insert`; `tests/integration/rls.test.ts` verifica SQLSTATE `42501` y que no se
    escriban ni la solicitud ni un evento. `public.registrar_solicitud` conserva el alta atómica.
+
+## Pendientes de KIN-010 (18-oct-2026)
+
+1. **Motivo del rechazo: catálogo `motivo_rechazo` (D-55, valores oficiales de la unidad).** El trigger exige el id en el GUC `kin.motivo_rechazo_id` para `rechazada`, así que el `UPDATE` directo de `00012` ya no rechaza sin motivo. El evento guarda `datos.motivo_rechazo_id`. KPI-P4 (KIN-021) filtra por ese id. Las guardas de clave de `evaluar` y de fecha de `programar` están en el trigger.
+2. Programar exige `programada_para` y solo claves sin cama, en cualquier ruta; no se exige que la fecha
+   sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe
+   haber alguna de las dos reglas.
+3. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL.
+   La lista que la enlazará es KIN-011 (CU-08), junto con la verificación «visible en bandeja ≤ 5 s» de
+   CP-01.
+4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento y con
+   las guardas contextuales de `evaluar` y `programar` (`00026`), endpoint
+   `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
+   `EvaluacionSolicitud.tsx`, pantalla `/consola/solicitudes/[id]`, prueba de página
+   `src/pages/_solicitud-detalle.page.test.ts`, revisión de PII del motivo también en el navegador
+   (`prepararEnvioEvaluacion`) y 24 pruebas de integración en `tests/integration/programar-rechazar.test.ts`
+   (motivo persistido, append-only del evento, rollback sin motivo, motivo más largo que el máximo, clave
+   no programable, fecha ausente, fecha no finita, rol ajeno, estado inválido, solicitud inexistente, acción
+   fuera de la máquina y las cuatro regresiones de la vía directa). Al cerrar las guardas del trigger hubo que
+   corregir los datos de entrada de dos pruebas que armaban estados que la máquina no admite:
+   `transiciones-figura-17.test.ts` (clave de cama y fecha para los pares `registrada → en_gestion_cama`
+   y `registrada → programada`) y `gestion-cama.test.ts` (entrar a gestión de cama con la clave de cama y
+   cambiarla después). Sus asserts no se tocaron.
+5. Entorno local: `pnpm test:integration` requiere el stack local y la semilla al día. Con la semilla
+   de demostración anterior al generador actual, `tests/integration/seed.test.ts` falla con «La semilla
+   local no coincide con el generador». Reconstruir la base local es decisión del owner (punto 13 de la
+   lista de pendientes humanos), no de la ejecución. Verificación del 19-oct-2026: con autorización del
+   owner se reconstruyó la base local (`stop --no-backup`, migraciones y semilla) y la suite de integración
+   pasó 223/223, incluida la migración `00026` aplicada desde cero.
+6. PII de la observación de rechazo (D-55): la RPC `evaluar_solicitud` aplica un floor SQL (`detectar_pii_motivo`:
+   RUN y marcador de persona seguido de nombre); el endpoint y la isla aplican el detector completo de
+   `pii.ts`. Residual: un nombre sin marcador enviado directo a la RPC pasa. Las RPC `registrar_solicitud` y
+   `registrar_intento_cama` no tienen floor SQL: deuda abierta, extender el mismo floor requiere decisión del owner.
+7. CU-04 y CU-06 (D-55): la observación se implementa (opcional, máximo 200, con filtro PII). Notificar al servicio: el Informe 2 (P1) dice que el servicio envía por correo o teléfono y no define mecanismo; no se implementa, confirmar con el owner que es un paso humano. Tipo de móvil: el alta ya lo registra (`tipo_movil_req_id`, CU-02) y el móvil concreto lo asigna KIN-014; confirmar con el owner.
 
 ## Hallazgo de la verificación de KIN-007 (17-oct-2026)
 

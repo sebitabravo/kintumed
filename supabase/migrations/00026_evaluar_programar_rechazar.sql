@@ -30,7 +30,7 @@ ALTER TABLE public.motivo_rechazo ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.motivo_rechazo FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY motivo_rechazo_select ON public.motivo_rechazo FOR SELECT TO authenticated
-  USING (public.rol_actual() IN ('operadora', 'gestor_cama', 'tripulacion', 'jefatura', 'admin', 'auditor'));
+  USING ((SELECT public.rol_actual()) IN ('operadora', 'gestor_cama', 'tripulacion', 'jefatura', 'admin', 'auditor'));
 GRANT SELECT ON public.motivo_rechazo TO authenticated;
 
 INSERT INTO public.motivo_rechazo (id, nombre) VALUES
@@ -231,7 +231,7 @@ CREATE FUNCTION public.evaluar_solicitud(
   p_solicitud_id uuid,
   p_accion text,
   p_programada_para timestamptz,
-  p_motivo_rechazo_id smallint,
+  p_motivo_rechazo_id integer,
   p_observacion text
 )
 RETURNS TABLE (estado text)
@@ -334,8 +334,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, smallint, text)
+REVOKE ALL ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, smallint, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.evaluar_solicitud(uuid, text, timestamptz, integer, text) TO authenticated;
 
 COMMIT;

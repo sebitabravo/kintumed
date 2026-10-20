@@ -29,6 +29,15 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
       "La solicitud ya no está disponible para esta acción.",
     );
     expect(MENSAJES_ERROR_EVALUACION.motivo_requerido).toBe("Seleccione un motivo de rechazo.");
+    expect(MENSAJES_ERROR_EVALUACION.motivo_no_aplica_a_clave).toBe(
+      "Este motivo solo aplica a claves que requieren cama.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.observacion_requerida).toBe(
+      "Escriba una observación para este motivo.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.servicio_no_notificado).toBe(
+      "Confirme que el servicio solicitante fue notificado.",
+    );
     expect(MENSAJES_ERROR_EVALUACION.programada_para_requerido).toBe(
       "Indique la fecha y hora de la programación.",
     );
@@ -117,15 +126,35 @@ describe("prepararEnvioEvaluacion", () => {
   });
 
   it("entrega el payload de un rechazo con un motivo del catálogo", () => {
-    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivoRechazoId: 2 }, SOLICITUD)).toEqual({
+    expect(
+      prepararEnvioEvaluacion(
+        { accion: "rechazar", motivoRechazoId: 2, servicioNotificado: true },
+        SOLICITUD,
+      ),
+    ).toEqual({
       tipo: "exito",
-      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 2 },
+      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 2, servicioNotificado: true },
     });
+  });
+
+  it("exige una observación cuando el motivo seleccionado así lo indica", () => {
+    expect(
+      prepararEnvioEvaluacion(
+        {
+          accion: "rechazar",
+          motivoRechazoId: 2,
+          servicioNotificado: true,
+          exigeObservacion: true,
+          observacion: "  ",
+        },
+        SOLICITUD,
+      ),
+    ).toEqual({ tipo: "datos", errores: { observacion: "Escriba una observación para este motivo." } });
   });
 
   it("detiene el envío cuando la observación contiene datos personales (D-42)", () => {
     const resultado = prepararEnvioEvaluacion(
-      { accion: "rechazar", motivoRechazoId: 2, observacion: "Sra. María" },
+      { accion: "rechazar", motivoRechazoId: 2, servicioNotificado: true, observacion: "Sra. María" },
       SOLICITUD,
     );
 
@@ -135,7 +164,12 @@ describe("prepararEnvioEvaluacion", () => {
   it("no revisa texto fuera de la observación", () => {
     expect(
       prepararEnvioEvaluacion(
-        { accion: "rechazar", motivoRechazoId: 2, observacion: "Sin información adicional" },
+        {
+          accion: "rechazar",
+          motivoRechazoId: 2,
+          servicioNotificado: true,
+          observacion: "Sin información adicional",
+        },
         SOLICITUD,
       ).tipo,
     ).toBe("exito");
@@ -143,9 +177,15 @@ describe("prepararEnvioEvaluacion", () => {
   });
 
   it("devuelve los errores por campo antes de mirar la observación", () => {
-    expect(prepararEnvioEvaluacion({ accion: "rechazar" }, SOLICITUD)).toEqual({
+    expect(prepararEnvioEvaluacion({ accion: "rechazar", servicioNotificado: true }, SOLICITUD)).toEqual({
       tipo: "datos",
       errores: { motivoRechazoId: "Seleccione un motivo de rechazo." },
+    });
+    expect(
+      prepararEnvioEvaluacion({ accion: "rechazar", motivoRechazoId: 2 }, SOLICITUD),
+    ).toEqual({
+      tipo: "datos",
+      errores: { servicioNotificado: "Confirme que el servicio solicitante fue notificado." },
     });
   });
 });
@@ -182,7 +222,12 @@ describe("construirPayloadEvaluacion", () => {
   it("rechaza con el motivo del catálogo y una observación opcional", () => {
     expect(
       construirPayloadEvaluacion(
-        { accion: "rechazar", motivoRechazoId: 3, observacion: "Sin disponibilidad" },
+        {
+          accion: "rechazar",
+          motivoRechazoId: 3,
+          servicioNotificado: true,
+          observacion: "Sin disponibilidad",
+        },
         SOLICITUD,
       ),
     ).toEqual({
@@ -191,6 +236,7 @@ describe("construirPayloadEvaluacion", () => {
         solicitudId: SOLICITUD,
         accion: "rechazar",
         motivoRechazoId: 3,
+        servicioNotificado: true,
         observacion: "Sin disponibilidad",
       },
     });
@@ -209,13 +255,13 @@ describe("construirPayloadEvaluacion", () => {
       ok: false,
       errores: { programadaPara: "Indique una fecha y hora válidas." },
     });
-    expect(construirPayloadEvaluacion({ accion: "rechazar" }, SOLICITUD)).toEqual({
+    expect(construirPayloadEvaluacion({ accion: "rechazar", servicioNotificado: true }, SOLICITUD)).toEqual({
       ok: false,
       errores: { motivoRechazoId: "Seleccione un motivo de rechazo." },
     });
     expect(
       construirPayloadEvaluacion(
-        { accion: "rechazar", motivoRechazoId: 1, observacion: "a".repeat(201) },
+        { accion: "rechazar", motivoRechazoId: 1, servicioNotificado: true, observacion: "a".repeat(201) },
         SOLICITUD,
       ),
     ).toEqual({
@@ -231,12 +277,24 @@ describe("construirPayloadEvaluacion", () => {
     });
     expect(
       construirPayloadEvaluacion(
-        { accion: "rechazar", motivoRechazoId: 4, observacion: "Sin dato", programadaPara: "" },
+        {
+          accion: "rechazar",
+          motivoRechazoId: 4,
+          servicioNotificado: true,
+          observacion: "Sin dato",
+          programadaPara: "",
+        },
         SOLICITUD,
       ),
     ).toEqual({
       ok: true,
-      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 4, observacion: "Sin dato" },
+      datos: {
+        solicitudId: SOLICITUD,
+        accion: "rechazar",
+        motivoRechazoId: 4,
+        servicioNotificado: true,
+        observacion: "Sin dato",
+      },
     });
   });
 });

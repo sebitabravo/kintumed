@@ -21,11 +21,12 @@ const FILAS: Filas = {
       programada_para: null,
     },
   ],
-  clave_traslado: [{ id: 6, descripcion: "Clave demo sin cama" }],
+  clave_traslado: [{ id: 6, descripcion: "Clave demo sin cama", requiere_cama: false }],
   recinto: [{ id: 30002, nombre: "Recinto demo solicitado" }],
   motivo_rechazo: [
-    { id: 2, nombre: "Cupo no disponible" },
-    { id: 1, nombre: "Motivo sintético A" },
+    { id: 2, nombre: "Cupo no disponible", exige_clave_con_cama: false, exige_observacion: true },
+    { id: 1, nombre: "Motivo sintético A", exige_clave_con_cama: false, exige_observacion: false },
+    { id: 3, nombre: "Motivo sintético solo cama", exige_clave_con_cama: true, exige_observacion: true },
   ],
   evento: [
         {
@@ -40,7 +41,13 @@ const FILAS: Filas = {
 const conClave = (claveId: number, extra: Record<string, unknown> = {}): Filas => ({
   ...FILAS,
   solicitud_traslado: [{ ...(FILAS.solicitud_traslado[0] as Record<string, unknown>), clave_id: claveId, ...extra }],
-  clave_traslado: [{ id: claveId, descripcion: claveId === 4 ? "Clave demo de cama" : "Clave demo sin cama" }],
+  clave_traslado: [
+    {
+      id: claveId,
+      descripcion: claveId === 4 ? "Clave demo de cama" : "Clave demo sin cama",
+      requiere_cama: claveId === 4,
+    },
+  ],
 });
 
 /** Supabase falso con las cadenas que usa la página: select, eq, order, limit, maybeSingle y error. */
@@ -144,12 +151,21 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     expect(sinCama).toContain("Evaluar la solicitud");
     expect(sinCama).toContain("Programar traslado");
     expect(sinCama).toContain("Rechazar solicitud");
-    expect(sinCama).toContain("&quot;motivos&quot;");
+    expect(sinCama).toContain("&quot;motivosRechazo&quot;");
     expect(sinCama).toContain("&quot;Motivo sintético A&quot;");
+    expect(sinCama).toContain("&quot;exigeObservacion&quot;");
+    expect(sinCama).not.toContain("Motivo sintético solo cama");
     expect(supabase.consultas).toContain("motivo_rechazo");
-    expect(supabase.selecciones).toContainEqual({ tabla: "motivo_rechazo", columnas: "id,nombre" });
+    expect(supabase.selecciones).toContainEqual({
+      tabla: "motivo_rechazo",
+      columnas: "id,nombre,exige_clave_con_cama,exige_observacion",
+    });
+    expect(supabase.selecciones).toContainEqual({
+      tabla: "clave_traslado",
+      columnas: "id, descripcion, requiere_cama",
+    });
     expect(supabase.ordenes).toContainEqual({ tabla: "motivo_rechazo", campo: "id", ascendente: true });
-    const catalogProps = sinCama.indexOf("&quot;motivos&quot;");
+    const catalogProps = sinCama.indexOf("&quot;motivosRechazo&quot;");
     expect(sinCama.indexOf("Motivo sintético A", catalogProps)).toBeLessThan(
       sinCama.indexOf("Cupo no disponible", catalogProps),
     );
@@ -158,6 +174,7 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     const conCamaDeCama = await (await render(OPERADORA, conClave(4)).renderizado).text();
     expect(conCamaDeCama).toContain("Evaluar factibilidad");
     expect(conCamaDeCama).toContain("Rechazar solicitud");
+    expect(conCamaDeCama).toContain("Motivo sintético solo cama");
     expect(conCamaDeCama).not.toContain("Programar traslado");
   });
 

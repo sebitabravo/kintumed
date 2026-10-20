@@ -38,6 +38,7 @@ export const esquemaEvaluacion = z.discriminatedUnion("accion", [
         })
         .int("motivo_rechazo_invalido")
         .min(1, "motivo_rechazo_invalido"),
+      servicioNotificado: z.literal(true, { error: "servicio_no_notificado" }),
       observacion: z.string().trim().max(MOTIVO_RECHAZO_MAX, "observacion_larga").optional(),
     })
     .strict(),
@@ -84,6 +85,9 @@ const CODIGOS_DATO = new Set([
   "programada_para_invalida",
   "motivo_requerido",
   "motivo_rechazo_invalido",
+  "motivo_no_aplica_a_clave",
+  "observacion_requerida",
+  "servicio_no_notificado",
   "observacion_larga",
   "observacion_con_pii",
 ]);

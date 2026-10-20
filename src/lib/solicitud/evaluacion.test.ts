@@ -34,12 +34,13 @@ describe("esquemaEvaluacion", () => {
       solicitudId: SOLICITUD,
       accion: "rechazar",
       motivoRechazoId: 2,
+      servicioNotificado: true,
       observacion: "  No hay cupo en destino  ",
     });
 
     expect(resultado).toMatchObject({
       success: true,
-      data: { motivoRechazoId: 2, observacion: "No hay cupo en destino" },
+      data: { motivoRechazoId: 2, servicioNotificado: true, observacion: "No hay cupo en destino" },
     });
   });
 
@@ -48,6 +49,18 @@ describe("esquemaEvaluacion", () => {
 
     expect(resultado.success).toBe(false);
     if (!resultado.success) expect(resultado.error.issues[0]?.message).toBe("motivo_requerido");
+  });
+
+  it.each([undefined, false])("requiere confirmar la notificación del servicio: %s", (servicioNotificado) => {
+    const resultado = esquemaEvaluacion.safeParse({
+      solicitudId: SOLICITUD,
+      accion: "rechazar",
+      motivoRechazoId: 2,
+      servicioNotificado,
+    });
+
+    expect(resultado.success).toBe(false);
+    if (!resultado.success) expect(resultado.error.issues[0]?.message).toBe("servicio_no_notificado");
   });
 
   it.each([0, 1.5, "2"])("rechaza un identificador de motivo inválido: %s", (motivoRechazoId) => {
@@ -63,13 +76,19 @@ describe("esquemaEvaluacion", () => {
 
   it("acepta una observación de 200 caracteres y rechaza una más larga", () => {
     expect(
-      esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 1,
-        observacion: "a".repeat(200) }).success,
+      esquemaEvaluacion.safeParse({
+        solicitudId: SOLICITUD,
+        accion: "rechazar",
+        motivoRechazoId: 1,
+        servicioNotificado: true,
+        observacion: "a".repeat(200),
+      }).success,
     ).toBe(true);
     const resultado = esquemaEvaluacion.safeParse({
       solicitudId: SOLICITUD,
       accion: "rechazar",
       motivoRechazoId: 1,
+      servicioNotificado: true,
       observacion: "a".repeat(MOTIVO_RECHAZO_MAX + 1),
     });
 
@@ -152,6 +171,9 @@ describe("traducirErrorEvaluacion", () => {
     [{ code: "P0001", message: "programada_para_invalida" }, 422, "programada_para_invalida"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
     [{ code: "P0001", message: "motivo_rechazo_invalido" }, 422, "motivo_rechazo_invalido"],
+    [{ code: "P0001", message: "motivo_no_aplica_a_clave" }, 422, "motivo_no_aplica_a_clave"],
+    [{ code: "P0001", message: "observacion_requerida" }, 422, "observacion_requerida"],
+    [{ code: "P0001", message: "servicio_no_notificado" }, 422, "servicio_no_notificado"],
     [{ code: "P0001", message: "observacion_larga" }, 422, "observacion_larga"],
     [{ code: "P0001", message: "observacion_con_pii" }, 422, "observacion_con_pii"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],

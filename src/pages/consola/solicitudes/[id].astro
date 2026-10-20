@@ -13,8 +13,9 @@ const mensajeError = "No se pudo cargar la solicitud. Intente nuevamente.";
 
 let solicitud: Record<string, unknown> | null = null;
 let clave: string | null = null;
+let claveRequiereCama = false;
 let recintos = new Map<number, string>();
-let motivosRechazo: { id: number; nombre: string }[] = [];
+let motivosRechazo: { id: number; nombre: string; exigeObservacion: boolean }[] = [];
 let motivoRechazo: string | null = null;
 let observacionRechazo: string | null = null;
 let errorCarga = false;
@@ -38,7 +39,7 @@ if (autorizado && idValido) {
   } else {
     solicitud = solicitudResp.data as Record<string, unknown>;
     const [clavesResp, recintosResp, eventosResp, motivosRechazoResp] = await Promise.all([
-      supabase.from("clave_traslado").select("id, descripcion").eq("id", solicitud.clave_id),
+      supabase.from("clave_traslado").select("id, descripcion, requiere_cama").eq("id", solicitud.clave_id),
       supabase.from("recinto").select("id, nombre"),
       supabase
         .from("evento")
@@ -48,26 +49,43 @@ if (autorizado && idValido) {
         .eq("tipo", "rechazar")
         .order("ocurrido_en", { ascending: false })
         .limit(1),
-      supabase.from("motivo_rechazo").select("id,nombre").order("id"),
+      supabase
+        .from("motivo_rechazo")
+        .select("id,nombre,exige_clave_con_cama,exige_observacion")
+        .order("id"),
     ]);
 
     if (clavesResp.error || recintosResp.error || eventosResp.error || motivosRechazoResp.error) {
       errorCarga = true;
     } else {
       const claveFila = Array.isArray(clavesResp.data)
-        ? (clavesResp.data[0] as { descripcion?: string } | undefined)
+        ? (clavesResp.data[0] as { descripcion?: string; requiere_cama?: boolean } | undefined)
         : undefined;
       clave = claveFila?.descripcion ?? null;
+      claveRequiereCama = claveFila?.requiere_cama === true;
       recintos = new Map(
         (Array.isArray(recintosResp.data) ? recintosResp.data : []).map((fila) => {
           const registro = fila as { id: number; nombre: string };
           return [registro.id, registro.nombre];
         }),
       );
-      motivosRechazo = (Array.isArray(motivosRechazoResp.data) ? motivosRechazoResp.data : []).map((fila) => {
-        const registro = fila as { id: number; nombre: string };
-        return { id: registro.id, nombre: registro.nombre };
-      });
+      motivosRechazo = (Array.isArray(motivosRechazoResp.data) ? motivosRechazoResp.data : [])
+        .map((fila) => {
+          const registro = fila as {
+            id: number;
+            nombre: string;
+            exige_clave_con_cama: boolean;
+            exige_observacion: boolean;
+          };
+          return {
+            id: registro.id,
+            nombre: registro.nombre,
+            exigeClaveConCama: registro.exige_clave_con_cama,
+            exigeObservacion: registro.exige_observacion,
+          };
+        })
+        .filter((motivo) => claveRequiereCama || !motivo.exigeClaveConCama)
+        .map(({ id, nombre, exigeObservacion }) => ({ id, nombre, exigeObservacion }));
       const eventoRechazo = Array.isArray(eventosResp.data) ? eventosResp.data[0] : undefined;
       const datos = eventoRechazo as {
         datos?: { motivo_rechazo_id?: unknown; observacion?: unknown };
@@ -158,7 +176,7 @@ const acciones = accionesDisponibles(
               client:load
               solicitudId={id}
               acciones={acciones}
-              motivos={motivosRechazo}
+              motivosRechazo={motivosRechazo}
             />
           </section>
         )}

@@ -49,6 +49,9 @@ const MENSAJES_BASE: Record<string, string> = {
   programada_para_invalida: "Indique una fecha y hora válidas.",
   motivo_requerido: "Seleccione un motivo de rechazo.",
   motivo_rechazo_invalido: "Seleccione un motivo de rechazo válido.",
+  motivo_no_aplica_a_clave: "Este motivo solo aplica a claves que requieren cama.",
+  observacion_requerida: "Escriba una observación para este motivo.",
+  servicio_no_notificado: "Confirme que el servicio solicitante fue notificado.",
   observacion_larga: `Reduzca la observación a ${MOTIVO_RECHAZO_MAX} caracteres como máximo.`,
   observacion_con_pii: "La observación contiene datos personales. Use solo datos sintéticos.",
   dato_invalido: "Verifique los datos ingresados.",
@@ -67,6 +70,8 @@ export interface ValoresEvaluacion {
   accion?: string;
   programadaPara?: string;
   motivoRechazoId?: number;
+  servicioNotificado?: boolean;
+  exigeObservacion?: boolean;
   observacion?: string;
 }
 
@@ -80,6 +85,7 @@ const CAMPOS: readonly (keyof ValoresEvaluacion)[] = [
   "accion",
   "programadaPara",
   "motivoRechazoId",
+  "servicioNotificado",
   "observacion",
 ];
 
@@ -115,13 +121,26 @@ export function construirPayloadEvaluacion(
     accion === "programar"
       ? { ...base, programadaPara: aIsoConDesfase(valores.programadaPara ?? "") }
       : accion === "rechazar"
-        ? { ...base, motivoRechazoId: valores.motivoRechazoId, observacion: valores.observacion }
+        ? {
+            ...base,
+            motivoRechazoId: valores.motivoRechazoId,
+            servicioNotificado: valores.servicioNotificado,
+            observacion: valores.observacion,
+          }
         : base;
 
   const validacion = esquemaEvaluacion.safeParse(candidato);
-  if (validacion.success) return { ok: true, datos: validacion.data };
-
   const errores: ErroresEvaluacion = {};
+  if (accion === "rechazar" && valores.exigeObservacion && !valores.observacion?.trim()) {
+    errores.observacion = MENSAJES_ERROR_EVALUACION.observacion_requerida;
+  }
+
+  if (validacion.success) {
+    return Object.keys(errores).length > 0
+      ? { ok: false, errores }
+      : { ok: true, datos: validacion.data };
+  }
+
   for (const issue of validacion.error.issues) {
     const campo = String(issue.path[0] ?? "");
     if (CAMPOS.includes(campo as keyof ValoresEvaluacion) && !(campo in errores)) {

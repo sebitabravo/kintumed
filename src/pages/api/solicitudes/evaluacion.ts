@@ -54,6 +54,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     p_programada_para: datos.accion === "programar" ? datos.programadaPara : null,
     p_motivo_rechazo_id: datos.accion === "rechazar" ? datos.motivoRechazoId : null,
     p_observacion: datos.accion === "rechazar" ? (datos.observacion ?? null) : null,
+    p_servicio_notificado: datos.accion === "rechazar" ? datos.servicioNotificado : null,
   });
 
   if (error) {

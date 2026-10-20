@@ -309,3 +309,47 @@ async function contarEscriturasAlRolear(client: PoolClient): Promise<Record<stri
   await client.query("SET LOCAL ROLE authenticated");
   return conteo;
 }
+
+test("rechaza un texto libre con RUN o nombre marcado aunque la llamada no pase por la aplicación", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    for (const observaciones of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez"]) {
+      const alta = await intentarAlta(client, { ...ALTA_VALIDA, p_observaciones: observaciones });
+
+      expect(alta.error, observaciones).toMatchObject({ code: "P0001", message: "texto_con_pii" });
+    }
+    await client.query("RESET ROLE");
+    const { rows } = await client.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM public.solicitud_traslado WHERE observaciones ~* 'juan|12\\.345'",
+    );
+    expect(rows[0]?.n).toBe(0);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("rechaza un UPDATE directo que deja datos personales en las observaciones", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const alta = await intentarAlta(client);
+    expect(alta.error).toBeUndefined();
+
+    await client.query("RESET ROLE");
+    await client.query("SAVEPOINT actualizar_pii");
+    let error: PgError | undefined;
+    try {
+      await client.query("UPDATE public.solicitud_traslado SET observaciones = $2 WHERE id = $1", [
+        alta.id,
+        "nombre Juan Perez",
+      ]);
+    } catch (caught) {
+      error = caught as PgError;
+      await client.query("ROLLBACK TO SAVEPOINT actualizar_pii");
+    }
+    expect(error).toMatchObject({ code: "P0001", message: "texto_con_pii" });
+  } finally {
+    await cerrar(client);
+  }
+});

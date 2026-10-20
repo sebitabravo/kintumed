@@ -91,7 +91,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
   const [errores, setErrores] = useState<ErroresAlta>({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [folio, setFolio] = useState<number | null>(null);
+  const [folio, setFolio] = useState<{ id: string; folio: number } | null>(null);
   const [hallazgos, setHallazgos] = useState<HallazgoPii[] | null>(null);
 
   const actualizar =
@@ -159,7 +159,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
       });
 
       if (resultado.tipo === "exito") {
-        setFolio(resultado.folio);
+        setFolio({ id: resultado.id, folio: resultado.folio });
       } else if (resultado.tipo === "pii") {
         setHallazgos(resultado.hallazgos);
       } else {
@@ -176,19 +176,29 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
     return (
       <div class="mt-6 space-y-4">
         <p role="status" class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-          Solicitud registrada. Folio N.º {folio}.
+          Solicitud registrada. Folio N.º {folio.folio}.
         </p>
-        <button
-          type="button"
-          class="min-h-11 rounded-control border border-input-border bg-surface-soft px-4 py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-          onClick={() => {
-            setFolio(null);
-            setErrores({});
-            setValores(FORMULARIO_VACIO);
-          }}
-        >
-          Registrar otra solicitud
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <a
+            class="inline-flex min-h-11 items-center rounded-control bg-primary px-4 py-2 text-base
+              text-canvas focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            href={`/consola/solicitudes/${folio.id}`}
+          >
+            Evaluar la solicitud
+          </a>
+          <button
+            type="button"
+            class="min-h-11 rounded-control border border-input-border bg-surface-soft px-4 py-2
+              text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            onClick={() => {
+              setFolio(null);
+              setErrores({});
+              setValores(FORMULARIO_VACIO);
+            }}
+          >
+            Registrar otra solicitud
+          </button>
+        </div>
       </div>
     );
   }

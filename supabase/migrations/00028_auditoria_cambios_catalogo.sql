@@ -47,5 +47,7 @@ CREATE TRIGGER servicio_auditar_catalogo AFTER INSERT OR UPDATE OR DELETE ON pub
   FOR EACH ROW EXECUTE FUNCTION public.auditar_cambio_catalogo();
 CREATE TRIGGER movil_auditar_catalogo AFTER INSERT OR UPDATE OR DELETE ON public.movil
   FOR EACH ROW EXECUTE FUNCTION public.auditar_cambio_catalogo();
+CREATE TRIGGER motivo_rechazo_auditar_catalogo AFTER INSERT OR UPDATE OR DELETE ON public.motivo_rechazo
+  FOR EACH ROW EXECUTE FUNCTION public.auditar_cambio_catalogo();
 
 COMMIT;

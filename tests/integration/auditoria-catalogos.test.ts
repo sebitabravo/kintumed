@@ -17,6 +17,7 @@ const CATALOGOS = [
   "tipo_incidente",
   "servicio",
   "movil",
+  "motivo_rechazo",
 ] as const;
 const ADMIN_ID = "00000000-0000-4000-8000-000000005101";
 const OPERADORA_ID = "00000000-0000-4000-8000-000000005102";
@@ -75,7 +76,7 @@ async function filasDeCatalogo(recurso: string, accion: string) {
   return rows;
 }
 
-test("cada catálogo de la Tabla 20 tiene un trigger de auditoría de cambios (EC-04)", async () => {
+test("cada catálogo, incluido motivo_rechazo (D-55), tiene un trigger de auditoría de cambios (EC-04)", async () => {
   const { rows } = await client!.query<{ tabla: string }>(
     `SELECT c.relname AS tabla FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
      WHERE t.tgname = c.relname || '_auditar_catalogo' AND NOT t.tgisinternal`,

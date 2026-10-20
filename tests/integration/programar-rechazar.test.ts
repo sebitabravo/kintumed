@@ -175,6 +175,40 @@ const ACTUALIZAR_FECHA = "UPDATE public.solicitud_traslado SET programada_para =
 const A_GESTION_CAMA = "en_gestion_cama";
 const A_PROGRAMADA = "programada";
 
+test("rejects a rejection without motive through the direct update path", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    const error = await capturarError(client, CAMBIAR_ESTADO, [SOLICITUD, "rechazada"]);
+
+    expect(error).toMatchObject({ code: "P0001", message: "motivo_requerido" });
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "rechazar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
+test("rejects a motive with a run or a marked name even when the RPC is called directly", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("operadora");
+  try {
+    await dejarClave(client, CLAVE_SIN_CAMA);
+    for (const motivo of ["Paciente con RUN 12.345.678-5", "nombre Juan Perez", "Sra. María"]) {
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "rechazar", null, motivo]);
+
+      expect(error, motivo).toMatchObject({ code: "P0001", message: "motivo_con_pii" });
+    }
+    expect((await leerSolicitud(client)).estado).toBe("registrada");
+    expect(await leerEventos(client, "rechazar")).toEqual([]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
 test("la vía directa no deriva a gestión de cama una clave que no la requiere y no deja evento", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");

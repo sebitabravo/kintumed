@@ -296,12 +296,12 @@ describe("esquema drizzle contra Postgres real", () => {
     }
   });
 
-  it("crea las 30 tablas del modelo lógico", () => {
+  it("crea las 30 tablas del modelo lógico más motivo_rechazo (D-55)", () => {
     assertSetupReady(setupError);
     const r = ejecutarSql(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
     );
-    expect(r.stdout.trim()).toBe("30");
+    expect(r.stdout.trim()).toBe("31");
   });
 
   it("permite NULL en solicitante_telefono y define la columna como nullable", () => {

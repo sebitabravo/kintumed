@@ -10,11 +10,10 @@ propósito: sus PR le piden review a Sebastián automáticamente.
 
 ## Licencia (pendiente humano)
 
-KIN-000 está cerrada, pero su propia verificación deja pendientes que no se cierran con código (ver #6):
+KIN-000 (#6) cerrada el 20-oct-2026. La validación del académico guía la confirmó el dueño del proyecto; no hay evidencia escrita en el repo. Quedan pendientes humanos que no se cierran con código:
 
-1. Validación del académico guía de Apache-2.0 (D-16).
-2. Conformidad escrita de Luis como coautor, Ley 17.336, art. 23. Hoy consta por WhatsApp (D-16).
-3. Comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (Política de PI, §5.4).
+1. Conformidad escrita de Luis como coautor, Ley 17.336, art. 23. Hoy consta por WhatsApp (D-16).
+2. Comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (Política de PI, §5.4).
 
 Riesgo: el repositorio no debe publicarse ni transferirse (KIN-040) antes de cerrar estos puntos.
 
@@ -195,8 +194,7 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 ## Pendientes humanos (no se cierran con código)
 
 0. Instrucción operativa a la unidad (D-57, excepción escrita del usuario, 20-oct-2026): en el texto libre de alta, rechazo y cama usar solo códigos sintéticos (`PAC-0001`), nunca nombres ni RUT reales de pacientes. Responsable: dueño del proyecto con la operadora. Sin esta instrucción, el residual de D-57 no está cubierto.
-1. Licencia (D-16): pendiente la validación del académico guía y la comunicación a Transferencia; la conformidad de
-   Luis consta por WhatsApp según el registro local. Ver `docs/decisiones.md` D-16 y «Licencia» arriba.
+1. Licencia (D-16): pendiente la comunicación a Transferencia; la conformidad de Luis consta por WhatsApp según el registro local. Validación del académico guía confirmada el 20-oct-2026. Ver `docs/decisiones.md` D-16 y «Licencia» arriba.
 2. Tipo de móvil: falta que la unidad confirme el código y equivalencia de AEROMÉDICO. No se inventa ni se carga hasta
    confirmarlo (Informe 2, Tabla 67; `docs/decisiones.md` D-31).
 3. Claves y catálogos: 3, 5, 7/1 y 8 corresponden al backlog abierto KIN-042, no son deuda de un issue cerrado;
@@ -335,7 +333,7 @@ Migraciones de este cierre:
 
 ### Solo pueden cerrarlo personas o terceros
 
-- Validación de Apache-2.0 por el académico guía y comunicación pendiente a Transferencia; la conformidad de Luis
+- Comunicación pendiente a Transferencia (validación del académico guía confirmada el 20-oct-2026); la conformidad de Luis
   consta por WhatsApp según D-16 (`docs/TODO-de-la-IA.md`, «Licencia»).
 - Código/equivalencia de AEROMÉDICO y datos faltantes de claves/catálogos: unidad y backlog abierto KIN-042 (D-31).
 - Mecanismo de acceso demo al seed: decisión del dueño; el seed no crea cuentas Supabase Auth y crear la cuenta es

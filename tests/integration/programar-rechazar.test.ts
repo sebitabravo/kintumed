@@ -18,7 +18,7 @@ type ErrorBd = { code?: string; message?: string };
 const SOLICITUD = fixtures.requestIds[0];
 const CLAVE_CAMA = 4;
 const CLAVE_SIN_CAMA = 6;
-const LLAMAR_RPC = "SELECT estado FROM public.evaluar_solicitud($1, $2, $3, $4)";
+const LLAMAR_RPC = "SELECT estado FROM public.evaluar_solicitud($1, $2, $3, $4, $5)";
 const PROGRAMADA_PARA = "2026-10-20T15:00:00Z";
 const MOTIVO = 1;
 const OBSERVACION = "No hay cupo en destino";
@@ -328,7 +328,7 @@ test("la vía directa no reemplaza una fecha programada por una infinita", async
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const programada = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+    const programada = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null, null]);
     expect(programada).toBeUndefined();
 
     const error = await capturarError(client, ACTUALIZAR_FECHA, [SOLICITUD, "infinity"]);
@@ -364,7 +364,7 @@ test("programs the request with its scheduled time when the key needs no bed", a
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null, null]);
 
     expect(error).toBeUndefined();
     const solicitud = await leerSolicitud(client);
@@ -386,7 +386,7 @@ test("rejects programming a bed request without touching the row", async () => {
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", PROGRAMADA_PARA, null, null]);
 
     expect(error).toMatchObject({ code: "P0001", message: "clave_no_programable" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -402,7 +402,7 @@ test("rejects programming without a scheduled time", async () => {
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", null, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", null, null, null]);
 
     expect(error).toMatchObject({ code: "P0001", message: "programada_para_requerido" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -419,7 +419,7 @@ test("rejects programming with a non-finite scheduled time even through the RPC"
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
     for (const fecha of ["infinity", "-infinity"]) {
-      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", fecha, null]);
+      const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "programar", fecha, null, null]);
 
       expect(error).toMatchObject({ code: "P0001", message: "programada_para_invalida" });
       expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -436,7 +436,7 @@ test("sends a bed request to bed management with its key in the event", async ()
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null, null]);
 
     expect(error).toBeUndefined();
     expect((await leerSolicitud(client)).estado).toBe("en_gestion_cama");
@@ -460,7 +460,7 @@ test("refuses to send a request without bed to bed management", async () => {
   const client = await iniciarComo("operadora");
   try {
     await dejarClave(client, CLAVE_SIN_CAMA);
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "evaluar", null, null, null]);
 
     expect(error).toMatchObject({ code: "P0001", message: "clave_no_evaluable" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");
@@ -508,7 +508,7 @@ test("refuses an action that the state machine does not list", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("operadora");
   try {
-    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "cerrar", null, null]);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, "cerrar", null, null, null]);
 
     expect(error).toMatchObject({ code: "P0001", message: "accion_invalida" });
     expect((await leerSolicitud(client)).estado).toBe("registrada");

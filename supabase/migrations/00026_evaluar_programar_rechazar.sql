@@ -165,17 +165,43 @@ CREATE TRIGGER solicitud_validar_fecha_programada
 BEFORE UPDATE OF programada_para ON public.solicitud_traslado
 FOR EACH ROW EXECUTE FUNCTION public.validar_fecha_programada();
 
--- Floor de PII del motivo (B3, D-55). PostgreSQL no admite `(?i:)` con alcance, así que cada letra del
--- marcador lista sus dos casos. Replica las dos primeras reglas de `src/lib/solicitud/pii.ts` (RUN y
--- marcador de persona seguido de nombre); las reglas de nombre sin marcador siguen en la aplicación.
+-- Floor de PII del motivo (B3, D-55). Replica las dos reglas con patrón de `src/lib/solicitud/pii.ts`:
+-- RUN, y marcador de persona seguido de una palabra con inicial mayúscula. PostgreSQL no admite `(?i:)`
+-- con alcance: el marcador se busca sin distinguir mayúsculas y la inicial mayúscula se valida después.
+-- Las palabras de la allow list (estado clínico y logística) no cuentan como nombre, igual que en pii.ts.
+-- Las reglas de nombre sin marcador siguen en la aplicación.
 CREATE FUNCTION public.detectar_pii_motivo(p_texto text)
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 IMMUTABLE
 SET search_path = ''
 AS $$
-  SELECT p_texto ~ '\m[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}-[0-9kK]\M|\m[0-9]{7,8}-[0-9kK]\M'
-    OR p_texto ~ '\m(?:[Nn][Oo][Mm][Bb][Rr][Ee]|[Pp][Aa][Cc][Ii][Ee][Nn][Tt][Ee]|[Ss][Ee][ñÑnN][Oo][Rr][Aa]?|[Ss][Rr][Tt][Aa]?\.?|[Ss][Rr][Aa]?\.?|[Dd][Oo][Nn]|[Dd][Oo][ñÑnN][Aa]|[Mm][Aa][Dd][Rr][Ee]|[Pp][Aa][Dd][Rr][Ee]|[Hh][Ii][Jj][OoAa])(\s|:)+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}';
+DECLARE
+  v_coincidencia text[];
+BEGIN
+  IF p_texto ~ '\m[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}-[0-9kK]\M|\m[0-9]{7,8}-[0-9kK]\M' THEN
+    RETURN true;
+  END IF;
+
+  FOR v_coincidencia IN
+    SELECT regexp_matches(
+      p_texto,
+      '\m(?:nombre|paciente|se[ñn]or(?:a)?|srta?\.?|sra?\.?|don|do[ñn]a|madre|padre|hij[oa])(?:\s|:)+([A-Za-zÁÉÍÓÚÑáéíóúñ]{3,})',
+      'gi'
+    )
+  LOOP
+    IF v_coincidencia[1] ~ '^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}$'
+      AND lower(v_coincidencia[1]) NOT IN (
+        'estable', 'inestable', 'grave', 'critico', 'crítico', 'critica', 'crítica',
+        'reservado', 'reservada', 'urgente', 'traslado', 'trasladado', 'trasladada'
+      )
+    THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+
+  RETURN false;
+END;
 $$;
 
 REVOKE ALL ON FUNCTION public.detectar_pii_motivo(text) FROM PUBLIC, anon, authenticated;

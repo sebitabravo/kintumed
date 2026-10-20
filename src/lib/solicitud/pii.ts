@@ -37,6 +37,24 @@ function normalizarPalabra(valor: string): string {
   return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
 }
 
+// Estado cl\u00ednico y log\u00edstica que suelen seguir a \u00abPaciente\u00bb con may\u00fascula inicial. Son t\u00e9rminos
+// del motivo, no nombres; sin esta lista el detector marcar\u00eda \u00abPaciente Estable\u00bb (allow list).
+const PALABRAS_CLINICAS_O_LOGISTICAS = new Set(
+  [
+    "estable",
+    "inestable",
+    "grave",
+    "critico",
+    "critica",
+    "reservado",
+    "reservada",
+    "urgente",
+    "traslado",
+    "trasladado",
+    "trasladada",
+  ].map(normalizarPalabra),
+);
+
 // Evita falsos positivos en cargos de dos palabras al optar por buscar nombres en receptorCargo.
 const VOCABULARIO_CARGO = new Set(
   [
@@ -104,7 +122,7 @@ export function detectarPii(
     for (const marcador of valor.matchAll(PATRON_MARCADOR)) {
       const resto = valor.slice((marcador.index ?? 0) + marcador[0].length);
       const nombre = PATRON_NOMBRE_DESPUES.exec(resto)?.[1];
-      if (nombre) {
+      if (nombre && !PALABRAS_CLINICAS_O_LOGISTICAS.has(normalizarPalabra(nombre.split(/\s+/)[0]))) {
         nombresMarcados.add(nombre);
         hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });
       }

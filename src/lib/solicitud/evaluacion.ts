@@ -12,8 +12,7 @@ import { detectarPii, type HallazgoPii } from "./pii.ts";
 export const ACCIONES_EVALUACION = ["evaluar", "programar", "rechazar"] as const;
 export type AccionEvaluacion = (typeof ACCIONES_EVALUACION)[number];
 
-// Texto libre del motivo: el Informe 2 no define un catálogo de rechazo (D-55), así que se acota
-// solo para que el evento sea legible.
+// La observación es texto libre y se acota para que el evento sea legible.
 export const MOTIVO_RECHAZO_MAX = 200;
 
 export const esquemaEvaluacion = z.discriminatedUnion("accion", [
@@ -33,11 +32,13 @@ export const esquemaEvaluacion = z.discriminatedUnion("accion", [
     .object({
       solicitudId: z.uuid(),
       accion: z.literal("rechazar"),
-      motivo: z
-        .string()
-        .trim()
-        .min(1, "motivo_requerido")
-        .max(MOTIVO_RECHAZO_MAX, "motivo_largo"),
+      motivoRechazoId: z
+        .number({
+          error: (emision) => (emision.input === undefined ? "motivo_requerido" : "motivo_rechazo_invalido"),
+        })
+        .int("motivo_rechazo_invalido")
+        .min(1, "motivo_rechazo_invalido"),
+      observacion: z.string().trim().max(MOTIVO_RECHAZO_MAX, "observacion_larga").optional(),
     })
     .strict(),
 ]);
@@ -50,11 +51,11 @@ export function puedeEvaluarSolicitud(rol: UserRole): boolean {
 }
 
 /**
- * El motivo es texto libre: la isla corre esta revisión antes de enviar (D-42) y el endpoint la
+ * La observación es texto libre: la isla corre esta revisión antes de enviar (D-42) y el endpoint la
  * repite antes de guardar, porque la RPC de `00026` está concedida a `authenticated`.
  */
-export function revisarPiiEvaluacion(datos: { motivo?: string | null }): HallazgoPii[] {
-  return detectarPii({ motivo: datos.motivo });
+export function revisarPiiEvaluacion(datos: { observacion?: string | null }): HallazgoPii[] {
+  return detectarPii({ observacion: datos.observacion });
 }
 
 // `rechazar` exige motivo, que es un dato que el formulario recoge, no un estado del agregado:
@@ -82,8 +83,9 @@ const CODIGOS_DATO = new Set([
   "programada_para_requerido",
   "programada_para_invalida",
   "motivo_requerido",
-  "motivo_largo",
-  "motivo_con_pii",
+  "motivo_rechazo_invalido",
+  "observacion_larga",
+  "observacion_con_pii",
 ]);
 
 export function traducirErrorEvaluacion(error: {

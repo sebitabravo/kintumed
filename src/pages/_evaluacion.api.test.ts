@@ -7,7 +7,12 @@ const OPERADORA = { id: "usr-op", rol: "operadora", email: "operadora@kintumed.l
 
 const EVALUAR = { solicitudId: SOLICITUD, accion: "evaluar" };
 const PROGRAMAR = { solicitudId: SOLICITUD, accion: "programar", programadaPara: "2026-10-20T15:00:00.000Z" };
-const RECHAZAR = { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo en destino" };
+const RECHAZAR = {
+  solicitudId: SOLICITUD,
+  accion: "rechazar",
+  motivoRechazoId: 2,
+  observacion: "Sin información adicional",
+};
 
 describe("POST /api/solicitudes/evaluacion", () => {
   let mockRpc: ReturnType<typeof vi.fn>;
@@ -37,12 +42,19 @@ describe("POST /api/solicitudes/evaluacion", () => {
   });
 
   it.each([
-    [EVALUAR, { p_accion: "evaluar", p_motivo: null, p_programada_para: null, p_solicitud_id: SOLICITUD }],
+    [EVALUAR, {
+      p_accion: "evaluar",
+      p_motivo_rechazo_id: null,
+      p_observacion: null,
+      p_programada_para: null,
+      p_solicitud_id: SOLICITUD,
+    }],
     [
       PROGRAMAR,
       {
         p_accion: "programar",
-        p_motivo: null,
+        p_motivo_rechazo_id: null,
+        p_observacion: null,
         p_programada_para: "2026-10-20T15:00:00.000Z",
         p_solicitud_id: SOLICITUD,
       },
@@ -51,7 +63,8 @@ describe("POST /api/solicitudes/evaluacion", () => {
       RECHAZAR,
       {
         p_accion: "rechazar",
-        p_motivo: "No hay cupo en destino",
+        p_motivo_rechazo_id: 2,
+        p_observacion: "Sin información adicional",
         p_programada_para: null,
         p_solicitud_id: SOLICITUD,
       },
@@ -98,7 +111,9 @@ describe("POST /api/solicitudes/evaluacion", () => {
     ["acción fuera de la máquina", { cuerpo: { solicitudId: SOLICITUD, accion: "cerrar" } }],
     ["identificador que no es UUID", { cuerpo: { ...EVALUAR, solicitudId: "abc" } }],
     ["programar sin fecha", { cuerpo: { solicitudId: SOLICITUD, accion: "programar" } }],
-    ["rechazar sin motivo", { cuerpo: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "   " } }],
+    ["rechazar sin motivo del catálogo", { cuerpo: { solicitudId: SOLICITUD, accion: "rechazar" } }],
+    ["rechazar con un identificador no entero", { cuerpo: { ...RECHAZAR, motivoRechazoId: 1.5 } }],
+    ["observación larga", { cuerpo: { ...RECHAZAR, observacion: "a".repeat(201) } }],
     ["columna que la acción no usa", { cuerpo: { ...EVALUAR, estado: "rechazada" } }],
   ])("responde 400 a %s y no llama a la base", async (_caso, opciones) => {
     const res = await evaluacionPost(crearContexto(opciones));
@@ -108,16 +123,16 @@ describe("POST /api/solicitudes/evaluacion", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("responde 422 con los hallazgos cuando el motivo parece un dato personal y no llama a la base", async () => {
+  it("responde 422 con los hallazgos cuando la observación contiene datos personales", async () => {
     const res = await evaluacionPost(
-      crearContexto({ cuerpo: { ...RECHAZAR, motivo: "No factible: paciente 12.345.678-5" } }),
+      crearContexto({ cuerpo: { ...RECHAZAR, observacion: "Sra. María" } }),
     );
 
     expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({
-      error: "posible_pii",
-      hallazgos: [{ campo: "motivo", tipo: "run", fragmento: "12.345.678-5" }],
-    });
+    const cuerpo = await res.json();
+    expect(cuerpo.error).toBe("posible_pii");
+    expect(cuerpo.hallazgos).toHaveLength(1);
+    expect(cuerpo.hallazgos[0].campo).toBe("observacion");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
@@ -131,6 +146,9 @@ describe("POST /api/solicitudes/evaluacion", () => {
     [{ code: "P0001", message: "clave_no_programable" }, 422, "clave_no_programable"],
     [{ code: "P0001", message: "programada_para_requerido" }, 422, "programada_para_requerido"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
+    [{ code: "P0001", message: "motivo_rechazo_invalido" }, 422, "motivo_rechazo_invalido"],
+    [{ code: "P0001", message: "observacion_larga" }, 422, "observacion_larga"],
+    [{ code: "P0001", message: "observacion_con_pii" }, 422, "observacion_con_pii"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],
     [{ code: "23514", message: "violacion de check" }, 422, "dato_invalido"],
     [{ code: "XX000", message: "secreto" }, 500, "error_interno"],

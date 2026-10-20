@@ -1,5 +1,5 @@
-// Evaluación de la solicitud (CU-03, CU-04, CU-06; KIN-010): Zod compartido, bloqueo de PII en el
-// motivo y una sola llamada a la RPC `evaluar_solicitud`, que aplica la transición y escribe el
+// Evaluación de la solicitud (CU-03, CU-04, CU-06; KIN-010): Zod compartido, bloqueo de PII en la
+// observación y una sola llamada a la RPC `evaluar_solicitud`, que aplica la transición y escribe el
 // evento en la misma transacción (D-44, D-55). El middleware ya exige `operadora` en
 // `/api/solicitudes`; esto es la segunda mitad de la autorización doble.
 import type { APIRoute } from "astro";
@@ -40,8 +40,10 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   }
   const datos = validado.data;
 
-  // Bloqueo estricto (D-42): un motivo con apariencia de RUN o nombre no se guarda jamás.
-  const hallazgos = revisarPiiEvaluacion({ motivo: datos.accion === "rechazar" ? datos.motivo : null });
+  // Bloqueo estricto (D-42): una observación con apariencia de RUN o nombre no se guarda jamás.
+  const hallazgos = revisarPiiEvaluacion({
+    observacion: datos.accion === "rechazar" ? datos.observacion : null,
+  });
   if (hallazgos.length > 0) {
     return json(422, { error: "posible_pii", hallazgos });
   }
@@ -50,7 +52,8 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     p_solicitud_id: datos.solicitudId,
     p_accion: datos.accion,
     p_programada_para: datos.accion === "programar" ? datos.programadaPara : null,
-    p_motivo: datos.accion === "rechazar" ? datos.motivo : null,
+    p_motivo_rechazo_id: datos.accion === "rechazar" ? datos.motivoRechazoId : null,
+    p_observacion: datos.accion === "rechazar" ? (datos.observacion ?? null) : null,
   });
 
   if (error) {

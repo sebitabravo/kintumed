@@ -28,7 +28,7 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
     expect(MENSAJES_ERROR_EVALUACION.estado_invalido).toBe(
       "La solicitud ya no está disponible para esta acción.",
     );
-    expect(MENSAJES_ERROR_EVALUACION.motivo_requerido).toBe("Ingrese el motivo del rechazo.");
+    expect(MENSAJES_ERROR_EVALUACION.motivo_requerido).toBe("Seleccione un motivo de rechazo.");
     expect(MENSAJES_ERROR_EVALUACION.programada_para_requerido).toBe(
       "Indique la fecha y hora de la programación.",
     );
@@ -42,15 +42,18 @@ describe("MENSAJES_ERROR_EVALUACION", () => {
     expect(MENSAJES_ERROR_EVALUACION.programada_para_invalida).toBe(
       "Indique una fecha y hora válidas.",
     );
-    expect(MENSAJES_ERROR_EVALUACION.motivo_largo).toBe("Reduzca el motivo a 200 caracteres como máximo.");
+    expect(MENSAJES_ERROR_EVALUACION.motivo_rechazo_invalido).toBe(
+      "Seleccione un motivo de rechazo válido.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.observacion_larga).toBe(
+      "Reduzca la observación a 200 caracteres como máximo.",
+    );
+    expect(MENSAJES_ERROR_EVALUACION.observacion_con_pii).toBe(
+      "La observación contiene datos personales. Use solo datos sintéticos.",
+    );
     expect(MENSAJES_ERROR_EVALUACION.otro_codigo).toBeUndefined();
   });
 
-  it("explica que el motivo rechazado contiene datos personales", () => {
-    expect(MENSAJES_ERROR_EVALUACION.motivo_con_pii).toBe(
-      "El motivo contiene datos personales. Quite nombres o RUT; use solo datos sintéticos.",
-    );
-  });
 });
 
 describe("mensajeErrorEvaluacion", () => {
@@ -113,45 +116,36 @@ describe("prepararEnvioEvaluacion", () => {
     );
   });
 
-  it("entrega el payload de un rechazo con motivo limpio", () => {
-    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+  it("entrega el payload de un rechazo con un motivo del catálogo", () => {
+    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivoRechazoId: 2 }, SOLICITUD)).toEqual({
       tipo: "exito",
-      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" },
+      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 2 },
     });
   });
 
-  it("detiene el envío cuando el motivo parece un dato personal (D-42)", () => {
+  it("detiene el envío cuando la observación contiene datos personales (D-42)", () => {
     const resultado = prepararEnvioEvaluacion(
-      { accion: "rechazar", motivo: "No factible: paciente 12.345.678-5" },
+      { accion: "rechazar", motivoRechazoId: 2, observacion: "Sra. María" },
       SOLICITUD,
     );
 
     expect(resultado.tipo).toBe("pii");
   });
 
-  it("detiene el envío cuando el motivo lleva el nombre del paciente (D-42)", () => {
-    const resultado = prepararEnvioEvaluacion(
-      { accion: "rechazar", motivo: "No factible para paciente Juan Pérez" },
-      SOLICITUD,
-    );
-
-    expect(resultado.tipo).toBe("pii");
+  it("no revisa texto fuera de la observación", () => {
+    expect(
+      prepararEnvioEvaluacion(
+        { accion: "rechazar", motivoRechazoId: 2, observacion: "Sin información adicional" },
+        SOLICITUD,
+      ).tipo,
+    ).toBe("exito");
+    expect(prepararEnvioEvaluacion({ accion: "evaluar" }, SOLICITUD).tipo).toBe("exito");
   });
 
-  it("detiene el envío con un tratamiento en mayúscula y punto", () => {
-    const resultado = prepararEnvioEvaluacion({ accion: "rechazar", motivo: "Sra. María" }, SOLICITUD);
-
-    expect(resultado.tipo).toBe("pii");
-  });
-
-  it("no revisa el motivo cuando la acción elegida no lo usa", () => {
-    expect(prepararEnvioEvaluacion({ accion: "evaluar", motivo: "12.345.678-5" }, SOLICITUD).tipo).toBe("exito");
-  });
-
-  it("devuelve los errores por campo antes de mirar el motivo", () => {
-    expect(prepararEnvioEvaluacion({ accion: "rechazar", motivo: "  " }, SOLICITUD)).toEqual({
+  it("devuelve los errores por campo antes de mirar la observación", () => {
+    expect(prepararEnvioEvaluacion({ accion: "rechazar" }, SOLICITUD)).toEqual({
       tipo: "datos",
-      errores: { motivo: "Ingrese el motivo del rechazo." },
+      errores: { motivoRechazoId: "Seleccione un motivo de rechazo." },
     });
   });
 });
@@ -185,14 +179,24 @@ describe("construirPayloadEvaluacion", () => {
     expect(resultado.ok).toBe(true);
   });
 
-  it("rechaza con el motivo ingresado", () => {
-    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+  it("rechaza con el motivo del catálogo y una observación opcional", () => {
+    expect(
+      construirPayloadEvaluacion(
+        { accion: "rechazar", motivoRechazoId: 3, observacion: "Sin disponibilidad" },
+        SOLICITUD,
+      ),
+    ).toEqual({
       ok: true,
-      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" },
+      datos: {
+        solicitudId: SOLICITUD,
+        accion: "rechazar",
+        motivoRechazoId: 3,
+        observacion: "Sin disponibilidad",
+      },
     });
   });
 
-  it("devuelve errores por campo: sin acción, sin fecha, sin motivo y motivo largo", () => {
+  it("devuelve errores por campo: sin acción, sin fecha, sin motivo de catálogo e observación larga", () => {
     expect(construirPayloadEvaluacion({}, SOLICITUD)).toEqual({
       ok: false,
       errores: { accion: "Seleccione una acción disponible." },
@@ -205,23 +209,34 @@ describe("construirPayloadEvaluacion", () => {
       ok: false,
       errores: { programadaPara: "Indique una fecha y hora válidas." },
     });
-    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "   " }, SOLICITUD)).toEqual({
+    expect(construirPayloadEvaluacion({ accion: "rechazar" }, SOLICITUD)).toEqual({
       ok: false,
-      errores: { motivo: "Ingrese el motivo del rechazo." },
+      errores: { motivoRechazoId: "Seleccione un motivo de rechazo." },
     });
-    expect(construirPayloadEvaluacion({ accion: "rechazar", motivo: "a".repeat(201) }, SOLICITUD)).toEqual({
+    expect(
+      construirPayloadEvaluacion(
+        { accion: "rechazar", motivoRechazoId: 1, observacion: "a".repeat(201) },
+        SOLICITUD,
+      ),
+    ).toEqual({
       ok: false,
-      errores: { motivo: "Reduzca el motivo a 200 caracteres como máximo." },
+      errores: { observacion: "Reduzca la observación a 200 caracteres como máximo." },
     });
   });
 
   it("no envía el motivo ni la fecha cuando la acción no los usa", () => {
-    expect(construirPayloadEvaluacion({ accion: "evaluar", motivo: "No hay cupo" }, SOLICITUD)).toEqual({
+    expect(construirPayloadEvaluacion({ accion: "evaluar", observacion: "Sin dato" }, SOLICITUD)).toEqual({
       ok: true,
       datos: { solicitudId: SOLICITUD, accion: "evaluar" },
     });
     expect(
-      construirPayloadEvaluacion({ accion: "rechazar", motivo: "No hay cupo", programadaPara: "" }, SOLICITUD),
-    ).toEqual({ ok: true, datos: { solicitudId: SOLICITUD, accion: "rechazar", motivo: "No hay cupo" } });
+      construirPayloadEvaluacion(
+        { accion: "rechazar", motivoRechazoId: 4, observacion: "Sin dato", programadaPara: "" },
+        SOLICITUD,
+      ),
+    ).toEqual({
+      ok: true,
+      datos: { solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 4, observacion: "Sin dato" },
+    });
   });
 });

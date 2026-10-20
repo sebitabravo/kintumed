@@ -39,7 +39,7 @@ const MENSAJES_BASE: Record<string, string> = {
   rol_no_autorizado: "Su rol no permite realizar esta acción.",
   origen_invalido: "Verifique el origen de la solicitud.",
   datos_invalidos: "Verifique los datos ingresados.",
-  posible_pii: "Use solo datos sintéticos en el motivo del rechazo.",
+  posible_pii: "Use solo datos sintéticos en la observación.",
   solicitud_no_encontrada: "No se encontró la solicitud.",
   estado_invalido: "La solicitud ya no está disponible para esta acción.",
   accion_invalida: "Seleccione una acción disponible.",
@@ -47,9 +47,10 @@ const MENSAJES_BASE: Record<string, string> = {
   clave_no_programable: "La clave de la solicitud requiere gestión de cama.",
   programada_para_requerido: "Indique la fecha y hora de la programación.",
   programada_para_invalida: "Indique una fecha y hora válidas.",
-  motivo_requerido: "Ingrese el motivo del rechazo.",
-  motivo_largo: `Reduzca el motivo a ${MOTIVO_RECHAZO_MAX} caracteres como máximo.`,
-  motivo_con_pii: "El motivo contiene datos personales. Quite nombres o RUT; use solo datos sintéticos.",
+  motivo_requerido: "Seleccione un motivo de rechazo.",
+  motivo_rechazo_invalido: "Seleccione un motivo de rechazo válido.",
+  observacion_larga: `Reduzca la observación a ${MOTIVO_RECHAZO_MAX} caracteres como máximo.`,
+  observacion_con_pii: "La observación contiene datos personales. Use solo datos sintéticos.",
   dato_invalido: "Verifique los datos ingresados.",
   error_interno: "No se pudo actualizar la solicitud. Intente nuevamente.",
 };
@@ -65,7 +66,8 @@ export function mensajeErrorEvaluacion(codigo: string): string | undefined {
 export interface ValoresEvaluacion {
   accion?: string;
   programadaPara?: string;
-  motivo?: string;
+  motivoRechazoId?: number;
+  observacion?: string;
 }
 
 export type ErroresEvaluacion = Partial<Record<keyof ValoresEvaluacion, string>>;
@@ -74,7 +76,12 @@ export type ResultadoPayloadEvaluacion =
   | { ok: true; datos: Evaluacion }
   | { ok: false; errores: ErroresEvaluacion };
 
-const CAMPOS: readonly (keyof ValoresEvaluacion)[] = ["accion", "programadaPara", "motivo"];
+const CAMPOS: readonly (keyof ValoresEvaluacion)[] = [
+  "accion",
+  "programadaPara",
+  "motivoRechazoId",
+  "observacion",
+];
 
 // `datetime-local` entrega «2026-10-20T15:00» sin zona; se envía el instante con desfase (D-55).
 function aIsoConDesfase(valor: string): string {
@@ -108,7 +115,7 @@ export function construirPayloadEvaluacion(
     accion === "programar"
       ? { ...base, programadaPara: aIsoConDesfase(valores.programadaPara ?? "") }
       : accion === "rechazar"
-        ? { ...base, motivo: valores.motivo ?? "" }
+        ? { ...base, motivoRechazoId: valores.motivoRechazoId, observacion: valores.observacion }
         : base;
 
   const validacion = esquemaEvaluacion.safeParse(candidato);
@@ -131,8 +138,8 @@ export type ResultadoEnvioEvaluacion =
   | { tipo: "datos"; errores: ErroresEvaluacion };
 
 /**
- * Une el armado del payload con la revisión de PII, para que un motivo con apariencia de RUN o de
- * nombre no salga del navegador (D-42). El endpoint repite la revisión antes de guardar.
+ * Une el armado del payload con la revisión de PII, para que una observación con apariencia de RUN
+ * o nombre no salga del navegador (D-42). El endpoint repite la revisión antes de guardar.
  */
 export function prepararEnvioEvaluacion(
   valores: ValoresEvaluacion,
@@ -141,8 +148,8 @@ export function prepararEnvioEvaluacion(
   const payload = construirPayloadEvaluacion(valores, solicitudId);
   if (!payload.ok) return { tipo: "datos", errores: payload.errores };
 
-  const motivo = payload.datos.accion === "rechazar" ? payload.datos.motivo : null;
-  if (revisarPiiEvaluacion({ motivo }).length > 0) return { tipo: "pii" };
+  const observacion = payload.datos.accion === "rechazar" ? payload.datos.observacion : null;
+  if (revisarPiiEvaluacion({ observacion }).length > 0) return { tipo: "pii" };
 
   return { tipo: "exito", datos: payload.datos };
 }

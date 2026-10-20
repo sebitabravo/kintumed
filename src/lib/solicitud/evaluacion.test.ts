@@ -29,30 +29,52 @@ describe("esquemaEvaluacion", () => {
     expect(resultado.success).toBe(true);
   });
 
-  it("acepta rechazar con motivo y lo normaliza", () => {
+  it("acepta rechazar con un motivo del catálogo y observación opcional normalizada", () => {
     const resultado = esquemaEvaluacion.safeParse({
       solicitudId: SOLICITUD,
       accion: "rechazar",
-      motivo: "  No hay cupo en destino  ",
+      motivoRechazoId: 2,
+      observacion: "  No hay cupo en destino  ",
     });
 
-    expect(resultado).toMatchObject({ success: true, data: { motivo: "No hay cupo en destino" } });
+    expect(resultado).toMatchObject({
+      success: true,
+      data: { motivoRechazoId: 2, observacion: "No hay cupo en destino" },
+    });
   });
 
-  it("rechaza el rechazo sin motivo", () => {
-    const resultado = esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "rechazar", motivo: "   " });
+  it("pide el motivo cuando falta el identificador del catálogo", () => {
+    const resultado = esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "rechazar" });
 
     expect(resultado.success).toBe(false);
+    if (!resultado.success) expect(resultado.error.issues[0]?.message).toBe("motivo_requerido");
   });
 
-  it("rechaza el motivo más largo que el máximo", () => {
+  it.each([0, 1.5, "2"])("rechaza un identificador de motivo inválido: %s", (motivoRechazoId) => {
     const resultado = esquemaEvaluacion.safeParse({
       solicitudId: SOLICITUD,
       accion: "rechazar",
-      motivo: "a".repeat(MOTIVO_RECHAZO_MAX + 1),
+      motivoRechazoId,
     });
 
     expect(resultado.success).toBe(false);
+    if (!resultado.success) expect(resultado.error.issues[0]?.message).toBe("motivo_rechazo_invalido");
+  });
+
+  it("acepta una observación de 200 caracteres y rechaza una más larga", () => {
+    expect(
+      esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "rechazar", motivoRechazoId: 1,
+        observacion: "a".repeat(200) }).success,
+    ).toBe(true);
+    const resultado = esquemaEvaluacion.safeParse({
+      solicitudId: SOLICITUD,
+      accion: "rechazar",
+      motivoRechazoId: 1,
+      observacion: "a".repeat(MOTIVO_RECHAZO_MAX + 1),
+    });
+
+    expect(resultado.success).toBe(false);
+    if (!resultado.success) expect(resultado.error.issues[0]?.message).toBe("observacion_larga");
   });
 
   it("rechaza programar sin fecha y con fecha que no es ISO", () => {
@@ -69,7 +91,12 @@ describe("esquemaEvaluacion", () => {
   it("rechaza una acción fuera de la máquina y campos que la acción no usa", () => {
     expect(esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "cerrar" }).success).toBe(false);
     expect(
-      esquemaEvaluacion.safeParse({ solicitudId: SOLICITUD, accion: "rechazar", motivo: "x", estado: "cerrada" })
+      esquemaEvaluacion.safeParse({
+        solicitudId: SOLICITUD,
+        accion: "rechazar",
+        motivoRechazoId: 2,
+        estado: "cerrada",
+      })
         .success,
     ).toBe(false);
   });
@@ -89,12 +116,12 @@ describe("puedeEvaluarSolicitud", () => {
 });
 
 describe("revisarPiiEvaluacion", () => {
-  it("marca un motivo con apariencia de RUN y deja pasar un motivo limpio", () => {
-    const hallazgos = revisarPiiEvaluacion({ motivo: "No factible: paciente 12.345.678-5" });
+  it("revisa la observación y no el identificador del catálogo", () => {
+    const hallazgos = revisarPiiEvaluacion({ observacion: "Sra. María" });
 
-    expect(hallazgos.map(({ tipo }) => tipo)).toEqual(["run"]);
-    expect(revisarPiiEvaluacion({ motivo: "No hay cupo en destino" })).toEqual([]);
-    expect(revisarPiiEvaluacion({ motivo: null })).toEqual([]);
+    expect(hallazgos.length).toBeGreaterThan(0);
+    expect(revisarPiiEvaluacion({ observacion: "Sin información adicional" })).toEqual([]);
+    expect(revisarPiiEvaluacion({ observacion: null })).toEqual([]);
   });
 });
 
@@ -124,8 +151,9 @@ describe("traducirErrorEvaluacion", () => {
     [{ code: "P0001", message: "programada_para_requerido" }, 422, "programada_para_requerido"],
     [{ code: "P0001", message: "programada_para_invalida" }, 422, "programada_para_invalida"],
     [{ code: "P0001", message: "motivo_requerido" }, 422, "motivo_requerido"],
-    [{ code: "P0001", message: "motivo_largo" }, 422, "motivo_largo"],
-    [{ code: "P0001", message: "motivo_con_pii" }, 422, "motivo_con_pii"],
+    [{ code: "P0001", message: "motivo_rechazo_invalido" }, 422, "motivo_rechazo_invalido"],
+    [{ code: "P0001", message: "observacion_larga" }, 422, "observacion_larga"],
+    [{ code: "P0001", message: "observacion_con_pii" }, 422, "observacion_con_pii"],
     [{ code: "P0001", message: "detalle de la base" }, 422, "dato_invalido"],
     [{ code: "23503", message: "violacion de clave foranea" }, 422, "dato_invalido"],
     [{ code: "23514", message: "violacion de check" }, 422, "dato_invalido"],

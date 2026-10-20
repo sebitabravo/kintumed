@@ -23,12 +23,16 @@ const FILAS: Filas = {
   ],
   clave_traslado: [{ id: 6, descripcion: "Clave demo sin cama" }],
   recinto: [{ id: 30002, nombre: "Recinto demo solicitado" }],
+  motivo_rechazo: [
+    { id: 2, nombre: "Cupo no disponible" },
+    { id: 1, nombre: "Motivo sintético A" },
+  ],
   evento: [
         {
           agregado: "solicitud_traslado",
           agregado_id: SOLICITUD_ID,
           tipo: "rechazar",
-          datos: { motivo: "No hay cupo en destino" },
+          datos: { motivo_rechazo_id: 2, observacion: "Sin disponibilidad" },
         },
       ],
 };
@@ -42,21 +46,31 @@ const conClave = (claveId: number, extra: Record<string, unknown> = {}): Filas =
 /** Supabase falso con las cadenas que usa la página: select, eq, order, limit, maybeSingle y error. */
 const crearSupabaseFalso = (filas: Filas, error: unknown = null) => {
   const consultas: string[] = [];
+  const selecciones: Array<{ tabla: string; columnas: string }> = [];
+  const ordenes: Array<{ tabla: string; campo: string; ascendente: boolean }> = [];
   return {
     consultas,
+    selecciones,
+    ordenes,
     from(tabla: string) {
       consultas.push(tabla);
       const filtros: Array<[string, unknown]> = [];
       let orden: string | undefined;
+      let ordenAscendente = true;
       let limite: number | undefined;
       const builder: Record<string, unknown> = {};
-      builder.select = () => builder;
+      builder.select = (columnas: string) => {
+        selecciones.push({ tabla, columnas });
+        return builder;
+      };
       builder.eq = (campo: string, valor: unknown) => {
         filtros.push([campo, valor]);
         return builder;
       };
-      builder.order = (campo: string) => {
+      builder.order = (campo: string, opciones?: { ascending?: boolean }) => {
         orden = campo;
+        ordenAscendente = opciones?.ascending ?? true;
+        ordenes.push({ tabla, campo, ascendente: ordenAscendente });
         return builder;
       };
       builder.limit = (maximo: number) => {
@@ -67,7 +81,12 @@ const crearSupabaseFalso = (filas: Filas, error: unknown = null) => {
         if (error) return { data: null, error };
         let data = [...(filas[tabla] ?? [])] as Array<Record<string, unknown>>;
         for (const [campo, valor] of filtros) data = data.filter((fila) => fila[campo] === valor);
-        if (orden) data.sort((a, b) => String(b[orden!] ?? "").localeCompare(String(a[orden!] ?? "")));
+        if (orden) {
+          data.sort((a, b) => {
+            const comparacion = String(a[orden!] ?? "").localeCompare(String(b[orden!] ?? ""));
+            return ordenAscendente ? comparacion : -comparacion;
+          });
+        }
         if (limite !== undefined) data = data.slice(0, limite);
         return { data, error: null };
       };
@@ -119,11 +138,21 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     expect(texto).not.toContain("registrada: Registrada");
   });
 
-  it("ofrece programar y rechazar a una clave sin cama, y evaluar solo a una clave de cama", async () => {
-    const sinCama = await (await render(OPERADORA, conClave(6)).renderizado).text();
+  it("ofrece el catálogo para rechazar y las acciones según la clave", async () => {
+    const { supabase, renderizado } = render(OPERADORA, conClave(6));
+    const sinCama = await (await renderizado).text();
     expect(sinCama).toContain("Evaluar la solicitud");
     expect(sinCama).toContain("Programar traslado");
     expect(sinCama).toContain("Rechazar solicitud");
+    expect(sinCama).toContain("&quot;motivos&quot;");
+    expect(sinCama).toContain("&quot;Motivo sintético A&quot;");
+    expect(supabase.consultas).toContain("motivo_rechazo");
+    expect(supabase.selecciones).toContainEqual({ tabla: "motivo_rechazo", columnas: "id,nombre" });
+    expect(supabase.ordenes).toContainEqual({ tabla: "motivo_rechazo", campo: "id", ascendente: true });
+    const catalogProps = sinCama.indexOf("&quot;motivos&quot;");
+    expect(sinCama.indexOf("Motivo sintético A", catalogProps)).toBeLessThan(
+      sinCama.indexOf("Cupo no disponible", catalogProps),
+    );
     expect(sinCama).not.toContain("Evaluar factibilidad");
 
     const conCamaDeCama = await (await render(OPERADORA, conClave(4)).renderizado).text();
@@ -149,7 +178,8 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     ).text();
 
     expect(rechazada).toContain("Estado: Rechazada");
-    expect(rechazada).toContain("Motivo del rechazo: No hay cupo en destino");
+    expect(rechazada).toContain("Motivo del rechazo: Cupo no disponible");
+    expect(rechazada).toContain("Observación: Sin disponibilidad");
     expect(rechazada).not.toContain("Evaluar la solicitud");
   });
 

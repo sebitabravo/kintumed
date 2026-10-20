@@ -14,7 +14,9 @@ const mensajeError = "No se pudo cargar la solicitud. Intente nuevamente.";
 let solicitud: Record<string, unknown> | null = null;
 let clave: string | null = null;
 let recintos = new Map<number, string>();
+let motivosRechazo: { id: number; nombre: string }[] = [];
 let motivoRechazo: string | null = null;
+let observacionRechazo: string | null = null;
 let errorCarga = false;
 
 // Un identificador que no es UUID no llega a la base: es una solicitud inexistente, no un fallo de carga.
@@ -35,7 +37,7 @@ if (autorizado && idValido) {
     Astro.response.status = 404;
   } else {
     solicitud = solicitudResp.data as Record<string, unknown>;
-    const [clavesResp, recintosResp, eventosResp] = await Promise.all([
+    const [clavesResp, recintosResp, eventosResp, motivosRechazoResp] = await Promise.all([
       supabase.from("clave_traslado").select("id, descripcion").eq("id", solicitud.clave_id),
       supabase.from("recinto").select("id, nombre"),
       supabase
@@ -46,9 +48,10 @@ if (autorizado && idValido) {
         .eq("tipo", "rechazar")
         .order("ocurrido_en", { ascending: false })
         .limit(1),
+      supabase.from("motivo_rechazo").select("id,nombre").order("id"),
     ]);
 
-    if (clavesResp.error || recintosResp.error || eventosResp.error) {
+    if (clavesResp.error || recintosResp.error || eventosResp.error || motivosRechazoResp.error) {
       errorCarga = true;
     } else {
       const claveFila = Array.isArray(clavesResp.data)
@@ -61,9 +64,23 @@ if (autorizado && idValido) {
           return [registro.id, registro.nombre];
         }),
       );
+      motivosRechazo = (Array.isArray(motivosRechazoResp.data) ? motivosRechazoResp.data : []).map((fila) => {
+        const registro = fila as { id: number; nombre: string };
+        return { id: registro.id, nombre: registro.nombre };
+      });
       const eventoRechazo = Array.isArray(eventosResp.data) ? eventosResp.data[0] : undefined;
-      const datos = eventoRechazo as { datos?: { motivo?: unknown } } | undefined;
-      motivoRechazo = typeof datos?.datos?.motivo === "string" ? datos.datos.motivo : null;
+      const datos = eventoRechazo as {
+        datos?: { motivo_rechazo_id?: unknown; observacion?: unknown };
+      } | undefined;
+      const motivoRechazoId = datos?.datos?.motivo_rechazo_id;
+      motivoRechazo =
+        typeof motivoRechazoId === "number"
+          ? (motivosRechazo.find((motivo) => motivo.id === motivoRechazoId)?.nombre ?? null)
+          : null;
+      observacionRechazo =
+        typeof datos?.datos?.observacion === "string" && datos.datos.observacion.trim() !== ""
+          ? datos.datos.observacion
+          : null;
     }
   }
 }
@@ -127,6 +144,7 @@ const acciones = accionesDisponibles(
           {solicitud.programada_para && <p>Programada para: {fechaHora(solicitud.programada_para)}</p>}
           <p>Estado: {etiquetaEstadoSolicitud(estado)}</p>
           {motivoRechazo && <p>Motivo del rechazo: {motivoRechazo}</p>}
+          {observacionRechazo && <p>Observación: {observacionRechazo}</p>}
         </section>
 
         {acciones.length > 0 && (
@@ -136,7 +154,12 @@ const acciones = accionesDisponibles(
               Una sola acción resuelve la solicitud: derivarla a gestión de cama, programarla o rechazarla
               con un motivo. Queda registrada como evento y no se puede deshacer.
             </p>
-            <EvaluacionSolicitud client:load solicitudId={id} acciones={acciones} />
+            <EvaluacionSolicitud
+              client:load
+              solicitudId={id}
+              acciones={acciones}
+              motivos={motivosRechazo}
+            />
           </section>
         )}
       </>

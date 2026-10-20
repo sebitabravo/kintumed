@@ -3,25 +3,37 @@ import {
   ETIQUETA_ACCION_EVALUACION,
   MENSAJES_ERROR_EVALUACION,
   esFechaPasada,
+  mensajeErrorEvaluacion,
   prepararEnvioEvaluacion,
 } from "@/lib/solicitud/presentacion";
 import type { AccionEvaluacion } from "@/lib/solicitud/evaluacion";
 
+interface MotivoRechazo {
+  id: number;
+  nombre: string;
+}
+
 interface Props {
   solicitudId: string;
   acciones: AccionEvaluacion[];
+  motivos: MotivoRechazo[];
 }
 
-const ERRORES_ANCLADOS: { campo: "accion" | "programadaPara" | "motivo"; etiqueta: string }[] = [
+const ERRORES_ANCLADOS: {
+  campo: "accion" | "programadaPara" | "motivoRechazoId" | "observacion";
+  etiqueta: string;
+}[] = [
   { campo: "accion", etiqueta: "Acción" },
   { campo: "programadaPara", etiqueta: "Fecha y hora" },
-  { campo: "motivo", etiqueta: "Motivo" },
+  { campo: "motivoRechazoId", etiqueta: "Motivo del rechazo" },
+  { campo: "observacion", etiqueta: "Observación" },
 ];
 
-export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
+export default function EvaluacionSolicitud({ solicitudId, acciones, motivos }: Props) {
   const [accion, setAccion] = useState("");
   const [programadaPara, setProgramadaPara] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivoRechazoId, setMotivoRechazoId] = useState<number | undefined>();
+  const [observacion, setObservacion] = useState("");
   const [errores, setErrores] = useState<Record<string, string | undefined>>({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,14 +41,18 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
   const elegirAccion = (opcion: string) => {
     setAccion(opcion);
     setErrores({});
-    setMotivo(opcion === "rechazar" ? motivo : "");
+    setMotivoRechazoId(opcion === "rechazar" ? motivoRechazoId : undefined);
+    setObservacion(opcion === "rechazar" ? observacion : "");
     setProgramadaPara(opcion === "programar" ? programadaPara : "");
   };
 
   const enviar = async (evento: Event) => {
     evento.preventDefault();
     setError(null);
-    const preparacion = prepararEnvioEvaluacion({ accion, programadaPara, motivo }, solicitudId);
+    const preparacion = prepararEnvioEvaluacion(
+      { accion, programadaPara, motivoRechazoId, observacion },
+      solicitudId,
+    );
     if (preparacion.tipo === "pii") {
       setError(MENSAJES_ERROR_EVALUACION.posible_pii);
       return;
@@ -61,7 +77,9 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
         return;
       }
       const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string } | null;
-      setError(MENSAJES_ERROR_EVALUACION[cuerpo?.error ?? ""] ?? MENSAJES_ERROR_EVALUACION.error_interno);
+      setError(
+        mensajeErrorEvaluacion(cuerpo?.error ?? "") ?? MENSAJES_ERROR_EVALUACION.error_interno,
+      );
     } catch {
       setError(MENSAJES_ERROR_EVALUACION.error_interno);
     } finally {
@@ -151,23 +169,54 @@ export default function EvaluacionSolicitud({ solicitudId, acciones }: Props) {
       )}
 
       {elegida === "rechazar" && (
-        <div>
-          <label for="motivo" class="block text-base font-medium text-body">
-            Motivo del rechazo
-          </label>
-          <textarea
-            id="motivo"
-            required
-            rows={3}
-            maxlength={200}
-            value={motivo}
-            onInput={(evento) => setMotivo(evento.currentTarget.value)}
-            aria-invalid={errores.motivo ? "true" : undefined}
-            aria-describedby="motivo-error"
-            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-              py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-          />
-          <p id="motivo-error" class="mt-1 text-base text-ink">{errores.motivo}</p>
+        <div class="space-y-4">
+          <div>
+            <label for="motivoRechazoId" class="block text-base font-medium text-body">
+              Motivo del rechazo
+            </label>
+            <select
+              id="motivoRechazoId"
+              required
+              value={motivoRechazoId ?? ""}
+              onChange={(evento) => {
+                const valor = evento.currentTarget.value;
+                setMotivoRechazoId(valor === "" ? undefined : Number(valor));
+              }}
+              aria-invalid={errores.motivoRechazoId ? "true" : undefined}
+              aria-describedby="motivoRechazoId-error"
+              class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            >
+              <option value="">Seleccione un motivo del catálogo</option>
+              {motivos.map((motivo) => (
+                <option key={motivo.id} value={motivo.id}>
+                  {motivo.nombre}
+                </option>
+              ))}
+            </select>
+            <p id="motivoRechazoId-error" class="mt-1 text-base text-ink">
+              {errores.motivoRechazoId}
+            </p>
+          </div>
+          <div>
+            <label for="observacion" class="block text-base font-medium text-body">
+              Observación (opcional)
+            </label>
+            <textarea
+              id="observacion"
+              rows={3}
+              maxlength={200}
+              value={observacion}
+              onInput={(evento) => setObservacion(evento.currentTarget.value)}
+              aria-invalid={errores.observacion ? "true" : undefined}
+              aria-describedby="observacion-error"
+              class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            />
+            <p id="observacion-error" class="mt-1 text-base text-ink">
+              {errores.observacion}
+            </p>
+          </div>
         </div>
       )}
 

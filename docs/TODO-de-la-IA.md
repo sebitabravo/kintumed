@@ -388,7 +388,7 @@ Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan id
 
 ## KIN-011 (#17) · estado al 2026-10-21
 
-Implementado en `feat/kin-011-bandeja` (PR pendiente al cerrar esta nota):
+Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
 
 - Bandeja en `/consola/solicitudes` (D-62), con búsqueda por folio o `PAC-####`, filtros por estado, clave,
   rango de fechas y propietario según rol, paginación de 20 y estados vacío/error. `/consola` sigue siendo el
@@ -413,5 +413,5 @@ Implementado en `feat/kin-011-bandeja` (PR pendiente al cerrar esta nota):
   cero. No se editó ninguna migración aplicada.
 
 Pendiente:
-- Abrir la PR y confirmar CI, en particular que el runner soporte el contenedor de Realtime.
+- Confirmar CI de la PR #107, en particular que el runner soporte el contenedor de Realtime.
 - Confirmación visual final del dueño de `/consola/solicitudes` en escritorio y 320 px.

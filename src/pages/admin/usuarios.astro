@@ -159,7 +159,8 @@ const iniciales = (nombre: string): string =>
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="flex min-w-0 items-center gap-3">
                     <span
-                      class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-label font-semibold text-brand-strong"
+                      class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-label
+                          font-semibold text-brand-strong"
                       aria-hidden="true"
                     >
                       {iniciales(cuenta.nombreVisible)}
@@ -170,11 +171,13 @@ const iniciales = (nombre: string): string =>
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2 text-label font-medium text-ink">
+                    <span class="inline-flex min-h-7 items-center rounded-control border border-hairline
+                        bg-surface-soft px-2 text-label font-medium text-ink">
                       {ETIQUETA_ROL[cuenta.rol]}
                     </span>
                     <span
-                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium text-ink ${
+                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium
+                        text-ink ${
                         cuenta.activo ? "bg-finished-background" : "bg-alert-background"
                       }`}
                     >
@@ -184,7 +187,9 @@ const iniciales = (nombre: string): string =>
                 </div>
 
                 <details class="mt-4 border-t border-hairline pt-3 detalle-animado">
-                  <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control px-1 text-base font-medium text-brand focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2">
+                  <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3
+                      rounded-control px-1 text-base font-medium text-brand focus-visible:ring-2
+                      focus-visible:ring-focus focus-visible:ring-offset-2">
                     Gestionar cuenta
                     <span class="text-muted"><Icono nombre="flecha-derecha" clase="size-5 rotate-90 indicador-detalle" /></span>
                   </summary>

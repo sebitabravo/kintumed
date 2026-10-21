@@ -108,7 +108,8 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
       {resumenErrores.length > 0 && (
-        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+            text-ink">
           <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
           <ul class="list-disc space-y-1 pl-5">
             {resumenErrores.map((item) => (
@@ -131,7 +132,9 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
           {acciones.map((opcion, indice) => (
             <label
               key={opcion}
-              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3 text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+                  text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
+                  has-[:checked]:bg-brand-soft"
             >
               <input
                 id={indice === 0 ? "accion" : `${opcion}-accion`}

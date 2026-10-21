@@ -115,7 +115,9 @@ const fechaHora = (valor: unknown): string => {
                       <a
                         href={`/consola/cama/${encodeURIComponent(id)}`}
                         aria-label={`Abrir solicitud N.º ${folio}`}
-                        class="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-label font-medium text-brand hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                        class="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-label font-medium
+                            text-brand hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-focus
+                            focus-visible:ring-offset-2"
                       >
                         Abrir
                         <Icono nombre="flecha-derecha" clase="size-4" />
@@ -133,7 +135,8 @@ const fechaHora = (valor: unknown): string => {
             const id = String(solicitud.id);
             return (
               <li>
-                <a href={`/consola/cama/${encodeURIComponent(id)}`} class={`${TARJETA_INTERACTIVA} flex flex-col gap-3 p-4`}>
+                <a href={`/consola/cama/${encodeURIComponent(id)}`} class={`${TARJETA_INTERACTIVA} flex flex-col gap-3
+                    p-4`}>
                   <span class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-heading-small font-semibold tabular-nums text-ink">
                       Folio N.º {String(solicitud.folio ?? "No disponible")}

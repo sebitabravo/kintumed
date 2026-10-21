@@ -150,7 +150,8 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
               <a
                 href={`/admin/catalogos?catalogo=${clave}`}
                 aria-current={actual ? "page" : undefined}
-                class={`inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-base font-medium transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${
+                class={`inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-base font-medium transition-colors
+                focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${
                   actual
                     ? "border-brand bg-brand text-canvas"
                     : "border-input-border bg-canvas text-ink hover:bg-surface-soft"
@@ -247,7 +248,8 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                         ))}
                     </dl>
                     <span
-                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium text-ink ${
+                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium
+                        text-ink ${
                         fila.vigente ? "bg-finished-background" : "bg-alert-background"
                       }`}
                     >

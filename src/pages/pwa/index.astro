@@ -32,7 +32,8 @@ if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
         <p class="mt-2 text-base text-body">Llega con:</p>
         <ul class="mt-3 flex flex-wrap gap-2">
           {vista.issues.map((issue) => (
-            <li class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2 text-label font-medium text-ink">
+            <li class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2
+                text-label font-medium text-ink">
               {issue}
             </li>
           ))}

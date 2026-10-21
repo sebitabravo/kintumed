@@ -176,7 +176,8 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
   if (folio !== null) {
     return (
       <div class="space-y-4">
-        <div role="status" class="space-y-1 rounded-control border border-hairline bg-finished-background p-4 text-base text-ink">
+        <div role="status" class="space-y-1 rounded-control border border-hairline bg-finished-background p-4 text-base
+            text-ink">
           <p class="font-semibold">Solicitud registrada. Folio N.º {folio.folio}.</p>
           <p>El registro quedó en el historial y la solicitud está disponible para evaluación.</p>
         </div>
@@ -205,7 +206,8 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
   return (
     <form class="space-y-6" onSubmit={enviar} noValidate>
       {resumenErrores.length > 0 && (
-        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+            text-ink">
           <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
           <ul class="list-disc space-y-1 pl-5">
             {resumenErrores.map((item) => (
@@ -220,7 +222,8 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
       )}
 
       {hallazgos && (
-        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+            text-ink">
           <p>
             El texto parece contener datos personales y no se guardará. Use códigos sintéticos (por
             ejemplo, PAC-0001) y corrija antes de continuar:
@@ -235,7 +238,8 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
           </ul>
           <button
             type="button"
-            class="min-h-11 rounded-control px-2 text-base font-medium text-brand underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class="min-h-11 rounded-control px-2 text-base font-medium text-brand underline focus-visible:ring-2
+                focus-visible:ring-focus focus-visible:ring-offset-2"
             onClick={() => setHallazgos(null)}
           >
             Cerrar aviso

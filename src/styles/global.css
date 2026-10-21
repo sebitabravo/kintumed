@@ -29,6 +29,8 @@
   --font-sans: "Source Sans 3 Variable", "Source Sans 3", sans-serif;
   --radius-control: 8px;
   --radius-surface: 12px;
+  --width-sidebar: 256px;
+  --width-auth-brand: 1.05fr;
   --text-heading-large: 28px;
   --text-heading-medium: 22px;
   --text-heading-small: 18px;

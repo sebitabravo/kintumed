@@ -19,7 +19,8 @@ if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
     {vista?.tipo === "pendiente" && (
       <section aria-labelledby="pendiente" class={`${TARJETA} p-6`}>
         <div class="flex items-start gap-4">
-          <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+          <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft
+              text-brand-strong">
             <Icono nombre="documento" />
           </span>
           <div class="space-y-3">
@@ -29,7 +30,8 @@ if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
             <p class="text-base text-body">Llega con:</p>
             <ul class="flex flex-wrap gap-2">
               {vista.issues.map((issue) => (
-                <li class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2 text-label font-medium text-ink">
+                <li class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2
+                    text-label font-medium text-ink">
                   {issue}
                 </li>
               ))}

@@ -71,6 +71,8 @@ components:
     offset: "2px"
   sidebar:
     width: "256px"
+  auth_split:
+    brand_width: "1.05fr"
   topbar:
     min_height: "56px"
 motion:

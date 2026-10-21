@@ -47,7 +47,10 @@ const iniciales = nombre.slice(0, 2).toUpperCase();
         href={enlace.href}
         data-nav-href={enlace.href}
         aria-current={activo(enlace.href) ? "page" : undefined}
-        class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-navy-text transition-colors hover:bg-navy-soft hover:text-canvas aria-[current=page]:bg-brand aria-[current=page]:text-canvas focus-visible:ring-2 focus-visible:ring-canvas focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+        class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-navy-text
+            transition-colors hover:bg-navy-soft hover:text-canvas aria-[current=page]:bg-brand
+            aria-[current=page]:text-canvas focus-visible:ring-2 focus-visible:ring-canvas focus-visible:ring-offset-2
+            focus-visible:ring-offset-navy"
       >
         <Icono nombre={ICONO[enlace.href] ?? "documento"} />
         {enlace.texto}
@@ -58,7 +61,8 @@ const iniciales = nombre.slice(0, 2).toUpperCase();
   <div class="mt-6 space-y-3 border-t border-navy-soft pt-4">
     <div class="flex items-center gap-3 px-2">
       <span
-        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-soft text-label font-semibold text-canvas"
+        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-soft text-label font-semibold
+            text-canvas"
         aria-hidden="true"
       >
         {iniciales}
@@ -70,7 +74,9 @@ const iniciales = nombre.slice(0, 2).toUpperCase();
     </div>
     <a
       href="/logout"
-      class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-navy-text transition-colors hover:bg-navy-soft hover:text-canvas focus-visible:ring-2 focus-visible:ring-canvas focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+      class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-navy-text transition-colors
+          hover:bg-navy-soft hover:text-canvas focus-visible:ring-2 focus-visible:ring-canvas
+          focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
     >
       <Icono nombre="salir" />
       Cerrar sesión

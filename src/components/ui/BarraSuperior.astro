@@ -33,13 +33,15 @@ const nombre = correo.split("@")[0] ?? correo;
 
 <header
   transition:persist
-  class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 lg:hidden"
+  class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4
+      lg:hidden"
 >
   <Marca />
 
   <details class="relative" data-menu-movil>
     <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-input-border px-3 text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-input-border px-3
+          text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
     >
       <Icono nombre="menu" />
       Menú
@@ -56,7 +58,10 @@ const nombre = correo.split("@")[0] ?? correo;
             href={enlace.href}
             data-nav-href={enlace.href}
             aria-current={activo(enlace.href) ? "page" : undefined}
-            class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-body transition-colors hover:bg-surface-soft hover:text-ink aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand-strong focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-body
+                transition-colors hover:bg-surface-soft hover:text-ink aria-[current=page]:bg-brand-soft
+                aria-[current=page]:text-brand-strong focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2"
           >
             <Icono nombre={ICONO[enlace.href] ?? "documento"} />
             {enlace.texto}
@@ -64,7 +69,8 @@ const nombre = correo.split("@")[0] ?? correo;
         ))}
         <a
           href="/logout"
-          class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-body hover:bg-alert-background focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-body hover:bg-alert-background
+              focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
         >
           <Icono nombre="salir" />
           Cerrar sesión

@@ -107,7 +107,9 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           {RESULTADOS.map((opcion) => (
             <label
               key={opcion}
-              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3 text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+                  text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
+                  has-[:checked]:bg-brand-soft"
             >
               <input
                 id={opcion === RESULTADOS[0] ? "resultado" : `resultado-${opcion}`}

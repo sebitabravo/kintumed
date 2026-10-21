@@ -1,0 +1,174 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { USER_ROLES } from "@/db/enums";
+import { listarCuentas, type PaginaUsuarios } from "@/lib/admin/servicio-usuarios";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
+
+const ETIQUETA_ROL: Record<(typeof USER_ROLES)[number], string> = {
+  operadora: "Operadora",
+  gestor_cama: "Gestor de cama",
+  tripulacion: "Tripulación",
+  jefatura: "Jefatura",
+  admin: "Administrador",
+  auditor: "Auditor",
+};
+
+const AVISOS: Record<string, string> = {
+  cuenta_creada: "Cuenta creada. Entregue la contraseña inicial por un canal seguro.",
+  correo_duplicado: "Ese correo ya tiene una cuenta. Use otro correo.",
+  cambio_guardado: "Cambios guardados.",
+  sin_cambios: "No hay cambios para guardar.",
+  sesiones_revocadas: "Se cerraron las sesiones de la cuenta. Un acceso ya abierto puede seguir activo hasta que venza su token.",
+  datos_invalidos: "Revise los datos del formulario. La contraseña inicial debe tener al menos 12 caracteres.",
+  rol_no_autorizado: "Su cuenta no tiene permiso para administrar usuarios.",
+  ultimo_admin_activo: "No puede dejar el sistema sin un administrador activo.",
+  autodesactivacion: "No puede desactivar su propia cuenta.",
+  usuario_no_encontrado: "La cuenta no existe o ya no está disponible.",
+  rol_invalido: "El rol elegido no existe. Revise el formulario.",
+  limpieza_pendiente: "La cuenta se creó solo parcialmente. Avise al responsable técnico antes de reintentar.",
+  error_interno: "No se pudo completar la operación. Intente nuevamente.",
+};
+
+const codigoAviso = Astro.url.searchParams.get("aviso");
+const mensajeAviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const pagina = Math.max(1, Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1);
+
+let listado: PaginaUsuarios | null = null;
+let sinPermiso = false;
+let errorCarga = false;
+
+if (Astro.locals.user) {
+  try {
+    const res = await listarCuentas(
+      crearPuertoAdminUsuarios(crearClienteAdmin()),
+      Astro.locals.user.id,
+      pagina,
+    );
+    if (res.ok) {
+      listado = res.valor;
+    } else if (res.codigo === "rol_no_autorizado") {
+      sinPermiso = true;
+    } else {
+      errorCarga = true;
+    }
+  } catch {
+    errorCarga = true;
+  }
+}
+
+const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tamanoPagina)) : 1;
+
+const CLASE_CAMPO =
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_BOTON_PRIMARIO =
+  "min-h-11 rounded-control bg-primary px-4 font-medium text-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_BOTON_SECUNDARIO =
+  "min-h-11 rounded-control border border-input-border bg-canvas px-4 font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_ENLACE =
+  "inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+---
+
+<ConsolaLayout title="Administrar usuarios">
+  <main class="mx-auto flex max-w-5xl flex-col gap-6 p-4 text-body">
+    <h1 class="text-heading-large font-semibold text-ink">Administrar usuarios</h1>
+
+    {mensajeAviso && <p role="status" class="rounded-control border border-input-border p-3 text-ink">{mensajeAviso}</p>}
+
+    {sinPermiso && (
+      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
+        Su cuenta no tiene permiso para administrar usuarios.
+      </p>
+    )}
+
+    {errorCarga && (
+      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
+        No se pudo cargar la lista de cuentas. Recargue la página.
+      </p>
+    )}
+
+    {listado && (
+      <>
+        <section aria-labelledby="crear-cuenta" class="flex flex-col gap-3">
+          <h2 id="crear-cuenta" class="text-lg font-semibold text-ink">Crear cuenta</h2>
+          <form method="post" action="/api/admin/usuarios" class="grid gap-3 sm:grid-cols-2">
+            <label class="flex flex-col gap-1">
+              Correo
+              <input name="correo" type="email" required autocomplete="off" class={CLASE_CAMPO} />
+            </label>
+            <label class="flex flex-col gap-1">
+              Contraseña inicial (mínimo 12 caracteres)
+              <input name="contrasenaInicial" type="password" minlength="12" maxlength="128" required autocomplete="new-password" class={CLASE_CAMPO} />
+            </label>
+            <label class="flex flex-col gap-1">
+              Nombre visible
+              <input name="nombreVisible" type="text" required maxlength="80" class={CLASE_CAMPO} />
+            </label>
+            <div class="flex flex-col gap-1">
+              <label for="alta-rol">Rol</label>
+              <select id="alta-rol" name="rol" class={CLASE_CAMPO}>
+                {USER_ROLES.map((rol) => (
+                  <option value={rol}>{ETIQUETA_ROL[rol]}</option>
+                ))}
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class={CLASE_BOTON_PRIMARIO}>Crear cuenta</button>
+            </div>
+          </form>
+        </section>
+
+        <section aria-labelledby="cuentas" class="flex flex-col gap-3">
+          <h2 id="cuentas" class="text-lg font-semibold text-ink">Cuentas</h2>
+          {listado.filas.length === 0 && <p>Todavía no hay cuentas registradas.</p>}
+
+          <ul class="flex flex-col gap-4">
+            {listado.filas.map((cuenta) => (
+              <li class="flex flex-col gap-3 rounded-control border border-input-border p-3">
+                <p class="text-lg font-semibold text-ink">{cuenta.nombreVisible}</p>
+                <p>Correo: {cuenta.correo ?? "Sin cuenta de acceso"}</p>
+                <p>Rol: {ETIQUETA_ROL[cuenta.rol]}</p>
+                <p>Estado: {cuenta.activo ? "Activa" : "Inactiva"}</p>
+
+                <form method="post" action={`/api/admin/usuarios/${cuenta.id}/cambiar`} class="flex flex-col gap-3">
+                  <label class="flex flex-col gap-1">
+                    Rol de {cuenta.nombreVisible}
+                    <select name="rol" class={CLASE_CAMPO}>
+                      {USER_ROLES.map((rol) => (
+                        <option value={rol} selected={rol === cuenta.rol}>{ETIQUETA_ROL[rol]}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1">
+                    Estado de {cuenta.nombreVisible}
+                    <select name="activo" class={CLASE_CAMPO}>
+                      <option value="true" selected={cuenta.activo}>Activa</option>
+                      <option value="false" selected={!cuenta.activo}>Inactiva</option>
+                    </select>
+                  </label>
+                  <button type="submit" class={CLASE_BOTON_SECUNDARIO}>Guardar cambios de {cuenta.nombreVisible}</button>
+                </form>
+
+                <details class="flex flex-col gap-2">
+                  <summary class={`${CLASE_BOTON_SECUNDARIO} cursor-pointer list-none`}>Cerrar sesiones de {cuenta.nombreVisible}</summary>
+                  <form method="post" action={`/api/admin/usuarios/${cuenta.id}/revocar`} class="flex flex-col gap-2">
+                    <p>Se cerrarán las sesiones activas de esta cuenta. Un acceso ya abierto puede seguir activo hasta que venza su token.</p>
+                    <button type="submit" class={CLASE_BOTON_SECUNDARIO}>Confirmar cierre de sesiones de {cuenta.nombreVisible}</button>
+                  </form>
+                </details>
+              </li>
+            ))}
+          </ul>
+
+          {totalPaginas > 1 && (
+            <nav aria-label="Paginación de cuentas" class="flex flex-wrap items-center gap-3">
+              {pagina > 1 && <a href={`/admin/usuarios?pagina=${pagina - 1}`} class={CLASE_ENLACE}>Página anterior</a>}
+              <p>Página {pagina} de {totalPaginas}</p>
+              {pagina < totalPaginas && <a href={`/admin/usuarios?pagina=${pagina + 1}`} class={CLASE_ENLACE}>Página siguiente</a>}
+            </nav>
+          )}
+        </section>
+      </>
+    )}
+  </main>
+</ConsolaLayout>

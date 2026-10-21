@@ -102,7 +102,7 @@ const contarCatalogos = async (): Promise<number> =>
   );
 
 beforeAll(async () => {
-  aplicarMigraciones();
+  await aplicarMigraciones();
   cliente = await pool.connect();
   solicitudesBase = await contarSolicitudes();
   catalogosBase = await contarCatalogos();

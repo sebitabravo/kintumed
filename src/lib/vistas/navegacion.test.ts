@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { USER_ROLES } from "@/db/enums";
+import { enlacesDeNavegacion } from "./navegacion";
+
+describe("enlacesDeNavegacion", () => {
+  it("da a cada rol al menos una vista y siempre cerrar sesión", () => {
+    for (const rol of USER_ROLES) {
+      const enlaces = enlacesDeNavegacion(rol);
+      expect(enlaces.length, rol).toBeGreaterThan(0);
+      expect(enlaces.at(-1)).toEqual({ texto: "Cerrar sesión", href: "/logout" });
+    }
+  });
+
+  it("muestra a admin las dos secciones de administración", () => {
+    expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toEqual([
+      "/admin",
+      "/admin/usuarios",
+      "/admin/catalogos",
+      "/logout",
+    ]);
+  });
+
+  it("lleva a operadora a su captura de solicitud y a gestor a la gestión de cama", () => {
+    expect(enlacesDeNavegacion("operadora")[0]).toEqual({ texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" });
+    expect(enlacesDeNavegacion("gestor_cama")[0]).toEqual({ texto: "Gestión de cama", href: "/consola/cama" });
+  });
+});

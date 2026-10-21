@@ -156,6 +156,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await insertar(cliente, {
     tabla: tablas.recinto,
     filas: catalogos.recinto,
+    omitir: ["vigente"],
     ignorarSiExiste: true,
   });
   await insertar(cliente, {
@@ -181,6 +182,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await insertar(cliente, {
     tabla: tablas.requerimiento,
     filas: catalogos.requerimiento,
+    omitir: ["vigente"],
     ignorarSiExiste: true,
   });
   await insertar(cliente, {
@@ -196,6 +198,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
   await insertar(cliente, {
     tabla: tablas.movil,
     filas: catalogos.movil,
+    omitir: ["vigente"],
     actualizar: ["numero", "tipo_movil_id", "base_id", "estado"],
   });
   await insertar(cliente, {

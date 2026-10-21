@@ -1,0 +1,211 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { CATALOGOS_ADMINISTRABLES, definicionCatalogo, esCatalogoAdministrable, type CatalogoAdministrable } from "@/lib/admin/catalogos";
+import { listarCatalogo, opcionesDeReferencia, type OpcionReferencia, type PaginaCatalogo } from "@/lib/admin/servicio-catalogos";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { crearPuertoAdminCatalogos } from "@/lib/supabase/admin-catalogos";
+
+const ETIQUETA_COLUMNA: Record<string, string> = {
+  id: "Número",
+  codigo: "Código",
+  nombre: "Nombre",
+  descripcion: "Descripción",
+  tipo: "Tipo",
+  requiere_cama: "Requiere cama",
+  comuna: "Comuna",
+  numero: "Número del móvil",
+  tipo_movil_id: "Tipo de móvil",
+  base_id: "Base",
+  estado: "Estado",
+  categoria: "Categoría",
+  vigente: "Situación",
+};
+
+const AVISOS: Record<string, string> = {
+  elemento_agregado: "Elemento agregado.",
+  vigencia_guardada: "Situación del elemento guardada.",
+  datos_invalidos: "Revise los datos del formulario. Los campos marcados como obligatorios no pueden quedar vacíos.",
+  elemento_duplicado: "Ya existe un elemento con ese código o nombre.",
+  referencia_invalida: "La base o el tipo de móvil elegido no existe.",
+  elemento_no_encontrado: "El elemento no existe o ya no está disponible.",
+  rol_no_autorizado: "Su cuenta no tiene permiso para administrar catálogos.",
+  error_interno: "No se pudo completar la operación. Intente nuevamente.",
+};
+
+const codigoAviso = Astro.url.searchParams.get("aviso");
+const mensajeAviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const solicitado = Astro.url.searchParams.get("catalogo") ?? "clave_traslado";
+const catalogo: CatalogoAdministrable = esCatalogoAdministrable(solicitado) ? solicitado : "clave_traslado";
+const definicion = definicionCatalogo(catalogo);
+const pagina = Math.max(1, Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1);
+
+let listado: PaginaCatalogo | null = null;
+let opciones: Record<"tipo_movil" | "base", OpcionReferencia[]> = { tipo_movil: [], base: [] };
+let sinPermiso = false;
+let errorCarga = false;
+
+if (Astro.locals.user) {
+  try {
+    const puerto = crearPuertoAdminCatalogos(crearClienteAdmin());
+    const actorId = Astro.locals.user.id;
+    const res = await listarCatalogo(puerto, actorId, catalogo, pagina);
+    if (res.ok) {
+      listado = res.valor;
+      if (catalogo === "movil") {
+        const [tipos, bases] = await Promise.all([
+          opcionesDeReferencia(puerto, actorId, "tipo_movil"),
+          opcionesDeReferencia(puerto, actorId, "base"),
+        ]);
+        opciones = {
+          tipo_movil: tipos.ok ? tipos.valor : [],
+          base: bases.ok ? bases.valor : [],
+        };
+      }
+    } else if (res.codigo === "rol_no_autorizado") {
+      sinPermiso = true;
+    } else {
+      errorCarga = true;
+    }
+  } catch {
+    errorCarga = true;
+  }
+}
+
+const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tamanoPagina)) : 1;
+const columnasVisibles = definicion.columnas.filter((columna) => columna !== "id" || catalogo === "clave_traslado");
+
+const valorCelda = (valor: unknown): string => {
+  if (typeof valor === "boolean") return valor ? "Sí" : "No";
+  if (valor === null || valor === undefined) return "—";
+  return String(valor);
+};
+
+const etiquetaReferencia = (campo: string, valor: unknown): string => {
+  if (campo === "tipo_movil_id") return opciones.tipo_movil.find((o) => o.id === valor)?.etiqueta ?? String(valor);
+  if (campo === "base_id") return opciones.base.find((o) => o.id === valor)?.etiqueta ?? String(valor);
+  return valorCelda(valor);
+};
+
+const CLASE_CAMPO =
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_BOTON_PRIMARIO =
+  "min-h-11 rounded-control bg-primary px-4 font-medium text-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_BOTON_SECUNDARIO =
+  "min-h-11 rounded-control border border-input-border bg-canvas px-4 font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const CLASE_ENLACE =
+  "inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+---
+
+<ConsolaLayout title="Administrar catálogos">
+  <main class="mx-auto flex max-w-5xl flex-col gap-6 p-4 text-body">
+    <h1 class="text-heading-large font-semibold text-ink">Administrar catálogos</h1>
+
+    {mensajeAviso && <p role="status" class="rounded-control border border-input-border p-3 text-ink">{mensajeAviso}</p>}
+
+    {sinPermiso && (
+      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
+        Su cuenta no tiene permiso para administrar catálogos.
+      </p>
+    )}
+
+    {errorCarga && (
+      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
+        No se pudo cargar el catálogo. Recargue la página.
+      </p>
+    )}
+
+    {listado && (
+      <>
+        <nav aria-label="Catálogos" class="flex flex-wrap gap-2">
+          {CATALOGOS_ADMINISTRABLES.map((clave) => (
+            <a
+              href={`/admin/catalogos?catalogo=${clave}`}
+              aria-current={clave === catalogo ? "page" : undefined}
+              class={clave === catalogo ? `${CLASE_ENLACE} font-semibold` : CLASE_ENLACE}
+            >
+              {definicionCatalogo(clave).etiqueta}
+            </a>
+          ))}
+        </nav>
+
+        <section aria-labelledby="agregar" class="flex flex-col gap-3">
+          <h2 id="agregar" class="text-lg font-semibold text-ink">Agregar en {definicion.etiqueta.toLowerCase()}</h2>
+          <form method="post" action="/api/admin/catalogos" class="grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="catalogo" value={catalogo} />
+            {definicion.campos.map((campo) => (
+              <div class="flex flex-col gap-1">
+                <label for={`alta-${campo.nombre}`}>{campo.etiqueta}</label>
+                {campo.tipo === "lista" && (
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required={!campo.opcional} class={CLASE_CAMPO}>
+                    {campo.opciones?.map((opcion) => <option value={opcion}>{opcion}</option>)}
+                  </select>
+                )}
+                {campo.tipo === "referencia" && (
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CLASE_CAMPO}>
+                    {(campo.referencia === "tipo_movil" ? opciones.tipo_movil : opciones.base).map((opcion) => (
+                      <option value={opcion.id}>{opcion.etiqueta}</option>
+                    ))}
+                  </select>
+                )}
+                {campo.tipo === "booleano" && (
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CLASE_CAMPO}>
+                    <option value="true">Sí</option>
+                    <option value="false">No</option>
+                  </select>
+                )}
+                {(campo.tipo === "texto" || campo.tipo === "entero") && (
+                  <input
+                    id={`alta-${campo.nombre}`}
+                    name={campo.nombre}
+                    type={campo.tipo === "entero" ? "number" : "text"}
+                    min={campo.tipo === "entero" ? 1 : undefined}
+                    required={!campo.opcional}
+                    autocomplete="off"
+                    class={CLASE_CAMPO}
+                  />
+                )}
+              </div>
+            ))}
+            <div class="sm:col-span-2">
+              <button type="submit" class={CLASE_BOTON_PRIMARIO}>Agregar elemento</button>
+            </div>
+          </form>
+        </section>
+
+        <section aria-labelledby="elementos" class="flex flex-col gap-3">
+          <h2 id="elementos" class="text-lg font-semibold text-ink">Elementos</h2>
+          {listado.filas.length === 0 && <p>Todavía no hay elementos en este catálogo.</p>}
+
+          <ul class="flex flex-col gap-4">
+            {listado.filas.map((fila) => (
+              <li class="flex flex-col gap-3 rounded-control border border-input-border p-3">
+                {columnasVisibles
+                  .filter((columna) => columna !== "vigente")
+                  .map((columna) => (
+                    <p>
+                      {ETIQUETA_COLUMNA[columna]}: {etiquetaReferencia(columna, fila[columna])}
+                    </p>
+                  ))}
+                <p class="font-semibold text-ink">{fila.vigente ? "Vigente" : "Desactivado"}</p>
+                <form method="post" action={`/api/admin/catalogos/${catalogo}/${fila.id}/vigencia`}>
+                  <input type="hidden" name="vigente" value={fila.vigente ? "false" : "true"} />
+                  <button type="submit" class={CLASE_BOTON_SECUNDARIO}>
+                    {fila.vigente ? "Desactivar" : "Reactivar"} {fila.codigo ?? fila.numero ?? fila.descripcion ?? fila.nombre ?? fila.id}
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+
+          {totalPaginas > 1 && (
+            <nav aria-label="Paginación de catálogo" class="flex flex-wrap items-center gap-3">
+              {pagina > 1 && <a href={`/admin/catalogos?catalogo=${catalogo}&pagina=${pagina - 1}`} class={CLASE_ENLACE}>Página anterior</a>}
+              <p>Página {pagina} de {totalPaginas}</p>
+              {pagina < totalPaginas && <a href={`/admin/catalogos?catalogo=${catalogo}&pagina=${pagina + 1}`} class={CLASE_ENLACE}>Página siguiente</a>}
+            </nav>
+          )}
+        </section>
+      </>
+    )}
+  </main>
+</ConsolaLayout>

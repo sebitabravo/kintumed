@@ -55,7 +55,7 @@ con aviso en el primer fallo — sin rodeos ni base remota:
 4. Si `db:migrate` falla por tablas existentes: ofrece crear otra base o borrar
    el volumen (destructivo → pide confirmación diciendo contra qué base apunta).
 
-El CI exige `typecheck`, `lint`, `test` y `build` para mergear a `develop`. Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
+El CI exige `typecheck`, `lint`, `test`, `build` e `integration` para mergear a `develop` (D-45). Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
 
 ## Stack
 

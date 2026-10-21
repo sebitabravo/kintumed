@@ -185,9 +185,11 @@ test("crea el paciente sintético ausente y reutiliza el existente", async () =>
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
+    // La semilla puede ocupar códigos bajos: se usa el primer código libre, no uno fijo.
+    const codigo = await primerCodigoLibre(client);
     const antes = await contarEscriturasAlRolear(client);
-    const primera = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "PAC-9001" });
-    const segunda = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: "PAC-9001" });
+    const primera = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: codigo });
+    const segunda = await intentarAlta(client, { ...ALTA_VALIDA, p_paciente_codigo: codigo });
     expect(primera.error).toBeUndefined();
     expect(segunda.error).toBeUndefined();
 
@@ -201,7 +203,7 @@ test("crea el paciente sintético ausente y reutiliza el existente", async () =>
     expect(pacientes.rows).toHaveLength(1);
 
     const sintetico = await client.query("SELECT es_sintetico FROM public.paciente WHERE codigo_sintetico = $1", [
-      "PAC-9001",
+      codigo,
     ]);
     expect(sintetico.rows).toEqual([{ es_sintetico: true }]);
   } finally {
@@ -301,6 +303,17 @@ test("anon no puede ejecutar la función", async () => {
     await cerrar(client);
   }
 });
+
+// Primer código PAC-n libre en la BD actual (determinista: no depende del reloj ni del azar).
+async function primerCodigoLibre(client: PoolClient): Promise<string> {
+  await client.query("RESET ROLE");
+  for (let numero = 9001; numero < 10000; numero += 1) {
+    const codigo = `PAC-${numero}`;
+    const ocupado = await client.query("SELECT 1 FROM public.paciente WHERE codigo_sintetico = $1", [codigo]);
+    if (ocupado.rowCount === 0) return codigo;
+  }
+  throw new Error("No hay código PAC-n libre entre 9001 y 9999");
+}
 
 // Las cuentas se hacen como postgres para que RLS no oculte filas de otros roles.
 async function contarEscriturasAlRolear(client: PoolClient): Promise<Record<string, number>> {

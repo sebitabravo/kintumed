@@ -581,3 +581,22 @@ describe("onRequest middleware", () => {
     expect(insertarAuditoria).not.toHaveBeenCalled();
   });
 });
+
+describe("RBAC de /api/admin (KIN-028, CU-13 y CU-14)", () => {
+  it("permite solo al rol admin en usuarios y catálogos", () => {
+    expect(obtenerRolesPermitidos("/api/admin/usuarios")).toEqual(["admin"]);
+    expect(obtenerRolesPermitidos("/api/admin/catalogos/recinto/3/vigencia")).toEqual(["admin"]);
+    expect(tienePermisoRuta("/api/admin/usuarios", "admin")).toBe(true);
+  });
+
+  it.each(["operadora", "gestor_cama", "tripulacion", "jefatura", "auditor"] as const)(
+    "rechaza a %s en /api/admin",
+    (rol) => {
+      expect(tienePermisoRuta("/api/admin/usuarios", rol)).toBe(false);
+    },
+  );
+
+  it("no confunde un prefijo parecido con la ruta administrativa", () => {
+    expect(obtenerRolesPermitidos("/api/administracion")).toBeNull();
+  });
+});

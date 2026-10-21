@@ -1,13 +1,33 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
 
 interface Props {
   title: string;
 }
 
 const { title } = Astro.props;
+const usuario = Astro.locals.user;
+const enlaces = usuario ? enlacesDeNavegacion(usuario.rol) : [];
+const CLASE_ENLACE =
+  "inline-flex min-h-11 items-center rounded-control px-3 text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 ---
 
 <BaseLayout title={title}>
+  {usuario && (
+    <header class="border-b border-input-border">
+      <nav aria-label="Principal" class="mx-auto flex max-w-5xl flex-wrap items-center gap-1 p-2">
+        {enlaces.map((enlace) => (
+          <a
+            href={enlace.href}
+            aria-current={Astro.url.pathname === enlace.href ? "page" : undefined}
+            class={`${CLASE_ENLACE}${enlace.href === "/logout" ? " ml-auto" : ""}`}
+          >
+            {enlace.texto}
+          </a>
+        ))}
+      </nav>
+    </header>
+  )}
   <slot />
 </BaseLayout>

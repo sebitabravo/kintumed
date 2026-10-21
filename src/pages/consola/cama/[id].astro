@@ -15,6 +15,7 @@ let solicitud: Record<string, unknown> | null = null;
 let intentos: Array<Record<string, unknown>> = [];
 let clave: string | null = null;
 let recintos = new Map<number, string>();
+let recintosVigentes: { id: number; nombre: string }[] = [];
 let errorCarga = false;
 
 // Un identificador que no es UUID no llega a la base: es una solicitud inexistente, no un fallo de carga.
@@ -42,7 +43,7 @@ if (autorizado && idValido) {
         .eq("solicitud_id", id)
         .order("consultado_en"),
       supabase.from("clave_traslado").select("id, descripcion").eq("id", solicitud.clave_id),
-      supabase.from("recinto").select("id, nombre"),
+      supabase.from("recinto").select("id, nombre, vigente"),
     ]);
 
     if (intentosResp.error || clavesResp.error || recintosResp.error) {
@@ -59,6 +60,10 @@ if (autorizado && idValido) {
           return [registro.id, registro.nombre];
         }),
       );
+      recintosVigentes = (Array.isArray(recintosResp.data) ? recintosResp.data : [])
+        .map((fila) => fila as { id: number; nombre: string; vigente: boolean })
+        .filter((fila) => fila.vigente)
+        .map(({ id, nombre }) => ({ id, nombre }));
     }
   }
 }
@@ -75,10 +80,7 @@ const fechaHora = (valor: unknown): string => {
 };
 
 const estado = typeof solicitud?.estado === "string" ? solicitud.estado : "";
-const recintosIsla = [...recintos.entries()].map(([recintoId, nombre]) => ({
-  id: recintoId,
-  nombre,
-}));
+const recintosIsla = recintosVigentes;
 ---
 
 <ConsolaLayout title="Detalle de gestión de cama">

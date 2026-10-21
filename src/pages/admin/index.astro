@@ -1,0 +1,26 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+
+const CLASE_TARJETA =
+  "flex min-h-11 flex-col gap-2 rounded-control border border-input-border p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+---
+
+<ConsolaLayout title="Administración">
+  <main class="mx-auto flex max-w-3xl flex-col gap-6 p-6 text-body">
+    <h1 class="text-heading-large font-semibold text-ink">Administración</h1>
+    <ul class="grid gap-4 sm:grid-cols-2">
+      <li>
+        <a href="/admin/usuarios" class={CLASE_TARJETA}>
+          <span class="text-lg font-semibold">Usuarios</span>
+          <span>Crear cuentas, cambiar rol o estado y cerrar sesiones.</span>
+        </a>
+      </li>
+      <li>
+        <a href="/admin/catalogos" class={CLASE_TARJETA}>
+          <span class="text-lg font-semibold">Catálogos</span>
+          <span>Agregar o desactivar claves, recintos, móviles, bases y requerimientos.</span>
+        </a>
+      </li>
+    </ul>
+  </main>
+</ConsolaLayout>

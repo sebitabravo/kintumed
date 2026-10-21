@@ -1,0 +1,24 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { vistaInicial } from "@/lib/vistas/landing";
+
+const vista = Astro.locals.user ? vistaInicial(Astro.locals.user.rol) : null;
+if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
+---
+
+<ConsolaLayout title="Atención de traslado">
+  <main class="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-body">
+    <h1 class="text-heading-large font-semibold text-ink">Atención de traslado</h1>
+    {vista?.tipo === "pendiente" && (
+      <section aria-labelledby="pendiente" class="flex flex-col gap-2">
+        <h2 id="pendiente" class="text-lg font-semibold text-ink">Esta vista aún no está disponible</h2>
+        <p>Llega con:</p>
+        <ul class="list-disc pl-6">
+          {vista.issues.map((issue) => (
+            <li>{issue}</li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </main>
+</ConsolaLayout>

@@ -72,7 +72,7 @@ propósito. Detalle en `docs/configuracion-supabase.md`.
 | `pnpm check` | Typecheck con `astro check` |
 | `pnpm build` | Build de producción (adaptador de Vercel) |
 
-El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test` y `build` en cada PR hacia `develop` o `main`.
+El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test`, `build` e `integration` en cada PR hacia `develop` o `main`. `integration` necesita Docker y Supabase local; los checks requeridos para mergear son los de D-45.
 
 Pendientes de issues posteriores: E2E con Playwright y carga con k6.
 
@@ -80,7 +80,7 @@ Pendientes de issues posteriores: E2E con Playwright y carga con k6.
 
 1. Crear una rama desde `develop`: `feat/<nombre>` o `fix/<nombre>`.
 2. Usar Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:` o `ci:`.
-3. Abrir el PR hacia `develop` con la plantilla; el CI (`typecheck`, `lint`, `test` y `build`) debe estar en verde.
+3. Abrir el PR hacia `develop` con la plantilla; el CI (`typecheck`, `lint`, `test`, `build` e `integration`) debe estar en verde.
 4. El PR hacia `main` solo se abre cuando el docente valida la iteración.
 
 ## Ramas

@@ -1,4 +1,4 @@
-// Bandeja en tiempo real (KIN-011, CU-08, CP-01/KPI-S3). Datos sintéticos: cada solicitud lleva
+// Bandeja en tiempo real (KIN-011, CU-08, KPI-S3). Datos sintéticos: cada solicitud lleva
 // una marca propia y una fecha futura aislada para no depender del tamaño de la semilla.
 import { randomInt, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -13,7 +13,8 @@ const CAPTURAS = join(tmpdir(), "kintumed-e2e-capturas");
 const FECHA_BANDEJA = "2099-12-31";
 const RECIBIDA_EN = `${FECHA_BANDEJA}T12:00:00.000Z`;
 const CONSULTA_BANDEJA = `/consola/solicitudes?desde=${FECHA_BANDEJA}&hasta=${FECHA_BANDEJA}`;
-const MARCA = `E2E KIN-011 ${randomUUID()}`;
+const MARCA_BASE = "E2E KIN-011";
+const MARCA = `${MARCA_BASE} ${randomUUID()}`;
 
 let db: pg.Client;
 let operadoraId = "";
@@ -78,11 +79,12 @@ const limpiarSolicitudes = async (): Promise<void> => {
 };
 
 const limpiarMarcadas = async (): Promise<void> => {
+  const patron = `${MARCA_BASE}%`;
   const { rows } = await db.query<{ paciente_id: string }>(
-    "SELECT paciente_id FROM public.solicitud_traslado WHERE observaciones = $1",
-    [MARCA],
+    "SELECT paciente_id FROM public.solicitud_traslado WHERE observaciones LIKE $1",
+    [patron],
   );
-  await db.query("DELETE FROM public.solicitud_traslado WHERE observaciones = $1", [MARCA]);
+  await db.query("DELETE FROM public.solicitud_traslado WHERE observaciones LIKE $1", [patron]);
   for (const { paciente_id } of rows) {
     await db.query("DELETE FROM public.paciente WHERE id = $1", [paciente_id]);
   }
@@ -156,27 +158,43 @@ test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async (
   await abrirBandeja(page);
 
   const visibles = page.locator('[data-testid^="bandeja-fila-"]:visible');
+  const idsVisibles = async (): Promise<string[]> =>
+    visibles.evaluateAll((filas) =>
+      filas.map((fila) => fila.getAttribute("data-testid")?.replace("bandeja-fila-", "") ?? ""),
+    );
+
   await expect(visibles).toHaveCount(20);
   await expect(page.getByText("Página 1 de 2")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `${CAPTURAS}/bandeja-320-pagina-1.png`, fullPage: true });
+  const paginaUno = await idsVisibles();
 
   await page.getByRole("link", { name: "Siguiente" }).click();
   await page.waitForURL(/pagina=2/);
   await expect(page.getByText("Página 2 de 2")).toBeVisible();
   await expect(visibles).toHaveCount(1);
+  const paginaDos = await idsVisibles();
+
+  // Con 21 filas y el mismo `recibida_en`, el desempate por id debe evitar repetir u omitir filas.
+  expect(paginaDos.filter((id) => paginaUno.includes(id))).toEqual([]);
+  expect(new Set([...paginaUno, ...paginaDos]).size).toBe(21);
   await page.screenshot({ path: `${CAPTURAS}/bandeja-320-pagina-2.png`, fullPage: true });
 });
 
-test("CP-01 / KPI-S3: un cambio se ve en la bandeja en 5 s", async ({ page }) => {
-  const { id } = await crearSolicitud();
+test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", async ({ page }) => {
   await iniciarSesion(page, CORREO_OPERADORA, clave);
   await abrirBandeja(page);
 
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
     timeout: 15_000,
   });
+
+  // El INSERT también debe llegar por Realtime; la solicitud se crea después de abrir la bandeja.
+  const inicioInsercion = Date.now();
+  const { id } = await crearSolicitud();
   const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
+  await expect(fila).toBeVisible({ timeout: 5000 });
+  expect(Date.now() - inicioInsercion).toBeLessThanOrEqual(5000);
   await expect(fila.getByText("Registrada")).toBeVisible();
 
   const inicio = Date.now();

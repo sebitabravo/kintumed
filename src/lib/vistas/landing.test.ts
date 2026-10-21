@@ -21,13 +21,13 @@ describe("vistaInicial", () => {
   });
 
   it("ya no anuncia la bandeja como pendiente para jefatura", () => {
-    expect(issuesDe(vistaInicial("jefatura"))).not.toContain("KIN-011 — #17 bandeja");
-    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-012 — #18 historial");
-    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-026 — #32 indicadores");
+    expect(issuesDe(vistaInicial("jefatura"))).not.toContain("KIN-011 · #17 bandeja");
+    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-012 · #18 historial");
+    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-026 · #32 indicadores");
   });
 
   it("nombra las issues que traen la vista de auditoría y tripulación", () => {
-    expect(issuesDe(vistaInicial("auditor"))).toContain("KIN-029 — #35 auditoría");
-    expect(issuesDe(vistaInicial("tripulacion"))).toContain("KIN-016 — #22 PWA instalable");
+    expect(issuesDe(vistaInicial("auditor"))).toContain("KIN-029 · #35 auditoría");
+    expect(issuesDe(vistaInicial("tripulacion"))).toContain("KIN-016 · #22 PWA instalable");
   });
 });

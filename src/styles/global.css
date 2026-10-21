@@ -38,6 +38,13 @@
   --text-caption: 13px;
 }
 
+/* Leyenda: 13 px en escritorio y 14 px como mínimo en móvil (DESIGN.md, Typography). */
+@media (max-width: 767px) {
+  :root {
+    --text-caption: 14px;
+  }
+}
+
 :root {
   --motion-fast: 120ms;
   --motion-press: 160ms;

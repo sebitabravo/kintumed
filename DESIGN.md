@@ -109,6 +109,8 @@ Los acentos semánticos son decorativos: no usarlos como color de texto sobre bl
 
 La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/source-sans-3, así que funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de `{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, etiquetas de `{typography.label}` y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y `{typography.semibold}` según jerarquía, sin sacrificar legibilidad. En tablas, activar figuras tabulares con `{typography.figures}` para facilitar la comparación de datos.
 
+**Decisión (21-oct-2026):** `{typography.caption}` usa 13 px en escritorio y un mínimo de 14 px en móvil (<768 px), incluida la PWA. La leyenda nunca baja de 14 px en pantallas móviles.
+
 ## Layout
 
 **Propuesta:** en móvil (<768 px), priorizar la PWA de equipos de traslado con una sola columna y acciones alcanzables; en tableta (768–1023 px), permitir una composición compacta; en escritorio (>=1024 px), priorizar la consola web. Usar la escala de espaciado basada en 4 px: `{spacing.xxs}`, `{spacing.xs}`, `{spacing.sm}`, `{spacing.md}`, `{spacing.lg}`, `{spacing.xl}` y `{spacing.xxl}`. La densidad nunca debe reducir el área táctil mínima.
@@ -220,7 +222,6 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
 - Movimiento implementado con tokens; sin bucles continuos. Revisar la percepción del pulso único en el piloto.
 - Indicador de carga: el login muestra el estado en el botón al enviar; el umbral para vistas futuras está PENDIENTE.
 - Estados de hover y pulsado de inputs sin token: PENDIENTE.
-- Leyenda con `{typography.caption}` de 13 px en la PWA: PENDIENTE de confirmar, porque se estudia un mínimo de 14 px en móvil.
 - Precarga de Source Sans 3 en el service worker de la PWA: queda en KIN-016.
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).
 - No hay mockups.

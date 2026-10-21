@@ -77,17 +77,18 @@ test.afterAll(async () => {
   await db.end();
 });
 
-test("landing por rol: operadora llega a la captura de solicitud", async ({ page }) => {
+test("landing por rol: operadora llega a la bandeja de solicitudes", async ({ page }) => {
   await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
 
-  await expect(page).toHaveURL(/\/consola\/solicitudes\/nueva$/);
+  await expect(page).toHaveURL(/\/consola\/solicitudes$/);
 });
 
-test("landing por rol: jefatura ve el placeholder con su issue, no un 404", async ({ page }) => {
+test("landing por rol: jefatura ve el placeholder con sus issues, no un 404", async ({ page }) => {
   await iniciarSesion(page, CORREO_JEFATURA, cuentas.jefatura!.clave);
 
   await expect(page.getByRole("heading", { name: "Esta vista aún no está disponible" })).toBeVisible();
-  await expect(page.getByText("KIN-011 · #17 bandeja")).toBeVisible();
+  await expect(page.getByText("KIN-012 · #18 historial")).toBeVisible();
+  await expect(page.getByText("KIN-011 · #17 bandeja")).toHaveCount(0);
   await page.screenshot({ path: `${CAPTURAS}/jefatura-placeholder.png`, fullPage: true });
 });
 

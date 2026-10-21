@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import { comandoSpawn } from "./scripts/plataforma";
 
 interface EstadoLocal {
   API_URL: string;
@@ -11,10 +12,12 @@ interface EstadoLocal {
   DB_URL: string;
 }
 
+const statusSpawn = comandoSpawn("pnpm", ["exec", "supabase", "status", "-o", "json"]);
 const estado = JSON.parse(
-  execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
+  execFileSync(statusSpawn.command, statusSpawn.args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
+    shell: statusSpawn.shell,
   }),
 ) as EstadoLocal;
 

@@ -1,0 +1,30 @@
+import type { UserRole } from "@/db/enums";
+
+export interface EnlaceNavegacion {
+  texto: string;
+  href: string;
+}
+
+const CERRAR_SESION: EnlaceNavegacion = { texto: "Cerrar sesión", href: "/logout" };
+
+// Enlaces de la cabecera por rol. Los placeholders de vistas pendientes apuntan a su pantalla de inicio.
+export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
+  switch (rol) {
+    case "admin":
+      return [
+        { texto: "Inicio", href: "/admin" },
+        { texto: "Usuarios", href: "/admin/usuarios" },
+        { texto: "Catálogos", href: "/admin/catalogos" },
+        CERRAR_SESION,
+      ];
+    case "operadora":
+      return [{ texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" }, CERRAR_SESION];
+    case "gestor_cama":
+      return [{ texto: "Gestión de cama", href: "/consola/cama" }, CERRAR_SESION];
+    case "jefatura":
+    case "auditor":
+      return [{ texto: "Inicio", href: "/consola" }, CERRAR_SESION];
+    case "tripulacion":
+      return [{ texto: "Inicio", href: "/pwa" }, CERRAR_SESION];
+  }
+}

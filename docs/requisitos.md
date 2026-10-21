@@ -43,7 +43,7 @@ RNF-13, RNF-14 y RNF-15.
 
 | CP | Tipo | Qué verifica | Issue |
 |---|---|---|---|
-| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio, evento, visible en bandeja ≤ 5 s | KIN-007 |
+| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio, evento, visible en bandeja ≤ 5 s | KIN-007, KIN-011 |
 | CP-02 | Unitaria | Ingresar un valor con formato de RUT en observaciones: advertencia de posible RUT, no se guarda sin confirmación | KIN-007 |
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | KIN-009 |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una transacción confirma, la otra falla | KIN-014 |

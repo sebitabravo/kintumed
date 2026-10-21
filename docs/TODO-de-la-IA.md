@@ -270,8 +270,8 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 
 ## Pendientes de KIN-007 (17-oct-2026)
 
-1. CP-01 queda parcial: falta la verificación «visible en bandeja ≤ 5 s». La bandeja llega con KIN-011 y el E2E con
-   Playwright cuando existan los E2E (D-08).
+1. CP-01: cerrado por KIN-011 (21-oct-2026). La solicitud registrada se ve en `/consola/solicitudes` y el
+   E2E `tests/e2e/bandeja.spec.ts` verifica el cambio visible en ≤ 5 s con Realtime (KPI-S3).
 2. `solicitud_traslado.solicitante_cargo` y `solicitante_telefono` (D-24) están modelados, pero ningún issue los
    captura en el formulario de alta.
 3. El checklist de requerimientos de la Solicitud de Traslado no aparece en el formulario de alta y no hay issue que
@@ -288,9 +288,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 2. Programar exige `programada_para` y solo claves sin cama, en cualquier ruta; no se exige que la fecha
    sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe
    haber alguna de las dos reglas.
-3. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL.
-   La lista que la enlazará es KIN-011 (CU-08), junto con la verificación «visible en bandeja ≤ 5 s» de
-   CP-01.
+3. Cerrado por KIN-011 (21-oct-2026): la bandeja `/consola/solicitudes` enlaza el detalle
+   `/consola/solicitudes/[id]`, que también sigue accesible desde el resultado del alta y por URL. El E2E
+   `tests/e2e/bandeja.spec.ts` cubre CP-01/KPI-S3.
 4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento y con
    las guardas contextuales de `evaluar` y `programar` (`00026`), endpoint
    `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
@@ -381,7 +381,37 @@ Pendiente para cerrar #34:
 - Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño.
 
 Pendiente de decisión del dueño (no es deuda de código):
-- Operadora aterriza en `/consola/solicitudes/nueva` hasta que exista la bandeja (KIN-011, #17): TODO en `src/lib/vistas/landing.ts`.
+- La operadora ya aterriza en `/consola/solicitudes` con KIN-011 (#17); el placeholder anterior quedó reemplazado.
 - CU-03 (comparar móvil con móviles disponibles) está como criterio en #20.
 
 Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan identidades sintéticas fijas. `admin-kin028` borra solo lo que creó la corrida (`creadasEnCorrida`) y conserva lo preexistente. Las cuentas que actúan no se borran: `evento` es append-only y referencia a `usuario` por `actor_id` (FK).
+
+## KIN-011 (#17) · estado al 2026-10-21
+
+Implementado en `feat/kin-011-bandeja` (PR pendiente al cerrar esta nota):
+
+- Bandeja en `/consola/solicitudes` (D-62), con búsqueda por folio o `PAC-####`, filtros por estado, clave,
+  rango de fechas y propietario según rol, paginación de 20 y estados vacío/error. `/consola` sigue siendo el
+  aterrizaje por rol.
+- Propietario y próxima acción en cada fila; la clave que requiere cama sale de `clave_traslado.requiere_cama`
+  (D-52), no de un id fijo.
+- `GET /api/bandeja` con Zod compartido y RLS; `GET /api/auth/token` entrega un access token efímero para Realtime
+  sin exponer el refresh token. La cookie HttpOnly sigue siendo la credencial persistente.
+- Migración `00034_bandeja_realtime.sql` publica `solicitud_traslado` y `evento` en `supabase_realtime` de forma
+  idempotente. El stack local mantiene Realtime como opt-in (`KIN_INCLUDE_REALTIME=1 pnpm db:start`); el E2E de CI
+  lo activa. Sin Realtime la isla refresca por respaldo cada 50 s.
+- Aterrizaje: operadora → `/consola/solicitudes`; gestor de cama → `/consola/cama`; jefatura y auditor → placeholder
+  con sus issues; admin → `/admin`. Navegación de consola con el enlace a la bandeja.
+- Pruebas: dominio y adaptador unitarios, API y página, integración de la publicación Realtime, y E2E
+  `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación a 320 px y CP-01/KPI-S3 ≤ 5 s).
+  El E2E usa `2099-12-31` y una marca `E2E KIN-011 <uuid>` para no depender del tamaño de la semilla.
+  Verificación local del 21-oct-2026: `pnpm test` 704/704, `pnpm test:integration` 257/257, `pnpm test:e2e`
+  18/18, `pnpm lint`, `pnpm check` y `pnpm build` en verde.
+- La base local tenía la migración `00026` marcada como aplicada sin la firma vigente de `evaluar_solicitud`, el
+  trigger de D-55 ni el catálogo `motivo_rechazo`. Se reemplazaron localmente las funciones y se insertó el catálogo
+  con `ON CONFLICT` desde `00026`, sin `DROP` ni pérdida de datos; un entorno limpio aplica `00026` y `00030` desde
+  cero. No se editó ninguna migración aplicada.
+
+Pendiente:
+- Abrir la PR y confirmar CI, en particular que el runner soporte el contenedor de Realtime.
+- Confirmación visual final del dueño de `/consola/solicitudes` en escritorio y 320 px.

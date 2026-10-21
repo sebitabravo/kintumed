@@ -70,6 +70,19 @@ describe("presentación de gestión de cama", () => {
     }
   });
 
+  it("explica qué falta cuando el recinto y el resultado están vacíos", () => {
+    const resultado = construirPayloadIntento(
+      { recintoId: "", resultado: "" },
+      "550e8400-e29b-41d4-a716-446655440000",
+    );
+
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) {
+      expect(resultado.errores.recintoId).toBe("Seleccione un recinto.");
+      expect(resultado.errores.resultado).toBe("Seleccione un resultado.");
+    }
+  });
+
   it("decide qué campos dependen del resultado del intento", () => {
     expect(camposVisiblesIntento("aceptada")).toEqual({ receptorCargo: true, servicioSalaCama: true });
     expect(camposVisiblesIntento("rechazada")).toEqual({ receptorCargo: true, servicioSalaCama: false });

@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
   ETIQUETA_RESULTADO,
@@ -83,8 +84,8 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
 
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
-      <div>
-        <label for="recintoId" class="block text-base font-medium text-body">Recinto</label>
+      <div class="grid gap-1">
+        <label for="recintoId" class={ETIQUETA_CAMPO}>Recinto</label>
         <select
           id="recintoId"
           required
@@ -92,8 +93,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           onChange={(evento) => actualizar("recintoId", evento.currentTarget.value)}
           aria-invalid={errores.recintoId ? "true" : undefined}
           aria-describedby="recintoId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base
-            text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          class={CAMPO}
         >
           <option value="">Seleccione un recinto</option>
           {recintos.map((recinto) => <option key={recinto.id} value={recinto.id}>{recinto.nombre}</option>)}
@@ -102,10 +102,13 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
       </div>
 
       <fieldset>
-        <legend class="block text-base font-medium text-body">Resultado</legend>
-        <div class="mt-2 space-y-2">
+        <legend class={ETIQUETA_CAMPO}>Resultado</legend>
+        <div class="mt-2 grid gap-2 sm:grid-cols-3">
           {RESULTADOS.map((opcion) => (
-            <label key={opcion} class="flex min-h-11 items-center gap-2 text-base text-ink">
+            <label
+              key={opcion}
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3 text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+            >
               <input
                 id={opcion === RESULTADOS[0] ? "resultado" : `resultado-${opcion}`}
                 type="radio"
@@ -116,7 +119,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
                 onChange={() => cambiarResultado(opcion)}
                 aria-invalid={errores.resultado ? "true" : undefined}
                 aria-describedby="resultado-error"
-                class="min-h-5 min-w-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                class="size-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               />
               {ETIQUETA_RESULTADO[opcion]}
             </label>
@@ -126,8 +129,8 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
       </fieldset>
 
       {visibles.receptorCargo && (
-        <div>
-          <label for="receptorCargo" class="block text-base font-medium text-body">Cargo del receptor</label>
+        <div class="grid gap-1">
+          <label for="receptorCargo" class={ETIQUETA_CAMPO}>Cargo del receptor</label>
           <input
             id="receptorCargo"
             type="text"
@@ -136,16 +139,15 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             onInput={(evento) => actualizar("receptorCargo", evento.currentTarget.value)}
             aria-invalid={errores.receptorCargo ? "true" : undefined}
             aria-describedby="receptorCargo-error"
-            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base
-              text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class={CAMPO}
           />
           <p id="receptorCargo-error" class="mt-1 text-base text-ink">{errores.receptorCargo}</p>
         </div>
       )}
 
       {visibles.servicioSalaCama && (
-        <div>
-          <label for="servicioSalaCama" class="block text-base font-medium text-body">
+        <div class="grid gap-1">
+          <label for="servicioSalaCama" class={ETIQUETA_CAMPO}>
             Servicio, sala y cama en destino
           </label>
           <input
@@ -156,26 +158,20 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             onInput={(evento) => actualizar("servicioSalaCama", evento.currentTarget.value)}
             aria-invalid={errores.servicioSalaCama ? "true" : undefined}
             aria-describedby="servicioSalaCama-error"
-            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base
-              text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class={CAMPO}
           />
           <p id="servicioSalaCama-error" class="mt-1 text-base text-ink">{errores.servicioSalaCama}</p>
         </div>
       )}
 
       {error && (
-        <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+        <p role="alert" class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={enviando}
-        class="min-h-11 rounded-control bg-primary px-4 py-2 text-base text-canvas disabled:bg-muted
-          disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-      >
-        {enviando ? "Registrando intento" : "Registrar intento"}
+      <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
+        {enviando ? "Registrando intento…" : "Registrar intento"}
       </button>
     </form>
   );

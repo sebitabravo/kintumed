@@ -1,0 +1,24 @@
+---
+import Icono from "@/components/ui/Icono.astro";
+
+interface Props {
+  tono?: "oscuro" | "claro";
+}
+
+const { tono = "oscuro" } = Astro.props;
+const claro = tono === "claro";
+---
+
+<div class="flex items-center gap-3">
+  <span
+    class={`flex size-10 items-center justify-center rounded-control ${claro ? "bg-canvas text-brand" : "bg-brand text-canvas"}`}
+  >
+    <Icono nombre="traslado" clase="size-5" />
+  </span>
+  <span class="min-w-0">
+    <span class={`block text-heading-small font-semibold leading-tight ${claro ? "text-canvas" : "text-ink"}`}>
+      Kintumed
+    </span>
+    <span class={`block text-caption ${claro ? "text-canvas" : "text-muted"}`}>Traslados de pacientes</span>
+  </span>
+</div>

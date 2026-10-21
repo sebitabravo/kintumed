@@ -1,7 +1,23 @@
 ---
+import Aviso from "@/components/ui/Aviso.astro";
+import Contador from "@/components/ui/Contador.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Icono from "@/components/ui/Icono.astro";
+import Paginacion from "@/components/ui/Paginacion.astro";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
-import { CATALOGOS_ADMINISTRABLES, definicionCatalogo, esCatalogoAdministrable, type CatalogoAdministrable } from "@/lib/admin/catalogos";
-import { listarCatalogo, opcionesDeReferencia, type OpcionReferencia, type PaginaCatalogo } from "@/lib/admin/servicio-catalogos";
+import {
+  CATALOGOS_ADMINISTRABLES,
+  definicionCatalogo,
+  esCatalogoAdministrable,
+  type CatalogoAdministrable,
+} from "@/lib/admin/catalogos";
+import {
+  listarCatalogo,
+  opcionesDeReferencia,
+  type OpcionReferencia,
+  type PaginaCatalogo,
+} from "@/lib/admin/servicio-catalogos";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { crearPuertoAdminCatalogos } from "@/lib/supabase/admin-catalogos";
 
@@ -21,19 +37,37 @@ const ETIQUETA_COLUMNA: Record<string, string> = {
   vigente: "Situación",
 };
 
-const AVISOS: Record<string, string> = {
-  elemento_agregado: "Elemento agregado.",
-  vigencia_guardada: "Situación del elemento guardada.",
-  datos_invalidos: "Revise los datos del formulario. Los campos marcados como obligatorios no pueden quedar vacíos.",
-  elemento_duplicado: "Ya existe un elemento con ese código o nombre.",
-  referencia_invalida: "La base o el tipo de móvil elegido no existe.",
-  elemento_no_encontrado: "El elemento no existe o ya no está disponible.",
-  rol_no_autorizado: "Su cuenta no tiene permiso para administrar catálogos.",
-  error_interno: "No se pudo completar la operación. Intente nuevamente.",
+// Los valores persistidos son términos del dominio; la interfaz muestra su etiqueta.
+const ETIQUETA_VALOR: Record<string, string> = {
+  hospital_red: "Hospital y red",
+  clinica: "Clínica",
+  dialisis: "Diálisis",
+  domicilio: "Domicilio",
+  otro: "Otro",
+  destino: "Destino",
+  resultado: "Resultado",
+  disponible: "Disponible",
+  despachado: "Despachado",
+  en_ruta: "En ruta",
+  fuera_servicio: "Fuera de servicio",
+};
+
+const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error" }> = {
+  elemento_agregado: { mensaje: "Elemento agregado.", tono: "exito" },
+  vigencia_guardada: { mensaje: "Situación del elemento guardada.", tono: "exito" },
+  datos_invalidos: {
+    mensaje: "Revise los datos del formulario. Los campos marcados como obligatorios no pueden quedar vacíos.",
+    tono: "error",
+  },
+  elemento_duplicado: { mensaje: "Ya existe un elemento con ese código o nombre.", tono: "error" },
+  referencia_invalida: { mensaje: "La base o el tipo de móvil elegido no existe.", tono: "error" },
+  elemento_no_encontrado: { mensaje: "El elemento no existe o ya no está disponible.", tono: "error" },
+  rol_no_autorizado: { mensaje: "Su cuenta no tiene permiso para administrar catálogos.", tono: "error" },
+  error_interno: { mensaje: "No se pudo completar la operación. Intente nuevamente.", tono: "error" },
 };
 
 const codigoAviso = Astro.url.searchParams.get("aviso");
-const mensajeAviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const aviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
 const solicitado = Astro.url.searchParams.get("catalogo") ?? "clave_traslado";
 const catalogo: CatalogoAdministrable = esCatalogoAdministrable(solicitado) ? solicitado : "clave_traslado";
 const definicion = definicionCatalogo(catalogo);
@@ -77,7 +111,7 @@ const columnasVisibles = definicion.columnas.filter((columna) => columna !== "id
 const valorCelda = (valor: unknown): string => {
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
   if (valor === null || valor === undefined) return "—";
-  return String(valor);
+  return ETIQUETA_VALOR[String(valor)] ?? String(valor);
 };
 
 const etiquetaReferencia = (campo: string, valor: unknown): string => {
@@ -86,69 +120,80 @@ const etiquetaReferencia = (campo: string, valor: unknown): string => {
   return valorCelda(valor);
 };
 
-const CLASE_CAMPO =
-  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const CLASE_BOTON_PRIMARIO =
-  "min-h-11 rounded-control bg-primary px-4 font-medium text-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const CLASE_BOTON_SECUNDARIO =
-  "min-h-11 rounded-control border border-input-border bg-canvas px-4 font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const CLASE_ENLACE =
-  "inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const identificadorFila = (fila: Record<string, unknown>): string =>
+  String(fila.codigo ?? fila.numero ?? fila.descripcion ?? fila.nombre ?? fila.id);
 ---
 
 <ConsolaLayout title="Administrar catálogos">
-  <main class="mx-auto flex max-w-5xl flex-col gap-6 p-4 text-body">
-    <h1 class="text-heading-large font-semibold text-ink">Administrar catálogos</h1>
+  <div class="space-y-6">
+    <EncabezadoPagina
+      titulo="Catálogos"
+      descripcion="Administre los elementos vigentes que usan la captura de solicitudes y la gestión de camas."
+    />
 
-    {mensajeAviso && <p role="status" class="rounded-control border border-input-border p-3 text-ink">{mensajeAviso}</p>}
+    {aviso && <Aviso tono={aviso.tono}>{aviso.mensaje}</Aviso>}
 
     {sinPermiso && (
-      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
-        Su cuenta no tiene permiso para administrar catálogos.
-      </p>
+      <Aviso tono="error">Su cuenta no tiene permiso para administrar catálogos.</Aviso>
     )}
 
     {errorCarga && (
-      <p role="alert" class="rounded-control bg-alert-background p-3 text-ink">
-        No se pudo cargar el catálogo. Recargue la página.
-      </p>
+      <Aviso tono="error">No se pudo cargar el catálogo. Recargue la página.</Aviso>
     )}
 
     {listado && (
-      <>
+      <div class="grid gap-6">
         <nav aria-label="Catálogos" class="flex flex-wrap gap-2">
-          {CATALOGOS_ADMINISTRABLES.map((clave) => (
-            <a
-              href={`/admin/catalogos?catalogo=${clave}`}
-              aria-current={clave === catalogo ? "page" : undefined}
-              class={clave === catalogo ? `${CLASE_ENLACE} font-semibold` : CLASE_ENLACE}
-            >
-              {definicionCatalogo(clave).etiqueta}
-            </a>
-          ))}
+          {CATALOGOS_ADMINISTRABLES.map((clave) => {
+            const actual = clave === catalogo;
+            return (
+              <a
+                href={`/admin/catalogos?catalogo=${clave}`}
+                aria-current={actual ? "page" : undefined}
+                class={`inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-base font-medium transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${
+                  actual
+                    ? "border-brand bg-brand text-canvas"
+                    : "border-input-border bg-canvas text-ink hover:bg-surface-soft"
+                }`}
+              >
+                {definicionCatalogo(clave).etiqueta}
+              </a>
+            );
+          })}
         </nav>
 
-        <section aria-labelledby="agregar" class="flex flex-col gap-3">
-          <h2 id="agregar" class="text-lg font-semibold text-ink">Agregar en {definicion.etiqueta.toLowerCase()}</h2>
-          <form method="post" action="/api/admin/catalogos" class="grid gap-3 sm:grid-cols-2">
+        <section aria-labelledby="agregar" class={`${TARJETA} p-4 sm:p-6`}>
+          <div class="flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+              <Icono nombre="catalogos" />
+            </span>
+            <div>
+              <h2 id="agregar" class="text-heading-small font-semibold text-ink">
+                Agregar en {definicion.etiqueta.toLowerCase()}
+              </h2>
+              <p class="text-base text-body">Los elementos nuevos quedan vigentes al guardarse.</p>
+            </div>
+          </div>
+
+          <form method="post" action="/api/admin/catalogos" data-astro-reload class="mt-5 grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="catalogo" value={catalogo} />
             {definicion.campos.map((campo) => (
               <div class="flex flex-col gap-1">
-                <label for={`alta-${campo.nombre}`}>{campo.etiqueta}</label>
+                <label for={`alta-${campo.nombre}`} class={ETIQUETA_CAMPO}>{campo.etiqueta}</label>
                 {campo.tipo === "lista" && (
-                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required={!campo.opcional} class={CLASE_CAMPO}>
-                    {campo.opciones?.map((opcion) => <option value={opcion}>{opcion}</option>)}
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required={!campo.opcional} class={CAMPO}>
+                    {campo.opciones?.map((opcion) => <option value={opcion}>{ETIQUETA_VALOR[opcion] ?? opcion}</option>)}
                   </select>
                 )}
                 {campo.tipo === "referencia" && (
-                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CLASE_CAMPO}>
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CAMPO}>
                     {(campo.referencia === "tipo_movil" ? opciones.tipo_movil : opciones.base).map((opcion) => (
                       <option value={opcion.id}>{opcion.etiqueta}</option>
                     ))}
                   </select>
                 )}
                 {campo.tipo === "booleano" && (
-                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CLASE_CAMPO}>
+                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CAMPO}>
                     <option value="true">Sí</option>
                     <option value="false">No</option>
                   </select>
@@ -161,51 +206,81 @@ const CLASE_ENLACE =
                     min={campo.tipo === "entero" ? 1 : undefined}
                     required={!campo.opcional}
                     autocomplete="off"
-                    class={CLASE_CAMPO}
+                    class={CAMPO}
                   />
                 )}
               </div>
             ))}
             <div class="sm:col-span-2">
-              <button type="submit" class={CLASE_BOTON_PRIMARIO}>Agregar elemento</button>
+              <button type="submit" class={BOTON_PRIMARIO}>Agregar elemento</button>
             </div>
           </form>
         </section>
 
-        <section aria-labelledby="elementos" class="flex flex-col gap-3">
-          <h2 id="elementos" class="text-lg font-semibold text-ink">Elementos</h2>
-          {listado.filas.length === 0 && <p>Todavía no hay elementos en este catálogo.</p>}
+        <section aria-labelledby="elementos" class="grid gap-3">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <h2 id="elementos" class="text-heading-medium font-semibold text-ink">Elementos</h2>
+            <p class="text-label text-body">
+              <span class="font-semibold tabular-nums text-ink"><Contador valor={listado.total} /></span>{" "}
+              {listado.total === 1 ? "elemento" : "elementos"}
+            </p>
+          </div>
 
-          <ul class="flex flex-col gap-4">
-            {listado.filas.map((fila) => (
-              <li class="flex flex-col gap-3 rounded-control border border-input-border p-3">
-                {columnasVisibles
-                  .filter((columna) => columna !== "vigente")
-                  .map((columna) => (
-                    <p>
-                      {ETIQUETA_COLUMNA[columna]}: {etiquetaReferencia(columna, fila[columna])}
-                    </p>
-                  ))}
-                <p class="font-semibold text-ink">{fila.vigente ? "Vigente" : "Desactivado"}</p>
-                <form method="post" action={`/api/admin/catalogos/${catalogo}/${fila.id}/vigencia`}>
-                  <input type="hidden" name="vigente" value={fila.vigente ? "false" : "true"} />
-                  <button type="submit" class={CLASE_BOTON_SECUNDARIO}>
-                    {fila.vigente ? "Desactivar" : "Reactivar"} {fila.codigo ?? fila.numero ?? fila.descripcion ?? fila.nombre ?? fila.id}
-                  </button>
-                </form>
-              </li>
-            ))}
+          {listado.filas.length === 0 && (
+            <p class={`${TARJETA} p-4 text-base text-body`}>Todavía no hay elementos en este catálogo.</p>
+          )}
+
+          <ul class="grid gap-3">
+            {listado.filas.map((fila) => {
+              const identificador = identificadorFila(fila);
+              return (
+                <li class={`${TARJETA} p-4 sm:p-5`}>
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                      {columnasVisibles
+                        .filter((columna) => columna !== "vigente")
+                        .map((columna) => (
+                          <div class="min-w-0">
+                            <dt class="text-caption text-muted">{ETIQUETA_COLUMNA[columna]}</dt>
+                            <dd class="truncate text-base text-ink">{etiquetaReferencia(columna, fila[columna])}</dd>
+                          </div>
+                        ))}
+                    </dl>
+                    <span
+                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium text-ink ${
+                        fila.vigente ? "bg-finished-background" : "bg-alert-background"
+                      }`}
+                    >
+                      {fila.vigente ? "Vigente" : "Desactivado"}
+                    </span>
+                  </div>
+
+                  <form
+                    method="post"
+                    action={`/api/admin/catalogos/${catalogo}/${fila.id}/vigencia`}
+                    data-astro-reload
+                    class="mt-4 border-t border-hairline pt-3"
+                  >
+                    <input type="hidden" name="vigente" value={fila.vigente ? "false" : "true"} />
+                    <button type="submit" class={BOTON_SECUNDARIO}>
+                      {fila.vigente ? "Desactivar" : "Reactivar"} {identificador}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
           </ul>
 
           {totalPaginas > 1 && (
-            <nav aria-label="Paginación de catálogo" class="flex flex-wrap items-center gap-3">
-              {pagina > 1 && <a href={`/admin/catalogos?catalogo=${catalogo}&pagina=${pagina - 1}`} class={CLASE_ENLACE}>Página anterior</a>}
-              <p>Página {pagina} de {totalPaginas}</p>
-              {pagina < totalPaginas && <a href={`/admin/catalogos?catalogo=${catalogo}&pagina=${pagina + 1}`} class={CLASE_ENLACE}>Página siguiente</a>}
-            </nav>
+            <Paginacion
+              pagina={pagina}
+              totalPaginas={totalPaginas}
+              ruta="/admin/catalogos"
+              parametros={{ catalogo }}
+            />
           )}
         </section>
-      </>
+      </div>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

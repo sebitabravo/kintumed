@@ -1,0 +1,44 @@
+---
+import { etiquetaEstadoSolicitud } from "@/lib/solicitud/presentacion";
+
+interface Props {
+  estado: string;
+  clase?: string;
+}
+
+const { estado, clase = "" } = Astro.props;
+
+const PASOS = [
+  "registrada",
+  "en_gestion_cama",
+  "programada",
+  "despachada",
+  "en_curso",
+  "entregada",
+  "cerrada",
+] as const;
+
+const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
+const proporcion = indice > 0 ? indice / PASOS.length : 0;
+---
+
+{indice > 0 && (
+  <div class={`space-y-2 ${clase}`}>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-label text-body">
+      <span>Progreso del traslado</span>
+      <span class="tabular-nums">{indice} de {PASOS.length}</span>
+    </div>
+    <div
+      class="h-2 overflow-hidden rounded-control bg-surface-soft"
+      role="progressbar"
+      aria-label="Progreso del traslado"
+      aria-valuemin="1"
+      aria-valuemax={PASOS.length}
+      aria-valuenow={indice}
+      aria-valuetext={`${indice} de ${PASOS.length}: ${etiquetaEstadoSolicitud(estado)}`}
+    >
+      <div class="barra-progreso h-full rounded-control bg-brand" style={`--progreso: ${proporcion.toFixed(4)}`}></div>
+    </div>
+    <p class="text-caption text-muted">Paso actual: {etiquetaEstadoSolicitud(estado)}</p>
+  </div>
+)}

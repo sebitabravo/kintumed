@@ -3,15 +3,203 @@
 @theme {
   --color-ink: #111111;
   --color-body: #374151;
-  --color-muted: #6b7280;
+  --color-muted: #5b6572;
   --color-canvas: #ffffff;
-  --color-surface-soft: #f8f9fa;
-  --color-primary: #111111;
+  --color-surface-soft: #f4f6f8;
+  --color-hairline: #dfe6ec;
+  --color-brand: #0f69b4;
+  --color-brand-strong: #045282;
+  --color-brand-soft: #e8f1fa;
+  --color-navy: #102d46;
+  --color-navy-soft: #1b3c5a;
+  --color-navy-text: #dbe7f1;
+  --color-navy-muted: #c9d9e8;
+  --color-primary: #0f69b4;
+  --color-primary-strong: #045282;
   --color-focus: #111111;
   --color-input-border: #6b7280;
+  --color-pending-background: #fffbeb;
+  --color-pending-accent: #f59e0b;
+  --color-active-background: #eff6ff;
+  --color-active-accent: #3b82f6;
+  --color-finished-background: #ecfdf5;
+  --color-finished-accent: #10b981;
   --color-alert-background: #fef2f2;
   --color-alert-accent: #ef4444;
-  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-sans: "Source Sans 3 Variable", "Source Sans 3", sans-serif;
   --radius-control: 8px;
+  --radius-surface: 12px;
   --text-heading-large: 28px;
+  --text-heading-medium: 22px;
+  --text-heading-small: 18px;
+  --text-label: 14px;
+  --text-caption: 13px;
+}
+
+:root {
+  --motion-fast: 120ms;
+  --motion-press: 160ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-progress: 600ms;
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::selection {
+  background: var(--color-brand-soft);
+  color: var(--color-ink);
+}
+
+html {
+  caret-color: var(--color-brand);
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  scroll-margin-block: 5rem 2rem;
+}
+
+.boton-presion {
+  transition:
+    background-color var(--motion-press) ease,
+    border-color var(--motion-press) ease,
+    color var(--motion-press) ease,
+    transform var(--motion-press) var(--ease-standard);
+}
+
+@keyframes entrar-elemento {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes salir-contenido {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes entrar-contenido {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulso-pendiente {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes crecer-barra {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--progreso));
+  }
+}
+
+.punto-pendiente {
+  animation: pulso-pendiente var(--motion-progress) var(--ease-standard) 1;
+}
+
+.barra-progreso {
+  width: 100%;
+  transform: scaleX(var(--progreso));
+  transform-origin: left;
+  animation: crecer-barra var(--motion-progress) var(--ease-standard) both;
+}
+
+.detalle-animado[open] > :not(summary) {
+  animation: entrar-elemento var(--motion-base) var(--ease-standard) both;
+}
+
+.indicador-detalle {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.detalle-animado[open] .indicador-detalle {
+  transform: rotate(-90deg);
+}
+
+.barra-carga {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: var(--color-brand);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition:
+    transform var(--motion-slow) var(--ease-standard),
+    opacity var(--motion-fast) linear;
+}
+
+.barra-carga[data-estado="cargando"] {
+  opacity: 1;
+  transform: scaleX(0.75);
+  transition:
+    transform 1200ms cubic-bezier(0.1, 0.6, 0.2, 1),
+    opacity 100ms linear;
+}
+
+.barra-carga[data-estado="completa"] {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 150ms var(--ease-standard);
+}
+
+.barra-carga[data-estado="reposo"] {
+  opacity: 0;
+  transform: scaleX(0);
+  transition:
+    transform var(--motion-slow) var(--ease-standard) 150ms,
+    opacity var(--motion-base) linear 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .punto-pendiente,
+  .barra-progreso,
+  .detalle-animado[open] > :not(summary) {
+    animation: none !important;
+  }
+
+  .indicador-detalle {
+    transition: none !important;
+  }
+
+  a:hover,
+  a:active,
+  button:hover,
+  button:active {
+    transform: none !important;
+  }
+
+  .barra-carga {
+    display: none;
+  }
 }

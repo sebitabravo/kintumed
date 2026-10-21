@@ -1,5 +1,8 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import Icono from "@/components/ui/Icono.astro";
+import Marca from "@/components/ui/Marca.astro";
+import { BOTON_PRIMARIO, CAMPO } from "@/components/ui/clases";
 import { MINUTOS_BLOQUEO } from "@/lib/login";
 
 const errorParam = Astro.url.searchParams.get("error");
@@ -31,101 +34,123 @@ const mensajeError = errorParam
   <main
     class="flex min-h-screen items-center justify-start bg-surface-soft px-4 py-12 sm:justify-center sm:px-6 lg:px-8"
   >
-    <div class="w-full min-w-0 max-w-xs space-y-8 rounded-control border border-input-border bg-canvas p-8 sm:max-w-md">
-      <div class="text-center">
-        <h1 class="text-heading-large font-bold tracking-tight text-ink">Kintumed</h1>
-        <p class="mt-2 text-base text-body">
-          Coordinación y trazabilidad de traslados de pacientes
-        </p>
-      </div>
+    <div
+      class="grid w-full max-w-4xl overflow-hidden rounded-surface border border-hairline bg-canvas lg:grid-cols-[1.05fr_1fr]"
+    >
+      <section class="hidden flex-col justify-between gap-10 bg-brand p-10 lg:flex" aria-label="Kintumed">
+        <Marca tono="claro" />
 
-      {mensajeError && (
-        <div
-          role="alert"
-          tabindex="-1"
-          class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-          data-testid="login-error-alert"
-        >
-          <div class="flex items-center gap-2">
-            <svg
-              class="h-5 w-5 text-alert-accent shrink-0"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
-                clip-rule="evenodd"
-              />
-            </svg>
-            <span>{mensajeError}</span>
-          </div>
-        </div>
-      )}
-
-      <form
-        class="mt-8 space-y-6"
-        action="/api/auth/login"
-        method="POST"
-        novalidate
-        data-testid="login-form"
-      >
         <div class="space-y-4">
-          <div>
-            <label
-              for="email"
-              class="block text-base font-medium text-body"
-            >
-              Correo electrónico institucional
-            </label>
-            <div class="mt-2">
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autocomplete="email"
-                required
-                placeholder="operadora@kintumed.local"
-                class="block min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-base text-ink placeholder-muted focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
-                data-testid="email-input"
-              />
-            </div>
-          </div>
+          <p class="text-heading-large font-semibold leading-tight text-canvas">
+            Cada traslado, con su trazabilidad completa.
+          </p>
+          <p class="text-base text-canvas">
+            Solicitudes, gestión de cama y entrega declarada en una misma consola, con registro de cada
+            acción.
+          </p>
+          <ul class="space-y-2 text-base text-canvas">
+            <li class="flex items-start gap-2">
+              <Icono nombre="check" clase="mt-0.5 size-5 shrink-0" />
+              Registro inalterable de cada cambio de estado
+            </li>
+            <li class="flex items-start gap-2">
+              <Icono nombre="check" clase="mt-0.5 size-5 shrink-0" />
+              Acceso por rol institucional
+            </li>
+            <li class="flex items-start gap-2">
+              <Icono nombre="check" clase="mt-0.5 size-5 shrink-0" />
+              Datos sintéticos, sin conexión a sistemas del hospital
+            </li>
+          </ul>
+        </div>
 
-          <div>
-            <label
-              for="password"
-              class="block text-base font-medium text-body"
-            >
-              Contraseña
-            </label>
-            <div class="mt-2">
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-                placeholder="••••••••"
-                class="block min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-base text-ink placeholder-muted focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
-                data-testid="password-input"
-              />
-            </div>
-          </div>
+        <p class="text-caption text-canvas">Kintumed · Proyecto de Título INACAP Temuco</p>
+      </section>
+
+      <div class="w-full min-w-0 max-w-xs space-y-6 p-8 sm:max-w-md sm:p-10">
+        <div class="space-y-4 lg:hidden">
+          <Marca />
         </div>
 
         <div>
-          <button
-            type="submit"
-            class="flex min-h-11 w-full justify-center rounded-control bg-primary px-4 py-2.5 text-base font-semibold text-canvas hover:bg-body active:bg-body disabled:bg-muted disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
-            data-testid="login-submit-button"
-            data-loading-text="Iniciando sesión…"
+          <h1 class="text-heading-large font-bold tracking-tight text-ink">Iniciar sesión</h1>
+          <p class="mt-1 text-base text-body">
+            Ingrese con su cuenta institucional para continuar.
+          </p>
+        </div>
+
+        {mensajeError && (
+          <div
+            role="alert"
+            tabindex="-1"
+            class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            data-testid="login-error-alert"
           >
+            <div class="flex items-start gap-2">
+              <svg
+                class="mt-0.5 h-5 w-5 shrink-0 text-alert-accent"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              <span>{mensajeError}</span>
+            </div>
+          </div>
+        )}
+
+        <form
+          class="space-y-5"
+          action="/api/auth/login"
+          method="POST"
+          data-astro-reload
+          novalidate
+          data-testid="login-form"
+        >
+          <div class="grid gap-1">
+            <label for="email" class="text-label font-medium text-body">
+              Correo electrónico institucional
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              placeholder="operadora@kintumed.local"
+              class={CAMPO}
+              data-testid="email-input"
+            />
+          </div>
+
+          <div class="grid gap-1">
+            <label for="password" class="text-label font-medium text-body">Contraseña</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••"
+              class={CAMPO}
+              data-testid="password-input"
+            />
+          </div>
+
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="login-submit-button" data-loading-text="Iniciando sesión…">
             Iniciar sesión
           </button>
-        </div>
-      </form>
+        </form>
+
+        <p class="text-caption text-body">
+          Si no puede acceder, contacte al administrador de su unidad.
+        </p>
+      </div>
     </div>
   </main>
 </BaseLayout>

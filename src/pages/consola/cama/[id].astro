@@ -1,9 +1,16 @@
 ---
 import FormularioIntentoCama from "@/components/consola/cama/FormularioIntentoCama";
 import SuspenderPorCupo from "@/components/consola/cama/SuspenderPorCupo";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import Icono from "@/components/ui/Icono.astro";
+import ProgresoEstado from "@/components/ui/ProgresoEstado.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import { TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
-import { ETIQUETA_RESULTADO, etiquetaEstado } from "@/lib/cama/presentacion";
+import { ETIQUETA_RESULTADO } from "@/lib/cama/presentacion";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user?.rol === "gestor_cama";
@@ -81,89 +88,135 @@ const fechaHora = (valor: unknown): string => {
 
 const estado = typeof solicitud?.estado === "string" ? solicitud.estado : "";
 const recintosIsla = recintosVigentes;
+
+const CLASE_RESULTADO: Record<string, string> = {
+  aceptada: "bg-finished-background",
+  rechazada: "bg-alert-background",
+  sin_respuesta: "bg-pending-background",
+};
 ---
 
 <ConsolaLayout title="Detalle de gestión de cama">
-  <main class="mx-auto max-w-4xl space-y-6 p-6">
-    <h1 class="text-heading-large font-semibold text-ink">Detalle de gestión de cama</h1>
-    {!autorizado ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-      >
-        Esta pantalla es para la gestión de camas.
-      </p>
-    ) : errorCarga ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
-      >
-        {mensajeError}
-      </p>
-    ) : !solicitud ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-      >
-        No se encontró la solicitud.
-      </p>
-    ) : (
+  <div class="mx-auto max-w-4xl space-y-6">
+    <EncabezadoPagina
+      titulo="Detalle de gestión de cama"
+      descripcion="Registre cada intento de cupo y consulte su resultado en el recinto de destino."
+    />
+
+    {!autorizado && <Aviso tono="error">Esta pantalla es para la gestión de camas.</Aviso>}
+
+    {errorCarga && <Aviso tono="error">{mensajeError}</Aviso>}
+
+    {!errorCarga && autorizado && !solicitud && (
+      <Vacio titulo="No se encontró la solicitud." icono="cama">
+        Verifique el enlace o vuelva a la lista de gestión de cama.
+      </Vacio>
+    )}
+
+    {solicitud && (
       <>
-        <section
-          aria-label="Datos de la solicitud"
-          class="space-y-2 rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-        >
-          <p>Folio N.º {String(solicitud.folio ?? "No disponible")}</p>
-          <p>Clave: {clave ?? "Clave no disponible"}</p>
-          <p>
-            Recinto solicitado: {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-          </p>
-          <p>Estado: {etiquetaEstado(estado)}</p>
+        <section aria-label="Datos de la solicitud" class={`${TARJETA} overflow-hidden`}>
+          <header class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface-soft p-4 sm:p-6">
+            <div>
+              <p class="text-label font-medium text-muted">Folio</p>
+              <p class="text-heading-medium font-semibold tabular-nums text-ink">
+                N.º {String(solicitud.folio ?? "No disponible")}
+              </p>
+            </div>
+            <p class="flex items-center gap-2 text-label text-body"><EtiquetaEstado estado={estado} prefijo="Estado: " pulso /></p>
+          </header>
+
+          <div class="grid gap-5 p-4 sm:grid-cols-2 sm:p-6">
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Clave</p>
+              <p class="text-base font-medium text-ink">{clave ?? "Clave no disponible"}</p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Recinto solicitado</p>
+              <p class="text-base font-medium text-ink">
+                {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+              </p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Recibida</p>
+              <p class="text-base text-ink">{fechaHora(solicitud.recibida_en)}</p>
+            </div>
+          </div>
+
+          <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
 
-        <section class="space-y-3">
-          <h2 class="text-heading-medium font-semibold text-ink">Intentos de gestión</h2>
+        <section aria-labelledby="intentos" class={`${TARJETA} p-4 sm:p-6`}>
+          <div class="flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+              <Icono nombre="reloj" />
+            </span>
+            <h2 id="intentos" class="text-heading-medium font-semibold text-ink">Intentos de gestión</h2>
+          </div>
+
           {intentos.length === 0 ? (
-            <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+            <p class="mt-4 rounded-control bg-surface-soft p-4 text-base text-body">
               No hay intentos registrados.
             </p>
           ) : (
-            <ul
-              class="divide-y divide-input-border rounded-control border border-input-border bg-canvas"
-            >
+            <ol class="mt-4 space-y-3">
               {intentos.map((intento) => {
                 const resultado = String(intento.resultado);
                 return (
-                  <li class="grid gap-2 p-4 text-base text-ink sm:grid-cols-2">
-                    <p><span class="font-semibold">Hora:</span> {fechaHora(intento.consultado_en)}</p>
+                  <li class="grid gap-2 rounded-control border border-hairline p-4 text-base text-ink sm:grid-cols-2">
                     <p>
-                      <span class="font-semibold">Recinto:</span>{" "}
+                      <span class="text-caption text-muted">Hora: </span>
+                      {fechaHora(intento.consultado_en)}
+                    </p>
+                    <p>
+                      <span class="text-caption text-muted">Recinto: </span>
                       {recintos.get(Number(intento.recinto_id)) ?? "Recinto no disponible"}
                     </p>
-                    <p>
-                      <span class="font-semibold">Resultado:</span>{" "}
-                      {ETIQUETA_RESULTADO[resultado as keyof typeof ETIQUETA_RESULTADO] ??
-                        "Resultado no disponible"}
+                    <p class="flex flex-wrap items-center gap-2">
+                      <span class="text-caption text-muted">Resultado: </span>
+                      <span
+                        class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium text-ink ${CLASE_RESULTADO[resultado] ?? "bg-surface-soft"}`}
+                      >
+                        {ETIQUETA_RESULTADO[resultado as keyof typeof ETIQUETA_RESULTADO] ?? "Resultado no disponible"}
+                      </span>
                     </p>
                     <p>
-                      <span class="font-semibold">Cargo del receptor:</span>{" "}
+                      <span class="text-caption text-muted">Cargo del receptor: </span>
                       {String(intento.receptor_cargo ?? "—")}
                     </p>
                   </li>
                 );
               })}
-            </ul>
+            </ol>
           )}
         </section>
 
         {estado === "en_gestion_cama" && (
-          <section class="space-y-6 border-t border-input-border pt-6">
-            <h2 class="text-heading-medium font-semibold text-ink">Acciones de gestión</h2>
-            <FormularioIntentoCama client:load solicitudId={id} recintos={recintosIsla} />
-            <SuspenderPorCupo client:load solicitudId={id} />
+          <section aria-labelledby="acciones" class="grid gap-4 border-t border-hairline pt-6">
+            <h2 id="acciones" class="text-heading-medium font-semibold text-ink">Acciones de gestión</h2>
+
+            <div class={`${TARJETA} p-4 sm:p-6`}>
+              <h3 class="text-heading-small font-semibold text-ink">Registrar intento de cupo</h3>
+              <p class="mt-1 text-base text-body">
+                Cada intento se guarda con su recinto, resultado y receptor cuando corresponda.
+              </p>
+              <div class="mt-4">
+                <FormularioIntentoCama client:load solicitudId={id} recintos={recintosIsla} />
+              </div>
+            </div>
+
+            <div class="rounded-surface border border-alert-accent bg-alert-background p-4 sm:p-6">
+              <h3 class="text-heading-small font-semibold text-ink">Suspender por cupo</h3>
+              <p class="mt-1 text-base text-ink">
+                Use esta acción cuando no haya cupo disponible. Queda registrada y no se puede deshacer.
+              </p>
+              <div class="mt-4">
+                <SuspenderPorCupo client:load solicitudId={id} />
+              </div>
+            </div>
           </section>
         )}
       </>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

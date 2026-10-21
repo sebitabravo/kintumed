@@ -5,6 +5,15 @@ export interface EnlaceNavegacion {
   href: string;
 }
 
+export const ETIQUETA_ROL: Record<UserRole, string> = {
+  operadora: "Operadora",
+  gestor_cama: "Gestor de cama",
+  tripulacion: "Tripulación",
+  jefatura: "Jefatura",
+  admin: "Administrador",
+  auditor: "Auditor",
+};
+
 const CERRAR_SESION: EnlaceNavegacion = { texto: "Cerrar sesión", href: "/logout" };
 
 // Enlaces de la cabecera por rol. Los placeholders de vistas pendientes apuntan a su pantalla de inicio.

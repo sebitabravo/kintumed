@@ -1,0 +1,14 @@
+---
+interface Props {
+  valor: number;
+  clase?: string;
+}
+
+const { valor, clase } = Astro.props;
+const formateado = new Intl.NumberFormat("es-CL").format(valor);
+---
+
+<span class={clase} data-contador data-valor={String(valor)}>
+  <span aria-hidden="true" data-contador-visible>{formateado}</span>
+  <span class="sr-only">{formateado}</span>
+</span>

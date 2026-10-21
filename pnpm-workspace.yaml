@@ -7,3 +7,7 @@ minimumReleaseAge: 4320
 # y no necesita el postinstall; si un build futuro lo exige, aprobarlo aquí de forma explícita.
 allowBuilds:
   esbuild: false
+
+# Parche de seguridad: @vercel/routing-utils fija path-to-regexp 6.1.0, vulnerable a ReDoS.
+overrides:
+  path-to-regexp@6.1.0: 6.3.0

@@ -1,0 +1,37 @@
+---
+interface Props {
+  pagina: number;
+  totalPaginas: number;
+  ruta: string;
+  parametros?: Record<string, string>;
+}
+
+const { pagina, totalPaginas, ruta, parametros = {} } = Astro.props;
+
+const enlace = (destino: number): string => {
+  const consulta = new URLSearchParams({ ...parametros, pagina: String(destino) });
+  return `${ruta}?${consulta.toString()}`;
+};
+---
+
+<nav aria-label="Paginación" class="flex flex-wrap items-center justify-between gap-3">
+  <p class="text-label text-body">Página {pagina} de {totalPaginas}</p>
+  <div class="flex flex-wrap gap-2">
+    {pagina > 1 && (
+      <a
+        href={enlace(pagina - 1)}
+        class="inline-flex min-h-11 items-center rounded-control border border-input-border bg-canvas px-4 text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        Página anterior
+      </a>
+    )}
+    {pagina < totalPaginas && (
+      <a
+        href={enlace(pagina + 1)}
+        class="inline-flex min-h-11 items-center rounded-control border border-input-border bg-canvas px-4 text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        Página siguiente
+      </a>
+    )}
+  </div>
+</nav>

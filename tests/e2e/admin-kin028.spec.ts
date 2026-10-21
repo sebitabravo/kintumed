@@ -150,6 +150,16 @@ test("admin: agregar y desactivar un recinto sin borrarlo (CU-14)", async ({ pag
 
 // Accesibilidad (DESIGN.md: contraste AA, objetivos de 44 px, foco visible). Falla si axe encuentra cualquier violación.
 const expectSinViolacionesAxe = async (page: Page) => {
+  // axe audita el estado final: se cierran las animaciones finitas de entrada antes de medir contraste.
+  await page.evaluate(() => {
+    document.getAnimations().forEach((animacion) => {
+      try {
+        animacion.finish();
+      } catch {
+        // Las animaciones infinitas (pulso de estado pendiente) no se pueden finalizar.
+      }
+    });
+  });
   await page.addScriptTag({ content: AXE_SOURCE });
   const hallazgos = await page.evaluate(async (etiquetas: string[]) => {
     const axe = (window as unknown as {

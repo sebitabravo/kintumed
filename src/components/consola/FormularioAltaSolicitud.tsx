@@ -1,6 +1,7 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
 import { useState } from "preact/hooks";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   esquemaAltaSolicitud,
   interpretarRespuestaAlta,
@@ -174,22 +175,18 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
 
   if (folio !== null) {
     return (
-      <div class="mt-6 space-y-4">
-        <p role="status" class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-          Solicitud registrada. Folio N.º {folio.folio}.
-        </p>
+      <div class="space-y-4">
+        <div role="status" class="space-y-1 rounded-control border border-hairline bg-finished-background p-4 text-base text-ink">
+          <p class="font-semibold">Solicitud registrada. Folio N.º {folio.folio}.</p>
+          <p>El registro quedó en el historial y la solicitud está disponible para evaluación.</p>
+        </div>
         <div class="flex flex-wrap gap-2">
-          <a
-            class="inline-flex min-h-11 items-center rounded-control bg-primary px-4 py-2 text-base
-              text-canvas focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-            href={`/consola/solicitudes/${folio.id}`}
-          >
+          <a class={BOTON_PRIMARIO} href={`/consola/solicitudes/${folio.id}`}>
             Evaluar la solicitud
           </a>
           <button
             type="button"
-            class="min-h-11 rounded-control border border-input-border bg-surface-soft px-4 py-2
-              text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class={BOTON_SECUNDARIO}
             onClick={() => {
               setFolio(null);
               setErrores({});
@@ -206,11 +203,11 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
   const resumenErrores = crearResumenErroresAlta(errores);
 
   return (
-    <form class="mt-6 space-y-5" onSubmit={enviar} noValidate>
+    <form class="space-y-6" onSubmit={enviar} noValidate>
       {resumenErrores.length > 0 && (
-        <div role="alert" class="space-y-2 rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
-          <p>Corrija los siguientes datos antes de continuar:</p>
-          <ul class="list-disc pl-5">
+        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+          <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
+          <ul class="list-disc space-y-1 pl-5">
             {resumenErrores.map((item) => (
               <li key={item.campo}>
                 <a class="underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2" href={`#${item.campo}`}>
@@ -223,12 +220,12 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
       )}
 
       {hallazgos && (
-        <div role="alert" class="space-y-2 rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           <p>
             El texto parece contener datos personales y no se guardará. Use códigos sintéticos (por
             ejemplo, PAC-0001) y corrija antes de continuar:
           </p>
-          <ul class="list-disc pl-5">
+          <ul class="list-disc space-y-1 pl-5">
             {hallazgos.map((hallazgo, indice) => (
               <li key={indice}>
                 Posible dato personal en {CAMPOS_ALTA.find((item) => item.campo === hallazgo.campo)?.etiqueta ?? "un campo"}:
@@ -238,7 +235,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
           </ul>
           <button
             type="button"
-            class="min-h-11 rounded-control px-2 text-base text-ink underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class="min-h-11 rounded-control px-2 text-base font-medium text-brand underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             onClick={() => setHallazgos(null)}
           >
             Cerrar aviso
@@ -247,179 +244,167 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
       )}
 
       {error && (
-        <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+        <p role="alert" class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}
 
       {servicios.length === 0 && (
-        <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+        <p class="rounded-control border border-hairline bg-surface-soft p-4 text-base text-ink">
           No hay servicios cargados en este entorno. Cargue el catálogo de la unidad o la semilla de
           demostración.
         </p>
       )}
 
-      <div>
-        <label for="pacienteCodigo" class="block text-base font-medium text-body">
-          Código sintético del paciente (ej.: PAC-0001)
-        </label>
-        <input
-          id="pacienteCodigo"
-          type="text"
-          required
-          maxlength={12}
-          value={valores.pacienteCodigo}
-          onChange={actualizar("pacienteCodigo")}
-          onBlur={() => validarCampo("pacienteCodigo")}
-          aria-invalid={errores.pacienteCodigo ? "true" : undefined}
-          aria-describedby="pacienteCodigo-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        />
-        <p id="pacienteCodigo-error" class="mt-1 text-base text-ink">{errores.pacienteCodigo}</p>
-      </div>
+      <fieldset class="space-y-4">
+        <legend class="text-heading-small font-semibold text-ink">Paciente y origen</legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-1 sm:col-span-2">
+            <label for="pacienteCodigo" class={ETIQUETA_CAMPO}>
+              Código sintético del paciente (ej.: PAC-0001)
+            </label>
+            <input
+              id="pacienteCodigo"
+              type="text"
+              required
+              maxlength={12}
+              value={valores.pacienteCodigo}
+              onChange={actualizar("pacienteCodigo")}
+              onBlur={() => validarCampo("pacienteCodigo")}
+              aria-invalid={errores.pacienteCodigo ? "true" : undefined}
+              aria-describedby="pacienteCodigo-error"
+              class={`${CAMPO} sm:max-w-xs`}
+            />
+            <p id="pacienteCodigo-error" class="text-base text-ink">{errores.pacienteCodigo}</p>
+          </div>
 
-      <div>
-        <label for="claveId" class="block text-base font-medium text-body">
-          Clave de traslado
-        </label>
-        <select
-          id="claveId"
-          required
-          value={valores.claveId}
-          onChange={actualizar("claveId")}
-          onBlur={() => validarCampo("claveId")}
-          aria-invalid={errores.claveId ? "true" : undefined}
-          aria-describedby="claveId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        >
-          <option value="">Seleccione una clave</option>
-          {claves.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-        <p id="claveId-error" class="mt-1 text-base text-ink">{errores.claveId}</p>
-      </div>
+          <div class="grid gap-1">
+            <label for="claveId" class={ETIQUETA_CAMPO}>Clave de traslado</label>
+            <select
+              id="claveId"
+              required
+              value={valores.claveId}
+              onChange={actualizar("claveId")}
+              onBlur={() => validarCampo("claveId")}
+              aria-invalid={errores.claveId ? "true" : undefined}
+              aria-describedby="claveId-error"
+              class={CAMPO}
+            >
+              <option value="">Seleccione una clave</option>
+              {claves.map((opcion) => (
+                <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+              ))}
+            </select>
+            <p id="claveId-error" class="text-base text-ink">{errores.claveId}</p>
+          </div>
 
-      <div>
-        <label for="viaIngresoId" class="block text-base font-medium text-body">
-          Vía de ingreso
-        </label>
-        <select
-          id="viaIngresoId"
-          required
-          value={valores.viaIngresoId}
-          onChange={actualizar("viaIngresoId")}
-          onBlur={() => validarCampo("viaIngresoId")}
-          aria-invalid={errores.viaIngresoId ? "true" : undefined}
-          aria-describedby="viaIngresoId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        >
-          <option value="">Seleccione una vía</option>
-          {vias.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-        <p id="viaIngresoId-error" class="mt-1 text-base text-ink">{errores.viaIngresoId}</p>
-      </div>
+          <div class="grid gap-1">
+            <label for="viaIngresoId" class={ETIQUETA_CAMPO}>Vía de ingreso</label>
+            <select
+              id="viaIngresoId"
+              required
+              value={valores.viaIngresoId}
+              onChange={actualizar("viaIngresoId")}
+              onBlur={() => validarCampo("viaIngresoId")}
+              aria-invalid={errores.viaIngresoId ? "true" : undefined}
+              aria-describedby="viaIngresoId-error"
+              class={CAMPO}
+            >
+              <option value="">Seleccione una vía</option>
+              {vias.map((opcion) => (
+                <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+              ))}
+            </select>
+            <p id="viaIngresoId-error" class="text-base text-ink">{errores.viaIngresoId}</p>
+          </div>
 
-      <div>
-        <label for="servicioOrigenId" class="block text-base font-medium text-body">
-          Servicio de origen
-        </label>
-        <select
-          id="servicioOrigenId"
-          required
-          value={valores.servicioOrigenId}
-          onChange={actualizar("servicioOrigenId")}
-          onBlur={() => validarCampo("servicioOrigenId")}
-          aria-invalid={errores.servicioOrigenId ? "true" : undefined}
-          aria-describedby="servicioOrigenId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        >
-          <option value="">Seleccione un servicio</option>
-          {servicios.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-        <p id="servicioOrigenId-error" class="mt-1 text-base text-ink">{errores.servicioOrigenId}</p>
-      </div>
+          <div class="grid gap-1">
+            <label for="servicioOrigenId" class={ETIQUETA_CAMPO}>Servicio de origen</label>
+            <select
+              id="servicioOrigenId"
+              required
+              value={valores.servicioOrigenId}
+              onChange={actualizar("servicioOrigenId")}
+              onBlur={() => validarCampo("servicioOrigenId")}
+              aria-invalid={errores.servicioOrigenId ? "true" : undefined}
+              aria-describedby="servicioOrigenId-error"
+              class={CAMPO}
+            >
+              <option value="">Seleccione un servicio</option>
+              {servicios.map((opcion) => (
+                <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+              ))}
+            </select>
+            <p id="servicioOrigenId-error" class="text-base text-ink">{errores.servicioOrigenId}</p>
+          </div>
 
-      <div>
-        <label for="salaCamaOrigen" class="block text-base font-medium text-body">
-          Sala o cama de origen (opcional)
-        </label>
-        <input
-          id="salaCamaOrigen"
-          type="text"
-          maxlength={20}
-          value={valores.salaCamaOrigen}
-          onChange={actualizar("salaCamaOrigen")}
-          onBlur={() => validarCampo("salaCamaOrigen")}
-          aria-invalid={errores.salaCamaOrigen ? "true" : undefined}
-          aria-describedby="salaCamaOrigen-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        />
-        <p id="salaCamaOrigen-error" class="mt-1 text-base text-ink">{errores.salaCamaOrigen}</p>
-      </div>
+          <div class="grid gap-1">
+            <label for="salaCamaOrigen" class={ETIQUETA_CAMPO}>
+              Sala o cama de origen (opcional)
+            </label>
+            <input
+              id="salaCamaOrigen"
+              type="text"
+              maxlength={20}
+              value={valores.salaCamaOrigen}
+              onChange={actualizar("salaCamaOrigen")}
+              onBlur={() => validarCampo("salaCamaOrigen")}
+              aria-invalid={errores.salaCamaOrigen ? "true" : undefined}
+              aria-describedby="salaCamaOrigen-error"
+              class={CAMPO}
+            />
+            <p id="salaCamaOrigen-error" class="text-base text-ink">{errores.salaCamaOrigen}</p>
+          </div>
+        </div>
+      </fieldset>
 
-      <div>
-        <label for="destinoSolicitadoId" class="block text-base font-medium text-body">
-          Recinto de destino
-        </label>
-        <select
-          id="destinoSolicitadoId"
-          required
-          value={valores.destinoSolicitadoId}
-          onChange={actualizar("destinoSolicitadoId")}
-          onBlur={() => validarCampo("destinoSolicitadoId")}
-          aria-invalid={errores.destinoSolicitadoId ? "true" : undefined}
-          aria-describedby="destinoSolicitadoId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        >
-          <option value="">Seleccione un recinto</option>
-          {destinos.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-        <p id="destinoSolicitadoId-error" class="mt-1 text-base text-ink">{errores.destinoSolicitadoId}</p>
-      </div>
+      <fieldset class="space-y-4 border-t border-hairline pt-5">
+        <legend class="text-heading-small font-semibold text-ink">Traslado</legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-1">
+            <label for="destinoSolicitadoId" class={ETIQUETA_CAMPO}>Recinto de destino</label>
+            <select
+              id="destinoSolicitadoId"
+              required
+              value={valores.destinoSolicitadoId}
+              onChange={actualizar("destinoSolicitadoId")}
+              onBlur={() => validarCampo("destinoSolicitadoId")}
+              aria-invalid={errores.destinoSolicitadoId ? "true" : undefined}
+              aria-describedby="destinoSolicitadoId-error"
+              class={CAMPO}
+            >
+              <option value="">Seleccione un recinto</option>
+              {destinos.map((opcion) => (
+                <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+              ))}
+            </select>
+            <p id="destinoSolicitadoId-error" class="text-base text-ink">{errores.destinoSolicitadoId}</p>
+          </div>
 
-      <div>
-        <label for="tipoMovilReqId" class="block text-base font-medium text-body">
-          Tipo de móvil requerido
-        </label>
-        <select
-          id="tipoMovilReqId"
-          required
-          value={valores.tipoMovilReqId}
-          onChange={actualizar("tipoMovilReqId")}
-          onBlur={() => validarCampo("tipoMovilReqId")}
-          aria-invalid={errores.tipoMovilReqId ? "true" : undefined}
-          aria-describedby="tipoMovilReqId-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-        >
-          <option value="">Seleccione un tipo</option>
-          {tiposMovil.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-        <p id="tipoMovilReqId-error" class="mt-1 text-base text-ink">{errores.tipoMovilReqId}</p>
-      </div>
+          <div class="grid gap-1">
+            <label for="tipoMovilReqId" class={ETIQUETA_CAMPO}>Tipo de móvil requerido</label>
+            <select
+              id="tipoMovilReqId"
+              required
+              value={valores.tipoMovilReqId}
+              onChange={actualizar("tipoMovilReqId")}
+              onBlur={() => validarCampo("tipoMovilReqId")}
+              aria-invalid={errores.tipoMovilReqId ? "true" : undefined}
+              aria-describedby="tipoMovilReqId-error"
+              class={CAMPO}
+            >
+              <option value="">Seleccione un tipo</option>
+              {tiposMovil.map((opcion) => (
+                <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+              ))}
+            </select>
+            <p id="tipoMovilReqId-error" class="text-base text-ink">{errores.tipoMovilReqId}</p>
+          </div>
+        </div>
+      </fieldset>
 
-      <div>
-        <label for="observaciones" class="block text-base font-medium text-body">
-          Observaciones (opcional)
-        </label>
+      <div class="grid gap-1 border-t border-hairline pt-5">
+        <label for="observaciones" class={ETIQUETA_CAMPO}>Observaciones (opcional)</label>
         <textarea
           id="observaciones"
           rows={3}
@@ -429,18 +414,17 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
           onBlur={() => validarCampo("observaciones")}
           aria-invalid={errores.observaciones ? "true" : undefined}
           aria-describedby="observaciones-error"
-          class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          class={`${CAMPO} py-2`}
         />
-        <p id="observaciones-error" class="mt-1 text-base text-ink">{errores.observaciones}</p>
+        <p id="observaciones-error" class="text-base text-ink">{errores.observaciones}</p>
       </div>
 
-      <button
-        type="submit"
-        disabled={enviando}
-        class="min-h-11 rounded-control bg-primary px-4 py-2 text-base text-canvas disabled:bg-muted disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-      >
-        {enviando ? "Registrando solicitud…" : "Registrar solicitud"}
-      </button>
+      <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-label text-body">El registro queda en el historial y no se puede deshacer.</p>
+        <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
+          {enviando ? "Registrando solicitud…" : "Registrar solicitud"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -157,6 +157,8 @@ describe("cargarBandeja", () => {
     expect(llamada(llamadas, "solicitud_traslado", "order", ["recibida_en", { ascending: true }])).toBe(
       true,
     );
+    // `recibida_en` no es único: sin el desempate por id, las páginas pueden repetir u omitir filas.
+    expect(llamada(llamadas, "solicitud_traslado", "order", ["id", { ascending: true }])).toBe(true);
     expect(llamada(llamadas, "solicitud_traslado", "range", [0, 19])).toBe(true);
   });
 

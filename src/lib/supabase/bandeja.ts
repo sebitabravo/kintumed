@@ -88,6 +88,8 @@ export async function cargarBandeja(
   const { desde, hasta } = rangoBandeja(filtros.pagina);
   const { data, error, count } = await consulta
     .order("recibida_en", { ascending: true })
+    // `recibida_en` no es único: sin desempate, el rango puede repetir u omitir filas entre páginas.
+    .order("id", { ascending: true })
     .range(desde, hasta);
   if (error) return { ok: false };
 

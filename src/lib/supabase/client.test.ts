@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AstroCookies } from "astro";
-import { crearClienteBrowser, obtenerConfiguracionSupabase } from "./client";
+import { crearClienteBrowser, crearClienteRealtime, obtenerConfiguracionSupabase } from "./client";
 import { crearClienteServidor, crearOpcionesCookies } from "./server";
 
 type CookiesAdapter = Pick<AstroCookies, "set">;
@@ -58,6 +58,15 @@ function crearEntorno(cookieHeader?: string) {
     cabeceras: new Headers(),
   };
 }
+
+describe("crearClienteRealtime", () => {
+  it("crea un cliente con sesión en memoria y sin persistencia local", () => {
+    const cliente = crearClienteRealtime();
+    expect(cliente.auth).toBeDefined();
+    expect(cliente.realtime).toBeDefined();
+    expect(typeof cliente.auth.setSession).toBe("function");
+  });
+});
 
 describe("crearClienteServidor", () => {
   it("crea una instancia de cliente Supabase para SSR a partir de la petición", () => {

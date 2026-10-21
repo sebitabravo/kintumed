@@ -43,6 +43,8 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/admin")).toBe(false);
       expect(esRutaPublica("/admin/usuarios")).toBe(false);
       expect(esRutaPublica("/api/solicitudes")).toBe(false);
+      expect(esRutaPublica("/api/auth/token")).toBe(false);
+      expect(esRutaPublica("/api/bandeja")).toBe(false);
     });
 
     it("nunca considera públicos los endpoints /api aunque terminen en una extensión estática", () => {
@@ -79,6 +81,13 @@ describe("middleware helpers", () => {
       expect(obtenerRolesPermitidos("/pwa")).toEqual(["tripulacion", "admin"]);
       expect(obtenerRolesPermitidos("/pwa/traslados")).toEqual(["tripulacion", "admin"]);
       expect(obtenerRolesPermitidos("/consola")).toEqual([
+        "operadora",
+        "gestor_cama",
+        "jefatura",
+        "admin",
+        "auditor",
+      ]);
+      expect(obtenerRolesPermitidos("/api/bandeja")).toEqual([
         "operadora",
         "gestor_cama",
         "jefatura",
@@ -145,6 +154,26 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/suspensiones-cama", "gestor_cama")).toBe(true);
       expect(tienePermisoRuta("/api/suspensiones-cama", "operadora")).toBe(false);
       expect(tienePermisoRuta("/api/suspensiones-cama", "tripulacion")).toBe(false);
+    });
+
+    it("permite /api/bandeja a los cinco roles de consola, nunca a tripulación", () => {
+      for (const rol of ["operadora", "gestor_cama", "jefatura", "admin", "auditor"] as const) {
+        expect(tienePermisoRuta("/api/bandeja", rol)).toBe(true);
+      }
+      expect(tienePermisoRuta("/api/bandeja", "tripulacion")).toBe(false);
+    });
+
+    it("permite el token efímero a cualquier rol autenticado, incluida tripulación", () => {
+      for (const rol of [
+        "operadora",
+        "gestor_cama",
+        "jefatura",
+        "admin",
+        "auditor",
+        "tripulacion",
+      ] as const) {
+        expect(tienePermisoRuta("/api/auth/token", rol)).toBe(true);
+      }
     });
   });
 });

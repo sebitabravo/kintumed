@@ -1,5 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 function leerVariablePublica(nombre: "PUBLIC_SUPABASE_URL" | "PUBLIC_SUPABASE_ANON_KEY"): string {
   const valor =
@@ -28,4 +28,23 @@ export function crearClienteBrowser(
   const anonKey = supabaseAnonKey || config.anonKey;
 
   return createBrowserClient(url, anonKey);
+}
+
+export function crearClienteRealtime(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string,
+): SupabaseClient {
+  const config = obtenerConfiguracionSupabase();
+  const url = supabaseUrl || config.url;
+  const anonKey = supabaseAnonKey || config.anonKey;
+
+  // La cookie HttpOnly no es legible desde la isla: el token llega por /api/auth/token y se
+  // mantiene solo en memoria (D-37). Nunca se persiste en localStorage.
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
 }

@@ -791,6 +791,26 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
+  // CP-12 (Informe 2, KIN-013 · #19): tripulación consulta atención no asignada → 0 filas.
+  test("CP-12: tripulacion reads its assigned attention and gets 0 rows for an unassigned one", async () => {
+    await asRole("tripulacion", async (db) => {
+      await expectOneRow(
+        db,
+        "SELECT id FROM public.atencion_traslado WHERE id = $1",
+        [fixtures.attentionIds[0]],
+        "tripulacion SELECT assigned attention (CP-12 positivo)",
+      );
+    });
+    await expectHiddenExistingRow(
+      fixtures.users.tripulacion,
+      "SELECT id FROM public.atencion_traslado WHERE id = $1",
+      [fixtures.attentionIds[1]],
+      "SELECT id FROM public.atencion_traslado WHERE id = $1",
+      [fixtures.attentionIds[1]],
+      "tripulacion SELECT unassigned attention (CP-12 negativo)",
+    );
+  });
+
   test("derived reads follow the parent-table visibility policies", async () => {
     for (const role of USER_ROLES) {
       await asRole(role, async (db) => {

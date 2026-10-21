@@ -1,0 +1,150 @@
+// Adaptador de lectura de la bandeja (KIN-011). Es la única capa que conoce las tablas de Supabase
+// para esta pantalla (D-07); la página y la API reciben datos ya normalizados.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  estadosDePropietario,
+  finDiaChile,
+  inicioDiaChile,
+  interpretarBusqueda,
+  rangoBandeja,
+  type FilaBandeja,
+  type FiltrosBandeja,
+} from "@/lib/solicitud/bandeja";
+
+export type ClaveOpcion = {
+  id: number;
+  descripcion: string;
+  requiereCama: boolean;
+  vigente: boolean;
+};
+
+export type ResultadoBandeja =
+  | { ok: true; filas: FilaBandeja[]; total: number }
+  | { ok: false };
+
+const comoRegistro = (fila: unknown): Record<string, unknown> =>
+  fila && typeof fila === "object" ? (fila as Record<string, unknown>) : {};
+
+export async function cargarClaves(supabase: SupabaseClient): Promise<ClaveOpcion[] | null> {
+  // Se cargan también las claves inactivas para resolver metadatos de filas históricas; la página
+  // decide cuáles ofrece en el filtro. La 11 se carga inactiva por D-31.
+  const { data, error } = await supabase
+    .from("clave_traslado")
+    .select("id, descripcion, requiere_cama, vigente")
+    .order("id");
+  if (error) return null;
+
+  return (Array.isArray(data) ? data : [])
+    .map((fila) => {
+      const registro = comoRegistro(fila);
+      return {
+        id: Number(registro.id),
+        descripcion:
+          typeof registro.descripcion === "string" && registro.descripcion.trim()
+            ? registro.descripcion
+            : "Clave no disponible",
+        requiereCama: registro.requiere_cama === true,
+        vigente: registro.vigente === true,
+      };
+    })
+    .filter((clave) => Number.isInteger(clave.id) && clave.id > 0);
+}
+
+export async function cargarBandeja(
+  supabase: SupabaseClient,
+  filtros: FiltrosBandeja,
+  claves: readonly ClaveOpcion[],
+): Promise<ResultadoBandeja> {
+  const busqueda = interpretarBusqueda(filtros.q);
+  if (busqueda === null) return { ok: false };
+
+  let pacienteId: string | null = null;
+  if (busqueda.tipo === "paciente") {
+    const { data, error } = await supabase
+      .from("paciente")
+      .select("id")
+      .eq("codigo_sintetico", busqueda.codigo)
+      .maybeSingle();
+    if (error) return { ok: false };
+    if (!data) return { ok: true, filas: [], total: 0 };
+    pacienteId = String(comoRegistro(data).id);
+  }
+
+  let consulta = supabase
+    .from("solicitud_traslado")
+    .select("id, folio, paciente_id, clave_id, destino_solicitado_id, recibida_en, estado", {
+      count: "exact",
+    });
+
+  const estados = estadosDePropietario(filtros.propietario);
+  if (estados) consulta = consulta.in("estado", estados);
+  if (filtros.estado) consulta = consulta.eq("estado", filtros.estado);
+  if (filtros.claveId !== undefined) consulta = consulta.eq("clave_id", filtros.claveId);
+  if (filtros.desde) consulta = consulta.gte("recibida_en", inicioDiaChile(filtros.desde));
+  if (filtros.hasta) consulta = consulta.lt("recibida_en", finDiaChile(filtros.hasta));
+  if (busqueda.tipo === "folio") consulta = consulta.eq("folio", busqueda.folio);
+  if (pacienteId) consulta = consulta.eq("paciente_id", pacienteId);
+
+  const { desde, hasta } = rangoBandeja(filtros.pagina);
+  const { data, error, count } = await consulta
+    .order("recibida_en", { ascending: true })
+    .range(desde, hasta);
+  if (error) return { ok: false };
+
+  const filas = (Array.isArray(data) ? data : []).map(comoRegistro);
+  if (filas.length === 0) return { ok: true, filas: [], total: count ?? 0 };
+
+  const idsRecintos = [
+    ...new Set(
+      filas
+        .map((fila) => Number(fila.destino_solicitado_id))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    ),
+  ];
+  const idsPacientes = [
+    ...new Set(
+      filas
+        .map((fila) => fila.paciente_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  ];
+
+  const [recintosResp, pacientesResp] = await Promise.all([
+    supabase.from("recinto").select("id, nombre").in("id", idsRecintos),
+    supabase.from("paciente").select("id, codigo_sintetico").in("id", idsPacientes),
+  ]);
+  if (recintosResp.error || pacientesResp.error) return { ok: false };
+
+  const recintos = new Map<number, string>(
+    (Array.isArray(recintosResp.data) ? recintosResp.data : []).map((fila) => {
+      const registro = comoRegistro(fila);
+      return [Number(registro.id), String(registro.nombre ?? "")];
+    }),
+  );
+  const pacientes = new Map<string, string>(
+    (Array.isArray(pacientesResp.data) ? pacientesResp.data : []).map((fila) => {
+      const registro = comoRegistro(fila);
+      return [String(registro.id), String(registro.codigo_sintetico ?? "")];
+    }),
+  );
+  const clavesPorId = new Map(claves.map((clave) => [clave.id, clave]));
+
+  return {
+    ok: true,
+    total: count ?? filas.length,
+    filas: filas.map((fila) => {
+      const claveId = Number(fila.clave_id);
+      const clave = clavesPorId.get(claveId);
+      return {
+        id: String(fila.id),
+        folio: Number(fila.folio),
+        pacienteCodigo: pacientes.get(String(fila.paciente_id)) ?? "Sin código",
+        clave: clave?.descripcion ?? "Clave no disponible",
+        destino: recintos.get(Number(fila.destino_solicitado_id)) ?? "Sin destino",
+        recibidaEn: String(fila.recibida_en),
+        estado: fila.estado as FilaBandeja["estado"],
+        claveRequiereCama: clave?.requiereCama === true,
+      };
+    }),
+  };
+}

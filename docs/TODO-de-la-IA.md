@@ -62,8 +62,8 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Requisito | Fuente | Estado | Dónde |
 |---|---|---|---|
 | Repo privado, `develop` por defecto, `main` y `develop` protegidas | Prompt §1, Guía §4 | hecho | Settings; squash only |
-| CI obligatorio en `develop` | Guía §4 | hecho | checks `typecheck`, `lint`, `test`, `build` |
-| CI obligatorio en `main` | Guía §4 | hecho | mismos 4 checks que `develop` |
+| CI obligatorio en `develop` | Guía §4 | hecho | checks `typecheck`, `lint`, `test`, `build` e `integration` (D-45) |
+| CI obligatorio en `main` | Guía §4 | hecho | mismos checks que `develop` (D-45) |
 | 12 labels, 6 milestones, 5 épicas, 45 issues (KIN-000 a KIN-044) | Prompt §5 | hecho | issues #1 a #50 |
 | Cada CU, CP, HU, KPI, SLA y EC con issue | Prompt Apéndice A | hecho | `docs/requisitos.md` |
 | Dependencias nativas y sub-issues de épica | Prompt §6 | hecho | `blocked by` y sub-issues |
@@ -99,7 +99,7 @@ Contraste del repo con `kintumed_arquitectura_mvp.md` (guía) y `Kintumed_Prompt
 | Cargar números agregados reales de la unidad | humano: no autorizado | requiere excepción escrita del usuario y acuerdo del HHHA |
 | Validar la base legal (art. 16 bis y 16 quinquies de la Ley 21.719) con texto literal de la BCN | humano | KIN-045; lo valida el docente o un asesor jurídico |
 | Especificación de columnas del Excel de la unidad | humano | quien tenga la planilla la entrega para KIN-027, sin filas |
-| Auditoría de los cambios de catálogo (la «tabla con auditoría» de EC-04) | issue | KIN-008 entregó la semilla versionada (`00018`); la auditoría de cambios va con la administración de catálogos (CU-14), KIN-028 |
+| Auditoría de los cambios de catálogo (EC-04) | hecho | Triggers `*_auditar_catalogo` (`00028`) y actor en `kin.actor_id` (`00032`); la administración de catálogos (CU-14) está en KIN-028 (#34) |
 | Rotación del rol de jefe de proyecto en un equipo de 2 (criterio 3.1.4) | humano | confirmar con el docente |
 
 Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07); el CI incluye `lint` además del typecheck y los tests (D-08); el lenguaje del repo, los issues de la ES3 y la regla de datos reales están en D-09, D-10 y D-11. Todos están en `docs/decisiones.md`.
@@ -181,7 +181,6 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 | 2 | La semilla no emitía historia de estados | Cerrado: #82 (D-25; 1.010 eventos, reprogramación válida, reejecución que aborta) |
 | 3 | DEP0190 en el helper de spawn de win32 | Cerrado: #80 (`comandoSpawn` en `scripts/plataforma.ts`) |
 | 4 | La suite completa no corría en Windows | Cerrado: #83 (job `windows` en verde con 248 pruebas) |
-| 5 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s, según una medición anterior) | Sin reproducir: 13 corridas locales, la más lenta 461 ms. Sin causa confirmada. El CI imprime la duración de cada prueba desde #84. Reabrir solo con evidencia del log |
 | 6 | SHA-256 plano en la bitácora de login | Cerrado: #81 (HMAC-SHA256 con `AUDIT_HMAC_KEY`, D-22) |
 | 7 | Denegaciones RLS sin prueba y lectura cruzada de `evento` | Cerrado: #85 (controles positivos en cada denegación; integración 133/133) |
 | 8 | Issue #12 con cifras viejas, banner `BLOQUEADA` y md5 sin recalcular | Cerrado: cuerpo reescrito el 16-oct-2026 (md5 `f2c43becefbb3f219d0bdcfd458ecf1a`) |
@@ -190,6 +189,12 @@ Ningún ítem abierto se cierra sin evidencia. Cada cierre apunta a su PR o a su
 
 Resuelto en la PR de limpieza: `odd/` dejó de estar versionado (`.gitignore` ya lo ignoraba); `.gitattributes` agrega
 fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CODEOWNERS` ya no tiene placeholder.
+
+## Monitoreo (no es deuda abierta)
+
+| Tema | Estado |
+|---|---|
+| Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s, según una medición anterior) | Sin reproducir: 13 corridas locales, la más lenta 461 ms. Sin causa confirmada. Reabrir si aparece en el CI con logs. |
 
 ## Pendientes humanos (no se cierran con código)
 
@@ -249,9 +254,9 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
    cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento
    aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012
    (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
-6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015 (`docs/requisitos.md:50-51`). Estado de la línea:
-   **corrección aprobada por el dueño; pendiente de aplicar en #16**. No se consultó GitHub, por lo que no se pudo
-   verificar si #16 ya fue corregida.
+6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015 (`docs/requisitos.md:50-51`). Aplicado: el cuerpo de #16
+   dice «CP: —» y ningún CP queda asignado a KIN-010. Ver también la auditoría de cumplimiento del 2026-10-21
+   (`odd/auditoria-cumplimiento-2026-10-21.md`): CU-03 (móviles disponibles) queda como criterio en #20.
 7. KIN-009 (#15, D-47 y D-48) cerrado en PR #102: RPC y guarda de cama (`00023`, `00024`), suspensión por cupo del gestor
    (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
    Playwright (`tests/e2e/gestion-cama.spec.ts`, job `e2e` en CI) y el criterio RF-28 en #15.
@@ -355,3 +360,26 @@ Migraciones de este cierre:
 - Replanificación del cronograma con el dueño y operación de backup/reset local por el dueño; son planificación y
   operación, no deuda técnica (Informe 2, figura 26;
   `docs/configuracion-supabase.md:90-92`).
+
+## KIN-028 (#34) · estado al 2026-10-21
+
+PR #106 abierta (`feat/kin-028-admin` → `develop`, `Closes #34`). CI verde en los siete checks.
+
+Hecho en la PR:
+- CU-13 usuarios: alta, rol, estado, revocación de sesiones con confirmación, y desactivación con corte de sesiones (`00031`, `src/lib/admin/`).
+- CU-14 catálogos: agregar y desactivar claves, bases, recintos, móviles y requerimientos; sin DELETE (`00032`, `00033`, drizzle `0012`).
+- P2.1: asignación de ids de catálogo serializada por lock de transacción (`00033`) con test de concurrencia.
+- P2.2: checks requeridos alineados a D-45 en `AGENTS.md`, `README.md` y esta sección.
+- Landing por rol (D-62), excepción `/api/admin` (D-63) y navegación por rol en la cabecera de consola y admin.
+- Accesibilidad: axe-core 4.14.0 (D-64), con control persistido en `tests/e2e/axe-control.spec.ts`.
+- Decisiones con evidencia: D-60 (catálogos y `vigente`), D-61 (usuarios y sesiones), D-62 a D-64.
+
+Pendiente para cerrar #34:
+- Merge de la PR (decisión del dueño).
+- Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño.
+
+Pendiente de decisión del dueño (no es deuda de código):
+- Operadora aterriza en `/consola/solicitudes/nueva` hasta que exista la bandeja (KIN-011, #17): TODO en `src/lib/vistas/landing.ts`.
+- CU-03 (comparar móvil con móviles disponibles) está como criterio en #20.
+
+Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan identidades sintéticas fijas. `admin-kin028` borra solo lo que creó la corrida (`creadasEnCorrida`) y conserva lo preexistente. Las cuentas que actúan no se borran: `evento` es append-only y referencia a `usuario` por `actor_id` (FK).

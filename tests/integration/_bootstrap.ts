@@ -204,6 +204,8 @@ export async function limpiar(): Promise<void> {
          ($3::uuid, 'PAC-0003'), ($4::uuid, 'PAC-0004'))`,
       fixtures.patientIds,
     );
+    // Las pruebas de administración dejan auditoría con estos actores; sin borrarla, la FK impide quitar el usuario.
+    await client.query("DELETE FROM public.auditoria_acceso WHERE usuario_id = ANY($1::uuid[])", [ids]);
     await client.query(
       "DELETE FROM public.usuario WHERE id = ANY($1::uuid[]) AND nombre_visible LIKE 'Usuario sintético %'",
       [ids],

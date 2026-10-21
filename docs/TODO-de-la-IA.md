@@ -196,6 +196,8 @@ fin de línea LF uniforme; el README dice qué Docker sirve en cada sistema; `CO
 |---|---|
 | Test intermitente de `src/repo-guardas.test.ts` (20 s frente a 5 s, según una medición anterior) | Sin reproducir: 13 corridas locales, la más lenta 461 ms. Sin causa confirmada. Reabrir si aparece en el CI con logs. |
 
+Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en cada archivo (22 invocaciones); ahora corren una vez por corrida en `tests/integration/global-setup.ts` y los archivos leen la marca con `inject`. Sin carga: 107 s → 62 s, 22 → 1 invocaciones. No se subió `hookTimeout`.
+
 ## Pendientes humanos (no se cierran con código)
 
 0. Instrucción operativa a la unidad (D-57, excepción escrita del usuario, 20-oct-2026): en el texto libre de alta, rechazo y cama usar solo códigos sintéticos (`PAC-0001`), nunca nombres ni RUT reales de pacientes. Responsable: dueño del proyecto con la operadora. Sin esta instrucción, el residual de D-57 no está cubierto.

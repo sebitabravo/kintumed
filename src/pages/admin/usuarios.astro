@@ -126,7 +126,7 @@ const CLASE_ENLACE =
             {listado.filas.map((cuenta) => (
               <li class="flex flex-col gap-3 rounded-control border border-input-border p-3">
                 <p class="text-lg font-semibold text-ink">{cuenta.nombreVisible}</p>
-                <p>Correo: {cuenta.correo ?? "Sin correo"}</p>
+                <p>Correo: {cuenta.correo ?? "Sin cuenta de acceso"}</p>
                 <p>Rol: {ETIQUETA_ROL[cuenta.rol]}</p>
                 <p>Estado: {cuenta.activo ? "Activa" : "Inactiva"}</p>
 
@@ -146,12 +146,16 @@ const CLASE_ENLACE =
                       <option value="false" selected={!cuenta.activo}>Inactiva</option>
                     </select>
                   </label>
-                  <button type="submit" class={CLASE_BOTON_PRIMARIO}>Guardar cambios de {cuenta.nombreVisible}</button>
+                  <button type="submit" class={CLASE_BOTON_SECUNDARIO}>Guardar cambios de {cuenta.nombreVisible}</button>
                 </form>
 
-                <form method="post" action={`/api/admin/usuarios/${cuenta.id}/revocar`}>
-                  <button type="submit" class={CLASE_BOTON_SECUNDARIO}>Cerrar sesiones de {cuenta.nombreVisible}</button>
-                </form>
+                <details class="flex flex-col gap-2">
+                  <summary class={`${CLASE_BOTON_SECUNDARIO} cursor-pointer list-none`}>Cerrar sesiones de {cuenta.nombreVisible}</summary>
+                  <form method="post" action={`/api/admin/usuarios/${cuenta.id}/revocar`} class="flex flex-col gap-2">
+                    <p>Se cerrarán las sesiones activas de esta cuenta. Un acceso ya abierto puede seguir activo hasta que venza su token.</p>
+                    <button type="submit" class={CLASE_BOTON_SECUNDARIO}>Confirmar cierre de sesiones de {cuenta.nombreVisible}</button>
+                  </form>
+                </details>
               </li>
             ))}
           </ul>

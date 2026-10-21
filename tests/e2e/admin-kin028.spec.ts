@@ -103,8 +103,8 @@ test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async
   await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
 
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("link", { name: /Usuarios/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Catálogos/ })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /Usuarios/ })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /Catálogos/ })).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/admin-home.png`, fullPage: true });
 });
 
@@ -115,7 +115,11 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
   await page.getByLabel("Correo", { exact: true }).fill(CORREO_NUEVO);
   await page.getByLabel("Contraseña inicial (mínimo 12 caracteres)").fill("clave-inicial-e2e-123");
   await page.getByLabel("Nombre visible").fill("Cuenta KIN-028 E2E");
+  const respuesta = page.waitForResponse(
+    (resp) => resp.request().method() === "POST" && new URL(resp.url()).pathname === "/api/admin/usuarios",
+  );
   await page.getByRole("button", { name: "Crear cuenta" }).click();
+  expect((await respuesta).status(), "POST /api/admin/usuarios responde 303 (Post/Redirect/Get)").toBe(303);
 
   await expect(page.getByRole("status")).toContainText("Cuenta creada");
   await expect(page.getByText(CORREO_NUEVO)).toBeVisible();

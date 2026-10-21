@@ -270,8 +270,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 
 ## Pendientes de KIN-007 (17-oct-2026)
 
-1. CP-01: cerrado por KIN-011 (21-oct-2026). La solicitud registrada se ve en `/consola/solicitudes` y el
-   E2E `tests/e2e/bandeja.spec.ts` verifica el cambio visible en ≤ 5 s con Realtime (KPI-S3).
+1. CP-01: cubierto por la suma de `tests/integration/registrar-solicitud.test.ts` (alta atómica, folio y evento) y
+   `tests/e2e/bandeja.spec.ts` (la solicitud aparece y cambia en `/consola/solicitudes` en ≤ 5 s con Realtime,
+   KPI-S3). El E2E no rehace el formulario de alta; ese flujo completo sigue en KIN-007.
 2. `solicitud_traslado.solicitante_cargo` y `solicitante_telefono` (D-24) están modelados, pero ningún issue los
    captura en el formulario de alta.
 3. El checklist de requerimientos de la Solicitud de Traslado no aparece en el formulario de alta y no hay issue que
@@ -290,7 +291,8 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
    haber alguna de las dos reglas.
 3. Cerrado por KIN-011 (21-oct-2026): la bandeja `/consola/solicitudes` enlaza el detalle
    `/consola/solicitudes/[id]`, que también sigue accesible desde el resultado del alta y por URL. El E2E
-   `tests/e2e/bandeja.spec.ts` cubre CP-01/KPI-S3.
+   `tests/e2e/bandeja.spec.ts` cubre KPI-S3 (visibilidad de INSERT y UPDATE); el alta, el folio y el evento
+   están cubiertos por `tests/integration/registrar-solicitud.test.ts`, no por el E2E de la bandeja.
 4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento y con
    las guardas contextuales de `evaluar` y `programar` (`00026`), endpoint
    `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
@@ -403,10 +405,16 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
 - Aterrizaje: operadora → `/consola/solicitudes`; gestor de cama → `/consola/cama`; jefatura y auditor → placeholder
   con sus issues; admin → `/admin`. Navegación de consola con el enlace a la bandeja.
 - Pruebas: dominio y adaptador unitarios, API y página, integración de la publicación Realtime, y E2E
-  `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación a 320 px y CP-01/KPI-S3 ≤ 5 s).
+  `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación a 320 px y visibilidad de
+  INSERT/UPDATE en ≤ 5 s, KPI-S3; el formulario de alta completo sigue en KIN-007).
   El E2E usa `2099-12-31` y una marca `E2E KIN-011 <uuid>` para no depender del tamaño de la semilla.
-  Verificación local del 21-oct-2026: `pnpm test` 704/704, `pnpm test:integration` 257/257, `pnpm test:e2e`
+  Verificación local del 21-oct-2026: `pnpm test` 705/705, `pnpm test:integration` 257/257, `pnpm test:e2e`
   18/18, `pnpm lint`, `pnpm check` y `pnpm build` en verde.
+- La paginación ordena por `(recibida_en, id)` para que dos filas con la misma fecha no se repitan ni se omitan
+  entre páginas. El orden global sigue usando `recibida_en`; evaluar un índice compuesto con la prueba de carga
+  de KIN-031 (#37).
+- Brecha conocida de accesibilidad: las filas nuevas o actualizadas no se anuncian en una región viva; KIN-032 (#38)
+  cubre la accesibilidad de las páginas restantes. La región viva del estado de conexión ya existe.
 - La base local tenía la migración `00026` marcada como aplicada sin la firma vigente de `evaluar_solicitud`, el
   trigger de D-55 ni el catálogo `motivo_rechazo`. Se reemplazaron localmente las funciones y se insertó el catálogo
   con `ON CONFLICT` desde `00026`, sin `DROP` ni pérdida de datos; un entorno limpio aplica `00026` y `00030` desde

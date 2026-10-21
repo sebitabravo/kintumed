@@ -38,13 +38,15 @@ pnpm dev
 ```
 
 La bandeja usa Supabase Realtime y el stack local lo excluye por defecto para ahorrar memoria. Para
-probarla en local, levanta el stack con `KIN_INCLUDE_REALTIME=1 pnpm db:start`; el E2E de CI ya usa
-ese opt-in. Sin Realtime la bandeja sigue funcionando con el respaldo de 50 s.
+probarla en local, levanta el stack con `KIN_INCLUDE_REALTIME=1 pnpm db:start` (PowerShell:
+`$env:KIN_INCLUDE_REALTIME="1"; pnpm db:start`); el E2E de CI ya usa ese opt-in. Sin Realtime la bandeja
+sigue funcionando con el respaldo de 50 s.
 
 En Windows (PowerShell):
 
 ```powershell
 pnpm install
+$env:KIN_INCLUDE_REALTIME = "1"   # opcional: bandeja en vivo
 pnpm db:start
 $env:DATABASE_URL = "<DB_URL de pnpm exec supabase status>"
 pnpm db:migrate

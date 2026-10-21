@@ -6,12 +6,24 @@
   --color-muted: #6b7280;
   --color-canvas: #ffffff;
   --color-surface-soft: #f8f9fa;
+  --color-hairline: #e5e7eb;
   --color-primary: #111111;
   --color-focus: #111111;
   --color-input-border: #6b7280;
   --color-alert-background: #fef2f2;
   --color-alert-accent: #ef4444;
+  --color-status-pending-background: #fffbeb;
+  --color-status-pending-accent: #f59e0b;
+  --color-status-active-background: #eff6ff;
+  --color-status-active-accent: #3b82f6;
+  --color-status-finished-background: #ecfdf5;
+  --color-status-finished-accent: #10b981;
+  --color-status-alert-background: #fef2f2;
+  --color-status-alert-accent: #ef4444;
   --font-sans: "Inter Variable", Inter, sans-serif;
   --radius-control: 8px;
   --text-heading-large: 28px;
+  --text-heading-medium: 22px;
+  --text-heading-small: 18px;
+  --text-caption: 13px;
 }

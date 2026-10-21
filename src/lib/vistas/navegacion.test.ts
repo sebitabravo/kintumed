@@ -11,17 +11,38 @@ describe("enlacesDeNavegacion", () => {
     }
   });
 
-  it("muestra a admin las dos secciones de administración", () => {
+  it("muestra a admin el panel, la bandeja y las dos secciones de administración", () => {
     expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toEqual([
       "/admin",
+      "/consola/solicitudes",
       "/admin/usuarios",
       "/admin/catalogos",
       "/logout",
     ]);
   });
 
-  it("lleva a operadora a su captura de solicitud y a gestor a la gestión de cama", () => {
-    expect(enlacesDeNavegacion("operadora")[0]).toEqual({ texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" });
-    expect(enlacesDeNavegacion("gestor_cama")[0]).toEqual({ texto: "Gestión de cama", href: "/consola/cama" });
+  it("lleva a operadora a la bandeja y a gestor a la gestión de cama", () => {
+    expect(enlacesDeNavegacion("operadora")[0]).toEqual({
+      texto: "Bandeja",
+      href: "/consola/solicitudes",
+    });
+    expect(enlacesDeNavegacion("operadora")[1]).toEqual({
+      texto: "Nueva solicitud",
+      href: "/consola/solicitudes/nueva",
+    });
+    expect(enlacesDeNavegacion("gestor_cama")[0]).toEqual({
+      texto: "Gestión de cama",
+      href: "/consola/cama",
+    });
+  });
+
+  it("agrega la bandeja a jefatura y auditoría", () => {
+    for (const rol of ["jefatura", "auditor"] as const) {
+      expect(enlacesDeNavegacion(rol).map((enlace) => enlace.href)).toEqual([
+        "/consola",
+        "/consola/solicitudes",
+        "/logout",
+      ]);
+    }
   });
 });

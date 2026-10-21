@@ -1,0 +1,304 @@
+---
+// Bandeja de solicitudes (KIN-011, CU-08). La ruta vive en D-62; la isla refresca por API.
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
+import { REQUEST_STATES, type UserRole } from "@/db/enums";
+import {
+  MENSAJES_ERROR_BANDEJA,
+  consultaSinPagina,
+  opcionesPropietario,
+  paginasBandeja,
+  propietarioPorDefecto,
+  puedeVerBandeja,
+  validarConsultaBandeja,
+  type CampoBandeja,
+  type ErrorBandeja,
+  type FilaBandeja,
+  type FiltrosBandeja,
+} from "@/lib/solicitud/bandeja";
+import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
+import { cargarBandeja, cargarClaves, type ClaveOpcion } from "@/lib/supabase/bandeja";
+
+const { supabase, user } = Astro.locals;
+const rolBandeja: UserRole | null = user && puedeVerBandeja(user.rol) ? user.rol : null;
+
+const parametros = Object.fromEntries(
+  [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
+);
+const validacion = rolBandeja ? validarConsultaBandeja(parametros, rolBandeja) : null;
+const filtros: FiltrosBandeja | null = validacion?.ok ? validacion.filtros : null;
+const errores: ErrorBandeja[] = validacion && !validacion.ok ? validacion.errores : [];
+const primerError = errores[0]?.campo;
+const errorQ = errores.some((error) => error.campo === "q");
+
+let claves: ClaveOpcion[] = [];
+let filas: FilaBandeja[] = [];
+let total = 0;
+let errorCarga = false;
+
+if (rolBandeja) {
+  const clavesCargadas = await cargarClaves(supabase);
+  if (clavesCargadas === null) errorCarga = true;
+  else claves = clavesCargadas;
+}
+
+if (rolBandeja && filtros && !errorCarga) {
+  const resultado = await cargarBandeja(supabase, filtros, claves);
+  if (resultado.ok) {
+    filas = resultado.filas;
+    total = resultado.total;
+  } else {
+    errorCarga = true;
+  }
+}
+
+if (validacion && !validacion.ok) Astro.response.status = 400;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+// Las claves inactivas se conservan para resolver metadatos de filas históricas, pero no se ofrecen
+// como filtro nuevo (D-31: la clave 11 se carga inactiva).
+const clavesVigentes = claves.filter((clave) => clave.vigente);
+const propietarioElegido = filtros?.propietario ?? (rolBandeja ? propietarioPorDefecto(rolBandeja) : "todas");
+const opciones = rolBandeja ? opcionesPropietario(rolBandeja) : [];
+const paginas = paginasBandeja(total);
+const consulta = consultaSinPagina(Astro.url.searchParams);
+const soloLectura = rolBandeja === "jefatura" || rolBandeja === "admin" || rolBandeja === "auditor";
+const errorDe = (campo: CampoBandeja): string | undefined =>
+  errores.find((error) => error.campo === campo)?.mensaje;
+const valorQ = errorQ ? "" : (filtros?.q ?? parametros.q ?? "");
+const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
+---
+
+<ConsolaLayout title="Bandeja de solicitudes">
+  <main class="mx-auto max-w-6xl space-y-6 p-6">
+    <header class="space-y-2">
+      <h1 class="text-heading-large font-semibold text-ink">Bandeja de solicitudes</h1>
+      <p class="text-base text-body">
+        Solicitudes visibles para su rol. Datos sintéticos; no se busca por nombre ni RUT.
+      </p>
+      {soloLectura ? (
+        <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+          Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones.
+        </p>
+      ) : null}
+    </header>
+
+    {rolBandeja ? (
+      <>
+        <form
+          method="get"
+          action="/consola/solicitudes"
+          aria-label="Filtros de la bandeja"
+          class="grid gap-4 rounded-control border border-input-border bg-surface-soft p-4 md:grid-cols-2 lg:grid-cols-3"
+        >
+          <div class="space-y-1">
+            <label for="filtro-q" class="block text-base font-medium text-ink">Buscar</label>
+            <input
+              id="filtro-q"
+              name="q"
+              type="search"
+              maxlength="12"
+              value={valorQ}
+              autocomplete="off"
+              spellcheck="false"
+              autofocus={primerError === "q"}
+              aria-invalid={errorDe("q") ? "true" : undefined}
+              aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            />
+            <p id="ayuda-q" class="text-caption text-body">
+              Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
+            </p>
+            {errorDe("q") ? <p id="error-q" class="text-base text-ink">{errorDe("q")}</p> : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-estado" class="block text-base font-medium text-ink">Estado</label>
+            <select
+              id="filtro-estado"
+              name="estado"
+              autofocus={primerError === "estado"}
+              aria-invalid={errorDe("estado") ? "true" : undefined}
+              aria-describedby={errorDe("estado") ? "error-estado" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            >
+              <option value="">Todos los estados</option>
+              {REQUEST_STATES.map((estado) => (
+                <option value={estado} selected={filtros?.estado === estado}>
+                  {ETIQUETA_ESTADO_SOLICITUD[estado]}
+                </option>
+              ))}
+            </select>
+            {errorDe("estado") ? (
+              <p id="error-estado" class="text-base text-ink">{errorDe("estado")}</p>
+            ) : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-clave" class="block text-base font-medium text-ink">Clave</label>
+            <select
+              id="filtro-clave"
+              name="clave"
+              autofocus={primerError === "clave"}
+              aria-invalid={errorDe("clave") ? "true" : undefined}
+              aria-describedby={errorDe("clave") ? "error-clave" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            >
+              <option value="">Todas las claves</option>
+              {clavesVigentes.map((clave) => (
+                <option value={clave.id} selected={filtros?.claveId === clave.id}>
+                  {clave.descripcion}
+                </option>
+              ))}
+            </select>
+            {errorDe("clave") ? (
+              <p id="error-clave" class="text-base text-ink">{errorDe("clave")}</p>
+            ) : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-propietario" class="block text-base font-medium text-ink">Propietario</label>
+            <select
+              id="filtro-propietario"
+              name="propietario"
+              autofocus={primerError === "propietario"}
+              aria-invalid={errorDe("propietario") ? "true" : undefined}
+              aria-describedby={errorDe("propietario") ? "error-propietario" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            >
+              {opciones.map((opcion) => (
+                <option value={opcion.valor} selected={propietarioElegido === opcion.valor}>
+                  {opcion.etiqueta}
+                </option>
+              ))}
+            </select>
+            {errorDe("propietario") ? (
+              <p id="error-propietario" class="text-base text-ink">{errorDe("propietario")}</p>
+            ) : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-desde" class="block text-base font-medium text-ink">Recibida desde</label>
+            <input
+              id="filtro-desde"
+              name="desde"
+              type="date"
+              value={filtros?.desde ?? ""}
+              autofocus={primerError === "desde"}
+              aria-invalid={errorDe("desde") ? "true" : undefined}
+              aria-describedby={errorDe("desde") ? "error-desde" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            />
+            {errorDe("desde") ? (
+              <p id="error-desde" class="text-base text-ink">{errorDe("desde")}</p>
+            ) : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-hasta" class="block text-base font-medium text-ink">Recibida hasta</label>
+            <input
+              id="filtro-hasta"
+              name="hasta"
+              type="date"
+              value={filtros?.hasta ?? ""}
+              autofocus={primerError === "hasta"}
+              aria-invalid={errorDe("hasta") ? "true" : undefined}
+              aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+            />
+            {errorDe("hasta") ? (
+              <p id="error-hasta" class="text-base text-ink">{errorDe("hasta")}</p>
+            ) : null}
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2 md:col-span-2 lg:col-span-3">
+            <button
+              type="submit"
+              class="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-base font-medium text-canvas focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            >
+              Filtrar
+            </button>
+            <a
+              href="/consola/solicitudes"
+              class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            >
+              Limpiar filtros
+            </a>
+          </div>
+        </form>
+
+        {errores.length > 0 ? (
+          <div
+            role="alert"
+            tabindex="-1"
+            class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
+          >
+            <p class="font-semibold">Revise los filtros:</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+              {errores.map((error) => (
+                <li>
+                  {error.campo === "pagina" ? (
+                    <a
+                      href="/consola/solicitudes"
+                      class="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      {error.mensaje}
+                    </a>
+                  ) : (
+                    <a
+                      href={`#filtro-${error.campo}`}
+                      class="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      {error.mensaje}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {errorCarga ? (
+          <div
+            role="alert"
+            class="space-y-2 rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
+          >
+            <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
+            <a
+              href={reintentar}
+              class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            >
+              Reintentar
+            </a>
+          </div>
+        ) : filtros ? (
+          <BandejaSolicitudes
+            client:load
+            filas={filas}
+            total={total}
+            pagina={filtros.pagina}
+            paginas={paginas}
+            consulta={consulta}
+            rol={rolBandeja}
+          />
+        ) : null}
+      </>
+    ) : (
+      <div
+        role="alert"
+        class="space-y-2 rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
+      >
+        <p class="font-semibold">
+          Esta bandeja es para la operadora, gestión de cama, jefatura, administración o auditoría.
+        </p>
+        <p>Su rol no tiene acceso a la bandeja de solicitudes.</p>
+        <a
+          href="/pwa"
+          class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
+          Ir a la PWA
+        </a>
+      </div>
+    )}
+  </main>
+</ConsolaLayout>

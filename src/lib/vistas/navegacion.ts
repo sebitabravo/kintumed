@@ -13,17 +13,30 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
     case "admin":
       return [
         { texto: "Inicio", href: "/admin" },
+        { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Usuarios", href: "/admin/usuarios" },
         { texto: "Catálogos", href: "/admin/catalogos" },
         CERRAR_SESION,
       ];
     case "operadora":
-      return [{ texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" }, CERRAR_SESION];
+      return [
+        { texto: "Bandeja", href: "/consola/solicitudes" },
+        { texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" },
+        CERRAR_SESION,
+      ];
     case "gestor_cama":
-      return [{ texto: "Gestión de cama", href: "/consola/cama" }, CERRAR_SESION];
+      return [
+        { texto: "Gestión de cama", href: "/consola/cama" },
+        { texto: "Bandeja", href: "/consola/solicitudes" },
+        CERRAR_SESION,
+      ];
     case "jefatura":
     case "auditor":
-      return [{ texto: "Inicio", href: "/consola" }, CERRAR_SESION];
+      return [
+        { texto: "Inicio", href: "/consola" },
+        { texto: "Bandeja", href: "/consola/solicitudes" },
+        CERRAR_SESION,
+      ];
     case "tripulacion":
       return [{ texto: "Inicio", href: "/pwa" }, CERRAR_SESION];
   }

@@ -94,17 +94,22 @@ test("un UPDATE de admin sobre un catálogo deja la fila de auditoría con usuar
   ]);
 });
 
-test("INSERT y DELETE de admin sobre un catálogo quedan auditados con su acción propia", async () => {
+test("INSERT de admin queda auditado y DELETE queda denegado (CU-14: solo desactivar)", async () => {
   await comoUsuario(ADMIN_ID);
   await client!.query("INSERT INTO public.via_ingreso (id, nombre) VALUES ($1, 'Vía de auditoría')", [VIA_ID]);
-  await client!.query("DELETE FROM public.via_ingreso WHERE id = $1", [VIA_ID]);
 
   expect(await filasDeCatalogo(`via_ingreso:${VIA_ID}`, "catalogo_insert")).toEqual([
     { usuario_id: ADMIN_ID, accion: "catalogo_insert", resultado: "exito" },
   ]);
-  expect(await filasDeCatalogo(`via_ingreso:${VIA_ID}`, "catalogo_delete")).toEqual([
-    { usuario_id: ADMIN_ID, accion: "catalogo_delete", resultado: "exito" },
-  ]);
+
+  // `filasDeCatalogo` vuelve a postgres con RESET ROLE: el DELETE debe ir como authenticated.
+  await comoUsuario(ADMIN_ID);
+  await client!.query("SAVEPOINT sin_borrado");
+  await expect(client!.query("DELETE FROM public.via_ingreso WHERE id = $1", [VIA_ID])).rejects.toMatchObject({
+    code: "42501",
+  });
+  await client!.query("ROLLBACK TO SAVEPOINT sin_borrado");
+  expect(await filasDeCatalogo(`via_ingreso:${VIA_ID}`, "catalogo_delete")).toEqual([]);
 });
 
 test("un intento de operadora sobre un catálogo no cambia la fila y no deja auditoría de cambio", async () => {

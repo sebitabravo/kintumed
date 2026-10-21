@@ -90,6 +90,8 @@ export const recinto = pgTable("recinto", {
   nombre: text("nombre").notNull().unique(),
   tipo: text("tipo").notNull(),
   comuna: text("comuna"),
+  // KIN-028 · CU-14: desactivar sin borrar (Informe 2, Tabla 63: `vigente`). Default true: no desactiva la carga existente.
+  vigente: boolean("vigente").notNull().default(true),
 }, () => [
   check("recinto_codigo_largo", sql`char_length(codigo) <= 12`),
   check("recinto_nombre_largo", sql`char_length(nombre) <= 120`),
@@ -119,6 +121,8 @@ export const requerimiento = pgTable("requerimiento", {
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull().unique(),
   categoria: text("categoria").notNull(),
+  // KIN-028 · CU-14: ver `recinto.vigente`.
+  vigente: boolean("vigente").notNull().default(true),
 }, () => [
   check("requerimiento_codigo_largo", sql`char_length(codigo) <= 10`),
   check("requerimiento_nombre_largo", sql`char_length(nombre) <= 60`),
@@ -161,6 +165,8 @@ export const movil = pgTable(
       .notNull()
       .references(() => base.id),
     estado: text("estado").notNull(),
+    // KIN-028 · CU-14: ver `recinto.vigente`.
+    vigente: boolean("vigente").notNull().default(true),
   },
   (t) => [
     index("movil_tipo_movil_id_idx").on(t.tipoMovilId),

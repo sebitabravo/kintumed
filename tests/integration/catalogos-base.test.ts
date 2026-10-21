@@ -85,8 +85,9 @@ describe("catálogos base de KIN-008", () => {
   });
 
   it("carga recintos, tipos de móvil, motivos y requerimientos desde el módulo versionado", async () => {
+    // `vigente` lo completa el default de la BD (KIN-028): los catálogos cargados quedan vigentes.
     expect(await filasDe<Record<string, unknown>>("recinto", CATALOGOS.recinto.map((fila) => fila.id))).toEqual(
-      CATALOGOS.recinto.map(aFila),
+      CATALOGOS.recinto.map((fila) => ({ ...aFila(fila), vigente: true })),
     );
     expect(await filasDe<Record<string, unknown>>("tipo_movil", CATALOGOS.tipoMovil.map((f) => f.id))).toEqual(
       CATALOGOS.tipoMovil.map(aFila),
@@ -96,7 +97,7 @@ describe("catálogos base de KIN-008", () => {
     ).toEqual(CATALOGOS.motivoSuspension.map(aFila));
     expect(
       await filasDe<Record<string, unknown>>("requerimiento", CATALOGOS.requerimiento.map((f) => f.id)),
-    ).toEqual(CATALOGOS.requerimiento.map(aFila));
+    ).toEqual(CATALOGOS.requerimiento.map((fila) => ({ ...aFila(fila), vigente: true })));
   });
 
   it("carga las siete bases del Excel, todas inactivas", async () => {

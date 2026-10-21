@@ -16,6 +16,8 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/solicitudes": ["operadora"],
   "/api/intentos-cama": ["gestor_cama"],
   "/api/suspensiones-cama": ["gestor_cama"],
+  // KIN-028 (CU-13, CU-14): excepción autorizada por el dueño; las RPC de administración revalidan al admin en BD.
+  "/api/admin": ["admin"],
 };
 
 // Rutas que solo exigen sesión, sin rol específico.

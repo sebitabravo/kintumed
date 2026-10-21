@@ -433,9 +433,20 @@ async function expectZeroRowsUnchanged(
   const before = await privilegedRows(db, snapshotQuery, snapshotValues);
   expect(before.rowCount, `${label} exists in privileged fixture`).toBe(1);
   await setRole(db, role);
-  await expectZeroRows(await db.query(statement, values), `${label} must be filtered by RLS`);
+  // Denegación válida: RLS filtra la fila (0 filas) o el privilegio fue revocado (42501, p. ej. DELETE en catálogos, CU-14).
+  await db.query("SAVEPOINT denegada");
+  let resultado: QueryResult<QueryResultRow>;
+  try {
+    resultado = await db.query(statement, values);
+    await db.query("RELEASE SAVEPOINT denegada");
+  } catch (error) {
+    if ((error as { code?: string }).code !== "42501") throw error;
+    await db.query("ROLLBACK TO SAVEPOINT denegada");
+    resultado = { rowCount: 0, rows: [] } as unknown as QueryResult<QueryResultRow>;
+  }
+  await expectZeroRows(resultado, `${label} must be filtered by RLS or denied`);
   const after = await privilegedRows(db, snapshotQuery, snapshotValues);
-  expect(after.rows, `${label} unchanged after filtered write`).toEqual(before.rows);
+  expect(after.rows, `${label} unchanged after denied write`).toEqual(before.rows);
 }
 
 async function expectErrorUnchanged(
@@ -709,7 +720,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     }
   });
 
-  test("admin can select, insert, update, and delete each of the 13 catalogs", async () => {
+  test("admin can select, insert, and update each of the 13 catalogs, but never delete them (CU-14)", async () => {
     const db = activeClient();
     await setRole(db, "admin");
     for (const catalog of catalogs) {
@@ -725,12 +736,17 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
       expect(Object.values(persisted.rows[0] ?? {})[0], `admin changed ${catalog.table}`).toBe(
         catalog.expectedUpdated,
       );
+      // Informe 2, CU-14: elemento en uso solo se desactiva. El privilegio DELETE está revocado.
       await setRole(db, "admin");
-      const deleted = await db.query(
-        `DELETE FROM public.${catalog.table} WHERE id = $1`,
-        [catalog.key],
-      );
-      expect(deleted.rowCount, `admin DELETE ${catalog.table}`).toBe(1);
+      await db.query("SAVEPOINT sin_borrado");
+      const error = await db
+        .query(`DELETE FROM public.${catalog.table} WHERE id = $1`, [catalog.key])
+        .then(
+          () => null,
+          (caught: { code?: string }) => caught,
+        );
+      await db.query("ROLLBACK TO SAVEPOINT sin_borrado");
+      expect(error?.code, `admin DELETE ${catalog.table}`).toBe("42501");
     }
   });
 

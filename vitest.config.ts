@@ -20,6 +20,8 @@ export default getViteConfig({
           environment: "node",
           // Los tests de integración comparten fixtures fijos en una base real local.
           fileParallelism: false,
+          // Migra la base una vez por corrida; los archivos no repiten las migraciones (ver _bootstrap.ts).
+          globalSetup: ["./tests/integration/global-setup.ts"],
         },
       },
     ],

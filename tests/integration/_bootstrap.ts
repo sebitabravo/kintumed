@@ -1,8 +1,16 @@
 import { spawnSync } from "node:child_process";
+import { inject } from "vitest";
 import { Pool } from "pg";
 import { USER_ROLES, type UserRole } from "../../src/db/enums";
 import { comandoSpawn } from "../../scripts/plataforma";
 import { exigirUrlLocal } from "../../scripts/seed/entorno";
+
+// Lo escribe global-setup.ts una vez por corrida (TestProject.provide).
+declare module "vitest" {
+  export interface ProvidedContext {
+    migracionesAplicadas: boolean;
+  }
+}
 
 type LocalStack = {
   apiUrl: string;
@@ -80,13 +88,28 @@ export const fixtures = {
 
 let migrationsReady = false;
 
-export async function aplicarMigraciones(): Promise<void> {
+// Corre una vez por corrida desde global-setup.ts. Las migraciones son lentas y, repetidas en cada archivo,
+// consumían el timeout de hook (10 s por defecto) cuando la máquina está cargada.
+export function ejecutarMigraciones(): void {
   // C2's scoped RLS run applies Supabase migrations only, without advancing Drizzle state.
   if (process.env.KIN_C2_SUPABASE_ONLY !== "1") {
     runCommand("pnpm", ["db:migrate"], { DATABASE_URL });
   }
   runCommand("pnpm", ["exec", "supabase", "migration", "up", "--local"]);
+}
+
+// Si la corrida ya migró (globalSetup), no se repite. Sin globalSetup (ejecución aislada) migra aquí.
+export async function aplicarMigraciones(): Promise<void> {
+  if (!migracionesYaAplicadas()) ejecutarMigraciones();
   migrationsReady = true;
+}
+
+function migracionesYaAplicadas(): boolean {
+  try {
+    return inject("migracionesAplicadas") === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function crearUsuariosSinteticos(): Promise<void> {
@@ -350,19 +373,13 @@ async function createAuthUser(email: string): Promise<AuthUser> {
   return user;
 }
 
+// Solo los seis correos de fixture: consulta directa a auth.users, sin paginar todas las cuentas de Auth.
 async function listFixtureAuthUsers(): Promise<AuthUser[]> {
-  const fixtureEmails = new Set(Object.values(roleEmails));
-  const found: AuthUser[] = [];
-  for (let page = 1; ; page += 1) {
-    const result = (await adminRequest(`/admin/users?page=${page}&per_page=1000`)) as {
-      users?: AuthUser[];
-    };
-    if (!Array.isArray(result?.users)) {
-      throw new Error("Supabase Auth Admin no devolvió la lista paginada de usuarios.");
-    }
-    found.push(...result.users.filter((user) => user.email && fixtureEmails.has(user.email)));
-    if (result.users.length < 1000) return found;
-  }
+  const { rows } = await pool.query<{ id: string; email: string }>(
+    "SELECT id, email FROM auth.users WHERE email = ANY($1::text[])",
+    [Object.values(roleEmails)],
+  );
+  return rows;
 }
 
 async function insertCatalogs(client: import("pg").PoolClient): Promise<void> {

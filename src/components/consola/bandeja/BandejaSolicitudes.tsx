@@ -389,7 +389,7 @@ export default function BandejaSolicitudes({
           </ul>
         </>
       )}
-      {total > 0 ? (
+      {total > 0 && pagina <= paginas ? (
         <nav
           aria-label="Paginación de la bandeja"
           class="flex flex-wrap items-center justify-between gap-3"

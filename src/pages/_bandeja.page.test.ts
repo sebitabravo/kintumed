@@ -201,4 +201,19 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("propietario=operadora");
     expect(html).toContain("pagina=2");
   });
+
+  it("no anuncia una página fuera de rango como si existiera", async () => {
+    const filas = Array.from({ length: 21 }, (_, indice) => ({
+      ...FILAS_BASE.solicitud_traslado[0],
+      id: `id-${indice + 1}`,
+      folio: 7000 + indice,
+    }));
+    const { html } = await render("operadora", {
+      ruta: "/consola/solicitudes?pagina=3",
+      tablas: { ...FILAS_BASE, solicitud_traslado: filas },
+    });
+    expect(html).toContain("No hay solicitudes en esta página.");
+    expect(html).toContain("Volver a la primera página");
+    expect(html).not.toContain("Página 3 de 2");
+  });
 });

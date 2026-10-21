@@ -151,3 +151,52 @@ it("no asigna un móvil a una base inactiva (D-31: las bases sin confirmar no se
 
   expect(res).toEqual({ ok: false, estado: 422, codigo: "referencia_invalida" });
 });
+
+// P2.1 (revisión Codex): dos altas concurrentes del mismo catálogo leían el mismo max(id). La segunda debe esperar
+// el COMMIT de la primera por un lock de catálogo y recibir el id siguiente, sin error de clave primaria.
+const esperarLockDeCatalogo = async (observador: PoolClient, pid: number): Promise<boolean> => {
+  for (let intento = 0; intento < 40; intento += 1) {
+    const { rowCount } = await observador.query(
+      "SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted",
+      [pid],
+    );
+    if (rowCount !== 0) return true;
+    await new Promise((resolver) => setTimeout(resolver, 50));
+  }
+  return false;
+};
+
+it("dos altas concurrentes del mismo catálogo reciben ids consecutivos sin chocar", async () => {
+  const primera = await pool.connect();
+  const segunda = await pool.connect();
+  let pendiente: Promise<{ rows: { id: number }[] }> | undefined;
+  try {
+    const crearDatos = (indice: number) => ({
+      codigo: `C${sufijo.slice(-4)}${indice}`.toUpperCase(),
+      nombre: `Concurrente ${sufijo}-${indice}`,
+      categoria: "prueba",
+    });
+    const llamada = `SELECT public.admin_agregar_elemento_catalogo($1, 'requerimiento', $2::jsonb) AS id`;
+
+    await primera.query("BEGIN");
+    const idPrimera = Number((await primera.query(llamada, [fixtures.users.admin, crearDatos(1)])).rows[0].id);
+    elementosCreados.push({ tabla: "requerimiento", id: idPrimera });
+
+    const { rows: pidRows } = await segunda.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    pendiente = segunda.query(llamada, [fixtures.users.admin, crearDatos(2)]) as Promise<{ rows: { id: number }[] }>;
+    const bloqueada = await esperarLockDeCatalogo(primera, pidRows[0]!.pid);
+    expect(bloqueada, "la segunda alta debe esperar el lock de catálogo").toBe(true);
+
+    await primera.query("COMMIT");
+    const idSegunda = Number((await pendiente).rows[0]!.id);
+    elementosCreados.push({ tabla: "requerimiento", id: idSegunda });
+    expect(idSegunda).toBe(idPrimera + 1);
+  } finally {
+    await primera.query("ROLLBACK").catch(() => undefined);
+    // Si una aserción falló antes del COMMIT, la segunda alta puede haber quedado confirmada: se registra para borrarla.
+    const resultado = pendiente ? await pendiente.catch(() => undefined) : undefined;
+    if (resultado) elementosCreados.push({ tabla: "requerimiento", id: Number(resultado.rows[0]!.id) });
+    primera.release();
+    segunda.release();
+  }
+});

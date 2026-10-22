@@ -50,7 +50,7 @@
   --motion-press: 160ms;
   --motion-base: 180ms;
   --motion-slow: 240ms;
-  --motion-progress: 600ms;
+  --motion-distance: 4px;
   --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -82,11 +82,9 @@ a {
 @keyframes entrar-elemento {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -102,7 +100,7 @@ a {
 @keyframes entrar-contenido {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--motion-distance));
   }
   to {
     opacity: 1;
@@ -110,36 +108,27 @@ a {
   }
 }
 
+@keyframes entrar-contenido-reducido {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes pulso-pendiente {
   0%,
   100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
     opacity: 0.5;
-    transform: scale(0.8);
-  }
-}
-
-@keyframes crecer-barra {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(var(--progreso));
   }
 }
 
 .punto-pendiente {
-  animation: pulso-pendiente var(--motion-progress) var(--ease-standard) 1;
-}
-
-.barra-progreso {
-  width: 100%;
-  transform: scaleX(var(--progreso));
-  transform-origin: left;
-  animation: crecer-barra var(--motion-progress) var(--ease-standard) both;
+  animation: pulso-pendiente var(--motion-slow) var(--ease-standard) 1;
 }
 
 .detalle-animado[open] > :not(summary) {
@@ -172,7 +161,7 @@ a {
   opacity: 1;
   transform: scaleX(0.75);
   transition:
-    transform 1200ms cubic-bezier(0.1, 0.6, 0.2, 1),
+    transform var(--motion-slow) var(--ease-standard),
     opacity 100ms linear;
 }
 
@@ -191,13 +180,18 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;
+  }
+
   .punto-pendiente,
-  .barra-progreso,
   .detalle-animado[open] > :not(summary) {
     animation: none !important;
   }
 
+  .punto-pendiente,
   .indicador-detalle {
+    transform: none !important;
     transition: none !important;
   }
 

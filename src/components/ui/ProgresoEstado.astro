@@ -19,7 +19,6 @@ const PASOS = [
 ] as const;
 
 const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
-const proporcion = indice > 0 ? indice / PASOS.length : 0;
 ---
 
 {indice > 0 && (
@@ -28,17 +27,25 @@ const proporcion = indice > 0 ? indice / PASOS.length : 0;
       <span>Progreso del traslado</span>
       <span class="tabular-nums">{indice} de {PASOS.length}</span>
     </div>
-    <div
-      class="h-2 overflow-hidden rounded-control bg-surface-soft"
-      role="progressbar"
-      aria-label="Progreso del traslado"
-      aria-valuemin="1"
-      aria-valuemax={PASOS.length}
-      aria-valuenow={indice}
-      aria-valuetext={`${indice} de ${PASOS.length}: ${etiquetaEstadoSolicitud(estado)}`}
-    >
-      <div class="barra-progreso h-full rounded-control bg-brand" style={`--progreso: ${proporcion.toFixed(4)}`}></div>
-    </div>
+    <ol aria-label="Progreso del traslado" class="flex flex-wrap gap-2">
+      {PASOS.map((paso, pasoIndice) => {
+        const actual = pasoIndice + 1 === indice;
+        return (
+          <li
+            aria-current={actual ? "step" : undefined}
+            class:list={[
+              "flex min-h-11 items-center gap-2 rounded-control border px-3 text-label",
+              actual
+                ? "border-brand bg-brand-soft font-semibold text-brand-strong"
+                : "border-hairline bg-canvas text-body",
+            ]}
+          >
+            <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
+            <span>{etiquetaEstadoSolicitud(paso)}</span>
+          </li>
+        );
+      })}
+    </ol>
     <p class="text-caption text-muted">Paso actual: {etiquetaEstadoSolicitud(estado)}</p>
   </div>
 )}

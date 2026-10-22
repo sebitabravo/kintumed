@@ -173,12 +173,12 @@ const acciones = accionesDisponibles(
             </div>
             <div class="min-w-0">
               <p class="text-caption text-muted">Recibida</p>
-              <p class="text-base text-ink">{fechaHora(solicitud.recibida_en)}</p>
+                <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time></p>
             </div>
             {solicitud.programada_para && (
               <div class="min-w-0">
                 <p class="text-caption text-muted">Programada para:</p>
-                <p class="text-base text-ink">{fechaHora(solicitud.programada_para)}</p>
+                <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.programada_para)}</time></p>
               </div>
             )}
             {motivoRechazo && (

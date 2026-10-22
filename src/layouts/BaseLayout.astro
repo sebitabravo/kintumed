@@ -23,37 +23,6 @@ const { title, transiciones = false } = Astro.props;
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <slot />
     <script>
-      const reducirMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const formatoNumero = new Intl.NumberFormat("es-CL");
-      const duracionContador =
-        Number.parseFloat(
-          getComputedStyle(document.documentElement).getPropertyValue("--motion-progress"),
-        ) || 600;
-
-      const animarContadores = () => {
-        document.querySelectorAll<HTMLElement>("[data-contador]").forEach((nodo) => {
-          if (nodo.dataset.animado === "si") return;
-          const visible = nodo.querySelector<HTMLElement>("[data-contador-visible]");
-          const valor = Number(nodo.dataset.valor ?? "0");
-          if (!visible || !Number.isFinite(valor) || reducirMovimiento.matches) return;
-
-          nodo.dataset.animado = "si";
-          const inicio = performance.now();
-          const duracion = duracionContador;
-          const paso = (ahora: number) => {
-            const avance = Math.min(1, (ahora - inicio) / duracion);
-            const suavizado = 1 - Math.pow(1 - avance, 3);
-            visible.textContent = formatoNumero.format(Math.round(valor * suavizado));
-            if (avance < 1) requestAnimationFrame(paso);
-            else visible.textContent = formatoNumero.format(valor);
-          };
-          requestAnimationFrame(paso);
-        });
-      };
-
-      animarContadores();
-      document.addEventListener("astro:page-load", animarContadores);
-
       const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
       let temporizadorBarra: number | undefined;
 

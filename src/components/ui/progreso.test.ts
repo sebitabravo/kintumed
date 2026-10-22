@@ -9,26 +9,30 @@ describe("ProgresoEstado", () => {
     container = await AstroContainer.create();
   });
 
-  it("marca el primer paso de una solicitud registrada", async () => {
+  it("presenta pasos discretos y marca el estado registrado como actual", async () => {
     const html = await container.renderToString(ProgresoEstado, { props: { estado: "registrada" } });
 
-    expect(html).toContain('role="progressbar"');
-    expect(html).toContain('aria-valuenow="1"');
+    expect(html).toContain('<ol aria-label="Progreso del traslado"');
+    expect(html).toContain('aria-current="step"');
     expect(html).toContain("1 de 7");
-    expect(html).toContain("--progreso: 0.1429");
+    expect(html).toContain("Paso actual: Registrada");
+    expect(html).not.toContain("progressbar");
+    expect(html).not.toContain("aria-valuenow");
+    expect(html).not.toContain("--progreso");
   });
 
   it("marca el paso actual de una solicitud en curso", async () => {
     const html = await container.renderToString(ProgresoEstado, { props: { estado: "en_curso" } });
 
-    expect(html).toContain('aria-valuenow="5"');
+    expect(html).toContain('aria-current="step"');
     expect(html).toContain("Paso actual: En curso");
+    expect(html).not.toContain("progressbar");
   });
 
   it("no dibuja progreso para estados fuera del flujo lineal", async () => {
     for (const estado of ["rechazada", "suspendida", "desconocida"]) {
       const html = await container.renderToString(ProgresoEstado, { props: { estado } });
-      expect(html).not.toContain("progressbar");
+      expect(html).not.toContain('<ol aria-label="Progreso del traslado"');
     }
   });
 });

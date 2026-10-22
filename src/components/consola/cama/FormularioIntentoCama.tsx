@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
@@ -15,6 +15,12 @@ interface Props {
 }
 
 const RESULTADOS = Object.keys(ETIQUETA_RESULTADO) as Array<keyof typeof ETIQUETA_RESULTADO>;
+const ETIQUETAS_ERROR: Record<keyof ValoresIntentoCama, string> = {
+  recintoId: "Recinto",
+  resultado: "Resultado",
+  receptorCargo: "Cargo del receptor",
+  servicioSalaCama: "Servicio, sala y cama en destino",
+};
 
 export default function FormularioIntentoCama({ solicitudId, recintos }: Props) {
   const [valores, setValores] = useState<ValoresIntentoCama>({
@@ -26,6 +32,10 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
   const [errores, setErrores] = useState<ErroresIntentoCama>({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Object.keys(errores).length > 0) document.getElementById("resumenErrores")?.focus();
+  }, [errores]);
 
   const actualizar = (campo: keyof ValoresIntentoCama, valor: string) => {
     setValores((previos) => ({ ...previos, [campo]: valor }));
@@ -53,8 +63,6 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
     const validacion = construirPayloadIntento(valores, solicitudId);
     if (!validacion.ok) {
       setErrores(validacion.errores);
-      const primerCampo = Object.keys(validacion.errores)[0];
-      if (primerCampo) document.getElementById(primerCampo)?.focus();
       return;
     }
 
@@ -84,6 +92,26 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
 
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
+      {Object.keys(errores).length > 0 && (
+        <section
+          id="resumenErrores"
+          role="alert"
+          tabindex={-1}
+          aria-labelledby="tituloResumenErrores"
+          class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
+        >
+          <h3 id="tituloResumenErrores" class="font-semibold">Revise los datos ingresados</h3>
+          <ul class="mt-2 list-disc pl-5">
+            {Object.keys(errores).map((campo) => (
+              <li key={campo}>
+                <a class="underline focus-visible:ring-2 focus-visible:ring-focus" href={`#${campo}`}>
+                  {ETIQUETAS_ERROR[campo as keyof ValoresIntentoCama]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div class="grid gap-1">
         <label for="recintoId" class={ETIQUETA_CAMPO}>Recinto</label>
         <select
@@ -98,7 +126,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           <option value="">Seleccione un recinto</option>
           {recintos.map((recinto) => <option key={recinto.id} value={recinto.id}>{recinto.nombre}</option>)}
         </select>
-        <p id="recintoId-error" class="mt-1 text-base text-ink">{errores.recintoId}</p>
+        <p id="recintoId-error" role="alert" class="mt-1 text-base text-ink">{errores.recintoId}</p>
       </div>
 
       <fieldset>
@@ -127,7 +155,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             </label>
           ))}
         </div>
-        <p id="resultado-error" class="mt-1 text-base text-ink">{errores.resultado}</p>
+        <p id="resultado-error" role="alert" class="mt-1 text-base text-ink">{errores.resultado}</p>
       </fieldset>
 
       {visibles.receptorCargo && (
@@ -143,7 +171,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             aria-describedby="receptorCargo-error"
             class={CAMPO}
           />
-          <p id="receptorCargo-error" class="mt-1 text-base text-ink">{errores.receptorCargo}</p>
+          <p id="receptorCargo-error" role="alert" class="mt-1 text-base text-ink">{errores.receptorCargo}</p>
         </div>
       )}
 
@@ -162,7 +190,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             aria-describedby="servicioSalaCama-error"
             class={CAMPO}
           />
-          <p id="servicioSalaCama-error" class="mt-1 text-base text-ink">{errores.servicioSalaCama}</p>
+          <p id="servicioSalaCama-error" role="alert" class="mt-1 text-base text-ink">{errores.servicioSalaCama}</p>
         </div>
       )}
 

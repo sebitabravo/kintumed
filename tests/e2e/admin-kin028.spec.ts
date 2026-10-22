@@ -1,13 +1,8 @@
-import { mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
 import pg from "pg";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
-
-// axe-core 4.14.0 (dependencia de desarrollo, KIN-028): se inyecta en la página y se ejecuta sobre el DOM.
-const requerir = createRequire(import.meta.url);
-const AXE_SOURCE = readFileSync(requerir.resolve("axe-core/axe.min.js"), "utf8");
-const ETIQUETAS_WCAG = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+import { expectSinViolacionesAxe } from "./_accesibilidad";
 
 // KIN-028 (#34) E2E: landing por rol (CU-01, D-62) y administración de usuarios y catálogos (CU-13, CU-14).
 // Datos sintéticos: todas las cuentas y elementos de catálogo llevan el sufijo `e2e` y se borran al final.
@@ -16,6 +11,7 @@ const CORREO_ADMIN = "admin-kin028.e2e@kintumed.local";
 const CORREO_OPERADORA = "operadora-kin028.e2e@kintumed.local";
 const CORREO_JEFATURA = "jefatura-kin028.e2e@kintumed.local";
 const CORREO_TRIPULACION = "tripulacion-kin028.e2e@kintumed.local";
+const CORREO_GESTOR = "gestor-kin028.e2e@kintumed.local";
 const CORREO_NUEVO = "cuenta-kin028-e2e@kintumed.local";
 const CODIGO_RECINTO = "E2E-K28";
 
@@ -50,6 +46,7 @@ test.beforeAll(async () => {
     { clave: "operadora", correo: CORREO_OPERADORA, rol: "operadora", nombre: "Operadora E2E KIN-028", cargo: "Prueba" },
     { clave: "jefatura", correo: CORREO_JEFATURA, rol: "jefatura", nombre: "Jefatura E2E KIN-028", cargo: "Prueba" },
     { clave: "tripulacion", correo: CORREO_TRIPULACION, rol: "tripulacion", nombre: "Tripulación E2E KIN-028", cargo: "Prueba" },
+    { clave: "gestor", correo: CORREO_GESTOR, rol: "gestor_cama", nombre: "Gestor E2E KIN-028", cargo: "Prueba" },
   ];
   for (const { clave, ...cuenta } of datos) {
     const existia = await existeAuth(cuenta.correo);
@@ -108,6 +105,24 @@ test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async
   await page.screenshot({ path: `${CAPTURAS}/admin-home.png`, fullPage: true });
 });
 
+test("admin: el contador conserva el valor completo desde el primer render sin animar cifras", async ({ page }) => {
+  await page.addInitScript(() => {
+    const solicitudes: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (callback: FrameRequestCallback) => {
+      solicitudes.push(callback);
+      return solicitudes.length;
+    };
+    Object.defineProperty(window, "__framesContador", { value: solicitudes });
+  });
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/admin/usuarios");
+
+  const valorCompleto = await page.locator("[data-contador] .sr-only").textContent();
+  await expect(page.locator("[data-contador-visible]")).toHaveText(valorCompleto ?? "");
+  expect(await page.evaluate(() => (window as unknown as Window & { __framesContador: unknown[] }).__framesContador))
+    .toHaveLength(0);
+});
+
 test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista (antes 403)", async ({ page }) => {
   await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
@@ -148,38 +163,6 @@ test("admin: agregar y desactivar un recinto sin borrarlo (CU-14)", async ({ pag
   await page.screenshot({ path: `${CAPTURAS}/admin-catalogos-recinto.png`, fullPage: true });
 });
 
-// Accesibilidad (DESIGN.md: contraste AA, objetivos de 44 px, foco visible). Falla si axe encuentra cualquier violación.
-const expectSinViolacionesAxe = async (page: Page) => {
-  // axe audita el estado final: se cierran las animaciones finitas de entrada antes de medir contraste.
-  await page.evaluate(() => {
-    document.getAnimations().forEach((animacion) => {
-      try {
-        animacion.finish();
-      } catch {
-        // Las animaciones infinitas (pulso de estado pendiente) no se pueden finalizar.
-      }
-    });
-  });
-  await page.addScriptTag({ content: AXE_SOURCE });
-  const hallazgos = await page.evaluate(async (etiquetas: string[]) => {
-    const axe = (window as unknown as {
-      axe: {
-        run: (
-          contexto: Document,
-          opciones: unknown,
-        ) => Promise<{ violations: { id: string; impact?: string | null; nodes: { target: string[] }[] }[] }>;
-      };
-    }).axe;
-    const resultado = await axe.run(document, { runOnly: { type: "tag", values: etiquetas } });
-    return resultado.violations.map((violacion) => ({
-      id: violacion.id,
-      impacto: violacion.impact,
-      nodos: violacion.nodes.map((nodo) => nodo.target.join(" ")),
-    }));
-  }, ETIQUETAS_WCAG);
-  expect(hallazgos, "violaciones axe").toEqual([]);
-};
-
 test("axe: /admin sin violaciones WCAG 2.2 AA", async ({ page }) => {
   await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
   await page.goto("/admin");
@@ -198,6 +181,90 @@ test("axe: /admin/catalogos (recintos y móviles) sin violaciones WCAG 2.2 AA", 
   await expectSinViolacionesAxe(page);
   await page.goto("/admin/catalogos?catalogo=movil");
   await expectSinViolacionesAxe(page);
+});
+
+test("axe: /login sin violaciones WCAG 2.2 AA", async ({ page }) => {
+  await page.goto("/login");
+  await expectSinViolacionesAxe(page);
+});
+
+test("axe: /logout autenticado sin violaciones WCAG 2.2 AA", async ({ page }) => {
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/logout");
+  await expectSinViolacionesAxe(page);
+});
+
+test("axe: vistas de operadora sin violaciones WCAG 2.2 AA", async ({ page }) => {
+  await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
+  await page.goto("/consola");
+  await expectSinViolacionesAxe(page);
+  await page.goto("/consola/solicitudes/nueva");
+  await expectSinViolacionesAxe(page);
+  await page.goto("/consola/solicitudes/123e4567-e89b-12d3-a456-426614174000");
+  await expectSinViolacionesAxe(page);
+});
+
+test("axe: vistas de gestión de cama sin violaciones WCAG 2.2 AA", async ({ page }) => {
+  await iniciarSesion(page, CORREO_GESTOR, cuentas.gestor!.clave);
+  await page.goto("/consola/cama");
+  await expectSinViolacionesAxe(page);
+  await page.goto("/consola/cama/123e4567-e89b-12d3-a456-426614174000");
+  await expectSinViolacionesAxe(page);
+});
+
+test("/admin/usuarios no desborda el viewport de 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/admin/usuarios");
+
+  const medicion = await page.evaluate(() => ({
+    anchoDocumento: document.documentElement.scrollWidth,
+    estructura: Array.from(document.querySelectorAll<HTMLElement>("main, main > div, main section, main form, main input, main select"))
+      .slice(0, 16)
+      .map((elemento) => ({
+        etiqueta: elemento.tagName.toLowerCase(),
+        clase: String(elemento.className).slice(0, 100),
+        ancho: Math.round(elemento.getBoundingClientRect().width),
+        cliente: elemento.clientWidth,
+        desplazable: elemento.scrollWidth,
+      })),
+    desbordes: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+      .map((elemento) => ({ elemento, rectangulo: elemento.getBoundingClientRect() }))
+      .filter(({ rectangulo }) => rectangulo.right > window.innerWidth + 1)
+      .slice(0, 16)
+      .map(({ elemento, rectangulo }) => ({
+        etiqueta: elemento.tagName.toLowerCase(),
+        clase: String(elemento.className).slice(0, 100),
+        derecha: Math.round(rectangulo.right),
+        ancho: Math.round(rectangulo.width),
+      })),
+  }));
+  expect(medicion.anchoDocumento, JSON.stringify({ estructura: medicion.estructura, desbordes: medicion.desbordes }))
+    .toBeLessThanOrEqual(320);
+});
+
+test("el skip-link es el primer foco de consola y enfoca el contenido", async ({ page }) => {
+  await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
+  await page.goto("/consola");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("a[href='#contenido']")).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/#contenido$/);
+  await expect(page.locator("#contenido")).toBeFocused();
+});
+
+test("el título móvil de la vista cambia con navegación cliente persistente", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/admin");
+  const titulo = page.getByLabel("Vista actual");
+  await expect(titulo).toHaveText("Administración");
+
+  await page.locator("summary").filter({ hasText: "Menú" }).click();
+  await page.getByRole("navigation", { name: "Navegación móvil" }).getByRole("link", { name: "Usuarios" }).click();
+  await expect(page).toHaveURL(/\/admin\/usuarios$/);
+  await expect(titulo).toHaveText("Usuarios");
 });
 
 test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {

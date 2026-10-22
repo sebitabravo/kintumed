@@ -6,11 +6,12 @@ import type { SesionUsuario } from "@/lib/auth";
 import { ETIQUETA_ROL, type EnlaceNavegacion } from "@/lib/vistas/navegacion";
 
 interface Props {
+  title: string;
   usuario: SesionUsuario;
   enlaces: EnlaceNavegacion[];
 }
 
-const { usuario, enlaces } = Astro.props;
+const { title, usuario, enlaces } = Astro.props;
 const ruta = Astro.url.pathname;
 const visibles = enlaces.filter((enlace) => enlace.href !== "/logout");
 
@@ -37,6 +38,9 @@ const nombre = correo.split("@")[0] ?? correo;
       lg:hidden"
 >
   <Marca />
+  <span aria-label="Vista actual" data-titulo-vista class="min-w-0 truncate text-base font-semibold text-ink">
+    {title}
+  </span>
 
   <details class="relative" data-menu-movil>
     <summary
@@ -52,7 +56,7 @@ const nombre = correo.split("@")[0] ?? correo;
         <p class="truncate text-label font-medium text-ink">{nombre}</p>
         <p class="truncate text-caption text-muted">{ETIQUETA_ROL[usuario.rol]}</p>
       </div>
-      <nav aria-label="Principal" class="flex flex-col gap-1 border-t border-hairline pt-2">
+      <nav aria-label="Navegación móvil" class="flex flex-col gap-1 border-t border-hairline pt-2">
         {visibles.map((enlace) => (
           <a
             href={enlace.href}

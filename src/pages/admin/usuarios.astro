@@ -93,13 +93,13 @@ const iniciales = (nombre: string): string =>
     )}
 
     {listado && (
-      <div class="grid gap-6">
-        <section aria-labelledby="crear-cuenta" class={`${TARJETA} p-4 sm:p-6`}>
+      <div class="grid min-w-0 grid-cols-1 gap-6">
+        <section aria-labelledby="crear-cuenta" class={`${TARJETA} min-w-0 p-4 sm:p-6`}>
           <div class="flex items-center gap-3">
             <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
               <Icono nombre="persona" />
             </span>
-            <div>
+            <div class="min-w-0">
               <h2 id="crear-cuenta" class="text-heading-small font-semibold text-ink">Crear cuenta</h2>
               <p class="text-base text-body">Entregue la contraseña inicial por un canal seguro.</p>
             </div>
@@ -140,7 +140,7 @@ const iniciales = (nombre: string): string =>
           </form>
         </section>
 
-        <section aria-labelledby="cuentas" class="grid gap-3">
+        <section aria-labelledby="cuentas" class="grid min-w-0 gap-3">
           <div class="flex flex-wrap items-end justify-between gap-2">
             <h2 id="cuentas" class="text-heading-medium font-semibold text-ink">Cuentas</h2>
             <p class="text-label text-body">
@@ -153,9 +153,9 @@ const iniciales = (nombre: string): string =>
             <p class={`${TARJETA} p-4 text-base text-body`}>Todavía no hay cuentas registradas.</p>
           )}
 
-          <ul class="grid gap-3 xl:grid-cols-2">
+          <ul class="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-2">
             {listado.filas.map((cuenta) => (
-              <li class={`${TARJETA} p-4 sm:p-5`}>
+              <li class={`${TARJETA} min-w-0 p-4 sm:p-5`}>
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="flex min-w-0 items-center gap-3">
                     <span

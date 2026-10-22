@@ -140,7 +140,7 @@ const CLASE_RESULTADO: Record<string, string> = {
             </div>
             <div class="min-w-0">
               <p class="text-caption text-muted">Recibida</p>
-              <p class="text-base text-ink">{fechaHora(solicitud.recibida_en)}</p>
+              <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time></p>
             </div>
           </div>
 
@@ -167,7 +167,7 @@ const CLASE_RESULTADO: Record<string, string> = {
                   <li class="grid gap-2 rounded-control border border-hairline p-4 text-base text-ink sm:grid-cols-2">
                     <p>
                       <span class="text-caption text-muted">Hora: </span>
-                      {fechaHora(intento.consultado_en)}
+                      <time class="tabular-nums">{fechaHora(intento.consultado_en)}</time>
                     </p>
                     <p>
                       <span class="text-caption text-muted">Recinto: </span>

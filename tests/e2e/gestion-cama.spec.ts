@@ -5,6 +5,7 @@ import { join } from "node:path";
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
 import { asegurarUsuarioSintetico, iniciarSesion } from "./_sesion";
+import { expectSinViolacionesAxe } from "./_accesibilidad";
 
 // CP-03 (E2E) y suspensión por cupo (D-48). Datos sintéticos: el gestor y los pacientes son de prueba.
 const CORREO_GESTOR = "gestor-cama.e2e@kintumed.local";
@@ -90,7 +91,10 @@ test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el r
   const solicitud = await crearSolicitudEnCama();
   await page.setViewportSize({ width: 360, height: 800 });
   await iniciarSesion(page, CORREO_GESTOR, clave);
+  await page.goto("/consola/cama");
+  await expectSinViolacionesAxe(page);
   await abrirDetalle(page, solicitud);
+  await expectSinViolacionesAxe(page);
   await page.screenshot({ path: `${CAPTURAS}/detalle-360-inicial.png`, fullPage: true });
 
   await page.getByLabel("Recinto").selectOption({ index: 1 });
@@ -162,4 +166,22 @@ test("suspende por cupo tras un intento y deja la solicitud sin acciones de cama
     [solicitud],
   );
   expect(evento?.datos).toMatchObject({ motivo: "cupo" });
+});
+
+test("el envío inválido enfoca un resumen con enlaces a los campos y errores anunciables", async ({ page }) => {
+  const solicitud = await crearSolicitudEnCama();
+  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await abrirDetalle(page, solicitud);
+
+  await registrarIntento(page);
+
+  const resumen = page.getByRole("alert").filter({ has: page.getByRole("heading", { name: "Revise los datos ingresados" }) });
+  await expect(resumen).toBeVisible();
+  await expect(resumen).toBeFocused();
+  await expect(resumen.getByRole("link", { name: "Recinto" })).toHaveAttribute("href", "#recintoId");
+  await expect(resumen.getByRole("link", { name: "Resultado" })).toHaveAttribute("href", "#resultado");
+  await expect(page.locator("#recintoId-error")).toHaveAttribute("role", "alert");
+  await expect(page.locator("#resultado-error")).toHaveAttribute("role", "alert");
+  await expect(page.getByLabel("Recinto")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("radio", { name: "Rechazada" })).toHaveAttribute("aria-invalid", "true");
 });

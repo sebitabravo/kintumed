@@ -80,9 +80,9 @@ motion:
   press: "160ms"
   base: "180ms"
   slow: "240ms"
-  progress: "600ms"
-  pulse: "600ms"
-  distance: "6px"
+  progress: "240ms"
+  pulse: "240ms"
+  distance: "4px"
   ease_standard: "cubic-bezier(0.23, 1, 0.32, 1)"
 ---
 
@@ -131,14 +131,14 @@ Separar niveles principalmente mediante superficies, bordes y espaciado, no medi
 
 Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio de estado, conserva la orientación o guía la atención; nunca reemplaza la información textual.
 
-- **Navegación:** el contenido entra con opacidad de 0 a 1 y un desplazamiento de `{motion.distance}`, en `{motion.slow}` con `{motion.ease_standard}`. La barra lateral y la barra superior permanecen fijas entre páginas. La salida dura `{motion.fast}` con la misma curva. Durante la carga de la página siguiente se muestra una barra de 2 px en el borde superior.
+- **Navegación:** el contenido entra con opacidad de 0 a 1 y un desplazamiento de `{motion.distance}` (4 px), en `{motion.slow}` con `{motion.ease_standard}`. La barra lateral y la barra superior permanecen fijas entre páginas. La salida dura `{motion.fast}` con la misma curva. Durante la carga de la página siguiente se muestra una barra de 2 px en el borde superior.
 - **Controles:** hover y pulsado cambian color o borde en `{motion.press}`; el pulsado reduce la escala al 95 %. Las tarjetas interactivas cambian el borde al pasar el puntero.
-- **Estado pendiente:** en las vistas de detalle, el punto de `pendiente` pulsa una sola vez con `{motion.pulse}` al aparecer. No hay pulsos continuos ni bucles decorativos; las listas no pulsan.
-- **Cifras:** los conteos reales se animan de 0 a su valor en `{motion.progress}` cuando aparecen; el valor final queda disponible para lectores de pantalla desde el inicio.
-- **Progreso:** la barra de estado de la solicitud crece hasta su paso actual en `{motion.progress}` mediante una transformación de escala; el porcentaje refleja el avance real del flujo, no un valor inventado.
-- **Detalles:** el contenido de un `details` abierto entra con `{motion.base}`.
+- **Estado pendiente:** en las vistas de detalle, el punto de `pendiente` cambia la opacidad una sola vez al aparecer, hasta `{motion.slow}`. No hay escala, pulsos continuos ni bucles decorativos; las listas no pulsan.
+- **Cifras:** los conteos reales se presentan con su valor final desde el primer render. No se animan ni se reemplaza su contenido textual con valores intermedios.
+- **Progreso:** la solicitud muestra pasos reales, su etiqueta textual y el número de paso; la longitud representa el paso actual sin mostrar porcentajes. No se anima mediante transformaciones.
+- **Detalles:** el contenido de un `details` abierto entra solo con opacidad en `{motion.base}`; el indicador rota con `{motion.base}`.
 
-Con `prefers-reduced-motion` se elimina el movimiento y el pulso; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
+Por decisión del dueño (21-oct-2026), las animaciones existentes que usaban `{motion.progress}` o `{motion.pulse}` (600 ms) se limitaron a `{motion.slow}` (240 ms); el punto pendiente ya no escala. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
 
 ## Shapes
 

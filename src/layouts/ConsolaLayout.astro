@@ -39,7 +39,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
     )}
     {usuario && <BarraLateral usuario={usuario} enlaces={enlaces} />}
     <div class="flex min-h-screen min-w-0 flex-col">
-      {usuario && <BarraSuperior usuario={usuario} enlaces={enlaces} />}
+      {usuario && <BarraSuperior title={title} usuario={usuario} enlaces={enlaces} />}
       <main
         id="contenido"
         tabindex="-1"
@@ -55,6 +55,8 @@ const transicionContenido: TransitionDirectionalAnimations = {
 <script>
   const marcarNavegacion = () => {
     const ruta = window.location.pathname;
+    const tituloVista = document.querySelector<HTMLElement>("[data-titulo-vista]");
+    const tituloActual = document.querySelector<HTMLElement>("#contenido h1");
     const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-nav-href]"));
     const coincidencias = enlaces.filter((enlace) => {
       const href = enlace.dataset.navHref ?? "";
@@ -68,6 +70,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
       if (enlace.dataset.navHref === hrefActivo) enlace.setAttribute("aria-current", "page");
       else enlace.removeAttribute("aria-current");
     });
+    if (tituloVista && tituloActual) tituloVista.textContent = tituloActual.textContent?.trim() ?? tituloVista.textContent;
     document.querySelectorAll<HTMLDetailsElement>("details[data-menu-movil]").forEach((menu) => {
       menu.open = false;
     });

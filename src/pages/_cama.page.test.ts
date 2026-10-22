@@ -102,6 +102,34 @@ describe("páginas de gestión de cama (KIN-009)", () => {
     expect(html).toContain(`/consola/cama/${SOLICITUD_ID}`);
   });
 
+  it("expone una tabla etiquetada en escritorio y los mismos datos como pares en móvil", async () => {
+    const html = await renderIndex(GESTOR);
+
+    expect(html).toContain("<caption");
+    expect(html).toContain('scope="col"');
+    expect(html).toContain(">N.º 6001</td>");
+    expect(html).toContain("Folio N.º 6001");
+    expect(html.match(/Clave demo alfa/g)).toHaveLength(2);
+    expect(html.match(/Recinto demo solicitado/g)).toHaveLength(2);
+    expect(html.match(/En gestión de cama/g)).toHaveLength(2);
+    expect(html.match(/<time[^>]*tabular-nums/g)).toHaveLength(2);
+  });
+
+  it("usa el wrapper responsive compartido para escritorio y móvil", async () => {
+    const html = await renderIndex(GESTOR);
+
+    expect(html).toContain('data-vista-adaptable="escritorio"');
+    expect(html).toContain('data-vista-adaptable="movil"');
+  });
+
+  it("evita que la fecha de escritorio se envuelva", async () => {
+    const html = await renderIndex(GESTOR);
+    const clasesTime = [...html.matchAll(/<time class="([^"]*)"/g)].map((coincidencia) => coincidencia[1]);
+
+    expect(clasesTime[0]).toContain("whitespace-nowrap");
+    expect(clasesTime[1]).not.toContain("whitespace-nowrap");
+  });
+
   it("muestra un estado vacío cuando no hay solicitudes", async () => {
     const html = await renderIndex(GESTOR, { ...FILAS, solicitud_traslado: [] });
 
@@ -110,6 +138,7 @@ describe("páginas de gestión de cama (KIN-009)", () => {
 
   it("muestra los intentos con etiquetas y acciones solo para solicitudes en gestión de cama", async () => {
     const activa = await (await renderDetail(GESTOR)).text();
+    expect(activa.match(/<time[^>]*tabular-nums/g)).toHaveLength(2);
     expect(activa).toContain("Clave demo alfa");
     expect(activa).toContain("Recinto demo solicitado");
     expect(activa).toContain("En gestión de cama");

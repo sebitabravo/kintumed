@@ -5,11 +5,19 @@ description: "Sistema visual para la consola web y la PWA de coordinación de tr
 colors:
   ink: "#111111"
   body: "#374151"
-  muted: "#6b7280"
+  muted: "#5b6572"
   canvas: "#ffffff"
-  surface_soft: "#f8f9fa"
-  hairline: "#e5e7eb"
-  primary: "#111111"
+  surface_soft: "#f4f6f8"
+  hairline: "#dfe6ec"
+  brand: "#0f69b4"
+  brand_strong: "#045282"
+  brand_soft: "#e8f1fa"
+  navy: "#102d46"
+  navy_soft: "#1b3c5a"
+  navy_text: "#dbe7f1"
+  navy_muted: "#c9d9e8"
+  primary: "#0f69b4"
+  primary_strong: "#045282"
   focus: "#111111"
   input_border: "#6b7280"
   status:
@@ -26,12 +34,13 @@ colors:
       background: "#fef2f2"
       accent: "#ef4444"
 typography:
-  family: "Inter, sans-serif"
+  family: "Source Sans 3, sans-serif"
   body: "16px"
   input: "16px"
   heading_large: "28px"
   heading_medium: "22px"
   heading_small: "18px"
+  label: "14px"
   caption: "13px"
   regular: 400
   medium: 500
@@ -39,6 +48,7 @@ typography:
   figures: "font-feature-settings: \"tnum\""
 rounded:
   control: "8px"
+  surface: "12px"
 spacing:
   xxs: "4px"
   xs: "8px"
@@ -59,6 +69,23 @@ components:
     width: "2px"
     color: "{colors.focus}"
     offset: "2px"
+  sidebar:
+    width: "256px"
+  auth_split:
+    brand_width: "1.05fr"
+  topbar:
+    min_height: "56px"
+motion:
+  fast: "120ms"
+  press: "160ms"
+  base: "180ms"
+  slow: "240ms"
+  progress: "240ms"
+  pulse: "240ms"
+  distance: "4px"
+  lift: "2px"
+  logo_scale: "1.04"
+  ease_standard: "cubic-bezier(0.23, 1, 0.32, 1)"
 ---
 
 ## Overview
@@ -67,7 +94,7 @@ Kintumed es un prototipo académico para coordinar traslados de pacientes con da
 
 ## Colors
 
-El color primario es negro `{colors.primary}` para acciones principales y foco. El texto normal usa `{colors.body}` y el texto secundario `{colors.muted}` sobre `{colors.canvas}`. `{colors.surface_soft}` separa superficies; `{colors.hairline}` es únicamente decorativo y nunca se usa como borde de campo. Los bordes de campos y componentes deben contrastar al menos 3:1 con cada fondo adyacente; usar `{colors.input_border}` o un color más oscuro. Todo texto debe alcanzar 4.5:1 como mínimo.
+El color de marca es azul institucional `{colors.brand}`, tomado del tema gobCL que usa el sitio del Hospital Dr. Hernán Henríquez Aravena (`#0f69b4` en su hoja de estilos). Las acciones principales usan `{colors.primary}` con texto `{colors.canvas}` y su estado hover y pulsado usa `{colors.primary_strong}`. `{colors.brand_soft}` identifica la navegación activa y los fondos de iconos. La barra lateral de la consola usa `{colors.navy}` con texto `{colors.navy_text}`; el elemento activo usa `{colors.brand}` con texto `{colors.canvas}`. El texto normal usa `{colors.body}` y el texto secundario `{colors.muted}` sobre `{colors.canvas}`. `{colors.surface_soft}` es el fondo general de la consola; las tarjetas usan `{colors.canvas}` y `{colors.hairline}` como separador decorativo, nunca como borde de campo. Los bordes de campos y componentes deben contrastar al menos 3:1 con cada fondo adyacente; usar `{colors.input_border}` o un color más oscuro. Todo texto debe alcanzar 4.5:1 como mínimo; `{colors.muted}` no se usa sobre `{colors.surface_soft}` ni sobre fondos tenues de estado, donde se prefiere `{colors.body}`.
 
 Los estados se identifican siempre con texto, además de su fondo y acento decorativo:
 
@@ -82,7 +109,9 @@ Los acentos semánticos son decorativos: no usarlos como color de texto sobre bl
 
 ## Typography
 
-La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/inter, así que funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de `{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y `{typography.semibold}` según jerarquía, sin sacrificar legibilidad. En tablas, activar figuras tabulares con `{typography.figures}` para facilitar la comparación de datos.
+La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/source-sans-3, así que funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de `{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, etiquetas de `{typography.label}` y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y `{typography.semibold}` según jerarquía, sin sacrificar legibilidad. En tablas, activar figuras tabulares con `{typography.figures}` para facilitar la comparación de datos.
+
+**Decisión (21-oct-2026):** `{typography.caption}` usa 13 px en escritorio y un mínimo de 14 px en móvil (<768 px), incluida la PWA. La leyenda nunca baja de 14 px en pantallas móviles.
 
 ## Layout
 
@@ -102,13 +131,28 @@ Separar niveles principalmente mediante superficies, bordes y espaciado, no medi
 
 ### Movimiento
 
-**Propuesta:** el movimiento solo confirma un cambio de estado o guía la atención. Usa `transform` y `opacity`, sin rebote ni elasticidad. Respeta `prefers-reduced-motion`: ningún estado depende solo del movimiento y una transición no bloquea la interacción. Las duraciones y curvas no tienen token: PENDIENTE de decisión del dueño (Known Gaps).
+Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio de estado, conserva la orientación o guía la atención; nunca reemplaza la información textual.
+
+- **Navegación:** el contenido entra con opacidad de 0 a 1 y un desplazamiento de `{motion.distance}` (4 px), en `{motion.slow}` con `{motion.ease_standard}`. La barra lateral y la barra superior permanecen fijas entre páginas. La salida dura `{motion.fast}` con la misma curva. Durante la carga de la página siguiente se muestra una barra de 2 px en el borde superior.
+- **Controles:** hover y pulsado cambian color o borde en `{motion.press}`; el pulsado reduce la escala al 95 %. Las tarjetas interactivas cambian el borde al pasar el puntero.
+- **Tarjetas interactivas:** al pasar el puntero o recibir foco visible se elevan `{motion.lift}` con `translateY`; el movimiento dura `{motion.base}`. Con movimiento reducido conservan solo el cambio de borde.
+- **Ilustración de marca:** el nodo de destino puede ampliar hasta `{motion.logo_scale}` una vez, al entrar; con movimiento reducido se conserva solo su transición de opacidad.
+- **Estado pendiente:** en las vistas de detalle, el punto de `pendiente` cambia la opacidad una sola vez al aparecer, hasta `{motion.slow}`. No hay escala, pulsos continuos ni bucles decorativos; las listas no pulsan.
+- **Cifras:** los conteos reales se presentan con su valor final desde el primer render. No se animan ni se reemplaza su contenido textual con valores intermedios.
+- **Progreso:** la solicitud muestra pasos reales, su etiqueta textual y el número de paso; la longitud representa el paso actual sin mostrar porcentajes. No se anima mediante transformaciones.
+- **Detalles:** el contenido de un `details` abierto entra solo con opacidad en `{motion.base}`; el indicador rota con `{motion.base}`.
+
+Por decisión del dueño (21-oct-2026), las animaciones existentes que usaban `{motion.progress}` o `{motion.pulse}` (600 ms) se limitaron a `{motion.slow}` (240 ms); el punto pendiente ya no escala. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
 
 ## Shapes
 
-Botones e inputs son rectangulares con radio `{rounded.control}`; no usar acciones en forma de píldora. El foco de teclado se representa con un anillo de `{components.focus_ring.width}` de `{components.focus_ring.color}`, separado `{components.focus_ring.offset}` del elemento. Los botones e iconos interactivos deben tener un objetivo táctil mínimo de `{components.button.min_height}` en la consola y la PWA.
+Botones e inputs son rectangulares con radio `{rounded.control}`; no usar acciones en forma de píldora. Las superficies de tarjeta y panel usan `{rounded.surface}`. El foco de teclado se representa con un anillo de `{components.focus_ring.width}` de `{components.focus_ring.color}`, separado `{components.focus_ring.offset}` del elemento; sobre `{colors.navy}` el anillo usa `{colors.canvas}`. Los botones e iconos interactivos deben tener un objetivo táctil mínimo de `{components.button.min_height}` en la consola y la PWA.
 
 ## Components
+
+### Iconografía
+
+Decisión del dueño (21-oct-2026): los iconos son SVG en línea, de trazo, 20 px, grosor 1,75 px y color `currentColor`; no se agrega una dependencia de iconos. Un icono nunca es el único portador de significado: siempre acompaña a texto visible o a un nombre accesible. Los iconos decorativos usan `aria-hidden="true"`.
 
 ### Acciones y campos
 
@@ -116,7 +160,7 @@ Las acciones primarias usan `{colors.primary}` con texto `{colors.canvas}`; las 
 
 **Propuesta:** una acción primaria por pantalla y hasta cuatro acciones visibles por decisión; el resto va a un menú. Los objetivos táctiles se separan al menos `{spacing.xs}`. Una acción asíncrona deshabilita su botón mientras espera y muestra su progreso con texto. Cada campo tiene etiqueta visible; el placeholder nunca la reemplaza. La validación ocurre al salir del campo; al enviar, un resumen enlaza cada error y el foco va al primero. Un error se muestra con texto, nunca solo con borde o color.
 
-**Propuesta:** el reposo usa `{colors.primary}` con texto `{colors.canvas}`; hover y pulsado usan `{colors.body}`; deshabilitado usa `{colors.muted}` con texto que indique que la acción está en curso y el atributo `disabled`; el foco sigue Shapes. Las vistas actuales no usan transiciones de color.
+**Propuesta:** el reposo usa `{colors.primary}` con texto `{colors.canvas}`; hover y pulsado usan `{colors.primary_strong}`; deshabilitado usa `{colors.muted}` con texto que indique que la acción está en curso y el atributo `disabled`; el foco sigue Shapes. Las vistas actuales solo usan transición de color en hover.
 
 ### Estados operativos
 
@@ -177,14 +221,12 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
 
 ## Known Gaps
 
-- Iconografía aún no decidida.
+- Iconografía decidida: SVG en línea, trazo de 1,75 px, 20 px, sin dependencia externa.
 - No hay modo oscuro definido.
-- Duraciones y curvas de transición sin token: PENDIENTE de decisión del dueño, para vistas futuras; las vistas actuales no usan transiciones.
+- Movimiento implementado con tokens; sin bucles continuos. Revisar la percepción del pulso único en el piloto.
 - Indicador de carga: el login muestra el estado en el botón al enviar; el umbral para vistas futuras está PENDIENTE.
 - Estados de hover y pulsado de inputs sin token: PENDIENTE.
-- Leyenda con `{typography.caption}` de 13 px en la PWA: PENDIENTE de confirmar, porque se estudia un mínimo de 14 px en móvil.
-- Precarga de Inter en el service worker de la PWA: queda en KIN-016.
-- Tokens sin mapear a `@theme` en `src/styles/global.css`, que hoy solo importa Tailwind: PENDIENTE de implementación.
+- Precarga de Source Sans 3 en el service worker de la PWA: queda en KIN-016.
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).
 - No hay mockups.
 
@@ -192,11 +234,11 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
 
 Estructura basada en la especificación alfa de diseño de Google Labs. Las secciones adicionales Responsive Behavior, Iteration Guide y Known Gaps se adaptan de Cal; las escalas nombradas y los botones amplios toman inspiración de Uber. El diseño, los tokens y la paleta de Kintumed son propios. El siguiente texto MIT se reproduce íntegro desde VoltAgent/awesome-design-md:
 
-La tipografía Inter se distribuye con @fontsource-variable/inter bajo la SIL Open Font License 1.1. Aviso de copyright del paquete:
+La tipografía Source Sans 3 se distribuye con @fontsource-variable/source-sans-3 bajo la SIL Open Font License 1.1. Aviso de copyright del paquete:
 
-Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Google Inc.
 
-El texto de la SIL Open Font License 1.1 se reproduce íntegro desde el paquete @fontsource-variable/inter:
+El texto de la SIL Open Font License 1.1 se reproduce íntegro desde el paquete @fontsource-variable/source-sans-3:
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

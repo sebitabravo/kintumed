@@ -1,0 +1,86 @@
+---
+import Icono from "@/components/ui/Icono.astro";
+import Marca from "@/components/ui/Marca.astro";
+import type { NombreIcono } from "@/components/ui/iconos";
+import type { SesionUsuario } from "@/lib/auth";
+import { ETIQUETA_ROL, type EnlaceNavegacion } from "@/lib/vistas/navegacion";
+
+interface Props {
+  usuario: SesionUsuario;
+  enlaces: EnlaceNavegacion[];
+}
+
+const { usuario, enlaces } = Astro.props;
+const ruta = Astro.url.pathname;
+const visibles = enlaces.filter((enlace) => enlace.href !== "/logout");
+
+const ICONO: Record<string, NombreIcono> = {
+  "/admin": "inicio",
+  "/admin/usuarios": "usuarios",
+  "/admin/catalogos": "catalogos",
+  "/consola": "inicio",
+  "/consola/solicitudes/nueva": "solicitud",
+  "/consola/cama": "cama",
+  "/pwa": "inicio",
+};
+
+const coincidencias = visibles.filter((enlace) => ruta === enlace.href || ruta.startsWith(`${enlace.href}/`));
+const hrefActivo = coincidencias.sort((a, b) => b.href.length - a.href.length)[0]?.href;
+const activo = (href: string): boolean => href === hrefActivo;
+const correo = usuario.email ?? "Cuenta institucional";
+const nombre = correo.split("@")[0] ?? correo;
+const iniciales = nombre.slice(0, 2).toUpperCase();
+---
+
+<aside
+  transition:persist
+  class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-navy px-3 py-5 text-navy-text lg:flex"
+>
+  <div class="px-2">
+    <Marca tono="claro" />
+  </div>
+
+  <nav aria-label="Navegación de escritorio" class="relative mt-8 flex flex-1 flex-col gap-1">
+    <span aria-hidden="true" data-indicador-nav class="indicador-navegacion"></span>
+    <p class="px-3 pb-2 text-label font-semibold text-navy-muted">Navegación</p>
+    {visibles.map((enlace) => (
+      <a
+        href={enlace.href}
+        data-nav-href={enlace.href}
+        aria-current={activo(enlace.href) ? "page" : undefined}
+        class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-navy-text
+            transition-colors hover:bg-navy-soft hover:text-canvas aria-[current=page]:bg-brand
+            aria-[current=page]:text-canvas focus-visible:ring-2 focus-visible:ring-canvas focus-visible:ring-offset-2
+            focus-visible:ring-offset-navy"
+      >
+        <Icono nombre={ICONO[enlace.href] ?? "documento"} />
+        {enlace.texto}
+      </a>
+    ))}
+  </nav>
+
+  <div class="mt-6 space-y-3 border-t border-navy-soft pt-4">
+    <div class="flex items-center gap-3 px-2">
+      <span
+        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-soft text-label font-semibold
+            text-canvas"
+        aria-hidden="true"
+      >
+        {iniciales}
+      </span>
+      <div class="min-w-0">
+        <p class="truncate text-label font-medium text-canvas">{nombre}</p>
+        <p class="truncate text-caption text-navy-muted">{ETIQUETA_ROL[usuario.rol]}</p>
+      </div>
+    </div>
+    <a
+      href="/logout"
+      class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-navy-text transition-colors
+          hover:bg-navy-soft hover:text-canvas focus-visible:ring-2 focus-visible:ring-canvas
+          focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+    >
+      <Icono nombre="salir" />
+      Cerrar sesión
+    </a>
+  </div>
+</aside>

@@ -1,0 +1,38 @@
+---
+interface Props {
+  variante?: "marca" | "marca-clara" | "login" | "vacio";
+  clase?: string;
+}
+
+const { variante = "marca", clase = "size-5" } = Astro.props;
+const trazo = variante === "marca" ? "text-canvas" : variante === "marca-clara" ? "text-brand" : "text-navy-muted";
+const acento = variante === "marca" ? "text-canvas" : "text-brand";
+---
+
+<svg
+  data-simbolo-ruta={variante}
+  class={clase}
+  viewBox="0 0 160 96"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+  focusable="false"
+>
+  <path
+    d="M22 66H48C66 66 62 28 82 28H112"
+    stroke="currentColor"
+    stroke-width="4"
+    stroke-linecap="round"
+    class={trazo}
+  />
+  <path
+    d="m104 18 12 10-12 10"
+    stroke="currentColor"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class={acento}
+  />
+  <circle data-nodo="origen" cx="22" cy="66" r="9" fill="currentColor" class={acento} />
+  <circle data-nodo="destino" cx="128" cy="28" r="11" fill="currentColor" class={acento} />
+</svg>

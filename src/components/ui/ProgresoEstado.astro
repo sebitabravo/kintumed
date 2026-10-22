@@ -1,0 +1,63 @@
+---
+import { etiquetaEstadoSolicitud } from "@/lib/solicitud/presentacion";
+
+interface Props {
+  estado: string;
+  clase?: string;
+}
+
+const { estado, clase = "" } = Astro.props;
+
+const PASOS = [
+  "registrada",
+  "en_gestion_cama",
+  "programada",
+  "despachada",
+  "en_curso",
+  "entregada",
+  "cerrada",
+] as const;
+
+const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
+---
+
+{indice > 0 && (
+  <div class={`space-y-2 ${clase}`}>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-label text-body">
+      <span>Progreso del traslado</span>
+      <span class="tabular-nums">{indice} de {PASOS.length}</span>
+    </div>
+    <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:gap-1">
+      {PASOS.map((paso, pasoIndice) => {
+        const actual = pasoIndice + 1 === indice;
+        return (
+          <li
+            aria-current={actual ? "step" : undefined}
+            class="flex min-h-11 w-full min-w-0 items-center gap-2 xl:w-auto xl:flex-auto xl:gap-1"
+          >
+            <span
+              class:list={[
+                "flex min-h-11 min-w-0 items-center gap-2 rounded-control border px-3 text-label xl:px-1",
+                actual
+                  ? "border-brand bg-brand-soft font-semibold text-brand-strong"
+                  : "border-hairline bg-canvas text-body",
+              ]}
+            >
+              <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
+              <span class="whitespace-nowrap">{etiquetaEstadoSolicitud(paso)}</span>
+            </span>
+            {pasoIndice < PASOS.length - 1 && (
+              <span aria-hidden="true" class="conector-paso">
+                <span
+                  data-conector={pasoIndice + 1 < indice ? "completo" : "pendiente"}
+                  class="conector-paso__relleno"
+                />
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    <p class="text-caption text-muted">Paso actual: {etiquetaEstadoSolicitud(estado)}</p>
+  </div>
+)}

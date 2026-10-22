@@ -1,5 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import Icono from "@/components/ui/Icono.astro";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
@@ -8,34 +10,31 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 ---
 
 <BaseLayout title="Cerrar sesión | Kintumed">
-  <main class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
-    <div class="w-full min-w-0 max-w-md space-y-6 rounded-control border border-input-border bg-canvas p-8">
-      <h1 class="text-heading-large font-bold tracking-tight text-ink">Cerrar sesión</h1>
+  <main data-entrar class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
+    <div class="w-full min-w-0 max-w-md space-y-6 rounded-surface border border-hairline bg-canvas p-6 sm:p-8">
+      <div class="flex items-center gap-3">
+        <span class="flex size-11 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+          <Icono nombre="salir" clase="size-6" />
+        </span>
+        <h1 class="text-heading-large font-bold tracking-tight text-ink">Cerrar sesión</h1>
+      </div>
 
       <p
         role="alert"
-        class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
+        data-entrar
+        class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
         data-testid="logout-aviso"
       >
         {AVISO_CIERRE_SESION}
       </p>
 
       <div class="flex flex-col gap-3 sm:flex-row">
-        <form action={rutaVolver} method="GET" class="w-full">
-          <button
-            type="submit"
-            class="flex min-h-11 w-full justify-center rounded-control border border-input-border px-4 py-2.5 text-base font-semibold text-body hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
-          >
-            Cancelar
-          </button>
+        <form action={rutaVolver} method="GET" data-astro-reload class="w-full">
+          <button type="submit" class={`${BOTON_SECUNDARIO} w-full`}>Cancelar</button>
         </form>
-        <form action="/api/auth/logout" method="POST" class="w-full">
+        <form action="/api/auth/logout" method="POST" data-astro-reload class="w-full">
           <input type="hidden" name="confirmar" value="si" />
-          <button
-            type="submit"
-            class="flex min-h-11 w-full justify-center rounded-control bg-primary px-4 py-2.5 text-base font-semibold text-canvas hover:bg-body active:bg-body focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-focus"
-            data-testid="logout-confirmar"
-          >
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="logout-confirmar">
             Cerrar sesión
           </button>
         </form>

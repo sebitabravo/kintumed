@@ -1,5 +1,8 @@
 ---
+import type { TransitionDirectionalAnimations } from "astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import BarraLateral from "@/components/ui/BarraLateral.astro";
+import BarraSuperior from "@/components/ui/BarraSuperior.astro";
 import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
 
 interface Props {
@@ -9,25 +12,84 @@ interface Props {
 const { title } = Astro.props;
 const usuario = Astro.locals.user;
 const enlaces = usuario ? enlacesDeNavegacion(usuario.rol) : [];
-const CLASE_ENLACE =
-  "inline-flex min-h-11 items-center rounded-control px-3 text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+const transicionContenido: TransitionDirectionalAnimations = {
+  forwards: {
+    old: { name: "salir-contenido", duration: "120ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    new: { name: "entrar-contenido", duration: "240ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  },
+  backwards: {
+    old: { name: "salir-contenido", duration: "120ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    new: { name: "entrar-contenido", duration: "240ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  },
+};
 ---
 
-<BaseLayout title={title}>
-  {usuario && (
-    <header class="border-b border-input-border">
-      <nav aria-label="Principal" class="mx-auto flex max-w-5xl flex-wrap items-center gap-1 p-2">
-        {enlaces.map((enlace) => (
-          <a
-            href={enlace.href}
-            aria-current={Astro.url.pathname === enlace.href ? "page" : undefined}
-            class={`${CLASE_ENLACE}${enlace.href === "/logout" ? " ml-auto" : ""}`}
-          >
-            {enlace.texto}
-          </a>
-        ))}
-      </nav>
-    </header>
-  )}
-  <slot />
+<BaseLayout title={title} transiciones>
+  <div class="min-h-screen bg-surface-soft lg:grid lg:grid-cols-[var(--width-sidebar)_minmax(0,1fr)]">
+    {usuario && (
+      <a
+        href="#contenido"
+        class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex
+            focus:min-h-11 focus:items-center focus:rounded-control focus:bg-canvas focus:px-4 focus:text-base
+            focus:font-medium focus:text-ink focus:ring-2 focus:ring-focus"
+      >
+        Saltar al contenido
+      </a>
+    )}
+    {usuario && <BarraLateral usuario={usuario} enlaces={enlaces} />}
+    <div class="flex min-h-screen min-w-0 flex-col">
+      {usuario && <BarraSuperior title={title} usuario={usuario} enlaces={enlaces} />}
+      <main
+        id="contenido"
+        tabindex="-1"
+        transition:animate={transicionContenido}
+        class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
+      >
+        <slot />
+      </main>
+    </div>
+  </div>
 </BaseLayout>
+
+<script>
+  const marcarNavegacion = () => {
+    const ruta = window.location.pathname;
+    const tituloVista = document.querySelector<HTMLElement>("[data-titulo-vista]");
+    const tituloActual = document.querySelector<HTMLElement>("#contenido h1");
+    const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-nav-href]"));
+    const coincidencias = enlaces.filter((enlace) => {
+      const href = enlace.dataset.navHref ?? "";
+      return ruta === href || ruta.startsWith(`${href}/`);
+    });
+    const hrefActivo = coincidencias
+      .map((enlace) => enlace.dataset.navHref ?? "")
+      .sort((a, b) => b.length - a.length)[0];
+
+    enlaces.forEach((enlace) => {
+      if (enlace.dataset.navHref === hrefActivo) enlace.setAttribute("aria-current", "page");
+      else enlace.removeAttribute("aria-current");
+    });
+    posicionarIndicador();
+    if (tituloVista && tituloActual) tituloVista.textContent = tituloActual.textContent?.trim() ?? tituloVista.textContent;
+    document.querySelectorAll<HTMLDetailsElement>("details[data-menu-movil]").forEach((menu) => {
+      menu.open = false;
+    });
+  };
+
+  const posicionarIndicador = () => {
+    const indicador = document.querySelector<HTMLElement>("[data-indicador-nav]");
+    const navegacion = indicador?.parentElement;
+    const enlaceActivo = document.querySelector<HTMLElement>(
+      'aside [data-nav-href][aria-current="page"]',
+    );
+    if (!indicador || !enlaceActivo || !navegacion) return;
+
+    const desplazamiento = enlaceActivo.getBoundingClientRect().top - navegacion.getBoundingClientRect().top;
+    indicador.style.setProperty("--nav-indicador-y", `${desplazamiento}px`);
+  };
+
+  marcarNavegacion();
+  document.addEventListener("astro:after-swap", marcarNavegacion);
+  window.addEventListener("resize", posicionarIndicador);
+</script>

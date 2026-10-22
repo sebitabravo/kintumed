@@ -1,0 +1,36 @@
+import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import { beforeAll, describe, expect, it } from "vitest";
+import EtiquetaEstado from "./EtiquetaEstado.astro";
+
+describe("EtiquetaEstado", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+  });
+
+  it("muestra el texto del estado y el grupo pendiente", async () => {
+    const html = await container.renderToString(EtiquetaEstado, { props: { estado: "registrada" } });
+
+    expect(html).toContain("Registrada");
+    expect(html).toContain("bg-pending-background");
+    expect(html).not.toContain("punto-pendiente");
+  });
+
+  it("pulsa una sola vez cuando se solicita en una vista de detalle", async () => {
+    const html = await container.renderToString(EtiquetaEstado, {
+      props: { estado: "en_gestion_cama", prefijo: "Estado: ", pulso: true },
+    });
+
+    expect(html).toContain("Estado: En gestión de cama");
+    expect(html).toContain("punto-pendiente");
+  });
+
+  it("usa el grupo de alerta y nunca muestra el identificador técnico", async () => {
+    const html = await container.renderToString(EtiquetaEstado, { props: { estado: "rechazada" } });
+
+    expect(html).toContain("Rechazada");
+    expect(html).toContain("bg-alert-background");
+    expect(html).not.toContain("rechazada<");
+  });
+});

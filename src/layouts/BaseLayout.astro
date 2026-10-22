@@ -1,12 +1,14 @@
 ---
 import "@/styles/global.css";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/source-sans-3";
+import { ClientRouter } from "astro:transitions";
 
 interface Props {
   title: string;
+  transiciones?: boolean;
 }
 
-const { title } = Astro.props;
+const { title, transiciones = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -15,8 +17,133 @@ const { title } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    {transiciones && <ClientRouter />}
+    <script is:inline>
+      // Síncrono, antes del primer paint. La salvaguarda evita contenido oculto si el script de Motion falla.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.documentElement.classList.add("entrada-js");
+        setTimeout(() => document.documentElement.classList.remove("entrada-js"), 4000);
+      }
+    </script>
   </head>
   <body class="min-h-screen bg-canvas font-sans text-body">
+    <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <slot />
+    <script>
+      import { inView } from "motion";
+      import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
+
+      const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
+      let temporizadorBarra: number | undefined;
+      let observadorContenido: MutationObserver | undefined;
+      let consultaMovimiento: MediaQueryList | undefined;
+      let elementosObservados = new WeakSet<Element>();
+      const limpiarVistas: Array<() => void> = [];
+      const controles: Array<{ stop: () => void }> = [];
+
+      const detenerEntradas = () => {
+        limpiarVistas.splice(0).forEach((limpiar) => limpiar());
+        controles.splice(0).forEach((control) => control.stop());
+        observadorContenido?.disconnect();
+        observadorContenido = undefined;
+      };
+
+      const iniciarEntradas = () => {
+        detenerEntradas();
+        elementosObservados = new WeakSet();
+
+        const observarElemento = (elemento: Element) => {
+          if (elementosObservados.has(elemento)) return;
+          elementosObservados.add(elemento);
+          limpiarVistas.push(
+            inView(elemento, () => {
+              controles.push(...entrarElementos([elemento as HTMLElement | SVGElement]));
+            }),
+          );
+        };
+
+        const buscarEntradas = (raiz: ParentNode) => {
+          const entradas = Array.from(raiz.querySelectorAll("[data-entrar]"));
+          if (raiz instanceof Element && raiz.matches("[data-entrar]")) entradas.unshift(raiz);
+          entradas.forEach((elemento) => {
+            const padreAnimado = elemento.parentElement?.closest("[data-entrar]");
+            if (!padreAnimado || !raiz.contains(padreAnimado)) observarElemento(elemento);
+          });
+        };
+
+        buscarEntradas(document);
+        document.querySelectorAll<HTMLElement | SVGElement>(
+          '.conector-paso__relleno[data-conector="completo"]',
+        ).forEach((conector) => {
+          const control = llenarPasos(conector, 1);
+          if (control) controles.push(control);
+        });
+        observadorContenido = new MutationObserver((cambios) => {
+          const alertasActualizadas = new Set<HTMLElement | SVGElement>();
+          cambios.forEach((cambio) => {
+            if (cambio.type === "characterData" && cambio.target.parentElement) {
+              const alerta = cambio.target.parentElement.closest<HTMLElement | SVGElement>(
+                '[role="alert"][data-entrar]',
+              );
+              if (alerta && cambio.target.nodeValue?.trim()) alertasActualizadas.add(alerta);
+            }
+            cambio.addedNodes.forEach((nodo) => {
+              if (nodo instanceof Element) buscarEntradas(nodo);
+            });
+          });
+          alertasActualizadas.forEach((alerta) => controles.push(...entrarElementos([alerta])));
+        });
+        observadorContenido.observe(document.body, { childList: true, characterData: true, subtree: true });
+      };
+
+      const limpiarTransformsReducidos = () => {
+        if (!reducirMovimiento()) return;
+        document.documentElement.classList.remove("entrada-js");
+        controles.splice(0).forEach((control) => control.stop());
+        document.querySelectorAll<HTMLElement | SVGElement>("[data-entrar]").forEach((elemento) => {
+          elemento.style.removeProperty("transform");
+          elemento.style.removeProperty("opacity");
+        });
+      };
+
+      const limpiarCambioPagina = () => {
+        detenerEntradas();
+        consultaMovimiento?.removeEventListener("change", limpiarTransformsReducidos);
+        consultaMovimiento = undefined;
+      };
+
+      const prepararPagina = () => {
+        iniciarEntradas();
+        consultaMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
+        consultaMovimiento.addEventListener("change", limpiarTransformsReducidos);
+      };
+
+      prepararPagina();
+      let esperaPaginaLista = false;
+      document.addEventListener("astro:page-load", () => {
+        if (!esperaPaginaLista) return;
+        esperaPaginaLista = false;
+        prepararPagina();
+      });
+      document.addEventListener("astro:before-swap", () => {
+        limpiarCambioPagina();
+        esperaPaginaLista = true;
+      });
+
+      document.addEventListener("astro:before-preparation", () => {
+        window.clearTimeout(temporizadorBarra);
+        const barra = barraCarga();
+        if (barra) barra.dataset.estado = "cargando";
+      });
+
+      document.addEventListener("astro:after-swap", () => {
+        const barra = barraCarga();
+        if (!barra) return;
+        barra.dataset.estado = "completa";
+        temporizadorBarra = window.setTimeout(() => {
+          barra.dataset.estado = "reposo";
+        }, 250);
+      });
+    </script>
   </body>
 </html>

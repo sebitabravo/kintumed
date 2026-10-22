@@ -1,4 +1,12 @@
 ---
+import Aviso from "@/components/ui/Aviso.astro";
+import Contador from "@/components/ui/Contador.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import Icono from "@/components/ui/Icono.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
+import { TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 
 const { supabase, user } = Astro.locals;
@@ -53,44 +61,116 @@ const fechaHora = (valor: unknown): string => {
 ---
 
 <ConsolaLayout title="Gestión de cama">
-  <main class="mx-auto max-w-4xl space-y-6 p-6">
-    <h1 class="text-heading-large font-semibold text-ink">Gestión de cama</h1>
+  <div data-entrar class="space-y-6">
+    <EncabezadoPagina
+      titulo="Gestión de cama"
+      descripcion="Solicitudes derivadas que esperan la confirmación de un cupo en el recinto de destino."
+    />
+
     {!autorizado ? (
-      <p role="alert" class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-        Esta pantalla es para la gestión de camas.
-      </p>
+      <Aviso tono="error">Esta pantalla es para la gestión de camas.</Aviso>
     ) : errorCarga ? (
-      <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
-        {mensajeError}
-      </p>
+      <Aviso tono="error">{mensajeError}</Aviso>
     ) : solicitudes.length === 0 ? (
-      <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-        No hay solicitudes en gestión de cama.
-      </p>
+      <Vacio
+        titulo="No hay solicitudes en gestión de cama."
+        descripcion="Cuando la operadora derive una solicitud que requiere cama, aparecerá en esta lista."
+        icono="cama"
+      />
     ) : (
-      <ul
-        class="divide-y divide-input-border rounded-control border border-input-border bg-canvas"
-      >
-        {solicitudes.map((solicitud) => {
-          const id = String(solicitud.id);
-          return (
-            <li class="p-4">
-              <a
-                href={`/consola/cama/${encodeURIComponent(id)}`}
-                class="block min-h-11 rounded-control text-base text-ink underline focus-visible:ring-2
-                  focus-visible:ring-focus focus-visible:ring-offset-2"
-              >
-                <span class="block font-semibold">Folio N.º {String(solicitud.folio ?? "No disponible")}</span>
-                <span class="mt-1 block">{fechaHora(solicitud.recibida_en)}</span>
-                <span class="mt-1 block">{claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}</span>
-                <span class="mt-1 block">
-                  {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-                </span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      <section aria-label="Solicitudes en gestión de cama" class="space-y-3">
+        <p class="text-label font-medium text-body">
+          <span class="font-semibold tabular-nums text-ink"><Contador valor={solicitudes.length} /></span>{" "}
+          {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
+        </p>
+
+        <VistaAdaptable claseEscritorio="overflow-hidden rounded-surface border border-hairline bg-canvas">
+          <table slot="escritorio" class="w-full text-left">
+            <caption class="sr-only">Solicitudes en gestión de cama</caption>
+            <thead class="border-b border-hairline bg-surface-soft">
+              <tr class="text-label font-semibold text-muted">
+                <th scope="col" class="px-4 py-3">Folio</th>
+                <th scope="col" class="px-4 py-3">Recibida</th>
+                <th scope="col" class="px-4 py-3">Clave</th>
+                <th scope="col" class="px-4 py-3">Recinto solicitado</th>
+                <th scope="col" class="px-4 py-3">Estado</th>
+                <th scope="col" class="px-4 py-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              {solicitudes.map((solicitud) => {
+                const id = String(solicitud.id);
+                const folio = String(solicitud.folio ?? "No disponible");
+                return (
+                  <tr class="transition-colors hover:bg-surface-soft">
+                    <td class="px-4 py-3 text-base font-semibold tabular-nums text-ink">N.º {folio}</td>
+                    <td class="px-4 py-3 text-base text-body">
+                      <time class="tabular-nums whitespace-nowrap">{fechaHora(solicitud.recibida_en)}</time>
+                    </td>
+                    <td class="px-4 py-3 text-base text-body">
+                      {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
+                    </td>
+                    <td class="px-4 py-3 text-base text-body">
+                      {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+                    </td>
+                    <td class="px-4 py-3"><EtiquetaEstado estado="en_gestion_cama" /></td>
+                    <td class="px-4 py-3 text-right">
+                      <a
+                        href={`/consola/cama/${encodeURIComponent(id)}`}
+                        aria-label={`Abrir solicitud N.º ${folio}`}
+                        class="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-label font-medium
+                            text-brand hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-focus
+                            focus-visible:ring-offset-2"
+                      >
+                        Abrir
+                        <Icono nombre="flecha-derecha" clase="size-4" />
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <ul slot="movil" class="grid gap-3">
+          {solicitudes.map((solicitud) => {
+            const id = String(solicitud.id);
+            return (
+              <li>
+                <a href={`/consola/cama/${encodeURIComponent(id)}`} class={`${TARJETA_INTERACTIVA} flex flex-col gap-3
+                    p-4`}>
+                  <span class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-heading-small font-semibold tabular-nums text-ink">
+                      Folio N.º {String(solicitud.folio ?? "No disponible")}
+                    </span>
+                    <EtiquetaEstado estado="en_gestion_cama" />
+                  </span>
+
+                  <span class="flex flex-wrap gap-x-5 gap-y-2 text-base text-body">
+                    <span class="inline-flex items-center gap-2">
+                      <Icono nombre="reloj" clase="size-5 shrink-0 text-muted" />
+                      <time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time>
+                    </span>
+                    <span class="inline-flex items-center gap-2">
+                      <Icono nombre="clave" clase="size-5 shrink-0 text-muted" />
+                      {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
+                    </span>
+                    <span class="inline-flex items-center gap-2">
+                      <Icono nombre="edificio" clase="size-5 shrink-0 text-muted" />
+                      {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+                    </span>
+                  </span>
+
+                  <span class="inline-flex items-center gap-1 text-label font-medium text-brand">
+                    Abrir gestión
+                    <Icono nombre="flecha-derecha" clase="size-4" />
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+          </ul>
+        </VistaAdaptable>
+      </section>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

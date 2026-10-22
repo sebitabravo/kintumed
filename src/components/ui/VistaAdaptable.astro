@@ -1,0 +1,15 @@
+---
+interface Props {
+  claseEscritorio?: string;
+  claseMovil?: string;
+}
+
+const { claseEscritorio = "", claseMovil = "" } = Astro.props;
+---
+
+<div data-vista-adaptable="escritorio" class:list={["hidden md:block", claseEscritorio]}>
+  <slot name="escritorio" />
+</div>
+<div data-vista-adaptable="movil" class:list={["md:hidden", claseMovil]}>
+  <slot name="movil" />
+</div>

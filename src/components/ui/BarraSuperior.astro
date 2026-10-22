@@ -1,0 +1,85 @@
+---
+import Icono from "@/components/ui/Icono.astro";
+import Marca from "@/components/ui/Marca.astro";
+import type { NombreIcono } from "@/components/ui/iconos";
+import type { SesionUsuario } from "@/lib/auth";
+import { ETIQUETA_ROL, type EnlaceNavegacion } from "@/lib/vistas/navegacion";
+
+interface Props {
+  title: string;
+  usuario: SesionUsuario;
+  enlaces: EnlaceNavegacion[];
+}
+
+const { title, usuario, enlaces } = Astro.props;
+const ruta = Astro.url.pathname;
+const visibles = enlaces.filter((enlace) => enlace.href !== "/logout");
+
+const ICONO: Record<string, NombreIcono> = {
+  "/admin": "inicio",
+  "/admin/usuarios": "usuarios",
+  "/admin/catalogos": "catalogos",
+  "/consola": "inicio",
+  "/consola/solicitudes/nueva": "solicitud",
+  "/consola/cama": "cama",
+  "/pwa": "inicio",
+};
+
+const coincidencias = visibles.filter((enlace) => ruta === enlace.href || ruta.startsWith(`${enlace.href}/`));
+const hrefActivo = coincidencias.sort((a, b) => b.href.length - a.href.length)[0]?.href;
+const activo = (href: string): boolean => href === hrefActivo;
+const correo = usuario.email ?? "Cuenta institucional";
+const nombre = correo.split("@")[0] ?? correo;
+---
+
+<header
+  transition:persist
+  class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4
+      lg:hidden"
+>
+  <Marca />
+  <span aria-label="Vista actual" data-titulo-vista class="min-w-0 truncate text-base font-semibold text-ink">
+    {title}
+  </span>
+
+  <details class="relative" data-menu-movil>
+    <summary
+      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-input-border px-3
+          text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+    >
+      <Icono nombre="menu" />
+      Menú
+    </summary>
+
+    <div class="absolute right-0 top-full mt-2 w-64 rounded-surface border border-hairline bg-canvas p-2">
+      <div class="px-3 py-2">
+        <p class="truncate text-label font-medium text-ink">{nombre}</p>
+        <p class="truncate text-caption text-muted">{ETIQUETA_ROL[usuario.rol]}</p>
+      </div>
+      <nav aria-label="Navegación móvil" class="flex flex-col gap-1 border-t border-hairline pt-2">
+        {visibles.map((enlace) => (
+          <a
+            href={enlace.href}
+            data-nav-href={enlace.href}
+            aria-current={activo(enlace.href) ? "page" : undefined}
+            class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium text-body
+                transition-colors hover:bg-surface-soft hover:text-ink aria-[current=page]:bg-brand-soft
+                aria-[current=page]:text-brand-strong focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2"
+          >
+            <Icono nombre={ICONO[enlace.href] ?? "documento"} />
+            {enlace.texto}
+          </a>
+        ))}
+        <a
+          href="/logout"
+          class="flex min-h-11 items-center gap-3 rounded-control px-3 text-base text-body hover:bg-alert-background
+              focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        >
+          <Icono nombre="salir" />
+          Cerrar sesión
+        </a>
+      </nav>
+    </div>
+  </details>
+</header>

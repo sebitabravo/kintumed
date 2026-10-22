@@ -32,7 +32,7 @@ pnpm db:start
 export DATABASE_URL="<DB_URL de pnpm exec supabase status>"
 pnpm db:migrate
 pnpm exec supabase migration up --db-url "$DATABASE_URL"
-pnpm db:seed       # opcional: 200 casos sintéticos deterministas
+pnpm db:seed       # obligatorio: catálogos (incluidos servicios de origen) y 200 casos sintéticos
 cp .env.example .env
 pnpm dev
 ```
@@ -45,14 +45,15 @@ pnpm db:start
 $env:DATABASE_URL = "<DB_URL de pnpm exec supabase status>"
 pnpm db:migrate
 pnpm exec supabase migration up --db-url $env:DATABASE_URL
-pnpm db:seed       # opcional: 200 casos sintéticos deterministas
+pnpm db:seed       # obligatorio: catálogos (incluidos servicios de origen) y 200 casos sintéticos
 Copy-Item .env.example .env
 pnpm dev
 ```
 
 En cmd: set DATABASE_URL=<DB_URL>, usa --db-url %DATABASE_URL% y copy .env.example .env.
 
-`pnpm db:seed` carga 200 casos de traslado sintéticos con semilla fija: la segunda corrida produce exactamente los
+`pnpm db:seed` carga los catálogos (los servicios de origen no vienen en las migraciones; sin ellos el formulario de
+solicitud no tiene opciones) y 200 casos de traslado sintéticos con semilla fija: la segunda corrida produce exactamente los
 mismos datos. No contiene datos reales (D-11) y solo acepta la base local.
 
 El servidor queda en http://localhost:4321. `.env` se completa con los valores locales de

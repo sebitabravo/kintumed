@@ -1,5 +1,5 @@
 ---
-import Icono from "@/components/ui/Icono.astro";
+import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 
 interface Props {
   tono?: "oscuro" | "claro";
@@ -14,7 +14,7 @@ const claro = tono === "claro";
     class={`flex size-10 items-center justify-center rounded-control
         ${claro ? "bg-canvas text-brand" : "bg-brand text-canvas"}`}
   >
-    <Icono nombre="traslado" clase="size-5" />
+    <SimboloRuta variante={claro ? "marca-clara" : "marca"} clase="size-5" />
   </span>
   <span class="min-w-0">
     <span class={`block text-heading-small font-semibold leading-tight ${claro ? "text-canvas" : "text-ink"}`}>

@@ -10,7 +10,7 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 ---
 
 <BaseLayout title="Cerrar sesión | Kintumed">
-  <main class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
+  <main data-entrar class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
     <div class="w-full min-w-0 max-w-md space-y-6 rounded-surface border border-hairline bg-canvas p-6 sm:p-8">
       <div class="flex items-center gap-3">
         <span class="flex size-11 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
@@ -21,6 +21,7 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 
       <p
         role="alert"
+        data-entrar
         class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
         data-testid="logout-aviso"
       >

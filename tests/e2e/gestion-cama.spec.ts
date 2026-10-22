@@ -94,6 +94,12 @@ test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el r
   await page.goto("/consola/cama");
   await expectSinViolacionesAxe(page);
   await abrirDetalle(page, solicitud);
+  const progreso = page.getByRole("list", { name: "Progreso del traslado" });
+  await expect(progreso.locator('[aria-current="step"]')).toContainText("En gestión de cama");
+  await expect(page.getByText("2 de 7")).toBeVisible();
+  await expect(progreso.getByRole("progressbar")).toHaveCount(0);
+  await expect(progreso.locator('[data-conector="completo"]')).toHaveCount(1);
+  await expect(progreso.locator('[data-conector="pendiente"]')).toHaveCount(5);
   await expectSinViolacionesAxe(page);
   await page.screenshot({ path: `${CAPTURAS}/detalle-360-inicial.png`, fullPage: true });
 
@@ -178,6 +184,10 @@ test("el envío inválido enfoca un resumen con enlaces a los campos y errores a
   const resumen = page.getByRole("alert").filter({ has: page.getByRole("heading", { name: "Revise los datos ingresados" }) });
   await expect(resumen).toBeVisible();
   await expect(resumen).toBeFocused();
+  await expect(resumen).toHaveAttribute("data-entrar", "true");
+  await expect.poll(() => resumen.evaluate((elemento) =>
+    elemento.getAnimations().some((animacion) => animacion.playState === "running"),
+  )).toBe(true);
   await expect(resumen.getByRole("link", { name: "Recinto" })).toHaveAttribute("href", "#recintoId");
   await expect(resumen.getByRole("link", { name: "Resultado" })).toHaveAttribute("href", "#resultado");
   await expect(page.locator("#recintoId-error")).toHaveAttribute("role", "alert");

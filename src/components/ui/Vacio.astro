@@ -1,20 +1,22 @@
 ---
 import Icono from "@/components/ui/Icono.astro";
+import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 import type { NombreIcono } from "@/components/ui/iconos";
 
 interface Props {
   titulo: string;
   descripcion?: string;
   icono?: NombreIcono;
+  ilustracion?: boolean;
 }
 
-const { titulo, descripcion, icono = "documento" } = Astro.props;
+const { titulo, descripcion, icono = "documento", ilustracion = false } = Astro.props;
 ---
 
 <div class="flex flex-col items-center gap-3 rounded-surface border border-dashed border-input-border bg-canvas px-6
     py-10 text-center">
   <span class="flex size-12 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
-    <Icono nombre={icono} clase="size-6" />
+    {ilustracion ? <SimboloRuta variante="vacio" clase="size-8" /> : <Icono nombre={icono} clase="size-6" />}
   </span>
   <p class="text-heading-small font-semibold text-ink">{titulo}</p>
   {descripcion && <p class="max-w-md text-base text-body">{descripcion}</p>}

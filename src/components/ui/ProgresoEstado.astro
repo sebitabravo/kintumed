@@ -33,15 +33,27 @@ const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
         return (
           <li
             aria-current={actual ? "step" : undefined}
-            class:list={[
-              "flex min-h-11 items-center gap-2 rounded-control border px-3 text-label",
-              actual
-                ? "border-brand bg-brand-soft font-semibold text-brand-strong"
-                : "border-hairline bg-canvas text-body",
-            ]}
+            class="flex min-h-11 items-center gap-2"
           >
-            <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
-            <span>{etiquetaEstadoSolicitud(paso)}</span>
+            <span
+              class:list={[
+                "flex min-h-11 items-center gap-2 rounded-control border px-3 text-label",
+                actual
+                  ? "border-brand bg-brand-soft font-semibold text-brand-strong"
+                  : "border-hairline bg-canvas text-body",
+              ]}
+            >
+              <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
+              <span>{etiquetaEstadoSolicitud(paso)}</span>
+            </span>
+            {pasoIndice < PASOS.length - 1 && (
+              <span aria-hidden="true" class="conector-paso">
+                <span
+                  data-conector={pasoIndice + 1 < indice ? "completo" : "pendiente"}
+                  class="conector-paso__relleno"
+                />
+              </span>
+            )}
           </li>
         );
       })}

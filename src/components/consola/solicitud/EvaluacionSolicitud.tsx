@@ -108,7 +108,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
       {resumenErrores.length > 0 && (
-        <div role="alert" class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+        <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
             text-ink">
           <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
           <ul class="list-disc space-y-1 pl-5">
@@ -256,7 +256,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       )}
 
       {error && (
-        <p role="alert" class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

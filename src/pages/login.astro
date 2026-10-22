@@ -2,6 +2,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Marca from "@/components/ui/Marca.astro";
+import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 import { BOTON_PRIMARIO, CAMPO } from "@/components/ui/clases";
 import { MINUTOS_BLOQUEO } from "@/lib/login";
 
@@ -32,14 +33,17 @@ const mensajeError = errorParam
 
 <BaseLayout title="Iniciar sesión | Kintumed">
   <main
+    data-entrar
     class="flex min-h-screen items-center justify-start bg-surface-soft px-4 py-12 sm:justify-center sm:px-6 lg:px-8"
   >
     <div
       class="grid w-full max-w-4xl overflow-hidden rounded-surface border border-hairline bg-canvas
           lg:grid-cols-[var(--width-auth-brand)_1fr]"
     >
-      <section class="hidden flex-col justify-between gap-10 bg-brand p-10 lg:flex" aria-label="Kintumed">
+      <section class="hidden flex-col justify-between gap-10 bg-navy p-10 lg:flex" aria-label="Kintumed">
         <Marca tono="claro" />
+
+        <SimboloRuta variante="login" clase="mx-auto h-28 w-full max-w-xs text-brand" />
 
         <div class="space-y-4">
           <p class="text-heading-large font-semibold leading-tight text-canvas">
@@ -83,6 +87,7 @@ const mensajeError = errorParam
         {mensajeError && (
           <div
             role="alert"
+            data-entrar
             tabindex="-1"
             class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink
                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"

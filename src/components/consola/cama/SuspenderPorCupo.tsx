@@ -61,7 +61,7 @@ export default function SuspenderPorCupo({ solicitudId }: Props) {
         </button>
       )}
       {error && (
-        <p role="alert" class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

@@ -30,7 +30,7 @@ export const ETIQUETA_CAMPO = "text-label font-medium text-body";
 export const TARJETA = "rounded-surface border border-hairline bg-canvas";
 
 export const TARJETA_INTERACTIVA =
-  `${TARJETA} transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2
+  `${TARJETA} tarjeta-interactiva focus-visible:outline-2 focus-visible:outline-offset-2
     focus-visible:outline-focus`;
 
 export const ANILLO_FOCO = FOCO;

@@ -29,6 +29,18 @@ describe("ProgresoEstado", () => {
     expect(html).not.toContain("progressbar");
   });
 
+  it("representa los conectores con el índice real del paso y sin semántica de barra", async () => {
+    const html = await container.renderToString(ProgresoEstado, { props: { estado: "en_curso" } });
+    const conectores = html.match(/data-conector="(?:completo|pendiente)"/g) ?? [];
+    const completos = html.match(/data-conector="completo"/g) ?? [];
+
+    expect(conectores).toHaveLength(6);
+    expect(completos).toHaveLength(4);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain("aria-valuenow");
+  });
+
   it("no dibuja progreso para estados fuera del flujo lineal", async () => {
     for (const estado of ["rechazada", "suspendida", "desconocida"]) {
       const html = await container.renderToString(ProgresoEstado, { props: { estado } });

@@ -106,21 +106,19 @@ test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async
 });
 
 test("admin: el contador conserva el valor completo desde el primer render sin animar cifras", async ({ page }) => {
-  await page.addInitScript(() => {
-    const solicitudes: FrameRequestCallback[] = [];
-    window.requestAnimationFrame = (callback: FrameRequestCallback) => {
-      solicitudes.push(callback);
-      return solicitudes.length;
-    };
-    Object.defineProperty(window, "__framesContador", { value: solicitudes });
-  });
   await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
 
+  const contador = page.locator("[data-contador]");
   const valorCompleto = await page.locator("[data-contador] .sr-only").textContent();
   await expect(page.locator("[data-contador-visible]")).toHaveText(valorCompleto ?? "");
-  expect(await page.evaluate(() => (window as unknown as Window & { __framesContador: unknown[] }).__framesContador))
-    .toHaveLength(0);
+  const valoresDuranteEntrada: string[] = [];
+  for (let muestra = 0; muestra < 20; muestra += 1) {
+    valoresDuranteEntrada.push((await page.locator("[data-contador-visible]").textContent()) ?? "");
+    await page.waitForTimeout(30);
+  }
+  expect(new Set(valoresDuranteEntrada)).toEqual(new Set([valorCompleto ?? ""]));
+  await expect.poll(() => contador.evaluate((elemento) => elemento.getAnimations().length)).toBe(0);
 });
 
 test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista (antes 403)", async ({ page }) => {
@@ -265,6 +263,30 @@ test("el título móvil de la vista cambia con navegación cliente persistente",
   await page.getByRole("navigation", { name: "Navegación móvil" }).getByRole("link", { name: "Usuarios" }).click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(titulo).toHaveText("Usuarios");
+});
+
+test("la navegación persistente desliza el indicador y anima una sola entrada de contenido", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/admin");
+
+  const indicador = page.locator("[data-indicador-nav]");
+  const transformInicial = await indicador.evaluate((elemento) => getComputedStyle(elemento).transform);
+  await page.locator('aside [data-nav-href="/admin/usuarios"]').click();
+  await expect(page).toHaveURL(/\/admin\/usuarios$/);
+  await expect(page.locator('aside [data-nav-href="/admin/usuarios"]')).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => indicador.evaluate((elemento) => getComputedStyle(elemento).transform))
+    .not.toBe(transformInicial);
+
+  // Cuenta elementos con alguna animación en curso: opacidad y transform de una misma entrada son dos animaciones.
+  const entradas = page.locator("#contenido [data-entrar]");
+  const elementosAnimados = () => entradas.evaluateAll((elementos) =>
+    elementos.filter((elemento) => elemento.getAnimations()
+      .some((animacion) => animacion.playState === "running")).length,
+  );
+  await expect.poll(elementosAnimados).toBe(1);
+  await page.waitForTimeout(300);
+  expect(await elementosAnimados()).toBe(0);
 });
 
 test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {

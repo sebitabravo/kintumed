@@ -96,6 +96,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
         <section
           id="resumenErrores"
           role="alert"
+          data-entrar
           tabindex={-1}
           aria-labelledby="tituloResumenErrores"
           class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
@@ -126,7 +127,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           <option value="">Seleccione un recinto</option>
           {recintos.map((recinto) => <option key={recinto.id} value={recinto.id}>{recinto.nombre}</option>)}
         </select>
-        <p id="recintoId-error" role="alert" class="mt-1 text-base text-ink">{errores.recintoId}</p>
+        <p id="recintoId-error" role="alert" data-entrar class="mt-1 text-base text-ink">{errores.recintoId}</p>
       </div>
 
       <fieldset>
@@ -155,7 +156,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             </label>
           ))}
         </div>
-        <p id="resultado-error" role="alert" class="mt-1 text-base text-ink">{errores.resultado}</p>
+        <p id="resultado-error" role="alert" data-entrar class="mt-1 text-base text-ink">{errores.resultado}</p>
       </fieldset>
 
       {visibles.receptorCargo && (
@@ -171,7 +172,9 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             aria-describedby="receptorCargo-error"
             class={CAMPO}
           />
-          <p id="receptorCargo-error" role="alert" class="mt-1 text-base text-ink">{errores.receptorCargo}</p>
+          <p id="receptorCargo-error" role="alert" data-entrar class="mt-1 text-base text-ink">
+            {errores.receptorCargo}
+          </p>
         </div>
       )}
 
@@ -190,12 +193,14 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
             aria-describedby="servicioSalaCama-error"
             class={CAMPO}
           />
-          <p id="servicioSalaCama-error" role="alert" class="mt-1 text-base text-ink">{errores.servicioSalaCama}</p>
+          <p id="servicioSalaCama-error" role="alert" data-entrar class="mt-1 text-base text-ink">
+            {errores.servicioSalaCama}
+          </p>
         </div>
       )}
 
       {error && (
-        <p role="alert" class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

@@ -31,4 +31,19 @@ describe("movimiento de interfaz", () => {
     expect(styles).toContain("@keyframes entrar-contenido-reducido");
     expect(styles).toContain("::view-transition-new(root)");
   });
+
+  it("define conectores discretos con relleno por transformación y estado reducido estático", () => {
+    expect(styles).toContain(".conector-paso");
+    expect(styles).toContain('.conector-paso__relleno[data-conector="completo"]');
+    expect(styles).toContain("transform: scaleX(1)");
+    expect(styles).toContain(".conector-paso__relleno");
+  });
+
+  it("eleva únicamente tarjetas interactivas y desliza el indicador activo por transformación", () => {
+    expect(styles).toContain(".tarjeta-interactiva:hover");
+    expect(styles).toContain(".tarjeta-interactiva:focus-visible");
+    expect(styles).toContain(".indicador-navegacion");
+    expect(styles).toContain("transition: transform var(--motion-base) var(--ease-standard)");
+    expect(styles).toContain("transform: translateY(var(--nav-indicador-y, 0px))");
+  });
 });

@@ -70,12 +70,26 @@ const transicionContenido: TransitionDirectionalAnimations = {
       if (enlace.dataset.navHref === hrefActivo) enlace.setAttribute("aria-current", "page");
       else enlace.removeAttribute("aria-current");
     });
+    posicionarIndicador();
     if (tituloVista && tituloActual) tituloVista.textContent = tituloActual.textContent?.trim() ?? tituloVista.textContent;
     document.querySelectorAll<HTMLDetailsElement>("details[data-menu-movil]").forEach((menu) => {
       menu.open = false;
     });
   };
 
+  const posicionarIndicador = () => {
+    const indicador = document.querySelector<HTMLElement>("[data-indicador-nav]");
+    const navegacion = indicador?.parentElement;
+    const enlaceActivo = document.querySelector<HTMLElement>(
+      'aside [data-nav-href][aria-current="page"]',
+    );
+    if (!indicador || !enlaceActivo || !navegacion) return;
+
+    const desplazamiento = enlaceActivo.getBoundingClientRect().top - navegacion.getBoundingClientRect().top;
+    indicador.style.setProperty("--nav-indicador-y", `${desplazamiento}px`);
+  };
+
   marcarNavegacion();
   document.addEventListener("astro:after-swap", marcarNavegacion);
+  window.addEventListener("resize", posicionarIndicador);
 </script>

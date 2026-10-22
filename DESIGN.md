@@ -83,6 +83,8 @@ motion:
   progress: "240ms"
   pulse: "240ms"
   distance: "4px"
+  lift: "2px"
+  logo_scale: "1.04"
   ease_standard: "cubic-bezier(0.23, 1, 0.32, 1)"
 ---
 
@@ -133,6 +135,8 @@ Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio d
 
 - **Navegación:** el contenido entra con opacidad de 0 a 1 y un desplazamiento de `{motion.distance}` (4 px), en `{motion.slow}` con `{motion.ease_standard}`. La barra lateral y la barra superior permanecen fijas entre páginas. La salida dura `{motion.fast}` con la misma curva. Durante la carga de la página siguiente se muestra una barra de 2 px en el borde superior.
 - **Controles:** hover y pulsado cambian color o borde en `{motion.press}`; el pulsado reduce la escala al 95 %. Las tarjetas interactivas cambian el borde al pasar el puntero.
+- **Tarjetas interactivas:** al pasar el puntero o recibir foco visible se elevan `{motion.lift}` con `translateY`; el movimiento dura `{motion.base}`. Con movimiento reducido conservan solo el cambio de borde.
+- **Ilustración de marca:** el nodo de destino puede ampliar hasta `{motion.logo_scale}` una vez, al entrar; con movimiento reducido se conserva solo su transición de opacidad.
 - **Estado pendiente:** en las vistas de detalle, el punto de `pendiente` cambia la opacidad una sola vez al aparecer, hasta `{motion.slow}`. No hay escala, pulsos continuos ni bucles decorativos; las listas no pulsan.
 - **Cifras:** los conteos reales se presentan con su valor final desde el primer render. No se animan ni se reemplaza su contenido textual con valores intermedios.
 - **Progreso:** la solicitud muestra pasos reales, su etiqueta textual y el número de paso; la longitud representa el paso actual sin mostrar porcentajes. No se anima mediante transformaciones.

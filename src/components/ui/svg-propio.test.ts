@@ -1,13 +1,15 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it } from "vitest";
 import Marca from "./Marca.astro";
 import Vacio from "./Vacio.astro";
 import LoginPage from "@/pages/login.astro";
 
-const directorioComponentes = new URL(".", import.meta.url).pathname;
-const directorioLayouts = new URL("../../layouts/", import.meta.url).pathname;
+// En Windows, `URL.pathname` deja `/D:/...`; fileURLToPath devuelve la ruta nativa.
+const directorioComponentes = fileURLToPath(new URL(".", import.meta.url));
+const directorioLayouts = fileURLToPath(new URL("../../layouts/", import.meta.url));
 
 const leerAstros = (directorio: string): string[] =>
   readdirSync(directorio, { withFileTypes: true }).flatMap((entrada) => {

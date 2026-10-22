@@ -155,7 +155,7 @@ a {
   background: var(--color-hairline);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .conector-paso {
     min-width: 4px;
     flex: 1;

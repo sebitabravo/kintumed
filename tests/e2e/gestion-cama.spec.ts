@@ -131,13 +131,32 @@ test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil
   const pasos = lista.locator(":scope > li");
   await expect(pasos).toHaveCount(7);
 
-  for (const ancho of [1280, 1024]) {
-    await page.setViewportSize({ width: ancho, height: 800 });
-    const filas = await pasos.evaluateAll((elementos) =>
-      elementos.map((elemento) => elemento.getBoundingClientRect().y),
-    );
-    expect(Math.max(...filas) - Math.min(...filas), `viewport ${ancho}: ${JSON.stringify(filas)}`).toBeLessThan(1);
-  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const filasEscritorio = await pasos.evaluateAll((elementos) =>
+    elementos.map((elemento) => elemento.getBoundingClientRect().y),
+  );
+  expect(Math.max(...filasEscritorio) - Math.min(...filasEscritorio), JSON.stringify(filasEscritorio))
+    .toBeLessThan(1);
+  const etiquetaPaso2 = pasos.nth(1).getByText("En gestión de cama", { exact: true });
+  expect(await etiquetaPaso2.evaluate((elemento) => elemento.getClientRects().length)).toBe(1);
+  const etiquetasDentroDeCaja = await pasos.evaluateAll((elementos) =>
+    elementos.map((paso) => {
+      const caja = paso.querySelector<HTMLElement>(":scope > span");
+      const etiqueta = caja?.querySelector<HTMLElement>(":scope > span:last-child");
+      if (!caja || !etiqueta) return false;
+      const c = caja.getBoundingClientRect();
+      const e = etiqueta.getBoundingClientRect();
+      return e.left >= c.left - 1 && e.right <= c.right + 1;
+    }),
+  );
+  expect(etiquetasDentroDeCaja, "cada etiqueta cabe en su caja a 1280 px").toEqual(Array(7).fill(true));
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const filasIntermedias = await pasos.evaluateAll((elementos) =>
+    elementos.map((elemento) => elemento.getBoundingClientRect().y),
+  );
+  expect(Math.min(...filasIntermedias.slice(1).map((y, i) => y - filasIntermedias[i])),
+    `1024 px apilados: ${JSON.stringify(filasIntermedias)}`).toBeGreaterThan(20);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const geometriaMovil = await page.evaluate(() => {

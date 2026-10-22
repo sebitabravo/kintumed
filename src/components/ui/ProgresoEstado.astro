@@ -27,24 +27,24 @@ const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
       <span>Progreso del traslado</span>
       <span class="tabular-nums">{indice} de {PASOS.length}</span>
     </div>
-    <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 lg:flex-row lg:flex-nowrap lg:gap-1">
+    <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:gap-1">
       {PASOS.map((paso, pasoIndice) => {
         const actual = pasoIndice + 1 === indice;
         return (
           <li
             aria-current={actual ? "step" : undefined}
-            class="flex min-h-11 w-full min-w-0 items-center gap-2 lg:flex-1 lg:gap-1"
+            class="flex min-h-11 w-full min-w-0 items-center gap-2 xl:w-auto xl:flex-auto xl:gap-1"
           >
             <span
               class:list={[
-                "flex min-h-11 min-w-0 items-center gap-2 rounded-control border px-3 text-label lg:px-1",
+                "flex min-h-11 min-w-0 items-center gap-2 rounded-control border px-3 text-label xl:px-1",
                 actual
                   ? "border-brand bg-brand-soft font-semibold text-brand-strong"
                   : "border-hairline bg-canvas text-body",
               ]}
             >
               <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
-              <span>{etiquetaEstadoSolicitud(paso)}</span>
+              <span class="whitespace-nowrap">{etiquetaEstadoSolicitud(paso)}</span>
             </span>
             {pasoIndice < PASOS.length - 1 && (
               <span aria-hidden="true" class="conector-paso">

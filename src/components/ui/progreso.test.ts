@@ -53,8 +53,9 @@ describe("ProgresoEstado", () => {
     const lista = html.match(/<ol[^>]*class="([^"]*)"[^>]*>/)?.[1] ?? "";
 
     expect(lista).toContain("flex-col");
-    expect(lista).toContain("lg:flex-row");
-    expect(lista).toContain("lg:flex-nowrap");
+    expect(lista).toContain("xl:flex-row");
+    expect(lista).toContain("xl:flex-nowrap");
+    expect(lista).not.toContain("lg:flex-row");
     expect(lista).not.toContain("flex-wrap");
   });
 

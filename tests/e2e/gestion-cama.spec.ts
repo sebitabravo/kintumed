@@ -21,17 +21,19 @@ const pacientesCreados: string[] = [];
 const consultar = async <T extends pg.QueryResultRow>(sql: string, valores: unknown[] = []): Promise<T[]> =>
   (await db.query<T>(sql, valores)).rows;
 
-const crearSolicitudEnCama = async (): Promise<string> => {
+const crearSolicitudEnCama = async (
+  opciones: { codigoPaciente?: string; fechaRecibida?: string } = {},
+): Promise<string> => {
   const [paciente] = await consultar<{ id: string }>(
     `INSERT INTO public.paciente (codigo_sintetico, es_sintetico, prevision, edad)
      VALUES ($1, TRUE, 'sintética', 40) RETURNING id`,
-    [`PAC-${randomInt(100_000, 999_999)}`],
+    [opciones.codigoPaciente ?? `PAC-${randomInt(100_000, 999_999)}`],
   );
   const [solicitud] = await consultar<{ id: string }>(
     `INSERT INTO public.solicitud_traslado
        (recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id, paciente_id,
         destino_solicitado_id, tipo_movil_req_id, estado, creada_en)
-     VALUES (now(),
+     VALUES (coalesce($3::timestamptz, now()),
              (SELECT id FROM public.via_ingreso ORDER BY id LIMIT 1),
              $1, 4,
              (SELECT id FROM public.servicio ORDER BY id LIMIT 1),
@@ -40,7 +42,7 @@ const crearSolicitudEnCama = async (): Promise<string> => {
              (SELECT id FROM public.tipo_movil ORDER BY id LIMIT 1),
              'en_gestion_cama', now())
      RETURNING id`,
-    [gestorId, paciente?.id],
+    [gestorId, paciente?.id, opciones.fechaRecibida ?? null],
   );
   const id = solicitud?.id ?? "";
   creadas.push(id);
@@ -85,6 +87,79 @@ test.afterEach(async () => {
 
 test.afterAll(async () => {
   await db.end();
+});
+
+test("fecha de recibida en una línea", async ({ page }) => {
+  await crearSolicitudEnCama({
+    codigoPaciente: "PAC-990001",
+    fechaRecibida: "2001-01-02T03:00:00.000Z",
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await page.goto("/consola/cama");
+
+  const fecha = page.locator("table tbody tr").first().locator("time");
+  await expect(fecha).toContainText("2001");
+  const geometria = await fecha.evaluate((elemento) => {
+    const estilo = getComputedStyle(elemento);
+    const rectangulos = Array.from(elemento.getClientRects());
+    const referencia = elemento.cloneNode(false) as HTMLElement;
+    referencia.textContent = "Ag";
+    elemento.parentElement?.append(referencia);
+    const altoLineaReferencia = referencia.getBoundingClientRect().height;
+    referencia.remove();
+    return {
+      alto: elemento.getBoundingClientRect().height,
+      altoLineaReferencia,
+      rectangulos: rectangulos.length,
+      whiteSpace: estilo.whiteSpace,
+    };
+  });
+  expect(geometria.whiteSpace).toBe("nowrap");
+  expect(geometria.rectangulos).toBe(1);
+  expect(Math.abs(geometria.alto - geometria.altoLineaReferencia), JSON.stringify(geometria)).toBeLessThan(1);
+});
+
+test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil", async ({ page }) => {
+  const solicitud = await crearSolicitudEnCama({
+    codigoPaciente: "PAC-990002",
+    fechaRecibida: "2001-01-02T03:00:00.000Z",
+  });
+  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await abrirDetalle(page, solicitud);
+  const lista = page.getByRole("list", { name: "Progreso del traslado" });
+  const pasos = lista.locator(":scope > li");
+  await expect(pasos).toHaveCount(7);
+
+  for (const ancho of [1280, 1024]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const filas = await pasos.evaluateAll((elementos) =>
+      elementos.map((elemento) => elemento.getBoundingClientRect().y),
+    );
+    expect(Math.max(...filas) - Math.min(...filas), `viewport ${ancho}: ${JSON.stringify(filas)}`).toBeLessThan(1);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const geometriaMovil = await page.evaluate(() => {
+    const lista = document.querySelector<HTMLOListElement>('ol[aria-label="Progreso del traslado"]');
+    const pasos = Array.from(lista?.querySelectorAll<HTMLElement>(":scope > li") ?? []);
+    return {
+      direction: lista ? getComputedStyle(lista).flexDirection : "missing",
+      viewport: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      bounds: pasos.map((paso) => {
+        const rect = paso.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top };
+      }),
+    };
+  });
+  expect(geometriaMovil.direction).toBe("column");
+  expect(geometriaMovil.scrollWidth).toBeLessThanOrEqual(geometriaMovil.viewport);
+  expect(geometriaMovil.bounds).toHaveLength(7);
+  for (const paso of geometriaMovil.bounds) {
+    expect(paso.left).toBeGreaterThanOrEqual(0);
+    expect(paso.right).toBeLessThanOrEqual(geometriaMovil.viewport);
+  }
 });
 
 test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el recinto aceptante", async ({ page }) => {

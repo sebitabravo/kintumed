@@ -105,6 +105,39 @@ test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async
   await page.screenshot({ path: `${CAPTURAS}/admin-home.png`, fullPage: true });
 });
 
+test("tabla adaptable de usuarios", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await page.goto("/admin/usuarios");
+
+  const tabla = page.getByRole("table", { name: "Cuentas de usuarios" });
+  await expect(tabla).toBeVisible();
+  const filas = tabla.locator("tbody tr");
+  await expect(filas.first()).toBeVisible();
+  await expect(filas.first().locator("td")).toHaveCount(4);
+  await expect(filas.first().locator("td").nth(1)).not.toBeEmpty();
+  await expect(filas.first().locator("td").nth(2)).not.toBeEmpty();
+  await expect(filas.first().locator("summary")).toHaveAccessibleName(/Gestionar cuenta de .+/);
+  const cuentasEscritorio = await filas.evaluateAll((filasTabla) =>
+    filasTabla.map((fila) => fila.querySelector("td")?.textContent?.replace(/\s+/g, " ").trim() ?? ""),
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tabla).not.toBeVisible();
+  const lista = page.getByRole("list", { name: "Cuentas de usuarios" });
+  await expect(lista).toBeVisible();
+  const filasMovil = lista.locator(":scope > li");
+  await expect(filasMovil).toHaveCount(cuentasEscritorio.length);
+  const cuentasMovil = await filasMovil.evaluateAll((filasLista) =>
+    filasLista.map((fila) => fila.querySelector("dl > div dd")?.textContent?.replace(/\s+/g, " ").trim() ?? ""),
+  );
+  expect(cuentasMovil).toEqual(cuentasEscritorio);
+  await expect(filasMovil.first().getByText("Cuenta", { exact: true })).toBeVisible();
+  await expect(filasMovil.first().getByText("Rol", { exact: true })).toBeVisible();
+  await expect(filasMovil.first().getByText("Estado", { exact: true })).toBeVisible();
+  await expect(filasMovil.first().locator("summary")).toHaveAccessibleName(/Gestionar cuenta de .+/);
+});
+
 test("admin: el contador conserva el valor completo desde el primer render sin animar cifras", async ({ page }) => {
   await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
@@ -135,7 +168,7 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
   expect((await respuesta).status(), "POST /api/admin/usuarios responde 303 (Post/Redirect/Get)").toBe(303);
 
   await expect(page.getByRole("status")).toContainText("Cuenta creada");
-  await expect(page.getByText(CORREO_NUEVO)).toBeVisible();
+  await expect(page.getByRole("table").getByText(CORREO_NUEVO)).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/admin-usuarios-creada.png`, fullPage: true });
   const { rows } = await db.query("SELECT id FROM auth.users WHERE email = $1", [CORREO_NUEVO]);
   expect(rows).toHaveLength(1);

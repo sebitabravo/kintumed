@@ -115,6 +115,21 @@ describe("páginas de gestión de cama (KIN-009)", () => {
     expect(html.match(/<time[^>]*tabular-nums/g)).toHaveLength(2);
   });
 
+  it("usa el wrapper responsive compartido para escritorio y móvil", async () => {
+    const html = await renderIndex(GESTOR);
+
+    expect(html).toContain('data-vista-adaptable="escritorio"');
+    expect(html).toContain('data-vista-adaptable="movil"');
+  });
+
+  it("evita que la fecha de escritorio se envuelva", async () => {
+    const html = await renderIndex(GESTOR);
+    const clasesTime = [...html.matchAll(/<time class="([^"]*)"/g)].map((coincidencia) => coincidencia[1]);
+
+    expect(clasesTime[0]).toContain("whitespace-nowrap");
+    expect(clasesTime[1]).not.toContain("whitespace-nowrap");
+  });
+
   it("muestra un estado vacío cuando no hay solicitudes", async () => {
     const html = await renderIndex(GESTOR, { ...FILAS, solicitud_traslado: [] });
 

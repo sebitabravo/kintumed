@@ -5,6 +5,7 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import { TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 
@@ -83,8 +84,8 @@ const fechaHora = (valor: unknown): string => {
           {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
         </p>
 
-        <div class="hidden overflow-hidden rounded-surface border border-hairline bg-canvas md:block">
-          <table class="w-full text-left">
+        <VistaAdaptable claseEscritorio="overflow-hidden rounded-surface border border-hairline bg-canvas">
+          <table slot="escritorio" class="w-full text-left">
             <caption class="sr-only">Solicitudes en gestión de cama</caption>
             <thead class="border-b border-hairline bg-surface-soft">
               <tr class="text-label font-semibold text-muted">
@@ -103,7 +104,9 @@ const fechaHora = (valor: unknown): string => {
                 return (
                   <tr class="transition-colors hover:bg-surface-soft">
                     <td class="px-4 py-3 text-base font-semibold tabular-nums text-ink">N.º {folio}</td>
-                    <td class="px-4 py-3 text-base text-body"><time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time></td>
+                    <td class="px-4 py-3 text-base text-body">
+                      <time class="tabular-nums whitespace-nowrap">{fechaHora(solicitud.recibida_en)}</time>
+                    </td>
                     <td class="px-4 py-3 text-base text-body">
                       {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
                     </td>
@@ -128,9 +131,7 @@ const fechaHora = (valor: unknown): string => {
               })}
             </tbody>
           </table>
-        </div>
-
-        <ul class="grid gap-3 md:hidden">
+          <ul slot="movil" class="grid gap-3">
           {solicitudes.map((solicitud) => {
             const id = String(solicitud.id);
             return (
@@ -167,7 +168,8 @@ const fechaHora = (valor: unknown): string => {
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </VistaAdaptable>
       </section>
     )}
   </div>

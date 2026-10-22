@@ -29,6 +29,35 @@ describe("ProgresoEstado", () => {
     expect(html).not.toContain("progressbar");
   });
 
+  it("conserva los siete pasos discretos y un único actual para cada estado", async () => {
+    const estados = [
+      "registrada",
+      "en_gestion_cama",
+      "programada",
+      "despachada",
+      "en_curso",
+      "entregada",
+      "cerrada",
+    ];
+
+    for (const estado of estados) {
+      const html = await container.renderToString(ProgresoEstado, { props: { estado } });
+      expect(html.match(/<li\b/g)).toHaveLength(7);
+      expect(html.match(/aria-current="step"/g)).toHaveLength(1);
+      expect(html).toContain(`${estados.indexOf(estado) + 1} de 7`);
+    }
+  });
+
+  it("usa fila flexible desde escritorio y composición vertical bajo lg", async () => {
+    const html = await container.renderToString(ProgresoEstado, { props: { estado: "registrada" } });
+    const lista = html.match(/<ol[^>]*class="([^"]*)"[^>]*>/)?.[1] ?? "";
+
+    expect(lista).toContain("flex-col");
+    expect(lista).toContain("lg:flex-row");
+    expect(lista).toContain("lg:flex-nowrap");
+    expect(lista).not.toContain("flex-wrap");
+  });
+
   it("representa los conectores con el índice real del paso y sin semántica de barra", async () => {
     const html = await container.renderToString(ProgresoEstado, { props: { estado: "en_curso" } });
     const conectores = html.match(/data-conector="(?:completo|pendiente)"/g) ?? [];

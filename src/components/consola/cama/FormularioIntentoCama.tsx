@@ -132,7 +132,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
 
       <fieldset>
         <legend class={ETIQUETA_CAMPO}>Resultado</legend>
-        <div class="mt-2 grid gap-2 sm:grid-cols-3">
+        <div class="mt-2 grid gap-2 md:grid-cols-3">
           {RESULTADOS.map((opcion) => (
             <label
               key={opcion}

@@ -262,8 +262,8 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
 
       <fieldset class="space-y-4">
         <legend class="text-heading-small font-semibold text-ink">Paciente y origen</legend>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="grid gap-1 sm:col-span-2">
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-1 md:col-span-2">
             <label for="pacienteCodigo" class={ETIQUETA_CAMPO}>
               Código sintético del paciente (ej.: PAC-0001)
             </label>
@@ -364,7 +364,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
 
       <fieldset class="space-y-4 border-t border-hairline pt-5">
         <legend class="text-heading-small font-semibold text-ink">Traslado</legend>
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 md:grid-cols-2">
           <div class="grid gap-1">
             <label for="destinoSolicitadoId" class={ETIQUETA_CAMPO}>Recinto de destino</label>
             <select

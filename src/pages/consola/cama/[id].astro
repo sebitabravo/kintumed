@@ -127,7 +127,7 @@ const CLASE_RESULTADO: Record<string, string> = {
             <p class="flex items-center gap-2 text-label text-body"><EtiquetaEstado estado={estado} prefijo="Estado: " pulso /></p>
           </header>
 
-          <div class="grid gap-5 p-4 sm:grid-cols-2 sm:p-6">
+          <div class="grid gap-5 p-4 md:grid-cols-2 sm:p-6">
             <div class="min-w-0">
               <p class="text-caption text-muted">Clave</p>
               <p class="text-base font-medium text-ink">{clave ?? "Clave no disponible"}</p>
@@ -164,7 +164,7 @@ const CLASE_RESULTADO: Record<string, string> = {
               {intentos.map((intento) => {
                 const resultado = String(intento.resultado);
                 return (
-                  <li class="grid gap-2 rounded-control border border-hairline p-4 text-base text-ink sm:grid-cols-2">
+                  <li class="grid gap-2 rounded-control border border-hairline p-4 text-base text-ink md:grid-cols-2">
                     <p>
                       <span class="text-caption text-muted">Hora: </span>
                       <time class="tabular-nums">{fechaHora(intento.consultado_en)}</time>

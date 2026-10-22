@@ -176,7 +176,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
             </div>
           </div>
 
-          <form method="post" action="/api/admin/catalogos" data-astro-reload class="mt-5 grid gap-4 sm:grid-cols-2">
+          <form method="post" action="/api/admin/catalogos" data-astro-reload class="mt-5 grid gap-4 md:grid-cols-2">
             <input type="hidden" name="catalogo" value={catalogo} />
             {definicion.campos.map((campo) => (
               <div class="flex flex-col gap-1">
@@ -237,7 +237,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
               return (
                 <li class={`${TARJETA} p-4 sm:p-5`}>
                   <div class="flex flex-wrap items-start justify-between gap-3">
-                    <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                    <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-2 md:grid-cols-2">
                       {columnasVisibles
                         .filter((columna) => columna !== "vigente")
                         .map((columna) => (

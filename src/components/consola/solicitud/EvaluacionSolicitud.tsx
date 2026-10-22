@@ -128,7 +128,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
 
       <fieldset>
         <legend class={ETIQUETA_CAMPO}>Acción</legend>
-        <div class="mt-2 grid gap-2 sm:grid-cols-3">
+        <div class="mt-2 grid gap-2 md:grid-cols-3">
           {acciones.map((opcion, indice) => (
             <label
               key={opcion}

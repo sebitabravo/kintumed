@@ -263,6 +263,49 @@ test("T6: captura bandeja poblada y comprueba desbordamiento en varios anchos", 
   }
 });
 
+test("preserva salaCamaOrigen al pasar al siguiente control", async ({ page }) => {
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+
+  await page.getByLabel(/Código sintético del paciente/).pressSequentially("PAC-9090");
+  await page.getByLabel("Clave de traslado").selectOption("6");
+  await page.getByLabel("Vía de ingreso").selectOption({ index: 1 });
+  await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
+
+  const sala = page.getByLabel("Sala o cama de origen (opcional)");
+  const destino = page.getByLabel("Recinto de destino");
+  const valor = "Sala sintética A";
+  await sala.pressSequentially(valor);
+  await sala.press("Tab");
+
+  await expect(destino).toBeFocused();
+  await expect(sala).toHaveValue(valor);
+});
+
+test("preserva observaciones al pasar a Registrar solicitud", async ({ page }) => {
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+
+  await page.getByLabel(/Código sintético del paciente/).pressSequentially("PAC-9091");
+  await page.getByLabel("Clave de traslado").selectOption("6");
+  await page.getByLabel("Vía de ingreso").selectOption({ index: 1 });
+  await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
+  await page.getByLabel("Sala o cama de origen (opcional)").pressSequentially("Cama sintética 1");
+  await page.getByLabel("Recinto de destino").selectOption({ index: 1 });
+  await page.getByLabel("Tipo de móvil requerido").selectOption({ index: 1 });
+
+  const observaciones = page.getByLabel("Observaciones (opcional)");
+  const registrar = page.getByRole("button", { name: "Registrar solicitud" });
+  const valor = "Observación sintética A";
+  await observaciones.pressSequentially(valor);
+  await observaciones.press("Tab");
+
+  await expect(registrar).toBeFocused();
+  await expect(observaciones).toHaveValue(valor);
+});
+
 test("T6: captura estados vacío y error de carga", async ({ page }) => {
   await iniciarSesion(page, CORREO_OPERADORA, clave);
   await abrirBandeja(page, `${CONSULTA_BANDEJA}&q=999999999`);

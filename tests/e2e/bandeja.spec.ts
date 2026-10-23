@@ -6,10 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
+import { expectSinViolacionesAxe } from "./_accesibilidad";
 import { asegurarUsuarioSintetico, iniciarSesion } from "./_sesion";
 
 const CORREO_OPERADORA = "operadora.bandeja.e2e@kintumed.local";
 const CAPTURAS = join(tmpdir(), "kintumed-e2e-capturas");
+const DIRECTORIO_EVIDENCIA = process.env.KIN011_E2E_EVIDENCE_DIR ?? CAPTURAS;
 const FECHA_BANDEJA = "2099-12-31";
 const RECIBIDA_EN = `${FECHA_BANDEJA}T12:00:00.000Z`;
 const CONSULTA_BANDEJA = `/consola/solicitudes?desde=${FECHA_BANDEJA}&hasta=${FECHA_BANDEJA}`;
@@ -94,6 +96,7 @@ test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   mkdirSync(CAPTURAS, { recursive: true });
+  mkdirSync(DIRECTORIO_EVIDENCIA, { recursive: true });
 
   // Por si una corrida anterior falló antes del teardown. La marca es exclusiva de este spec.
   await limpiarMarcadas();
@@ -219,6 +222,101 @@ test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ pag
     { timeout: 5000 },
   );
   await expect(fila).toContainText("Registrada");
+  await page.screenshot({
+    path: join(DIRECTORIO_EVIDENCIA, "bandeja-region-viva.png"),
+    fullPage: true,
+  });
+});
+
+test("T6: captura bandeja poblada y comprueba desbordamiento en varios anchos", async ({ page }) => {
+  const { id } = await crearSolicitud();
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page);
+  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
+    timeout: 15_000,
+  });
+  await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
+
+  const viewports = [
+    { width: 1280, height: 800, captura: true },
+    { width: 1024, height: 800, captura: true },
+    { width: 640, height: 800, captura: false },
+    { width: 390, height: 844, captura: true },
+    { width: 320, height: 800, captura: true },
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const dimensiones = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    console.info(
+      `[T6 viewport] ${viewport.width}x${viewport.height}: ` +
+        `innerWidth=${dimensiones.innerWidth}, scrollWidth=${dimensiones.scrollWidth}`,
+    );
+    expect(dimensiones.scrollWidth).toBeLessThanOrEqual(dimensiones.innerWidth);
+    if (viewport.captura) {
+      await page.screenshot({
+        path: join(DIRECTORIO_EVIDENCIA, `bandeja-poblada-${viewport.width}.png`),
+      });
+    }
+  }
+});
+
+test("T6: captura estados vacío y error de carga", async ({ page }) => {
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page, `${CONSULTA_BANDEJA}&q=999999999`);
+  await expect(page.getByText("No hay solicitudes con estos filtros.")).toBeVisible();
+  await page.screenshot({
+    path: join(DIRECTORIO_EVIDENCIA, "bandeja-estado-vacio.png"),
+    fullPage: true,
+  });
+
+  await page.route("**/api/bandeja**", (route) => route.abort());
+  await abrirBandeja(page);
+  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
+    timeout: 15_000,
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("alert")).toContainText("No se pudo actualizar la bandeja.");
+  await page.screenshot({
+    path: join(DIRECTORIO_EVIDENCIA, "bandeja-estado-error.png"),
+    fullPage: true,
+  });
+});
+
+test("T6: bandeja cumple axe WCAG 2.2 AA", async ({ page }) => {
+  const { id } = await crearSolicitud();
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page);
+  await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
+  await expectSinViolacionesAxe(page);
+});
+
+test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { id } = await crearSolicitud();
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page);
+  await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
+
+  const transformsActivos = await page.evaluate(() => {
+    const bandeja = document.querySelector('[aria-labelledby="bandeja-titulo-lista"]');
+    if (!bandeja) throw new Error("No se encontró la bandeja.");
+    return bandeja
+      .getAnimations({ subtree: true })
+      .filter((animacion) => animacion.playState === "running")
+      .filter((animacion) => {
+        const efecto = animacion.effect;
+        return (
+          efecto instanceof KeyframeEffect &&
+          efecto
+            .getKeyframes()
+            .some((fotograma) => "transform" in fotograma && fotograma.transform !== "none")
+        );
+      }).length;
+  });
+  expect(transformsActivos).toBe(0);
 });
 
 test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ page }) => {

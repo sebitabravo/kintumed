@@ -158,7 +158,7 @@ async function esperarCambio(
 }
 
 async function actualizarSala(id: string): Promise<string> {
-  const marca = `rls-${randomUUID()}`;
+  const marca = `r-${randomUUID().replaceAll("-", "").slice(0, 18)}`;
   await pool.query("UPDATE public.solicitud_traslado SET sala_cama_origen = $2 WHERE id = $1", [
     id,
     marca,

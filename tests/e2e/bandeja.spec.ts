@@ -141,10 +141,10 @@ test("muestra propietario y próxima acción, busca por folio y rechaza identida
   await page.waitForURL(new RegExp(`q=${folio}`));
   await expect(fila).toBeVisible();
 
-  const respuesta = await page.goto("/consola/solicitudes?q=12.345.678-9");
+  const respuesta = await page.goto("/consola/solicitudes?q=00.000.000-0");
   expect(respuesta?.status()).toBe(400);
   await expect(page.getByText(/No se busca por nombre ni RUT/).first()).toBeVisible();
-  await expect(page.locator("body")).not.toContainText("12.345.678-9");
+  await expect(page.locator("body")).not.toContainText("00.000.000-0");
 });
 
 test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async ({ page }) => {
@@ -179,6 +179,22 @@ test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async (
   expect(paginaDos.filter((id) => paginaUno.includes(id))).toEqual([]);
   expect(new Set([...paginaUno, ...paginaDos]).size).toBe(21);
   await page.screenshot({ path: `${CAPTURAS}/bandeja-320-pagina-2.png`, fullPage: true });
+});
+
+test("la tabla de 7 columnas no desborda a 1024 px y usa tarjetas", async ({ page }) => {
+  await crearSolicitud();
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page);
+
+  await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
+  await expect(page.locator("table")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator("table")).toBeVisible();
+  await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", async ({ page }) => {

@@ -3,27 +3,318 @@
 @theme {
   --color-ink: #111111;
   --color-body: #374151;
-  --color-muted: #6b7280;
+  --color-muted: #5b6572;
   --color-canvas: #ffffff;
-  --color-surface-soft: #f8f9fa;
-  --color-hairline: #e5e7eb;
-  --color-primary: #111111;
+  --color-surface-soft: #f4f6f8;
+  --color-hairline: #dfe6ec;
+  --color-brand: #0f69b4;
+  --color-brand-strong: #045282;
+  --color-brand-soft: #e8f1fa;
+  --color-navy: #102d46;
+  --color-navy-soft: #1b3c5a;
+  --color-navy-text: #dbe7f1;
+  --color-navy-muted: #c9d9e8;
+  --color-primary: #0f69b4;
+  --color-primary-strong: #045282;
   --color-focus: #111111;
   --color-input-border: #6b7280;
+  --color-pending-background: #fffbeb;
+  --color-pending-accent: #f59e0b;
+  --color-active-background: #eff6ff;
+  --color-active-accent: #3b82f6;
+  --color-finished-background: #ecfdf5;
+  --color-finished-accent: #10b981;
   --color-alert-background: #fef2f2;
   --color-alert-accent: #ef4444;
-  --color-status-pending-background: #fffbeb;
-  --color-status-pending-accent: #f59e0b;
-  --color-status-active-background: #eff6ff;
-  --color-status-active-accent: #3b82f6;
-  --color-status-finished-background: #ecfdf5;
-  --color-status-finished-accent: #10b981;
-  --color-status-alert-background: #fef2f2;
-  --color-status-alert-accent: #ef4444;
-  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-sans: "Source Sans 3 Variable", "Source Sans 3", sans-serif;
   --radius-control: 8px;
+  --radius-surface: 12px;
+  --width-sidebar: 256px;
+  --width-auth-brand: 1.05fr;
+  --motion-lift: 2px;
+  --motion-logo-scale: 1.04;
   --text-heading-large: 28px;
   --text-heading-medium: 22px;
   --text-heading-small: 18px;
+  --text-label: 14px;
   --text-caption: 13px;
+}
+
+/* Leyenda: 13 px en escritorio y 14 px como mínimo en móvil (DESIGN.md, Typography). */
+@media (max-width: 767px) {
+  :root {
+    --text-caption: 14px;
+  }
+}
+
+:root {
+  --motion-fast: 120ms;
+  --motion-press: 160ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-distance: 4px;
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::selection {
+  background: var(--color-brand-soft);
+  color: var(--color-ink);
+}
+
+html {
+  caret-color: var(--color-brand);
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  scroll-margin-block: 5rem 2rem;
+}
+
+.boton-presion {
+  transition:
+    background-color var(--motion-press) ease,
+    border-color var(--motion-press) ease,
+    color var(--motion-press) ease,
+    transform var(--motion-press) var(--ease-standard);
+}
+
+@keyframes entrar-elemento {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes salir-contenido {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes entrar-contenido {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes entrar-contenido-reducido {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulso-pendiente {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.punto-pendiente {
+  animation: pulso-pendiente var(--motion-slow) var(--ease-standard) 1;
+}
+
+.detalle-animado[open] > :not(summary) {
+  animation: entrar-elemento var(--motion-base) var(--ease-standard) both;
+}
+
+/* Oculta la entrada antes del primer paint; Motion la revela al entrar en pantalla (BaseLayout). */
+.entrada-js [data-entrar] {
+  opacity: 0;
+}
+
+.indicador-detalle {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.conector-paso {
+  display: block;
+  width: 1rem;
+  height: 2px;
+  flex: none;
+  overflow: hidden;
+  background: var(--color-hairline);
+}
+
+@media (min-width: 1280px) {
+  .conector-paso {
+    min-width: 4px;
+    flex: 1;
+  }
+}
+
+.conector-paso__relleno {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--color-brand);
+}
+
+.conector-paso__relleno[data-conector="completo"] {
+  transform: scaleX(1);
+}
+
+.tarjeta-interactiva {
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard);
+}
+
+.tarjeta-interactiva:hover,
+.tarjeta-interactiva:focus-visible {
+  transform: translateY(calc(var(--motion-lift) * -1));
+  border-color: var(--color-brand);
+}
+
+.indicador-navegacion {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  height: 44px;
+  transform: translateY(var(--nav-indicador-y, 0px));
+  transform-origin: center;
+  transition: transform var(--motion-base) var(--ease-standard);
+  background: var(--color-canvas);
+  pointer-events: none;
+}
+
+[data-simbolo-ruta="login"] [data-nodo] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: entrar-nodo var(--motion-slow) var(--ease-standard) both;
+}
+
+[data-simbolo-ruta="login"] [data-nodo="destino"] {
+  animation-delay: 24ms;
+}
+
+@keyframes entrar-nodo {
+  from {
+    opacity: 0;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(var(--motion-logo-scale));
+  }
+}
+
+@keyframes entrar-nodo-reducido {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.detalle-animado[open] .indicador-detalle {
+  transform: rotate(-90deg);
+}
+
+.barra-carga {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: var(--color-brand);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition:
+    transform var(--motion-slow) var(--ease-standard),
+    opacity var(--motion-fast) linear;
+}
+
+.barra-carga[data-estado="cargando"] {
+  opacity: 1;
+  transform: scaleX(0.75);
+  transition:
+    transform var(--motion-slow) var(--ease-standard),
+    opacity 100ms linear;
+}
+
+.barra-carga[data-estado="completa"] {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 150ms var(--ease-standard);
+}
+
+.barra-carga[data-estado="reposo"] {
+  opacity: 0;
+  transform: scaleX(0);
+  transition:
+    transform var(--motion-slow) var(--ease-standard) 150ms,
+    opacity var(--motion-base) linear 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;
+  }
+
+  .punto-pendiente,
+  .detalle-animado[open] > :not(summary) {
+    animation: none !important;
+  }
+
+  .punto-pendiente,
+  .indicador-detalle {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .tarjeta-interactiva {
+    transition: border-color var(--motion-base) var(--ease-standard);
+  }
+
+  .tarjeta-interactiva:hover,
+  .tarjeta-interactiva:focus-visible {
+    transform: none !important;
+  }
+
+  .indicador-navegacion {
+    transition: none;
+  }
+
+  [data-simbolo-ruta="login"] [data-nodo] {
+    animation-name: entrar-nodo-reducido;
+  }
+
+  .conector-paso__relleno[data-conector="completo"] {
+    transform: scaleX(1) !important;
+  }
+
+  a:hover,
+  a:active,
+  button:hover,
+  button:active {
+    transform: none !important;
+  }
+
+  .barra-carga {
+    display: none;
+  }
 }

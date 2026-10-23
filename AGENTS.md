@@ -55,7 +55,7 @@ con aviso en el primer fallo — sin rodeos ni base remota:
 4. Si `db:migrate` falla por tablas existentes: ofrece crear otra base o borrar
    el volumen (destructivo → pide confirmación diciendo contra qué base apunta).
 
-El CI exige `typecheck`, `lint`, `test`, `build` e `integration` para mergear a `develop` (D-45). Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm) ni agregues dependencias sin que el issue lo pida; verifica que el paquete exista y sea legítimo antes de instalarlo.
+El CI exige `typecheck`, `lint`, `test`, `build` e `integration` para mergear a `develop` (D-45). Las versiones exactas están en `package.json`. No cambies de gestor (**pnpm**, no mezcles npm). Agregar una dependencia exige aprobación escrita del dueño, en el issue o como fila en `docs/decisiones.md`; antes de instalarla verifica que el paquete exista, sea legítimo y pase el cooldown de 3 días (`minimumReleaseAge` en `pnpm-workspace.yaml`).
 
 ## Stack
 
@@ -97,7 +97,7 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 ## Estilo
 
 - Identificadores, ramas, commits y labels en inglés; docs, issues y UI en español. Comentarios en español solo para el porqué (workaround con referencia, TODO con contexto); nada que repita el código.
-- 120 caracteres por línea; más de 4 parámetros → objeto. Diff mínimo, sin refactors de paso. Nada de `eval`, `Function()` ni SQL concatenado; valida toda entrada en el servidor.
+- 120 caracteres por línea; más de 4 parámetros → objeto. Diff mínimo, sin refactors de paso; el rediseño visual aprobado (D-65) es la única excepción. Nada de `eval`, `Function()` ni SQL concatenado; valida toda entrada en el servidor.
 
 ## Diseño visual
 
@@ -105,6 +105,8 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 - Usa solo tokens de `DESIGN.md`. Nada de hex en línea ni colores inventados.
 - Texto con contraste ≥ 4,5:1 contra su fondo. Bordes de input y foco ≥ 3:1. Objetivos táctiles ≥ 44 px.
 - Un token nuevo se agrega primero a `DESIGN.md` y después se usa. La validación es manual, según la skill: no hay linter en CI.
+- Animación: CSS/Tailwind primero. Movimiento JS solo con `motion` (D-65), en islas o scripts cliente, nunca en SSR. Solo `transform` y `opacity`; duración ≤ 300 ms salvo justificación en `DESIGN.md`; sin bucles infinitos decorativos; sin transiciones de `all`. Con `prefers-reduced-motion` se quita el desplazamiento y se conservan color y opacidad.
+- Sin gradientes, sombras decorativas, texto con degradado ni emojis como iconos. Imágenes e ilustraciones: SVG propios; nada de logos institucionales ni fotos de pacientes o personal.
 
 ## Skills (usar siempre)
 
@@ -126,12 +128,12 @@ auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
 
 Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
 la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues
-skills ni dependencias sin que el issue lo pida.
+skills sin que el issue lo pida. Las dependencias siguen la regla del párrafo final de «Docker y base local» (aprobación escrita del dueño).
 
 ## Git y PR
 
 - `main` y `develop` protegidas, sin push directo. Rama `feat/<nombre>` o `fix/<nombre>` desde `develop` → PR a `develop`; a `main` solo valida el docente.
-- Conventional Commits en inglés, ≤ 50 caracteres, un commit por cambio lógico, sin atribución de IA. Plantilla de PR + cita issue y RF/RNF/CU/CP. Un PR por issue, squash. Sin `--no-verify` ni `--force`; cada PR requiere 1 aprobación de alguien distinto del autor, excepto el dueño, que puede mergear su propio PR como administrador (D-45). Revisa el diff antes de commitear (secretos, debug, generados).
+- Conventional Commits en inglés, ≤ 50 caracteres, un commit por cambio lógico, sin atribución de IA. Plantilla de PR + cita issue y RF/RNF/CU/CP. Un PR por issue, squash. Si el trabajo no tiene issue (rediseño, D-65), el PR cita la fila correspondiente de `docs/decisiones.md`. Sin `--no-verify` ni `--force`; cada PR requiere 1 aprobación de alguien distinto del autor, excepto el dueño, que puede mergear su propio PR como administrador (D-45). Revisa el diff antes de commitear (secretos, debug, generados).
 
 ## Nunca hagas esto
 

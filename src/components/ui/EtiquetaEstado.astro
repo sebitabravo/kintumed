@@ -1,0 +1,52 @@
+---
+import { etiquetaEstadoSolicitud } from "@/lib/solicitud/presentacion";
+
+interface Props {
+  estado: string;
+  etiqueta?: string;
+  prefijo?: string;
+  pulso?: boolean;
+}
+
+const { estado, etiqueta, prefijo = "", pulso = false } = Astro.props;
+
+const GRUPO: Record<string, "pendiente" | "activo" | "finalizado" | "alerta"> = {
+  registrada: "pendiente",
+  en_gestion_cama: "pendiente",
+  programada: "activo",
+  despachada: "activo",
+  en_curso: "activo",
+  entregada: "finalizado",
+  cerrada: "finalizado",
+  suspendida: "alerta",
+  rechazada: "alerta",
+};
+
+const CLASES = {
+  pendiente: "bg-pending-background text-ink",
+  activo: "bg-active-background text-ink",
+  finalizado: "bg-finished-background text-ink",
+  alerta: "bg-alert-background text-ink",
+} as const;
+
+const PUNTOS = {
+  pendiente: "bg-pending-accent",
+  activo: "bg-active-accent",
+  finalizado: "bg-finished-accent",
+  alerta: "bg-alert-accent",
+} as const;
+
+const grupo = GRUPO[estado];
+const clases = grupo ? CLASES[grupo] : "bg-surface-soft text-body";
+const punto = grupo ? PUNTOS[grupo] : "bg-muted";
+const pulsoClase = pulso && grupo === "pendiente" ? "punto-pendiente" : "";
+const texto = `${prefijo}${etiqueta ?? etiquetaEstadoSolicitud(estado)}`;
+---
+
+<span
+  class={`inline-flex min-h-7 items-center gap-2 whitespace-nowrap rounded-control border border-hairline px-2
+      text-label font-medium ${clases}`}
+>
+  <span class={`size-2 rounded-full ${punto} ${pulsoClase}`} aria-hidden="true"></span>
+  <span>{texto}</span>
+</span>

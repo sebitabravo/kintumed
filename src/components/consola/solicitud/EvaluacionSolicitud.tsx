@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   ETIQUETA_ACCION_EVALUACION,
   MENSAJES_ERROR_EVALUACION,
@@ -107,12 +108,10 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate>
       {resumenErrores.length > 0 && (
-        <div
-          role="alert"
-          class="space-y-2 rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
-        >
-          <p>Corrija los siguientes datos antes de continuar:</p>
-          <ul class="list-disc pl-5">
+        <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+            text-ink">
+          <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
+          <ul class="list-disc space-y-1 pl-5">
             {resumenErrores.map((item) => (
               <li key={item.campo}>
                 <a
@@ -128,10 +127,15 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       )}
 
       <fieldset>
-        <legend class="block text-base font-medium text-body">Acción</legend>
-        <div class="mt-2 space-y-2">
+        <legend class={ETIQUETA_CAMPO}>Acción</legend>
+        <div class="mt-2 grid gap-2 md:grid-cols-3">
           {acciones.map((opcion, indice) => (
-            <label key={opcion} class="flex min-h-11 items-center gap-2 text-base text-ink">
+            <label
+              key={opcion}
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+                  text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
+                  has-[:checked]:bg-brand-soft"
+            >
               <input
                 id={indice === 0 ? "accion" : `${opcion}-accion`}
                 type="radio"
@@ -141,7 +145,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
                 onChange={() => elegirAccion(opcion)}
                 aria-invalid={errores.accion ? "true" : undefined}
                 aria-describedby="accion-error"
-                class="min-h-5 min-w-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                class="size-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               />
               {ETIQUETA_ACCION_EVALUACION[opcion]}
             </label>
@@ -151,8 +155,8 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       </fieldset>
 
       {elegida === "programar" && (
-        <div>
-          <label for="programadaPara" class="block text-base font-medium text-body">
+        <div class="grid gap-1">
+          <label for="programadaPara" class={ETIQUETA_CAMPO}>
             Fecha y hora de la programación
           </label>
           <input
@@ -165,14 +169,13 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
             aria-describedby={
               fechaPasada ? "programadaPara-error programadaPara-aviso" : "programadaPara-error"
             }
-            class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-              text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+            class={CAMPO}
           />
           {fechaPasada && (
             <p
               id="programadaPara-aviso"
               role="status"
-              class="mt-2 rounded-control border border-input-border bg-surface-soft p-3 text-base text-ink"
+              class="mt-2 rounded-control border border-hairline bg-pending-background p-3 text-base text-ink"
             >
               La fecha indicada ya pasó. Puede continuar, pero verifique que sea la fecha correcta.
             </p>
@@ -182,9 +185,9 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       )}
 
       {elegida === "rechazar" && (
-        <div class="space-y-4">
-          <div>
-            <label for="motivoRechazoId" class="block text-base font-medium text-body">
+        <div class="space-y-4 rounded-control border border-hairline bg-surface-soft p-4">
+          <div class="grid gap-1">
+            <label for="motivoRechazoId" class={ETIQUETA_CAMPO}>
               Motivo del rechazo
             </label>
             <select
@@ -197,8 +200,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
               }}
               aria-invalid={errores.motivoRechazoId ? "true" : undefined}
               aria-describedby="motivoRechazoId-error"
-              class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              class={CAMPO}
             >
               <option value="">Seleccione un motivo del catálogo</option>
               {motivosRechazo.map((motivo) => (
@@ -221,7 +223,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
                 onChange={(evento) => setServicioNotificado(evento.currentTarget.checked)}
                 aria-invalid={errores.servicioNotificado ? "true" : undefined}
                 aria-describedby="servicioNotificado-error"
-                class="min-h-5 min-w-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                class="size-5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               />
               Servicio solicitante notificado
             </label>
@@ -229,8 +231,8 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
               {errores.servicioNotificado}
             </p>
           </div>
-          <div>
-            <label for="observacion" class="block text-base font-medium text-body">
+          <div class="grid gap-1">
+            <label for="observacion" class={ETIQUETA_CAMPO}>
               {exigeObservacion
                 ? "Observación (obligatoria para este motivo)"
                 : "Observación (opcional)"}
@@ -244,8 +246,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
               onInput={(evento) => setObservacion(evento.currentTarget.value)}
               aria-invalid={errores.observacion ? "true" : undefined}
               aria-describedby="observacion-error"
-              class="mt-1 min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                py-2 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              class={`${CAMPO} py-2`}
             />
             <p id="observacion-error" class="mt-1 text-base text-ink">
               {errores.observacion}
@@ -255,23 +256,21 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       )}
 
       {error && (
-        <p role="alert" class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={enviando}
-        class="min-h-11 rounded-control bg-primary px-4 py-2 text-base text-canvas disabled:bg-muted
-          disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-      >
-        {enviando
-          ? "Guardando la evaluación"
-          : elegida
-            ? ETIQUETA_ACCION_EVALUACION[elegida]
-            : "Guardar evaluación"}
-      </button>
+      <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-label text-body">La acción resuelve la solicitud y no se puede deshacer.</p>
+        <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
+          {enviando
+            ? "Guardando la evaluación…"
+            : elegida
+              ? ETIQUETA_ACCION_EVALUACION[elegida]
+              : "Guardar evaluación"}
+        </button>
+      </div>
     </form>
   );
 }

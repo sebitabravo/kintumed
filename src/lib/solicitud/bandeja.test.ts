@@ -65,7 +65,7 @@ describe("proximaAccionBandeja", () => {
     ["despachada", false, "hito_salida", "Registrar salida"],
     ["en_curso", false, "registrar_entrega", "Registrar entrega"],
     ["entregada", false, "cerrar", "Cerrar atención"],
-    ["suspendida", false, "reprogramar", "Reprogramar"],
+    ["suspendida", false, "reprogramar", "Reprogramar traslado"],
   ] as const)("%s/%s -> %s", (estado, requiereCama, accion, etiqueta) => {
     expect(proximaAccionBandeja(estado, requiereCama)).toEqual({ accion, etiqueta });
   });

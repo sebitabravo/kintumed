@@ -1,26 +1,62 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
-
-const CLASE_TARJETA =
-  "flex min-h-11 flex-col gap-2 rounded-control border border-input-border p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Icono from "@/components/ui/Icono.astro";
+import { TARJETA } from "@/components/ui/clases";
 ---
 
 <ConsolaLayout title="Administración">
-  <main class="mx-auto flex max-w-3xl flex-col gap-6 p-6 text-body">
-    <h1 class="text-heading-large font-semibold text-ink">Administración</h1>
-    <ul class="grid gap-4 sm:grid-cols-2">
-      <li>
-        <a href="/admin/usuarios" class={CLASE_TARJETA}>
-          <span class="text-lg font-semibold">Usuarios</span>
-          <span>Crear cuentas, cambiar rol o estado y cerrar sesiones.</span>
-        </a>
-      </li>
-      <li>
-        <a href="/admin/catalogos" class={CLASE_TARJETA}>
-          <span class="text-lg font-semibold">Catálogos</span>
-          <span>Agregar o desactivar claves, recintos, móviles, bases y requerimientos.</span>
-        </a>
-      </li>
-    </ul>
-  </main>
+  <div data-entrar class="space-y-8">
+    <EncabezadoPagina
+      titulo="Administración"
+      descripcion="Gestione las cuentas, los roles y los catálogos que sostienen la operación de traslados."
+    />
+
+    <section aria-label="Accesos de administración" class={`${TARJETA} divide-y divide-hairline overflow-hidden`}>
+      <a
+        href="/admin/usuarios"
+        class="group flex items-center gap-4 p-5 transition-colors hover:bg-surface-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+          <Icono nombre="usuarios" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-heading-small font-semibold text-ink">Usuarios</span>
+          <span class="block text-base text-body">
+            Cree cuentas, cambie el rol o el estado y cierre las sesiones activas.
+          </span>
+        </span>
+        <span class="text-muted transition-colors group-hover:text-brand">
+          <Icono nombre="flecha-derecha" />
+        </span>
+      </a>
+
+      <a
+        href="/admin/catalogos"
+        class="group flex items-center gap-4 p-5 transition-colors hover:bg-surface-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+          <Icono nombre="catalogos" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-heading-small font-semibold text-ink">Catálogos</span>
+          <span class="block text-base text-body">
+            Agregue o desactive claves, recintos, móviles, bases y requerimientos.
+          </span>
+        </span>
+        <span class="text-muted transition-colors group-hover:text-brand">
+          <Icono nombre="flecha-derecha" />
+        </span>
+      </a>
+    </section>
+
+    <p class="flex items-start gap-3 text-base text-body">
+      <span class="text-brand">
+        <Icono nombre="escudo" />
+      </span>
+      Este piloto opera solo con datos sintéticos y no se conecta a sistemas del hospital.
+    </p>
+  </div>
 </ConsolaLayout>

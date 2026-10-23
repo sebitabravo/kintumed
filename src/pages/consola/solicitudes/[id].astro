@@ -1,9 +1,14 @@
 ---
 import EvaluacionSolicitud from "@/components/consola/solicitud/EvaluacionSolicitud";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import ProgresoEstado from "@/components/ui/ProgresoEstado.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import { TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
 import { accionesDisponibles } from "@/lib/solicitud/evaluacion";
-import { etiquetaEstadoSolicitud } from "@/lib/solicitud/presentacion";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user?.rol === "operadora";
@@ -123,63 +128,92 @@ const acciones = accionesDisponibles(
 ---
 
 <ConsolaLayout title="Detalle de solicitud">
-  <main class="mx-auto max-w-4xl space-y-6 p-6">
-    <h1 class="text-heading-large font-semibold text-ink">Detalle de solicitud</h1>
-    {!autorizado ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-      >
-        Esta pantalla es para la operadora de solicitudes.
-      </p>
-    ) : errorCarga ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-alert-background p-4 text-base text-ink"
-      >
-        {mensajeError}
-      </p>
-    ) : !solicitud ? (
-      <p
-        role="alert"
-        class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-      >
-        No se encontró la solicitud.
-      </p>
-    ) : (
+  <div data-entrar class="mx-auto max-w-4xl space-y-6">
+    <EncabezadoPagina
+      titulo="Detalle de solicitud"
+      descripcion="Revise los datos registrados y la acción disponible para esta solicitud."
+    />
+
+    {!autorizado && (
+      <Aviso tono="error">Esta pantalla es para la operadora de solicitudes.</Aviso>
+    )}
+
+    {errorCarga && <Aviso tono="error">{mensajeError}</Aviso>}
+
+    {!errorCarga && autorizado && !solicitud && (
+      <Vacio titulo="No se encontró la solicitud." icono="documento">
+        Verifique el enlace o vuelva a la bandeja de solicitudes.
+      </Vacio>
+    )}
+
+    {solicitud && (
       <>
-        <section
-          aria-label="Datos de la solicitud"
-          class="space-y-2 rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-        >
-          <p>Folio N.º {String(solicitud.folio ?? "No disponible")}</p>
-          <p>Clave: {clave ?? "Clave no disponible"}</p>
-          <p>
-            Recinto solicitado: {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-          </p>
-          <p>Recibida: {fechaHora(solicitud.recibida_en)}</p>
-          {solicitud.programada_para && <p>Programada para: {fechaHora(solicitud.programada_para)}</p>}
-          <p>Estado: {etiquetaEstadoSolicitud(estado)}</p>
-          {motivoRechazo && <p>Motivo del rechazo: {motivoRechazo}</p>}
-          {observacionRechazo && <p>Observación: {observacionRechazo}</p>}
+        <section aria-label="Datos de la solicitud" class={`${TARJETA} overflow-hidden`}>
+          <header class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface-soft p-4
+              sm:p-6">
+            <div>
+              <p class="text-label font-medium text-muted">Folio</p>
+              <p class="text-heading-medium font-semibold tabular-nums text-ink">
+                N.º {String(solicitud.folio ?? "No disponible")}
+              </p>
+            </div>
+            <p class="flex items-center gap-2 text-label text-body"><EtiquetaEstado estado={estado} prefijo="Estado: " pulso /></p>
+          </header>
+
+          <div class="grid gap-5 p-4 md:grid-cols-2 sm:p-6">
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Clave</p>
+              <p class="text-base font-medium text-ink">{clave ?? "Clave no disponible"}</p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Recinto solicitado</p>
+              <p class="text-base font-medium text-ink">
+                {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+              </p>
+            </div>
+            <div class="min-w-0">
+              <p class="text-caption text-muted">Recibida</p>
+                <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time></p>
+            </div>
+            {solicitud.programada_para && (
+              <div class="min-w-0">
+                <p class="text-caption text-muted">Programada para:</p>
+                <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.programada_para)}</time></p>
+              </div>
+            )}
+            {motivoRechazo && (
+              <div class="min-w-0 sm:col-span-2">
+                <p class="text-base text-ink">Motivo del rechazo: {motivoRechazo}</p>
+              </div>
+            )}
+            {observacionRechazo && (
+              <div class="min-w-0 sm:col-span-2">
+                <p class="text-base text-ink">Observación: {observacionRechazo}</p>
+              </div>
+            )}
+          </div>
+
+          <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
 
         {acciones.length > 0 && (
-          <section class="space-y-4 border-t border-input-border pt-6">
-            <h2 class="text-heading-large font-semibold text-ink">Evaluar la solicitud</h2>
-            <p class="text-base text-body">
+          <section aria-labelledby="evaluar" class={`${TARJETA} p-4 sm:p-6`}>
+            <h2 id="evaluar" class="text-heading-medium font-semibold text-ink">Evaluar la solicitud</h2>
+            <p class="mt-1 max-w-2xl text-base text-body">
               Una sola acción resuelve la solicitud: derivarla a gestión de cama, programarla o rechazarla
               con un motivo. Queda registrada como evento y no se puede deshacer.
             </p>
-            <EvaluacionSolicitud
-              client:load
-              solicitudId={id}
-              acciones={acciones}
-              motivosRechazo={motivosRechazo}
-            />
+            <div class="mt-5">
+              <EvaluacionSolicitud
+                client:load
+                solicitudId={id}
+                acciones={acciones}
+                motivosRechazo={motivosRechazo}
+              />
+            </div>
           </section>
         )}
       </>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

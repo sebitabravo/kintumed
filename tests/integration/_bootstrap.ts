@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { inject } from "vitest";
 import { Pool } from "pg";
@@ -16,6 +17,7 @@ type LocalStack = {
   apiUrl: string;
   databaseUrl: string;
   serviceRoleKey: string;
+  anonKey: string;
 };
 
 type AuthUser = { id: string; email?: string };
@@ -65,6 +67,7 @@ const stack = resolveLocalStack();
 export const DATABASE_URL = exigirUrlLocal(stack.databaseUrl);
 export const LOCAL_API_URL = exigirUrlLocal(stack.apiUrl);
 export const LOCAL_SERVICE_ROLE_KEY = stack.serviceRoleKey;
+export const LOCAL_ANON_KEY = stack.anonKey;
 export const pool = new Pool({ connectionString: DATABASE_URL });
 
 export const fixtures = {
@@ -175,6 +178,40 @@ export async function crearUsuariosSinteticos(): Promise<void> {
     }
     throw error;
   }
+}
+
+export async function crearSesionSintetica(rol: UserRole): Promise<string> {
+  const usuarioId = fixtures.users[rol];
+  if (!usuarioId) {
+    throw new Error(`No hay usuario sintético creado para el rol ${rol}.`);
+  }
+
+  // La prueba de Realtime necesita un JWT real por rol. La contraseña es aleatoria y vive solo en
+  // memoria: no se imprime ni se escribe en disco.
+  const password = `Kin004-${randomUUID()}-Aa1`;
+  await adminRequest(`/admin/users/${encodeURIComponent(usuarioId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ password }),
+  });
+
+  const response = await fetch(new URL("/auth/v1/token?grant_type=password", stack.apiUrl), {
+    method: "POST",
+    headers: {
+      apikey: stack.anonKey,
+      Authorization: `Bearer ${stack.anonKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email: roleEmails[rol], password }),
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase Auth rechazó la sesión sintética del rol ${rol} (HTTP ${response.status}).`);
+  }
+
+  const sesion = (await response.json()) as { access_token?: unknown };
+  if (typeof sesion.access_token !== "string" || !sesion.access_token) {
+    throw new Error(`Supabase Auth no devolvió un access_token para el rol ${rol}.`);
+  }
+  return sesion.access_token;
 }
 
 export function assertSetupReady(setupError: unknown): void {
@@ -321,15 +358,17 @@ function resolveLocalStack(): LocalStack {
   const apiUrl = result.API_URL;
   const databaseUrl = result.DB_URL;
   const serviceRoleKey = result.SERVICE_ROLE_KEY ?? result.service_role_key;
+  const anonKey = result.ANON_KEY ?? result.anon_key;
   if (
     typeof apiUrl !== "string" ||
     typeof databaseUrl !== "string" ||
-    typeof serviceRoleKey !== "string"
+    typeof serviceRoleKey !== "string" ||
+    typeof anonKey !== "string"
   ) {
-    throw new Error("El estado local de Supabase no contiene API_URL, DB_URL y SERVICE_ROLE_KEY.");
+    throw new Error("El estado local de Supabase no contiene API_URL, DB_URL, ANON_KEY y SERVICE_ROLE_KEY.");
   }
 
-  return { apiUrl, databaseUrl, serviceRoleKey };
+  return { apiUrl, databaseUrl, serviceRoleKey, anonKey };
 }
 
 function runCommand(command: string, args: string[], extraEnv: NodeJS.ProcessEnv = {}): void {

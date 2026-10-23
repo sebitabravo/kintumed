@@ -21,7 +21,7 @@ La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones ba
 
 - **Proveedor:** Email y contraseña (cuentas sintéticas de prueba).
 - **Confirmación de correo:** Desactivada en desarrollo y staging para permitir el inicio inmediato de usuarios operativos sintéticos sin servicio SMTP externo.
-- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`).
+- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`). El `access_token` que la isla de la bandeja pide para Realtime también dura hasta 3600 s; el residual y sus mitigaciones están en D-37 (`docs/decisiones.md`): no hay `refresh_token` en JS, el cliente no persiste la sesión y el endpoint valida origen y responde `no-store`.
   El cliente de servidor usa los métodos `getAll`/`setAll` de `@supabase/ssr` (los métodos `get`/`set`/`remove` están deprecados y pierden refrescos de sesión) y el middleware copia a cada respuesta las cabeceras anticaché que la librería entrega al escribir la sesión.
 - **Roles en JWT y prevención de escalada de privilegios:** La fuente exclusiva y no editable por el cliente para el rol institucional del usuario es `app_metadata.role` (controlado estrictamente por el servidor). Por motivos de seguridad y control de acceso, `user_metadata` NUNCA se utiliza como fuente de rol; cualquier intento de inyectar o alterar el rol vía `user_metadata` es rechazado retornando `null`. El rol se valida exhaustivamente contra `USER_ROLES` (`operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin`, `auditor`).
 - **Fuente del rol y cuentas inactivas:** `app_metadata.role` no se edita a mano. El trigger `usuario_sincronizar_rol_jwt` (`supabase/migrations/00004_sincronizar_rol_jwt.sql`) lo escribe desde `usuario.rol_id` y lo elimina cuando `usuario.activo = false`. Así el middleware (JWT) y RLS (`rol_actual()`) leen el mismo rol, y una cuenta inactiva no inicia sesión (CU-01, Tabla 76 del Informe 2). Para crear una cuenta: crear el usuario en Supabase Auth y luego su fila en `usuario`.
@@ -52,15 +52,18 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 1. `pnpm db:start`: levanta el stack local. Excluye storage, realtime, studio, edge, analytics, vector y pooler para
    caber en Docker de 4 GB. La bandeja (KIN-011) usa Realtime: para probarla, ejecuta
    `KIN_INCLUDE_REALTIME=1 pnpm db:start` (en PowerShell, `$env:KIN_INCLUDE_REALTIME="1"; pnpm db:start`). Es opt-in
-   para no cambiar el default; sin Realtime la bandeja se actualiza con el respaldo de 50 s. Imprime claves locales de
-   demo: no las copies a docs ni a commits.
+   para no cambiar el default; sin Realtime la bandeja se actualiza con el respaldo de 50 s. La suite
+   `pnpm test:integration` incluye una suscripción Realtime real para verificar RLS por rol, así que también exige
+   este flag; los jobs `integration` y `e2e` de CI ya lo usan. Imprime claves locales de demo: no las copies a docs
+   ni a commits.
 2. Exportar `DATABASE_URL` desde `pnpm exec supabase status -o json` (campo `DB_URL`). No va a un `.env` versionado.
    En PowerShell: `$env:DATABASE_URL = "<DB_URL>"`. En cmd: `set DATABASE_URL=<DB_URL>`.
 3. `pnpm db:migrate`: aplica `drizzle/` primero, igual que en producción.
 4. `pnpm exec supabase migration up --db-url "$DATABASE_URL"`: aplica `supabase/migrations/` pendientes.
    En PowerShell usa `pnpm exec supabase migration up --db-url $env:DATABASE_URL`; en cmd, usa
    `pnpm exec supabase migration up --db-url %DATABASE_URL%`.
-5. `pnpm db:seed` (opcional): carga 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
+5. `pnpm db:seed` (obligatorio para usar la consola): carga los catálogos, incluidos los servicios de origen que las
+   migraciones no insertan, y 200 casos sintéticos de traslado. El generador vive en `scripts/seed/` con semilla
    fija (`SEMILLA` en `scripts/seed/semilla.ts`), sin `Math.random` ni reloj: dos corridas dan los mismos ids, folios y
    marcas de tiempo. Es idempotente (`ON CONFLICT`): `evento` y `hito_atencion` usan `DO NOTHING`, mientras que las
    demás tablas usan `DO UPDATE` y se sobrescriben, porque la semilla es la fuente de verdad del dataset de demostración
@@ -79,7 +82,7 @@ Si la base local ya tiene tablas de pruebas anteriores, `pnpm db:migrate` falla 
 otra base con `CREATE DATABASE` y apuntar `DATABASE_URL` a ella, o borrar el volumen (`pnpm exec supabase stop --no-backup`).
 
 Regenerar el Docker desde cero: `pnpm exec supabase stop --no-backup` borra los volúmenes; luego se repiten los
-pasos 1 a 4. `pnpm db:start` pasa `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo a ese comando. Sin eso,
+pasos 1 a 5 (el paso 5 es obligatorio: sin él no hay servicios de origen). `pnpm db:start` pasa `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo a ese comando. Sin eso,
 `supabase/migrations/` se aplicaría antes del DDL de drizzle y `00001` fallaría: `public.rol` aún no existe.
 No se cambia `supabase/config.toml`: con `[db.migrations] enabled = false`, `supabase db push` omitiría las
 migraciones de producción. `pnpm db:start` pone `SUPABASE_DB_MIGRATIONS_ENABLED=false` solo en el proceso de
@@ -89,7 +92,8 @@ Borrar el volumen destruye datos locales: confirmar antes.
 
 Orden de migraciones: `supabase db reset` aplica `supabase/migrations/` sobre una base vacía, antes del DDL de `drizzle/`.
 Aunque el error de incompatibilidad pida `supabase db reset` local, **no ejecutarlo directamente** mientras RLS o
-triggers dependan de tablas (aclaración 3 de `docs/decisiones.md`): no reconstruye por sí solo este repositorio.
+triggers dependan de tablas (aclaración 3 de `docs/decisiones.md`): no reconstruye por sí solo este repositorio. Si ya se ejecutó, la base queda vacía y el error en `00001` es el esperado:
+continuar con los pasos 3 a 5 de la sección de desarrollo local.
 La recuperación compatible es la reconstrucción de volúmenes descrita arriba y repetir los pasos 1 a 5, con DDL
 antes de RLS. Toda reconstrucción destruye datos: requiere confirmación explícita contra la base local correcta;
 nunca ejecutar un reset remoto. Esta corrección no añade un comando automático de recuperación.

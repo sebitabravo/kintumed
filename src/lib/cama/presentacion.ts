@@ -58,8 +58,16 @@ export type ResultadoPayloadIntento =
   | { ok: true; datos: IntentoCama }
   | { ok: false; errores: ErroresIntentoCama };
 
-const mensajeCampo = (mensaje: string): string =>
-  MENSAJES_ERROR_CAMA[mensaje] ?? "Verifique el dato ingresado.";
+// Los mensajes de Zod no son códigos de la API: ante un campo vacío o fuera de rango se explica qué corregir.
+const MENSAJE_CAMPO: Record<keyof ValoresIntentoCama, string> = {
+  recintoId: "Seleccione un recinto.",
+  resultado: "Seleccione un resultado.",
+  receptorCargo: "Verifique el cargo del receptor.",
+  servicioSalaCama: "Verifique el servicio, sala y cama.",
+};
+
+const mensajeCampo = (mensaje: string, campo: keyof ValoresIntentoCama): string =>
+  MENSAJES_ERROR_CAMA_BASE[mensaje] ?? MENSAJE_CAMPO[campo];
 
 export function construirPayloadIntento(
   valores: ValoresIntentoCama,
@@ -80,7 +88,8 @@ export function construirPayloadIntento(
   for (const issue of validacion.error.issues) {
     const campo = String(issue.path[0] ?? "");
     if (["recintoId", "resultado", "receptorCargo", "servicioSalaCama"].includes(campo) && !(campo in errores)) {
-      errores[campo as keyof ValoresIntentoCama] = mensajeCampo(issue.message);
+      const clave = campo as keyof ValoresIntentoCama;
+      errores[clave] = mensajeCampo(issue.message, clave);
     }
   }
   return { ok: false, errores };

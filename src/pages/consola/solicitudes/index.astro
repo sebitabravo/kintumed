@@ -1,6 +1,9 @@
 ---
 // Bandeja de solicitudes (KIN-011, CU-08). La ruta vive en D-62; la isla refresca por API.
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { TARJETA } from "@/components/ui/clases";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
 import { REQUEST_STATES, type UserRole } from "@/db/enums";
 import {
@@ -61,7 +64,13 @@ const clavesVigentes = claves.filter((clave) => clave.vigente);
 const propietarioElegido = filtros?.propietario ?? (rolBandeja ? propietarioPorDefecto(rolBandeja) : "todas");
 const opciones = rolBandeja ? opcionesPropietario(rolBandeja) : [];
 const paginas = paginasBandeja(total);
-const consulta = consultaSinPagina(Astro.url.searchParams);
+// La isla recarga por API sin query string: se fija el propietario efectivo para que SSR y API no
+// dependan de calcular el mismo default por separado.
+const parametrosConsulta = new URLSearchParams(Astro.url.searchParams);
+if (rolBandeja && !parametrosConsulta.has("propietario")) {
+  parametrosConsulta.set("propietario", propietarioElegido);
+}
+const consulta = consultaSinPagina(parametrosConsulta);
 const soloLectura = rolBandeja === "jefatura" || rolBandeja === "admin" || rolBandeja === "auditor";
 const errorDe = (campo: CampoBandeja): string | undefined =>
   errores.find((error) => error.campo === campo)?.mensaje;
@@ -70,18 +79,16 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
 ---
 
 <ConsolaLayout title="Bandeja de solicitudes">
-  <main class="mx-auto max-w-6xl space-y-6 p-6">
-    <header class="space-y-2">
-      <h1 class="text-heading-large font-semibold text-ink">Bandeja de solicitudes</h1>
-      <p class="text-base text-body">
-        Solicitudes visibles para su rol. Datos sintéticos; no se busca por nombre ni RUT.
-      </p>
-      {soloLectura ? (
-        <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-          Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones.
-        </p>
-      ) : null}
-    </header>
+  <div data-entrar class="space-y-6">
+    <EncabezadoPagina
+      titulo="Bandeja de solicitudes"
+      descripcion="Solicitudes visibles para su rol. Datos sintéticos; no se busca por nombre ni RUT."
+    />
+    {soloLectura ? (
+      <Aviso tono="info">
+        Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones.
+      </Aviso>
+    ) : null}
 
     {rolBandeja ? (
       <>
@@ -89,7 +96,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           method="get"
           action="/consola/solicitudes"
           aria-label="Filtros de la bandeja"
-          class="grid gap-4 rounded-control border border-input-border bg-surface-soft p-4 md:grid-cols-2 lg:grid-cols-3"
+          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
         >
           <div class="space-y-1">
             <label for="filtro-q" class="block text-base font-medium text-ink">Buscar</label>
@@ -228,41 +235,25 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         </form>
 
         {errores.length > 0 ? (
-          <div
-            role="alert"
-            tabindex="-1"
-            class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
-          >
+          <Aviso tono="error">
             <p class="font-semibold">Revise los filtros:</p>
             <ul class="mt-2 list-disc space-y-1 pl-5">
               {errores.map((error) => (
                 <li>
-                  {error.campo === "pagina" ? (
-                    <a
-                      href="/consola/solicitudes"
-                      class="inline-flex min-h-11 items-center underline underline-offset-4"
-                    >
-                      {error.mensaje}
-                    </a>
-                  ) : (
-                    <a
-                      href={`#filtro-${error.campo}`}
-                      class="inline-flex min-h-11 items-center underline underline-offset-4"
-                    >
-                      {error.mensaje}
-                    </a>
-                  )}
+                  <a
+                    href={error.campo === "pagina" ? "/consola/solicitudes" : `#filtro-${error.campo}`}
+                    class="inline-flex min-h-11 items-center underline underline-offset-4"
+                  >
+                    {error.mensaje}
+                  </a>
                 </li>
               ))}
             </ul>
-          </div>
+          </Aviso>
         ) : null}
 
         {errorCarga ? (
-          <div
-            role="alert"
-            class="space-y-2 rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
-          >
+          <Aviso tono="error">
             <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
             <a
               href={reintentar}
@@ -270,7 +261,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
             >
               Reintentar
             </a>
-          </div>
+          </Aviso>
         ) : filtros ? (
           <BandejaSolicitudes
             client:load
@@ -284,10 +275,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         ) : null}
       </>
     ) : (
-      <div
-        role="alert"
-        class="space-y-2 rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink"
-      >
+      <Aviso tono="error">
         <p class="font-semibold">
           Esta bandeja es para la operadora, gestión de cama, jefatura, administración o auditoría.
         </p>
@@ -298,7 +286,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         >
           Ir a la PWA
         </a>
-      </div>
+      </Aviso>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

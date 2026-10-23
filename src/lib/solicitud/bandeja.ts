@@ -95,7 +95,7 @@ export function proximaAccionBandeja(
     case "entregada":
       return { accion: "cerrar", etiqueta: "Cerrar atención" };
     case "suspendida":
-      return { accion: "reprogramar", etiqueta: "Reprogramar" };
+      return { accion: "reprogramar", etiqueta: "Reprogramar traslado" };
     case "cerrada":
     case "rechazada":
       return null;

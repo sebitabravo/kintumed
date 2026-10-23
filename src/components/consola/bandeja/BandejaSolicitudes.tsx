@@ -32,10 +32,10 @@ type RespuestaBandeja = {
 };
 
 const CLASE_GRUPO: Record<GrupoEstado, string> = {
-  pendiente: "border-status-pending-accent bg-status-pending-background",
-  activo: "border-status-active-accent bg-status-active-background",
-  finalizado: "border-status-finished-accent bg-status-finished-background",
-  alerta: "border-status-alert-accent bg-status-alert-background",
+  pendiente: "border-pending-accent bg-pending-background",
+  activo: "border-active-accent bg-active-background",
+  finalizado: "border-finished-accent bg-finished-background",
+  alerta: "border-alert-accent bg-alert-background",
 };
 
 const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
@@ -297,23 +297,23 @@ export default function BandejaSolicitudes({
         </p>
       ) : (
         <>
-          <div class="hidden lg:block">
-            <table class="w-full border-collapse text-base">
+          <div class="hidden overflow-hidden rounded-surface border border-hairline bg-canvas xl:block">
+            <table class="w-full border-collapse text-left text-base">
               <caption class="sr-only">
                 Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero
               </caption>
               <thead>
-                <tr class="border-b border-input-border text-left">
-                  <th scope="col" class="p-2 font-semibold text-ink">Solicitud</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Traslado</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Recibida</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Estado</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Propietario</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Próxima acción</th>
-                  <th scope="col" class="p-2 font-semibold text-ink">Detalle</th>
+                <tr class="border-b border-hairline bg-surface-soft text-label text-body">
+                  <th scope="col" class="px-4 py-3 font-semibold">Solicitud</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Traslado</th>
+                  <th scope="col" aria-sort="ascending" class="px-4 py-3 font-semibold">Recibida</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Estado</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Propietario</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Próxima acción</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Detalle</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody class="divide-y divide-hairline">
                 {filas.map((fila) => {
                   const propietario = propietarioActual(fila.estado);
                   const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
@@ -321,25 +321,27 @@ export default function BandejaSolicitudes({
                     <tr
                       key={fila.id}
                       data-testid={`bandeja-fila-${fila.id}`}
-                      class="border-b border-hairline align-top"
+                      class="align-top transition-colors hover:bg-surface-soft"
                     >
-                      <td class="p-2">
+                      <td class="px-4 py-3">
                         <span class="block font-semibold tabular-nums text-ink">{fila.folio}</span>
                         <span class="block text-body">{fila.pacienteCodigo}</span>
                       </td>
-                      <td class="p-2">
+                      <td class="px-4 py-3">
                         <span class="block text-ink">{fila.clave}</span>
                         <span class="block text-body">{fila.destino}</span>
                       </td>
-                      <td class="p-2 tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</td>
-                      <td class="p-2">
+                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                        {fechaHora(fila.recibidaEn)}
+                      </td>
+                      <td class="px-4 py-3">
                         <EtiquetaEstado estado={fila.estado} />
                       </td>
-                      <td class="p-2 text-ink">
+                      <td class="px-4 py-3 text-ink">
                         {propietario ? ETIQUETA_PROPIETARIO[propietario] : "Sin propietario"}
                       </td>
-                      <td class="p-2 text-ink">{accion?.etiqueta ?? "Sin próxima acción"}</td>
-                      <td class="p-2">
+                      <td class="px-4 py-3 text-ink">{accion?.etiqueta ?? "Sin próxima acción"}</td>
+                      <td class="px-4 py-3">
                         <EnlaceDetalle fila={fila} rol={rol} />
                       </td>
                     </tr>
@@ -348,7 +350,7 @@ export default function BandejaSolicitudes({
               </tbody>
             </table>
           </div>
-          <ul class="space-y-3 lg:hidden">
+          <ul class="space-y-3 xl:hidden">
             {filas.map((fila) => {
               const propietario = propietarioActual(fila.estado);
               const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
@@ -356,7 +358,7 @@ export default function BandejaSolicitudes({
                 <li
                   key={fila.id}
                   data-testid={`bandeja-fila-${fila.id}`}
-                  class="rounded-control border border-input-border bg-surface-soft p-4"
+                  class="rounded-surface border border-hairline bg-canvas p-4"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-base font-semibold tabular-nums text-ink">

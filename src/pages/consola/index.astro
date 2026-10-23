@@ -1,5 +1,8 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Icono from "@/components/ui/Icono.astro";
+import { TARJETA } from "@/components/ui/clases";
 import { vistaInicial } from "@/lib/vistas/landing";
 
 const vista = Astro.locals.user ? vistaInicial(Astro.locals.user.rol) : null;
@@ -7,18 +10,35 @@ if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
 ---
 
 <ConsolaLayout title="Consola">
-  <main class="mx-auto flex max-w-3xl flex-col gap-4 p-6 text-body">
-    <h1 class="text-heading-large font-semibold text-ink">Consola</h1>
+  <div data-entrar class="space-y-6">
+    <EncabezadoPagina
+      titulo="Coordinación de traslados"
+      descripcion="Siga el estado de las solicitudes, la gestión de camas y la operación de traslado."
+    />
+
     {vista?.tipo === "pendiente" && (
-      <section aria-labelledby="pendiente" class="flex flex-col gap-2">
-        <h2 id="pendiente" class="text-lg font-semibold text-ink">Esta vista aún no está disponible</h2>
-        <p>Llega con:</p>
-        <ul class="list-disc pl-6">
-          {vista.issues.map((issue) => (
-            <li>{issue}</li>
-          ))}
-        </ul>
+      <section aria-labelledby="pendiente" class={`${TARJETA} p-6`}>
+        <div class="flex items-start gap-4">
+          <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft
+              text-brand-strong">
+            <Icono nombre="documento" />
+          </span>
+          <div class="space-y-3">
+            <h2 id="pendiente" class="text-heading-medium font-semibold text-ink">
+              Esta vista aún no está disponible
+            </h2>
+            <p class="text-base text-body">Llega con:</p>
+            <ul class="flex flex-wrap gap-2">
+              {vista.issues.map((issue) => (
+                <li class="inline-flex min-h-7 items-center rounded-control border border-hairline bg-surface-soft px-2
+                    text-label font-medium text-ink">
+                  {issue}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </section>
     )}
-  </main>
+  </div>
 </ConsolaLayout>

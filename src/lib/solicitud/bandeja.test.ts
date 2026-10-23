@@ -5,6 +5,7 @@ import {
   INTERVALO_RESPALDO_MS,
   MENSAJES_ERROR_BANDEJA,
   TAMANO_PAGINA,
+  tiempoTranscurrido,
   consultaSinPagina,
   estadosDePropietario,
   etiquetaPropietario,
@@ -197,6 +198,30 @@ describe("fechas de Chile", () => {
     expect(inicioDiaChile("2026-07-15")).toBe("2026-07-15T04:00:00.000Z");
     expect(finDiaChile("2026-07-15")).toBe("2026-07-16T04:00:00.000Z");
     expect(finDiaChile("2026-12-31")).toBe("2027-01-01T03:00:00.000Z");
+  });
+});
+
+describe("tiempoTranscurrido", () => {
+  const ahora = new Date("2026-10-23T12:00:00.000Z");
+
+  it("muestra menos de un minuto para duraciones inferiores a 60 segundos", () => {
+    expect(tiempoTranscurrido("2026-10-23T11:59:30.000Z", ahora)).toBe("Menos de 1 min");
+  });
+
+  it("muestra minutos completos", () => {
+    expect(tiempoTranscurrido("2026-10-23T11:48:00.000Z", ahora)).toBe("12 min");
+  });
+
+  it("muestra horas y minutos", () => {
+    expect(tiempoTranscurrido("2026-10-23T08:48:00.000Z", ahora)).toBe("3 h 12 min");
+  });
+
+  it("muestra días y horas", () => {
+    expect(tiempoTranscurrido("2026-10-21T08:00:00.000Z", ahora)).toBe("2 d 4 h");
+  });
+
+  it("no muestra una duración negativa para una fecha futura", () => {
+    expect(tiempoTranscurrido("2026-10-23T12:01:00.000Z", ahora)).toBe("Menos de 1 min");
   });
 });
 

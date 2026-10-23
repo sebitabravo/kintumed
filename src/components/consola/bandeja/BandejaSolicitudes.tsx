@@ -7,6 +7,7 @@ import {
   INTERVALO_RESPALDO_MS,
   proximaAccionBandeja,
   propietarioActual,
+  tiempoTranscurrido,
   type FilaBandeja,
   type GrupoEstado,
 } from "@/lib/solicitud/bandeja";
@@ -259,6 +260,7 @@ export default function BandejaSolicitudes({
         : `Actualización en vivo no disponible. La bandeja se actualiza cada ${INTERVALO_RESPALDO_MS / 1000} segundos.`;
 
   const sinFilas = filas.length === 0;
+  const ahora = new Date();
 
   return (
     <section class="space-y-4" aria-labelledby="bandeja-titulo-lista">
@@ -307,6 +309,7 @@ export default function BandejaSolicitudes({
                   <th scope="col" class="px-4 py-3 font-semibold">Solicitud</th>
                   <th scope="col" class="px-4 py-3 font-semibold">Traslado</th>
                   <th scope="col" aria-sort="ascending" class="px-4 py-3 font-semibold">Recibida</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Tiempo transcurrido</th>
                   <th scope="col" class="px-4 py-3 font-semibold">Estado</th>
                   <th scope="col" class="px-4 py-3 font-semibold">Propietario</th>
                   <th scope="col" class="px-4 py-3 font-semibold">Próxima acción</th>
@@ -333,6 +336,9 @@ export default function BandejaSolicitudes({
                       </td>
                       <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
                         {fechaHora(fila.recibidaEn)}
+                      </td>
+                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                        {tiempoTranscurrido(fila.recibidaEn, ahora)}
                       </td>
                       <td class="px-4 py-3">
                         <EtiquetaEstado estado={fila.estado} />
@@ -375,6 +381,10 @@ export default function BandejaSolicitudes({
                     </dd>
                     <dt class="font-semibold text-ink">Recibida</dt>
                     <dd class="tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</dd>
+                    <dt class="font-semibold text-ink">Tiempo transcurrido</dt>
+                    <dd class="tabular-nums text-ink">
+                      {tiempoTranscurrido(fila.recibidaEn, ahora)}
+                    </dd>
                     <dt class="font-semibold text-ink">Propietario</dt>
                     <dd class="text-ink">
                       {propietario ? ETIQUETA_PROPIETARIO[propietario] : "Sin propietario"}

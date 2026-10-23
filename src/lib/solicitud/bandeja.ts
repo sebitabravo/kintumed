@@ -25,6 +25,25 @@ export type FilaBandeja = {
   claveRequiereCama: boolean;
 };
 
+export function tiempoTranscurrido(recibidaEn: string, ahora: Date): string {
+  const recibidaEnMs = Date.parse(recibidaEn);
+  if (!Number.isFinite(recibidaEnMs)) return "Fecha no disponible";
+
+  const minutosTotales = Math.floor(Math.max(0, ahora.getTime() - recibidaEnMs) / 60_000);
+  if (minutosTotales === 0) return "Menos de 1 min";
+  if (minutosTotales < 60) return `${minutosTotales} min`;
+
+  const horasTotales = Math.floor(minutosTotales / 60);
+  if (horasTotales < 24) {
+    const minutos = minutosTotales % 60;
+    return minutos === 0 ? `${horasTotales} h` : `${horasTotales} h ${minutos} min`;
+  }
+
+  const dias = Math.floor(horasTotales / 24);
+  const horas = horasTotales % 24;
+  return horas === 0 ? `${dias} d` : `${dias} d ${horas} h`;
+}
+
 export type FiltrosBandeja = {
   q: string;
   estado?: EstadoSolicitud;

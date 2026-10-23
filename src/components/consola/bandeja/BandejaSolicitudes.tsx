@@ -85,7 +85,8 @@ const enlacePagina = (numero: number, consulta: string): string => {
 
 const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
   <span
-    class={`inline-flex max-w-full items-center rounded-control border-l-4 px-2 py-1 text-base text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
+    class={`inline-flex max-w-full items-center rounded-control border-l-4 px-2 py-1 text-base
+      text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
   >
     {ETIQUETA_ESTADO_SOLICITUD[estado]}
   </span>
@@ -98,7 +99,8 @@ const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
     <a
       href={enlace}
       aria-label={`Ver detalle de la solicitud ${fila.folio}`}
-      class="inline-flex min-h-11 items-center text-ink underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
+        focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
     >
       Ver detalle
     </a>
@@ -449,14 +451,16 @@ export default function BandejaSolicitudes({
             {pagina > 1 ? (
               <a
                 href={enlacePagina(pagina - 1, consulta)}
-                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               >
                 Anterior
               </a>
             ) : (
               <span
                 aria-disabled="true"
-                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-body"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-body"
               >
                 Anterior
               </span>
@@ -464,14 +468,16 @@ export default function BandejaSolicitudes({
             {pagina < paginas ? (
               <a
                 href={enlacePagina(pagina + 1, consulta)}
-                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               >
                 Siguiente
               </a>
             ) : (
               <span
                 aria-disabled="true"
-                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-body"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-body"
               >
                 Siguiente
               </span>

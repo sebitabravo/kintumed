@@ -111,7 +111,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "q"}
               aria-invalid={errorDe("q") ? "true" : undefined}
               aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             />
             <p id="ayuda-q" class="text-caption text-body">
               Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
@@ -127,7 +129,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "estado"}
               aria-invalid={errorDe("estado") ? "true" : undefined}
               aria-describedby={errorDe("estado") ? "error-estado" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             >
               <option value="">Todos los estados</option>
               {REQUEST_STATES.map((estado) => (
@@ -149,7 +153,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "clave"}
               aria-invalid={errorDe("clave") ? "true" : undefined}
               aria-describedby={errorDe("clave") ? "error-clave" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             >
               <option value="">Todas las claves</option>
               {clavesVigentes.map((clave) => (
@@ -199,7 +205,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "propietario"}
               aria-invalid={errorDe("propietario") ? "true" : undefined}
               aria-describedby={errorDe("propietario") ? "error-propietario" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             >
               {opciones.map((opcion) => (
                 <option value={opcion.valor} selected={propietarioElegido === opcion.valor}>
@@ -222,7 +230,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "desde"}
               aria-invalid={errorDe("desde") ? "true" : undefined}
               aria-describedby={errorDe("desde") ? "error-desde" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             />
             {errorDe("desde") ? (
               <p id="error-desde" class="text-base text-ink">{errorDe("desde")}</p>
@@ -239,7 +249,9 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "hasta"}
               aria-invalid={errorDe("hasta") ? "true" : undefined}
               aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
             />
             {errorDe("hasta") ? (
               <p id="error-hasta" class="text-base text-ink">{errorDe("hasta")}</p>
@@ -249,13 +261,17 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           <div class="flex flex-wrap items-end gap-2 md:col-span-2 lg:col-span-3">
             <button
               type="submit"
-              class="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-base font-medium text-canvas focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              class="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-base
+                font-medium text-canvas focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2"
             >
               Filtrar
             </button>
             <a
               href="/consola/solicitudes"
-              class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2"
             >
               Limpiar filtros
             </a>

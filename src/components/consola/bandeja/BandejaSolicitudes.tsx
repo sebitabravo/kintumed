@@ -356,8 +356,10 @@ export default function BandejaSolicitudes({
                         <span class="block text-body">{fila.pacienteCodigo}</span>
                       </td>
                       <td class="px-4 py-3">
-                        <span class="block text-ink">{fila.clave}</span>
-                        <span class="block text-body">{fila.destino}</span>
+                        <div class="max-w-xs">
+                          <span class="block whitespace-nowrap text-ink">{fila.clave}</span>
+                          <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                        </div>
                       </td>
                       <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
                         {fechaHora(fila.recibidaEn)}
@@ -408,8 +410,11 @@ export default function BandejaSolicitudes({
                     <dt class="font-semibold text-ink">Paciente</dt>
                     <dd class="break-words text-ink">{fila.pacienteCodigo}</dd>
                     <dt class="font-semibold text-ink">Traslado</dt>
-                    <dd class="break-words text-ink">
-                      {fila.clave} · {fila.destino}
+                    <dd class="min-w-0 break-words text-ink">
+                      <div class="max-w-xs">
+                        <span class="block md:whitespace-nowrap text-ink">{fila.clave}</span>
+                        <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                      </div>
                     </dd>
                     <dt class="font-semibold text-ink">Recibida</dt>
                     <dd class="tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</dd>

@@ -168,6 +168,8 @@ test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async (
 
   await expect(visibles).toHaveCount(20);
   await expect(page.getByText("Página 1 de 2")).toBeVisible();
+  const claveTarjeta = visibles.first().locator("dd").nth(1).locator("span").first();
+  await expect(claveTarjeta).toHaveCSS("white-space", "normal");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `${CAPTURAS}/bandeja-320-pagina-1.png`, fullPage: true });
   const paginaUno = await idsVisibles();
@@ -198,6 +200,51 @@ test("la tabla de 7 columnas no desborda a 1024 px y usa tarjetas", async ({ pag
   await expect(page.locator("table")).toBeVisible();
   await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) => {
+  const { id } = await crearSolicitud();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page);
+
+  const filaDesktop = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
+  await expect(filaDesktop).toBeVisible();
+  const trasladoDesktop = filaDesktop.locator("td").nth(1);
+  const claveDesktop = trasladoDesktop.locator("span").nth(0);
+  const recintoDesktop = trasladoDesktop.locator("span").nth(1);
+  await expect(claveDesktop).toHaveCSS("white-space", "nowrap");
+  await expect(recintoDesktop).toHaveClass(/(?:^|\s)text-caption(?:\s|$)/);
+  await expect(recintoDesktop).toHaveClass(/(?:^|\s)text-muted(?:\s|$)/);
+  const anchoMaximoDesktop = await trasladoDesktop.locator("div").evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).maxWidth),
+  );
+  expect(anchoMaximoDesktop).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({
+    path: join(DIRECTORIO_EVIDENCIA, "traslado-denso-1280.png"),
+    fullPage: false,
+  });
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const filaTablet = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
+  await expect(page.locator("table")).toBeHidden();
+  await expect(filaTablet).toBeVisible();
+  const trasladoTablet = filaTablet.locator("dd").nth(1);
+  const claveTablet = trasladoTablet.locator("span").nth(0);
+  const recintoTablet = trasladoTablet.locator("span").nth(1);
+  await expect(claveTablet).toHaveCSS("white-space", "nowrap");
+  await expect(recintoTablet).toHaveClass(/(?:^|\s)text-caption(?:\s|$)/);
+  await expect(recintoTablet).toHaveClass(/(?:^|\s)text-muted(?:\s|$)/);
+  const anchoMaximoTablet = await trasladoTablet.locator("div").evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).maxWidth),
+  );
+  expect(anchoMaximoTablet).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({
+    path: join(DIRECTORIO_EVIDENCIA, "traslado-denso-1024.png"),
+    fullPage: false,
+  });
 });
 
 test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ page }) => {

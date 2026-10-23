@@ -38,8 +38,6 @@ afterAll(async () => {
   }
 });
 
-const esperar = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
 const conTimeout = async <T>(promesa: Promise<T>, ms: number, mensaje: string): Promise<T> => {
   let temporizador: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -54,10 +52,11 @@ const conTimeout = async <T>(promesa: Promise<T>, ms: number, mensaje: string): 
   }
 };
 
-type Cambio = { id: string; eventType: string };
+type Cambio = { id: string; eventType: string; marca: string | null };
 
 type SesionRealtime = {
   cambios: Cambio[];
+  esperarCambio: (id: string, marca: string, ms: number) => Promise<boolean>;
   cerrar: () => Promise<void>;
 };
 
@@ -69,34 +68,27 @@ async function abrirCanal(rol: UserRole): Promise<SesionRealtime> {
   await cliente.realtime.setAuth(token);
 
   const cambios: Cambio[] = [];
+  const observadores = new Set<(cambio: Cambio) => void>();
   const canal: RealtimeChannel = cliente.channel(`rls-bandeja-${rol}-${randomUUID()}`);
   canal.on(
     "postgres_changes",
     { event: "UPDATE", schema: "public", table: "solicitud_traslado" },
     (payload) => {
-      const id = (payload.new as { id?: unknown }).id;
-      if (typeof id === "string") cambios.push({ id, eventType: payload.eventType });
+      const nuevo = payload.new as { id?: unknown; sala_cama_origen?: unknown };
+      if (typeof nuevo.id !== "string") return;
+      const cambio = {
+        id: nuevo.id,
+        eventType: payload.eventType,
+        marca: typeof nuevo.sala_cama_origen === "string" ? nuevo.sala_cama_origen : null,
+      };
+      cambios.push(cambio);
+      for (const observar of observadores) observar(cambio);
     },
   );
-
-  let confirmacionPostgres: () => void = () => {};
-  const listoPostgres = new Promise<void>((resolver) => {
-    confirmacionPostgres = resolver;
-  });
-
-  canal.on("system", {}, (payload: unknown) => {
-    const p = payload as { extension?: string; status?: string } | undefined;
-    if (p?.extension === "postgres_changes" && p?.status === "ok") {
-      confirmacionPostgres();
-    }
-  });
 
   const suscrito = new Promise<void>((resolver, rechazar) => {
     canal.subscribe(async (estado, error) => {
       if (estado === "SUBSCRIBED") {
-        // Realtime confirma la unión al socket antes de que el worker de Postgres esté listo.
-        // Esperamos la confirmación del sistema ("Subscribed to PostgreSQL") o un margen seguro.
-        await Promise.race([listoPostgres, esperar(600)]);
         resolver();
         return;
       }
@@ -114,6 +106,24 @@ async function abrirCanal(rol: UserRole): Promise<SesionRealtime> {
 
   return {
     cambios,
+    esperarCambio: (id, marca, ms) => {
+      const coincide = (cambio: Cambio): boolean => cambio.id === id && cambio.marca === marca;
+      if (cambios.some(coincide)) return Promise.resolve(true);
+
+      return new Promise<boolean>((resolver) => {
+        const observar = (cambio: Cambio): void => {
+          if (!coincide(cambio)) return;
+          clearTimeout(temporizador);
+          observadores.delete(observar);
+          resolver(true);
+        };
+        const temporizador = setTimeout(() => {
+          observadores.delete(observar);
+          resolver(false);
+        }, ms);
+        observadores.add(observar);
+      });
+    },
     cerrar: async () => {
       await cliente.removeChannel(canal);
       cliente.realtime.disconnect();
@@ -121,34 +131,39 @@ async function abrirCanal(rol: UserRole): Promise<SesionRealtime> {
   };
 }
 
-async function esperarCambio(
-  cambios: Cambio[],
-  id: string,
+async function esperarReadiness(
+  sesion: SesionRealtime,
+  solicitudId: string,
   rol: UserRole,
-  ms = 15_000,
 ): Promise<void> {
-  const inicio = Date.now();
-  let reintentos = 0;
-  while (!cambios.some((cambio) => cambio.id === id)) {
-    if (Date.now() - inicio >= ms) {
-      throw new Error(`El rol ${rol} no recibió el cambio permitido dentro de ${ms} ms.`);
+  const limite = Date.now() + 20_000;
+  while (Date.now() < limite) {
+    const marca = await actualizarSala(solicitudId);
+    const restante = limite - Date.now();
+    if (restante > 0 && (await sesion.esperarCambio(solicitudId, marca, Math.min(1000, restante)))) {
+      return;
     }
-    // Si el worker de replicación de Realtime tardó en iniciar (stack frío en CI),
-    // re-emitimos el UPDATE para asegurar que ingrese al stream activo de replicación.
-    if (Date.now() - inicio > 2_500 && reintentos === 0) {
-      reintentos += 1;
-      await actualizarSala(id);
-    }
-    await esperar(50);
   }
+  throw new Error(`Postgres Changes no confirmó readiness para el rol ${rol} dentro de 20 s.`);
 }
 
-async function actualizarSala(id: string): Promise<void> {
-  const marca = `rls-${randomUUID().slice(0, 8)}`;
+async function esperarCambio(
+  sesion: SesionRealtime,
+  id: string,
+  marca: string,
+  rol: UserRole,
+): Promise<void> {
+  if (await sesion.esperarCambio(id, marca, 15_000)) return;
+  throw new Error(`El rol ${rol} no recibió el marcador permitido dentro de 15 s.`);
+}
+
+async function actualizarSala(id: string): Promise<string> {
+  const marca = `rls-${randomUUID()}`;
   await pool.query("UPDATE public.solicitud_traslado SET sala_cama_origen = $2 WHERE id = $1", [
     id,
     marca,
   ]);
+  return marca;
 }
 
 // La publicación es idempotente: Supabase puede reaplicar la migración.
@@ -172,8 +187,10 @@ test("publica solicitud_traslado y evento de forma idempotente", async () => {
   );
 });
 
-// Supabase Realtime aplica RLS a los cambios Postgres, pero no filtra eventos DELETE. La bandeja
-// no borra solicitudes; este test verifica las filas visibles para cada rol con un JWT real.
+// Supabase autoriza cada cambio por suscriptor; DELETE no se filtra por RLS. Postgres Changes
+// procesa los cambios en un hilo y conserva su orden: el marcador permitido sirve como barrera
+// basada en eventos antes de comprobar el marcador no asignado que tripulación no puede ver.
+// Referencia: https://supabase.com/docs/guides/realtime/postgres-changes
 test(
   "Realtime solo entrega cambios de las filas visibles para cada rol",
   { timeout: 90_000 },
@@ -185,17 +202,21 @@ test(
     for (const rol of USER_ROLES) {
       const sesion = await abrirCanal(rol);
       try {
-        await actualizarSala(noAsignada);
-        if (rol === "tripulacion") {
-          await esperar(1_200);
-          expect(sesion.cambios.some((cambio) => cambio.id === noAsignada)).toBe(false);
+        await esperarReadiness(sesion, asignada, rol);
 
-          await actualizarSala(asignada);
-          await esperarCambio(sesion.cambios, asignada, rol);
-          expect(sesion.cambios.some((cambio) => cambio.id === asignada)).toBe(true);
-        } else {
-          await esperarCambio(sesion.cambios, noAsignada, rol);
-        }
+        const marcaNoAsignada = await actualizarSala(noAsignada);
+        const marcaPermitida = await actualizarSala(asignada);
+        await esperarCambio(sesion, asignada, marcaPermitida, rol);
+
+        // Solo tripulación tiene restringida esta solicitud; los otros roles pueden leer ambas.
+        expect(
+          sesion.cambios.some(
+            (cambio) => cambio.id === noAsignada && cambio.marca === marcaNoAsignada,
+          ),
+        ).toBe(rol !== "tripulacion");
+        expect(
+          sesion.cambios.some((cambio) => cambio.id === asignada && cambio.marca === marcaPermitida),
+        ).toBe(true);
       } finally {
         await sesion.cerrar();
       }

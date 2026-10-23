@@ -16,6 +16,7 @@ const FILAS_BASE: Tablas = {
       paciente_id: PACIENTE_ID,
       clave_id: 6,
       destino_solicitado_id: 30002,
+      tipo_movil_req_id: 9001,
       recibida_en: "2026-10-18T15:30:00.000Z",
       estado: "registrada",
     },
@@ -24,6 +25,11 @@ const FILAS_BASE: Tablas = {
     { id: 4, descripcion: "Clave cama", requiere_cama: true, vigente: true },
     { id: 6, descripcion: "Clave sin cama", requiere_cama: false, vigente: true },
     { id: 11, descripcion: "Clave histórica inactiva", requiere_cama: false, vigente: false },
+  ],
+  tipo_movil: [
+    { id: 9001, codigo: "ATS" },
+    { id: 9002, codigo: "BAS" },
+    { id: 9003, codigo: "AVA" },
   ],
   recinto: [{ id: 30002, nombre: "Recinto demo" }],
   paciente: [{ id: PACIENTE_ID, codigo_sintetico: "PAC-0001" }],
@@ -191,6 +197,17 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     const { html } = await render("operadora", { ruta: "/consola/solicitudes?q=PAC-0001" });
     expect(html).toContain("6001");
     expect(html).toContain("PAC-0001");
+  });
+
+  it("presenta y conserva el filtro de tipo de móvil requerido", async () => {
+    const { html } = await render("jefatura", {
+      ruta: "/consola/solicitudes?tipoMovil=ATS",
+    });
+
+    expect(html).toContain('id="filtro-tipoMovil"');
+    expect(html).toContain('name="tipoMovil"');
+    expect(html).toMatch(/<option value="ATS"[^>]*selected[^>]*>ATS<\/option>/);
+    expect(html).toContain("tipoMovil=ATS");
   });
 
   it("muestra el estado vacío", async () => {

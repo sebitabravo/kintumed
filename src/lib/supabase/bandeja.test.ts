@@ -21,12 +21,18 @@ const FILAS: Tablas = {
       paciente_id: PACIENTE_ID,
       clave_id: 6,
       destino_solicitado_id: 30002,
+      tipo_movil_req_id: 9001,
       recibida_en: "2026-10-18T15:30:00.000Z",
       estado: "registrada",
     },
   ],
   paciente: [{ id: PACIENTE_ID, codigo_sintetico: "PAC-0001" }],
   recinto: [{ id: 30002, nombre: "Recinto demo" }],
+  tipo_movil: [
+    { id: 9001, codigo: "ATS" },
+    { id: 9002, codigo: "BAS" },
+    { id: 9003, codigo: "AVA" },
+  ],
 };
 
 const crearSupabaseFalso = (tablas: Tablas, errores: Record<string, string> = {}) => {
@@ -186,6 +192,19 @@ describe("cargarBandeja", () => {
       true,
     );
     expect(llamada(llamadas, "solicitud_traslado", "range", [20, 39])).toBe(true);
+  });
+
+  it("filtra por el tipo de móvil requerido usando el id del catálogo", async () => {
+    const { supabase, llamadas } = crearSupabaseFalso(FILAS);
+    const resultado = await cargarBandeja(
+      supabase,
+      { ...FILTROS, propietario: "todas", tipoMovil: "ATS" },
+      CLAVES,
+    );
+
+    expect(resultado.ok).toBe(true);
+    expect(llamada(llamadas, "tipo_movil", "eq", ["codigo", "ATS"])).toBe(true);
+    expect(llamada(llamadas, "solicitud_traslado", "eq", ["tipo_movil_req_id", 9001])).toBe(true);
   });
 
   it("busca por folio o por código sintético", async () => {

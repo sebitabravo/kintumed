@@ -58,6 +58,19 @@ export async function cargarBandeja(
   const busqueda = interpretarBusqueda(filtros.q);
   if (busqueda === null) return { ok: false };
 
+  let tipoMovilId: number | null = null;
+  if (filtros.tipoMovil) {
+    const { data, error } = await supabase
+      .from("tipo_movil")
+      .select("id")
+      .eq("codigo", filtros.tipoMovil)
+      .maybeSingle();
+    if (error) return { ok: false };
+    if (!data) return { ok: true, filas: [], total: 0 };
+    tipoMovilId = Number(comoRegistro(data).id);
+    if (!Number.isInteger(tipoMovilId) || tipoMovilId <= 0) return { ok: false };
+  }
+
   let pacienteId: string | null = null;
   if (busqueda.tipo === "paciente") {
     const { data, error } = await supabase
@@ -72,14 +85,18 @@ export async function cargarBandeja(
 
   let consulta = supabase
     .from("solicitud_traslado")
-    .select("id, folio, paciente_id, clave_id, destino_solicitado_id, recibida_en, estado", {
-      count: "exact",
-    });
+    .select(
+      "id, folio, paciente_id, clave_id, destino_solicitado_id, tipo_movil_req_id, recibida_en, estado",
+      {
+        count: "exact",
+      },
+    );
 
   const estados = estadosDePropietario(filtros.propietario);
   if (estados) consulta = consulta.in("estado", estados);
   if (filtros.estado) consulta = consulta.eq("estado", filtros.estado);
   if (filtros.claveId !== undefined) consulta = consulta.eq("clave_id", filtros.claveId);
+  if (tipoMovilId !== null) consulta = consulta.eq("tipo_movil_req_id", tipoMovilId);
   if (filtros.desde) consulta = consulta.gte("recibida_en", inicioDiaChile(filtros.desde));
   if (filtros.hasta) consulta = consulta.lt("recibida_en", finDiaChile(filtros.hasta));
   if (busqueda.tipo === "folio") consulta = consulta.eq("folio", busqueda.folio);

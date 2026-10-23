@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_STATES } from "../../db/enums.ts";
+import { REQUEST_STATES, VEHICLE_TYPES } from "../../db/enums.ts";
 import {
   ETIQUETA_PROPIETARIO,
   GRUPO_ESTADO,
@@ -148,6 +148,7 @@ describe("validarConsultaBandeja", () => {
           propietario: "gestor_cama",
           desde: "2026-10-01",
           hasta: "2026-10-21",
+          tipoMovil: "ATS",
           pagina: "2",
         },
         "operadora",
@@ -161,6 +162,7 @@ describe("validarConsultaBandeja", () => {
         propietario: "gestor_cama",
         desde: "2026-10-01",
         hasta: "2026-10-21",
+        tipoMovil: "ATS",
         pagina: 2,
       },
     });
@@ -178,6 +180,9 @@ describe("validarConsultaBandeja", () => {
     ]);
     expect(errorDe({ estado: "inventado" }, "operadora")).toEqual([
       { campo: "estado", mensaje: MENSAJES_ERROR_BANDEJA.estado_invalido },
+    ]);
+    expect(errorDe({ tipoMovil: "AEM" }, "operadora")).toEqual([
+      { campo: "tipoMovil", mensaje: "Seleccione un tipo de móvil válido (ATS, BAS o AVA)." },
     ]);
     expect(errorDe({ clave: "0" }, "operadora")).toEqual([
       { campo: "clave", mensaje: MENSAJES_ERROR_BANDEJA.clave_invalida },
@@ -203,6 +208,15 @@ describe("validarConsultaBandeja", () => {
     expect(errorDe({ pagina: "abc" }, "operadora")).toEqual([
       { campo: "pagina", mensaje: MENSAJES_ERROR_BANDEJA.pagina_invalida },
     ]);
+  });
+
+  it("acepta solo los tipos de móvil del catálogo", () => {
+    for (const tipoMovil of VEHICLE_TYPES) {
+      expect(validarConsultaBandeja({ tipoMovil }, "jefatura")).toMatchObject({
+        ok: true,
+        filtros: { tipoMovil },
+      });
+    }
   });
 });
 

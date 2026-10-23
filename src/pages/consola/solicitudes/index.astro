@@ -5,7 +5,7 @@ import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import { TARJETA } from "@/components/ui/clases";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
-import { REQUEST_STATES, type UserRole } from "@/db/enums";
+import { REQUEST_STATES, VEHICLE_TYPES, type UserRole } from "@/db/enums";
 import {
   MENSAJES_ERROR_BANDEJA,
   consultaSinPagina,
@@ -160,6 +160,34 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
             </select>
             {errorDe("clave") ? (
               <p id="error-clave" class="text-base text-ink">{errorDe("clave")}</p>
+            ) : null}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-tipoMovil" class="block text-base font-medium text-ink">
+              Tipo de móvil requerido
+            </label>
+            <select
+              id="filtro-tipoMovil"
+              name="tipoMovil"
+              autofocus={primerError === "tipoMovil"}
+              aria-invalid={errorDe("tipoMovil") ? "true" : undefined}
+              aria-describedby={errorDe("tipoMovil") ? "error-tipoMovil" : undefined}
+              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
+                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2
+                aria-invalid:border-alert-accent"
+            >
+              <option value="">Todos los tipos de móvil</option>
+              {VEHICLE_TYPES.map((tipo) => (
+                <option value={tipo} selected={filtros?.tipoMovil === tipo}>
+                  {tipo}
+                </option>
+              ))}
+            </select>
+            {errorDe("tipoMovil") ? (
+              <p id="error-tipoMovil" class="text-base text-ink">
+                {errorDe("tipoMovil")}
+              </p>
             ) : null}
           </div>
 

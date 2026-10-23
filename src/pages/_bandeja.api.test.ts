@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MENSAJES_ERROR_BANDEJA } from "@/lib/solicitud/bandeja";
 import { GET as bandejaGet } from "./api/bandeja";
 
 const adaptador = vi.hoisted(() => ({
@@ -41,7 +42,9 @@ describe("GET /api/bandeja", () => {
   });
 
   it("devuelve la página y el total con no-store", async () => {
-    const respuesta = await bandejaGet(crearContexto({ ruta: "/api/bandeja?q=6001&pagina=2" }));
+    const respuesta = await bandejaGet(
+      crearContexto({ ruta: "/api/bandeja?q=6001&pagina=2&tipoMovil=ATS" }),
+    );
     const cuerpo = await respuesta.json();
     expect(respuesta.status).toBe(200);
     expect(cuerpo).toMatchObject({
@@ -54,7 +57,12 @@ describe("GET /api/bandeja", () => {
     expect(respuesta.headers.get("Cache-Control")).toContain("no-store");
     expect(adaptador.cargarBandeja).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ q: "6001", propietario: "operadora", pagina: 2 }),
+      expect.objectContaining({
+        q: "6001",
+        propietario: "operadora",
+        pagina: 2,
+        tipoMovil: "ATS",
+      }),
       CLAVES,
     );
   });
@@ -71,6 +79,20 @@ describe("GET /api/bandeja", () => {
     const cuerpo = await respuesta.json();
     expect(cuerpo).toMatchObject({ error: "filtros_invalidos" });
     expect(JSON.stringify(cuerpo)).not.toContain("00.000.000-0");
+    expect(adaptador.cargarClaves).not.toHaveBeenCalled();
+    expect(adaptador.cargarBandeja).not.toHaveBeenCalled();
+  });
+
+  it("rechaza un tipo de móvil fuera del catálogo con el error de filtro", async () => {
+    const respuesta = await bandejaGet(
+      crearContexto({ ruta: "/api/bandeja?tipoMovil=AEM" }),
+    );
+
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toMatchObject({
+      error: "filtros_invalidos",
+      campos: [{ campo: "tipoMovil", mensaje: MENSAJES_ERROR_BANDEJA.tipo_movil_invalido }],
+    });
     expect(adaptador.cargarClaves).not.toHaveBeenCalled();
     expect(adaptador.cargarBandeja).not.toHaveBeenCalled();
   });

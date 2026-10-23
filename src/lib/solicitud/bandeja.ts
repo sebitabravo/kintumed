@@ -1,7 +1,7 @@
 // Bandeja de solicitudes (KIN-011, CU-08): dominio puro. No conoce Astro, Supabase ni el navegador
 // (D-03). La página, la API y la isla comparten estas reglas; la base sigue siendo la autoridad de RLS.
 import { z } from "zod";
-import { REQUEST_STATES, type UserRole } from "../../db/enums.ts";
+import { REQUEST_STATES, VEHICLE_TYPES, type UserRole } from "../../db/enums.ts";
 import type { AccionSolicitud, EstadoSolicitud } from "../estados.ts";
 
 export const PROPIETARIOS_BANDEJA = ["operadora", "gestor_cama", "tripulacion"] as const;
@@ -9,6 +9,7 @@ export type PropietarioBandeja = (typeof PROPIETARIOS_BANDEJA)[number];
 
 export const FILTRO_TODAS = "todas" as const;
 export type FiltroPropietario = PropietarioBandeja | typeof FILTRO_TODAS;
+export type TipoMovilBandeja = (typeof VEHICLE_TYPES)[number];
 
 export const TAMANO_PAGINA = 20;
 export const INTERVALO_RESPALDO_MS = 50_000;
@@ -48,6 +49,7 @@ export type FiltrosBandeja = {
   q: string;
   estado?: EstadoSolicitud;
   claveId?: number;
+  tipoMovil?: TipoMovilBandeja;
   propietario: FiltroPropietario;
   desde?: string;
   hasta?: string;
@@ -206,13 +208,22 @@ export const MENSAJES_ERROR_BANDEJA = {
   fecha_invalida: "Indique una fecha válida (AAAA-MM-DD).",
   fecha_hasta_anterior: "La fecha hasta debe ser igual o posterior a la fecha desde.",
   clave_invalida: "Seleccione una clave válida.",
+  tipo_movil_invalido: "Seleccione un tipo de móvil válido (ATS, BAS o AVA).",
   estado_invalido: "Seleccione un estado válido.",
   propietario_invalido: "Seleccione un propietario válido para su rol.",
   pagina_invalida: "La página debe ser un número entero positivo.",
   error_interno: "No se pudo cargar la bandeja. Intente nuevamente.",
 } as const;
 
-export type CampoBandeja = "q" | "estado" | "clave" | "propietario" | "desde" | "hasta" | "pagina";
+export type CampoBandeja =
+  | "q"
+  | "estado"
+  | "clave"
+  | "tipoMovil"
+  | "propietario"
+  | "desde"
+  | "hasta"
+  | "pagina";
 
 export type ErrorBandeja = {
   campo: CampoBandeja;
@@ -244,6 +255,7 @@ const ESQUEMA_CONSULTA = z
     q: z.string().trim().max(12).optional().default(""),
     estado: z.enum(REQUEST_STATES).optional(),
     clave: z.coerce.number().int().min(1).max(32_767).optional(),
+    tipoMovil: z.enum(VEHICLE_TYPES).optional(),
     propietario: z.enum(FILTROS_PROPIETARIO).optional(),
     desde: FECHA_CALENDARIO.optional(),
     hasta: FECHA_CALENDARIO.optional(),
@@ -262,6 +274,8 @@ function mensajeErrorBandeja(campo: CampoBandeja, mensaje: string): string {
       return MENSAJES_ERROR_BANDEJA.estado_invalido;
     case "clave":
       return MENSAJES_ERROR_BANDEJA.clave_invalida;
+    case "tipoMovil":
+      return MENSAJES_ERROR_BANDEJA.tipo_movil_invalido;
     case "propietario":
       return MENSAJES_ERROR_BANDEJA.propietario_invalido;
     case "desde":
@@ -314,6 +328,7 @@ export function validarConsultaBandeja(
       pagina: datos.pagina,
       ...(datos.estado ? { estado: datos.estado } : {}),
       ...(datos.clave !== undefined ? { claveId: datos.clave } : {}),
+      ...(datos.tipoMovil ? { tipoMovil: datos.tipoMovil } : {}),
       ...(datos.desde ? { desde: datos.desde } : {}),
       ...(datos.hasta ? { hasta: datos.hasta } : {}),
     },

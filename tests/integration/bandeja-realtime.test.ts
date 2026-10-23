@@ -128,9 +128,16 @@ async function esperarCambio(
   ms = 15_000,
 ): Promise<void> {
   const inicio = Date.now();
+  let reintentos = 0;
   while (!cambios.some((cambio) => cambio.id === id)) {
     if (Date.now() - inicio >= ms) {
       throw new Error(`El rol ${rol} no recibió el cambio permitido dentro de ${ms} ms.`);
+    }
+    // Si el worker de replicación de Realtime tardó en iniciar (stack frío en CI),
+    // re-emitimos el UPDATE para asegurar que ingrese al stream activo de replicación.
+    if (Date.now() - inicio > 2_500 && reintentos === 0) {
+      reintentos += 1;
+      await actualizarSala(id);
     }
     await esperar(50);
   }

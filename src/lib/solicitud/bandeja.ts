@@ -78,6 +78,21 @@ export function propietarioActual(estado: EstadoSolicitud): PropietarioBandeja |
   return PROPIETARIO_POR_ESTADO[estado];
 }
 
+export function resumenCambios(
+  anteriores: readonly FilaBandeja[],
+  nuevas: readonly FilaBandeja[],
+): number {
+  const anterioresPorId = new Map(anteriores.map((fila) => [fila.id, fila]));
+  return nuevas.filter((fila) => {
+    const anterior = anterioresPorId.get(fila.id);
+    return (
+      !anterior ||
+      anterior.estado !== fila.estado ||
+      propietarioActual(anterior.estado) !== propietarioActual(fila.estado)
+    );
+  }).length;
+}
+
 export const ETIQUETA_PROPIETARIO: Record<PropietarioBandeja, string> = {
   operadora: "Operadora",
   gestor_cama: "Gestión de cama",

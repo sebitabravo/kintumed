@@ -6,6 +6,7 @@ import {
   INTERVALO_RESPALDO_MS,
   MENSAJES_ERROR_BANDEJA,
   TAMANO_PAGINA,
+  resumenCambios,
   tiempoTranscurrido,
   consultaSinPagina,
   estadosDePropietario,
@@ -22,6 +23,23 @@ import {
   rangoBandeja,
   validarConsultaBandeja,
 } from "./bandeja";
+
+const filaBandeja = (
+  opciones: Partial<{
+    id: string;
+    estado: "registrada" | "en_gestion_cama" | "programada";
+    folio: number;
+  }> = {},
+) => ({
+  id: opciones.id ?? "solicitud-1",
+  folio: opciones.folio ?? 1,
+  pacienteCodigo: "PAC-0001",
+  clave: "Clave sintética",
+  destino: "Destino sintético",
+  recibidaEn: "2026-10-23T12:00:00.000Z",
+  estado: opciones.estado ?? "registrada",
+  claveRequiereCama: false,
+});
 
 describe("puedeVerBandeja", () => {
   it("solo deja entrar a los roles de consola", () => {
@@ -251,6 +269,24 @@ describe("tiempoTranscurrido", () => {
 
   it("no muestra una duración negativa para una fecha futura", () => {
     expect(tiempoTranscurrido("2026-10-23T12:01:00.000Z", ahora)).toBe("Menos de 1 min");
+  });
+});
+
+describe("resumenCambios", () => {
+  it("cuenta solicitudes nuevas", () => {
+    expect(resumenCambios([], [filaBandeja()])).toBe(1);
+  });
+
+  it("cuenta cambios de estado aunque conserve propietario", () => {
+    expect(resumenCambios([filaBandeja()], [filaBandeja({ estado: "programada" })])).toBe(1);
+  });
+
+  it("cuenta cambios de propietario derivados del estado", () => {
+    expect(resumenCambios([filaBandeja()], [filaBandeja({ estado: "en_gestion_cama" })])).toBe(1);
+  });
+
+  it("no cuenta filas sin cambios", () => {
+    expect(resumenCambios([filaBandeja()], [filaBandeja()])).toBe(0);
   });
 });
 

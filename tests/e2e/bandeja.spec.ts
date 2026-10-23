@@ -211,6 +211,10 @@ test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", asyn
   const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
   await expect(fila).toBeVisible({ timeout: 5000 });
   expect(Date.now() - inicioInsercion).toBeLessThanOrEqual(5000);
+  await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
+    "1 solicitudes nuevas o cambiadas",
+    { timeout: 5000 },
+  );
   await expect(fila.getByText("Registrada")).toBeVisible();
 
   const inicio = Date.now();

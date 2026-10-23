@@ -7,6 +7,7 @@ import {
   INTERVALO_RESPALDO_MS,
   proximaAccionBandeja,
   propietarioActual,
+  resumenCambios,
   tiempoTranscurrido,
   type FilaBandeja,
   type GrupoEstado,
@@ -117,8 +118,10 @@ export default function BandejaSolicitudes({
   const [pagina, setPagina] = useState(paginaInicial);
   const [paginas, setPaginas] = useState(paginasIniciales);
   const [estadoVivo, setEstadoVivo] = useState<EstadoVivo>("conectando");
+  const [anuncioCambios, setAnuncioCambios] = useState("");
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
   const [errorActualizacion, setErrorActualizacion] = useState<string | null>(null);
+  const filasActuales = useRef(filasIniciales);
   const secuencia = useRef(0);
   const enVuelo = useRef<AbortController | null>(null);
 
@@ -129,6 +132,7 @@ export default function BandejaSolicitudes({
     let temporizadorToken: ReturnType<typeof setTimeout> | null = null;
     let temporizadorRespaldo: ReturnType<typeof setInterval> | null = null;
     let temporizadorRecarga: ReturnType<typeof setTimeout> | null = null;
+    let temporizadorAnuncio: ReturnType<typeof setTimeout> | null = null;
 
     const recargar = async (): Promise<void> => {
       const actual = ++secuencia.current;
@@ -146,6 +150,16 @@ export default function BandejaSolicitudes({
         if (!respuesta.ok) throw new Error("respuesta_no_ok");
         const cuerpo = (await respuesta.json()) as RespuestaBandeja;
         if (actual !== secuencia.current) return;
+        const cambios = resumenCambios(filasActuales.current, cuerpo.filas);
+        filasActuales.current = cuerpo.filas;
+        if (temporizadorAnuncio) clearTimeout(temporizadorAnuncio);
+        if (cambios > 0) {
+          temporizadorAnuncio = setTimeout(() => {
+            setAnuncioCambios(`${cambios} solicitudes nuevas o cambiadas`);
+          }, 250);
+        } else {
+          setAnuncioCambios("");
+        }
         setFilas(cuerpo.filas);
         setTotal(cuerpo.total);
         setPagina(cuerpo.pagina);
@@ -277,6 +291,9 @@ export default function BandejaSolicitudes({
           {estadoVivoTexto}
         </p>
       </div>
+      <p data-testid="bandeja-resumen-cambios" role="status" aria-live="polite" class="sr-only">
+        {anuncioCambios}
+      </p>
       {actualizadoEn ? (
         <p data-testid="bandeja-actualizado" class="text-caption text-body">
           Actualizado: {FORMATO_HORA.format(actualizadoEn)}

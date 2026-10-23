@@ -390,7 +390,7 @@ Pendiente de decisión del dueño (no es deuda de código):
 
 Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan identidades sintéticas fijas. `admin-kin028` borra solo lo que creó la corrida (`creadasEnCorrida`) y conserva lo preexistente. Las cuentas que actúan no se borran: `evento` es append-only y referencia a `usuario` por `actor_id` (FK).
 
-## KIN-011 (#17) · estado al 2026-10-21
+## KIN-011 (#17) · estado al 2026-10-23
 
 Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
 
@@ -407,22 +407,28 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
   lo activa. Sin Realtime la isla refresca por respaldo cada 30 s.
 - Aterrizaje: operadora → `/consola/solicitudes`; gestor de cama → `/consola/cama`; jefatura y auditor → placeholder
   con sus issues; admin → `/admin`. Navegación de consola con el enlace a la bandeja.
-- Pruebas: dominio y adaptador unitarios, API y página, integración de la publicación Realtime, y E2E
-  `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación a 320 px y visibilidad de
-  INSERT/UPDATE en ≤ 5 s, KPI-S3; el formulario de alta completo sigue en KIN-007).
-  El E2E usa `2099-12-31` y una marca `E2E KIN-011 <uuid>` para no depender del tamaño de la semilla.
-  Verificación local del 21-oct-2026: `pnpm test` 705/705, `pnpm test:integration` 257/257, `pnpm test:e2e`
-  18/18, `pnpm lint`, `pnpm check` y `pnpm build` en verde.
-- La paginación ordena por `(recibida_en, id)` para que dos filas con la misma fecha no se repitan ni se omitan
-  entre páginas. El orden global sigue usando `recibida_en`; evaluar un índice compuesto con la prueba de carga
-  de KIN-031 (#37).
-- Brecha conocida de accesibilidad: las filas nuevas o actualizadas no se anuncian en una región viva; KIN-032 (#38)
-  cubre la accesibilidad de las páginas restantes. La región viva del estado de conexión ya existe.
+- Pruebas: unitarias de dominio y adaptador, API y render de página; existen pruebas de integración de la
+  publicación Realtime y E2E en `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación y
+  visibilidad de INSERT/UPDATE, KPI-S3; el formulario de alta completo sigue en KIN-007). El E2E usa `2099-12-31`
+  y una marca `E2E KIN-011 <uuid>` para no depender del tamaño de la semilla. El E2E de T3 también verifica el
+  anuncio de cambios tras un INSERT SQL sintético; su ejecución sigue sin verificar por Docker.
+- **Verificación parcial local sin BD (2026-10-23):** `pnpm check` exit 0 (199 archivos, 0 diagnósticos);
+  `pnpm lint` exit 0; `pnpm test` exit 0 (64 archivos, 756 tests); `pnpm build` exit 0; `git diff --check` exit 0;
+  el `awk` de líneas largas exit 0 (0 líneas infractoras). No ejecutar integración, E2E, capturas de navegador,
+  axe ni reduced-motion hasta que Docker esté disponible; permanecen bloqueados/sin verificar. `pnpm audit --prod`
+  no se ejecutó por el alcance T6 reducido.
+- **DECISIÓN — índice compuesto diferido a KIN-031 (#37):** conservar el orden global por `recibida_en` y el
+  desempate `(recibida_en, id)` para paginar de forma estable, pero diferir el índice compuesto a la prueba de carga
+  de KIN-031. El Informe 2 solo especifica `solicitud (estado, recibida_en)` y
+  `drizzle/0002_free_wendell_vaughn.sql` ya define ese índice (`solicitud_traslado_estado_recibida_en_idx`); no se
+  agrega un índice de base de datos en KIN-011.
+- Región viva de cambios resuelta en KIN-011: se anuncia el conteo de solicitudes nuevas o cambiadas en una región
+  independiente de la conexión. La cobertura unitaria pasa dentro de `pnpm test`; la prueba E2E está escrita,
+  pero no ejecutada por el bloqueo de Docker. KIN-032 (#38) cubre la accesibilidad de las páginas restantes.
 - La base local tenía la migración `00026` marcada como aplicada sin la firma vigente de `evaluar_solicitud`, el
   trigger de D-55 ni el catálogo `motivo_rechazo`. Se reemplazaron localmente las funciones y se insertó el catálogo
   con `ON CONFLICT` desde `00026`, sin `DROP` ni pérdida de datos; un entorno limpio aplica `00026` y `00030` desde
   cero. No se editó ninguna migración aplicada.
 
 Pendiente:
-- Confirmar CI de la PR #107, en particular que el runner soporte el contenedor de Realtime.
 - Confirmación visual final del dueño de `/consola/solicitudes` en escritorio y 320 px.

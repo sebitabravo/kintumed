@@ -91,7 +91,7 @@ export function interpretarRespuestaAlta(respuesta: RespuestaAlta): ResultadoEnv
     typeof registro.id === "string" &&
     typeof registro.folio === "number"
   ) {
-    // El `id` permite abrir el detalle de la solicitud; la bandeja todavía no existe (KIN-011).
+    // El `id` abre el detalle; el folio identifica la solicitud en la bandeja (KIN-011).
     return { tipo: "exito", id: registro.id, folio: registro.folio };
   }
 

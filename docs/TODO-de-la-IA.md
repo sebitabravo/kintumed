@@ -401,7 +401,7 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
   sin exponer el refresh token. La cookie HttpOnly sigue siendo la credencial persistente.
 - Migración `00034_bandeja_realtime.sql` publica `solicitud_traslado` y `evento` en `supabase_realtime` de forma
   idempotente. El stack local mantiene Realtime como opt-in (`KIN_INCLUDE_REALTIME=1 pnpm db:start`); el E2E de CI
-  lo activa. Sin Realtime la isla refresca por respaldo cada 50 s.
+  lo activa. Sin Realtime la isla refresca por respaldo cada 30 s.
 - Aterrizaje: operadora → `/consola/solicitudes`; gestor de cama → `/consola/cama`; jefatura y auditor → placeholder
   con sus issues; admin → `/admin`. Navegación de consola con el enlace a la bandeja.
 - Pruebas: dominio y adaptador unitarios, API y página, integración de la publicación Realtime, y E2E

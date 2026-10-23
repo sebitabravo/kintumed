@@ -12,7 +12,7 @@ export type FiltroPropietario = PropietarioBandeja | typeof FILTRO_TODAS;
 export type TipoMovilBandeja = (typeof VEHICLE_TYPES)[number];
 
 export const TAMANO_PAGINA = 20;
-export const INTERVALO_RESPALDO_MS = 50_000;
+export const INTERVALO_RESPALDO_MS = 30_000;
 
 export type FilaBandeja = {
   id: string;

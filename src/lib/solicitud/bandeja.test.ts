@@ -274,7 +274,7 @@ describe("paginación y consulta", () => {
   });
 
   it("declara el respaldo por debajo de 60 s", () => {
-    expect(INTERVALO_RESPALDO_MS).toBe(50_000);
+    expect(INTERVALO_RESPALDO_MS).toBe(30_000);
     expect(INTERVALO_RESPALDO_MS).toBeLessThan(60_000);
   });
 });

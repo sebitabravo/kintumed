@@ -52,7 +52,7 @@ Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fija
 1. `pnpm db:start`: levanta el stack local. Excluye storage, realtime, studio, edge, analytics, vector y pooler para
    caber en Docker de 4 GB. La bandeja (KIN-011) usa Realtime: para probarla, ejecuta
    `KIN_INCLUDE_REALTIME=1 pnpm db:start` (en PowerShell, `$env:KIN_INCLUDE_REALTIME="1"; pnpm db:start`). Es opt-in
-   para no cambiar el default; sin Realtime la bandeja se actualiza con el respaldo de 50 s. La suite
+   para no cambiar el default; sin Realtime la bandeja se actualiza con el respaldo de 30 s. La suite
    `pnpm test:integration` incluye una suscripción Realtime real para verificar RLS por rol, así que también exige
    este flag; los jobs `integration` y `e2e` de CI ya lo usan. Imprime claves locales de demo: no las copies a docs
    ni a commits.

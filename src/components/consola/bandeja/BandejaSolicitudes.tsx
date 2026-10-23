@@ -25,6 +25,13 @@ interface Props {
 
 type EstadoVivo = "conectando" | "activo" | "inactivo";
 
+export function mensajeEstadoVivo(estado: EstadoVivo): string {
+  if (estado === "activo") return "Actualización en vivo activa.";
+  if (estado === "conectando") return "Conectando actualización en vivo.";
+  const frecuencia = INTERVALO_RESPALDO_MS / 1000;
+  return `Actualización en vivo no disponible. La bandeja se actualiza cada ${frecuencia} segundos.`;
+}
+
 type RespuestaBandeja = {
   filas: FilaBandeja[];
   total: number;
@@ -255,12 +262,7 @@ export default function BandejaSolicitudes({
     };
   }, [consulta, pagina, rol]);
 
-  const estadoVivoTexto =
-    estadoVivo === "activo"
-      ? "Actualización en vivo activa."
-      : estadoVivo === "conectando"
-        ? "Conectando actualización en vivo."
-        : `Actualización en vivo no disponible. La bandeja se actualiza cada ${INTERVALO_RESPALDO_MS / 1000} segundos.`;
+  const estadoVivoTexto = mensajeEstadoVivo(estadoVivo);
 
   const sinFilas = filas.length === 0;
   const ahora = new Date();

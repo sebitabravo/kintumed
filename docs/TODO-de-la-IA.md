@@ -134,8 +134,9 @@ requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 del Informe 2; migraci
   que un tercero bloquee una cuenta ajena durante esa ventana; es el costo conocido del control. Evidencia:
   `docs/decisiones.md` D-38, Tabla 76/CU-01 del Informe 2 y `src/lib/login.ts`.
 - **Islas y cookie `HttpOnly`. Cerrada (D-37).** La cookie de sesión sigue siendo `HttpOnly`; las islas que
-  necesitan JWT solicitan un token efímero a `GET /api/auth/token`, mantenido solo en memoria y renovado antes de
-  expirar. La implementación entra con KIN-011; la decisión ya no queda pendiente de ese issue. Evidencia:
+  necesitan JWT solicitan el access token de sesión a `GET /api/auth/token`; se conserva en memoria JS, tiene vida
+  1 h y se renueva 60 s antes (D-37). La implementación entra con KIN-011; la decisión ya no queda pendiente de
+  ese issue. Evidencia:
   `docs/decisiones.md` D-37.
 
 ## Suite de integración en Windows: estado
@@ -219,8 +220,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 8. Acceso demo al seed: pendiente que el dueño elija el mecanismo de acceso a la consola con usuarios sintéticos;
    el seed no crea cuentas Supabase Auth y crear una cuenta es un paso separado
    (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
-9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan un token efímero del endpoint interno; decisión del
-   dueño, 17-oct-2026. Evidencia: `docs/decisiones.md` D-37.
+9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan el access token de sesión del endpoint interno, en
+   memoria JS, vida 1 h, renovado 60 s antes (D-37); decisión del dueño, 17-oct-2026. Evidencia:
+   `docs/decisiones.md` D-37.
 10. Cronograma: pendiente replanificación con el dueño; es planificación, no deuda técnica. El plan se cita en la
     Figura 26 del Informe 2.
 11. Protección de ramas: sigue pendiente que el dueño confirme que Settings de GitHub coincide con D-45: una
@@ -397,8 +399,9 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
   aterrizaje por rol.
 - Propietario y próxima acción en cada fila; la clave que requiere cama sale de `clave_traslado.requiere_cama`
   (D-52), no de un id fijo.
-- `GET /api/bandeja` con Zod compartido y RLS; `GET /api/auth/token` entrega un access token efímero para Realtime
-  sin exponer el refresh token. La cookie HttpOnly sigue siendo la credencial persistente.
+- `GET /api/bandeja` con Zod compartido y RLS; `GET /api/auth/token` entrega el access token de sesión para Realtime,
+  en memoria JS, vida 1 h, renovado 60 s antes (D-37), sin exponer el refresh token. La cookie HttpOnly sigue siendo
+  la credencial persistente.
 - Migración `00034_bandeja_realtime.sql` publica `solicitud_traslado` y `evento` en `supabase_realtime` de forma
   idempotente. El stack local mantiene Realtime como opt-in (`KIN_INCLUDE_REALTIME=1 pnpm db:start`); el E2E de CI
   lo activa. Sin Realtime la isla refresca por respaldo cada 30 s.

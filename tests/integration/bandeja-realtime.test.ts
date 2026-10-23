@@ -79,9 +79,24 @@ async function abrirCanal(rol: UserRole): Promise<SesionRealtime> {
     },
   );
 
+  let confirmacionPostgres: () => void = () => {};
+  const listoPostgres = new Promise<void>((resolver) => {
+    confirmacionPostgres = resolver;
+  });
+
+  canal.on("system", {}, (payload: unknown) => {
+    const p = payload as { extension?: string; status?: string } | undefined;
+    if (p?.extension === "postgres_changes" && p?.status === "ok") {
+      confirmacionPostgres();
+    }
+  });
+
   const suscrito = new Promise<void>((resolver, rechazar) => {
-    canal.subscribe((estado, error) => {
+    canal.subscribe(async (estado, error) => {
       if (estado === "SUBSCRIBED") {
+        // Realtime confirma la unión al socket antes de que el worker de Postgres esté listo.
+        // Esperamos la confirmación del sistema ("Subscribed to PostgreSQL") o un margen seguro.
+        await Promise.race([listoPostgres, esperar(600)]);
         resolver();
         return;
       }
@@ -110,7 +125,7 @@ async function esperarCambio(
   cambios: Cambio[],
   id: string,
   rol: UserRole,
-  ms = 10_000,
+  ms = 15_000,
 ): Promise<void> {
   const inicio = Date.now();
   while (!cambios.some((cambio) => cambio.id === id)) {

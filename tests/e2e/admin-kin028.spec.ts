@@ -314,13 +314,16 @@ test("la navegación persistente desliza el indicador y anima una sola entrada d
 
   // Cuenta elementos con alguna animación en curso: opacidad y transform de una misma entrada son dos animaciones.
   const entradas = page.locator("#contenido [data-entrar]");
+  const elementosConAnimacion = () => entradas.evaluateAll((elementos) =>
+    elementos.filter((elemento) => elemento.getAnimations()
+      .some((animacion) => animacion.playState === "running" || animacion.playState === "finished")).length,
+  );
   const elementosAnimados = () => entradas.evaluateAll((elementos) =>
     elementos.filter((elemento) => elemento.getAnimations()
       .some((animacion) => animacion.playState === "running")).length,
   );
-  await expect.poll(elementosAnimados).toBe(1);
-  await page.waitForTimeout(300);
-  expect(await elementosAnimados()).toBe(0);
+  await expect.poll(elementosConAnimacion).toBe(1);
+  await expect.poll(elementosAnimados).toBe(0);
 });
 
 test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {

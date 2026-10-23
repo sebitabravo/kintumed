@@ -145,6 +145,25 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("/consola/cama/id-cama");
   });
 
+  it.each(["cerrada", "rechazada"] as const)(
+    "muestra los estados terminales %s sin propietario ni acción pendiente",
+    async (estado) => {
+      const { html } = await render("jefatura", {
+        tablas: {
+          ...FILAS_BASE,
+          solicitud_traslado: [
+            { ...FILAS_BASE.solicitud_traslado[0], id: `id-${estado}`, folio: 6002, estado },
+          ],
+        },
+      });
+
+      expect(html).toContain("No aplica");
+      expect(html).toContain("Sin acción pendiente");
+      expect(html).not.toContain("Sin propietario");
+      expect(html).not.toContain("Sin próxima acción");
+    },
+  );
+
   it("la jefatura ve todo en solo lectura", async () => {
     const { html } = await render("jefatura");
     expect(html).toContain("6001");

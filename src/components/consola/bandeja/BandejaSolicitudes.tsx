@@ -56,6 +56,9 @@ const fechaHora = (valor: string): string => {
   return FORMATO_FECHA.format(fecha);
 };
 
+const esEstadoTerminal = (estado: FilaBandeja["estado"]): boolean =>
+  estado === "cerrada" || estado === "rechazada";
+
 const enlaceDetalle = (fila: FilaBandeja, rol: UserRole): string | null => {
   if (rol === "operadora") return `/consola/solicitudes/${encodeURIComponent(fila.id)}`;
   if (rol === "gestor_cama" && fila.estado === "en_gestion_cama") {
@@ -320,6 +323,7 @@ export default function BandejaSolicitudes({
                 {filas.map((fila) => {
                   const propietario = propietarioActual(fila.estado);
                   const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+                  const terminal = esEstadoTerminal(fila.estado);
                   return (
                     <tr
                       key={fila.id}
@@ -344,9 +348,15 @@ export default function BandejaSolicitudes({
                         <EtiquetaEstado estado={fila.estado} />
                       </td>
                       <td class="px-4 py-3 text-ink">
-                        {propietario ? ETIQUETA_PROPIETARIO[propietario] : "Sin propietario"}
+                        {propietario
+                          ? ETIQUETA_PROPIETARIO[propietario]
+                          : terminal
+                            ? "No aplica"
+                            : "Sin propietario"}
                       </td>
-                      <td class="px-4 py-3 text-ink">{accion?.etiqueta ?? "Sin próxima acción"}</td>
+                      <td class="px-4 py-3 text-ink">
+                        {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
+                      </td>
                       <td class="px-4 py-3">
                         <EnlaceDetalle fila={fila} rol={rol} />
                       </td>
@@ -360,6 +370,7 @@ export default function BandejaSolicitudes({
             {filas.map((fila) => {
               const propietario = propietarioActual(fila.estado);
               const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+              const terminal = esEstadoTerminal(fila.estado);
               return (
                 <li
                   key={fila.id}
@@ -387,10 +398,16 @@ export default function BandejaSolicitudes({
                     </dd>
                     <dt class="font-semibold text-ink">Propietario</dt>
                     <dd class="text-ink">
-                      {propietario ? ETIQUETA_PROPIETARIO[propietario] : "Sin propietario"}
+                      {propietario
+                        ? ETIQUETA_PROPIETARIO[propietario]
+                        : terminal
+                          ? "No aplica"
+                          : "Sin propietario"}
                     </dd>
                     <dt class="font-semibold text-ink">Próxima acción</dt>
-                    <dd class="text-ink">{accion?.etiqueta ?? "Sin próxima acción"}</dd>
+                    <dd class="text-ink">
+                      {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
+                    </dd>
                   </dl>
                   <div class="mt-3">
                     <EnlaceDetalle fila={fila} rol={rol} />

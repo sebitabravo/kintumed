@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REQUEST_STATES } from "../../db/enums.ts";
 import {
   ETIQUETA_PROPIETARIO,
   GRUPO_ESTADO,
@@ -74,6 +75,20 @@ describe("proximaAccionBandeja", () => {
   it("no inventa una acción para los estados terminales", () => {
     expect(proximaAccionBandeja("cerrada", true)).toBeNull();
     expect(proximaAccionBandeja("rechazada", true)).toBeNull();
+  });
+});
+
+describe("estados activos de la bandeja", () => {
+  it("asigna propietario y próxima acción a cada estado no terminal", () => {
+    for (const estado of REQUEST_STATES) {
+      if (estado === "cerrada" || estado === "rechazada") continue;
+
+      expect(propietarioActual(estado), `${estado} debe tener propietario`).not.toBeNull();
+      expect(
+        proximaAccionBandeja(estado, false),
+        `${estado} debe tener próxima acción`,
+      ).not.toBeNull();
+    }
   });
 });
 

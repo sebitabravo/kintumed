@@ -3,6 +3,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { UserRole } from "@/db/enums";
 import {
   ETIQUETA_PROPIETARIO,
+  ESTADOS_TERMINALES,
   GRUPO_ESTADO,
   INTERVALO_RESPALDO_MS,
   proximaAccionBandeja,
@@ -65,7 +66,7 @@ const fechaHora = (valor: string): string => {
 };
 
 const esEstadoTerminal = (estado: FilaBandeja["estado"]): boolean =>
-  estado === "cerrada" || estado === "rechazada";
+  ESTADOS_TERMINALES.some((terminal) => terminal === estado);
 
 const enlaceDetalle = (fila: FilaBandeja, rol: UserRole): string | null => {
   if (rol === "operadora") return `/consola/solicitudes/${encodeURIComponent(fila.id)}`;

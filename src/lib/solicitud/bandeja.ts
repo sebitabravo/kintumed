@@ -6,6 +6,7 @@ import type { AccionSolicitud, EstadoSolicitud } from "../estados.ts";
 
 export const PROPIETARIOS_BANDEJA = ["operadora", "gestor_cama", "tripulacion"] as const;
 export type PropietarioBandeja = (typeof PROPIETARIOS_BANDEJA)[number];
+export const ESTADOS_TERMINALES = ["cerrada", "rechazada"] as const satisfies readonly EstadoSolicitud[];
 
 export const FILTRO_TODAS = "todas" as const;
 export type FiltroPropietario = PropietarioBandeja | typeof FILTRO_TODAS;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { REQUEST_STATES, VEHICLE_TYPES } from "../../db/enums.ts";
 import {
   ETIQUETA_PROPIETARIO,
+  ESTADOS_TERMINALES,
   GRUPO_ESTADO,
   INTERVALO_RESPALDO_MS,
   MENSAJES_ERROR_BANDEJA,
@@ -73,6 +74,13 @@ describe("propietarioActual", () => {
     });
     expect(etiquetaPropietario(null)).toBe("Sin propietario");
     expect(etiquetaPropietario("gestor_cama")).toBe("Gestión de cama");
+  });
+});
+
+describe("ESTADOS_TERMINALES", () => {
+  it("centraliza solo cerrada y rechazada, no suspendida", () => {
+    expect(ESTADOS_TERMINALES).toEqual(["cerrada", "rechazada"]);
+    expect(ESTADOS_TERMINALES).not.toContain("suspendida");
   });
 });
 

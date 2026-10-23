@@ -306,24 +306,26 @@ test("la navegación persistente desliza el indicador y anima una sola entrada d
 
   const indicador = page.locator("[data-indicador-nav]");
   const transformInicial = await indicador.evaluate((elemento) => getComputedStyle(elemento).transform);
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll<HTMLElement>("#contenido [data-entrar]"))
+      .filter((elemento) =>
+        elemento.getAnimations().some((animacion) => animacion.playState === "running"),
+      ).length === 0,
+  );
+  const entradaAnimada = page.waitForFunction(() => {
+    const entradas = Array.from(document.querySelectorAll<HTMLElement>("#contenido [data-entrar]"));
+    const cantidad = entradas.filter((elemento) =>
+      elemento.getAnimations().some((animacion) => animacion.playState === "running"),
+    ).length;
+    return cantidad || false;
+  });
   await page.locator('aside [data-nav-href="/admin/usuarios"]').click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(page.locator('aside [data-nav-href="/admin/usuarios"]')).toHaveAttribute("aria-current", "page");
   await expect.poll(() => indicador.evaluate((elemento) => getComputedStyle(elemento).transform))
     .not.toBe(transformInicial);
-
-  // Cuenta elementos con alguna animación en curso: opacidad y transform de una misma entrada son dos animaciones.
-  const entradas = page.locator("#contenido [data-entrar]");
-  const elementosConAnimacion = () => entradas.evaluateAll((elementos) =>
-    elementos.filter((elemento) => elemento.getAnimations()
-      .some((animacion) => animacion.playState === "running" || animacion.playState === "finished")).length,
-  );
-  const elementosAnimados = () => entradas.evaluateAll((elementos) =>
-    elementos.filter((elemento) => elemento.getAnimations()
-      .some((animacion) => animacion.playState === "running")).length,
-  );
-  await expect.poll(elementosConAnimacion).toBe(1);
-  await expect.poll(elementosAnimados).toBe(0);
+  const cantidadEntradasAnimadas = await entradaAnimada;
+  expect(await cantidadEntradasAnimadas.jsonValue()).toBe(1);
 });
 
 test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {

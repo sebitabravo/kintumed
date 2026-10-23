@@ -197,7 +197,7 @@ test("la tabla de 7 columnas no desborda a 1024 px y usa tarjetas", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", async ({ page }) => {
+test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ page }) => {
   await iniciarSesion(page, CORREO_OPERADORA, clave);
   await abrirBandeja(page);
 
@@ -205,21 +205,110 @@ test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", asyn
     timeout: 15_000,
   });
 
-  // El INSERT también debe llegar por Realtime; la solicitud se crea después de abrir la bandeja.
-  const inicioInsercion = Date.now();
+  const inicioInsercion = await page.evaluate(() => performance.now());
   const { id } = await crearSolicitud();
   const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
   await expect(fila).toBeVisible({ timeout: 5000 });
-  expect(Date.now() - inicioInsercion).toBeLessThanOrEqual(5000);
+  const tiempoInsercionMs = await page.evaluate(
+    (inicio) => performance.now() - inicio,
+    inicioInsercion,
+  );
+  expect(tiempoInsercionMs).toBeLessThanOrEqual(5000);
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
     "1 solicitudes nuevas o cambiadas",
     { timeout: 5000 },
   );
-  await expect(fila.getByText("Registrada")).toBeVisible();
+  await expect(fila).toContainText("Registrada");
+});
 
-  const inicio = Date.now();
-  const respuesta = await page.evaluate(async (solicitudId) => {
-    const r = await fetch("/api/solicitudes/evaluacion", {
+test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ page }) => {
+  await crearSolicitud();
+  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await abrirBandeja(page, "/consola/solicitudes");
+
+  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
+    timeout: 15_000,
+  });
+  const paginacion = page.getByRole("navigation", { name: "Paginación de la bandeja" });
+  const textoPagina = (await paginacion.textContent()) ?? "";
+  const [, paginaInicialTexto, paginasTexto] = textoPagina.match(/Página (\d+) de (\d+)/) ?? [];
+  const paginas = Number(paginasTexto);
+  let paginaActual = Number(paginaInicialTexto);
+  expect(paginaActual).toBeGreaterThan(0);
+  expect(paginas).toBeGreaterThan(0);
+  while (paginaActual < paginas) {
+    await paginacion.getByRole("link", { name: "Siguiente" }).click();
+    paginaActual += 1;
+    await page.waitForURL(new RegExp(`pagina=${paginaActual}`));
+    await expect(paginacion).toContainText(`Página ${paginaActual} de ${paginas}`);
+  }
+  const textoUltimaPagina = (await paginacion.textContent()) ?? "";
+  const [, , paginasFinalesTexto, solicitudesTexto] =
+    textoUltimaPagina.match(/Página (\d+) de (\d+) · (\d+) solicitudes?/) ?? [];
+  const paginasFinales = Number(paginasFinalesTexto);
+  const solicitudesVisibles = Number(solicitudesTexto);
+  expect(paginaActual).toBe(paginasFinales);
+  expect(solicitudesVisibles % 20).toBe(1);
+  await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
+  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
+    timeout: 15_000,
+  });
+
+  const formulario = await page.context().newPage();
+  await formulario.goto("/consola/solicitudes/nueva");
+  await expect(formulario.locator("astro-island[ssr]")).toHaveCount(0);
+  const codigoPaciente = "PAC-9999";
+  await formulario.getByLabel(/Código sintético del paciente/).fill(codigoPaciente);
+  await formulario.getByLabel("Clave de traslado").selectOption("6");
+  await formulario.getByLabel("Vía de ingreso").selectOption({ index: 1 });
+  await formulario.getByLabel("Servicio de origen").selectOption({ index: 1 });
+  await formulario.getByLabel("Recinto de destino").selectOption({ index: 1 });
+  await formulario.getByLabel("Tipo de móvil requerido").selectOption({ index: 1 });
+  await formulario.getByLabel("Observaciones (opcional)").fill(MARCA);
+  await formulario.evaluate(() => {
+    const form = document.querySelector("form");
+    if (!form) throw new Error("No se encontró el formulario de alta.");
+    form.addEventListener(
+      "submit",
+      () => {
+        document.documentElement.dataset.t4SubmitAt = String(performance.now());
+      },
+      { once: true },
+    );
+  });
+
+  await formulario.getByRole("button", { name: "Registrar solicitud" }).click();
+  const estadoAlta = formulario.getByRole("status");
+  await expect(estadoAlta).toContainText("Solicitud registrada. Folio N.º");
+  const textoAlta = (await estadoAlta.textContent()) ?? "";
+  const folio = Number(textoAlta.match(/Folio N\.º\s*(\d+)/)?.[1]);
+  expect(folio).toBeGreaterThan(0);
+  const hrefEvaluar = await formulario.getByRole("link", { name: "Evaluar la solicitud" }).getAttribute("href");
+  const id = hrefEvaluar?.split("/").at(-1) ?? "";
+  expect(id).toMatch(/^[0-9a-f-]{36}$/i);
+  solicitudes.push(id);
+  const [registro] = await consultar<{ paciente_id: string }>(
+    "SELECT paciente_id FROM public.solicitud_traslado WHERE id = $1",
+    [id],
+  );
+  if (registro) pacientes.push(registro.paciente_id);
+
+  const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
+  await expect(fila).toBeVisible({ timeout: 5000 });
+  const transcurridoMs = await formulario.evaluate(() =>
+    performance.now() - Number(document.documentElement.dataset.t4SubmitAt),
+  );
+  expect(transcurridoMs).toBeLessThanOrEqual(5000);
+  await expect(fila).toContainText("Registrada");
+  await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
+    "1 solicitudes nuevas o cambiadas",
+    { timeout: 5000 },
+  );
+  await expect(fila).toContainText(String(folio));
+
+  const cambio = await page.evaluate(async (solicitudId) => {
+    const inicio = performance.now();
+    const respuesta = await fetch("/api/solicitudes/evaluacion", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -228,11 +317,13 @@ test("KPI-S3: una solicitud nueva y su cambio se ven en la bandeja en 5 s", asyn
         programadaPara: "2027-01-01T13:00:00.000Z",
       }),
     });
-    return { status: r.status, cuerpo: await r.json() };
+    return { status: respuesta.status, inicio };
   }, id);
-
-  expect(respuesta.status).toBe(201);
-  await expect(fila.getByText("Programada")).toBeVisible({ timeout: 5000 });
-  expect(Date.now() - inicio).toBeLessThanOrEqual(5000);
-  await page.screenshot({ path: `${CAPTURAS}/bandeja-1280-programada.png`, fullPage: true });
+  expect(cambio.status).toBe(201);
+  await expect(fila).toContainText("Programada", { timeout: 5000 });
+  const tiempoCambioMs = await page.evaluate(
+    (inicio) => performance.now() - inicio,
+    cambio.inicio,
+  );
+  expect(tiempoCambioMs).toBeLessThanOrEqual(5000);
 });

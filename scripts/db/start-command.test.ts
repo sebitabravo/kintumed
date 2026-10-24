@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildDbStartCommand } from "./start-command.ts";
 
-const excludedArg =
+const excludedDefault =
   "storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime";
-const argv = ["exec", "supabase", "start", "-x", excludedArg];
+const excludedWithRealtime =
+  "storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta,supavisor";
+const argv = (excluidos: string) => ["exec", "supabase", "start", "-x", excluidos];
 // Con shell, Node une `command` y `args` con espacios y los pasa a cmd.exe entre comillas;
 // como windowsVerbatimArguments queda activo, la línea entera viaja sin escapar.
-const win32CommandLine = `pnpm ${argv.join(" ")}`;
+const win32CommandLine = (excluidos: string) => `pnpm ${argv(excluidos).join(" ")}`;
 
 describe("buildDbStartCommand", () => {
   it.each(["darwin", "linux"] as const)("does not use a shell on %s", (platform) => {
@@ -22,13 +24,13 @@ describe("buildDbStartCommand", () => {
     const result = buildDbStartCommand(platform, {});
 
     expect(result.command).toBe("pnpm");
-    expect(result.args).toEqual(argv);
+    expect(result.args).toEqual(argv(excludedDefault));
   });
 
   it("passes the whole command line as a single string on win32", () => {
     const result = buildDbStartCommand("win32", {});
 
-    expect(result.command).toBe(win32CommandLine);
+    expect(result.command).toBe(win32CommandLine(excludedDefault));
     expect(result.args).toEqual([]);
   });
 
@@ -56,6 +58,15 @@ describe("buildDbStartCommand", () => {
     expect(result.env.PATH).toBe("/bin");
     expect(inputEnv.SUPABASE_DB_MIGRATIONS_ENABLED).toBe("true");
     expect(inputEnv).toEqual({ PATH: "/bin", SUPABASE_DB_MIGRATIONS_ENABLED: "true" });
+  });
+
+  it("includes realtime only when KIN_INCLUDE_REALTIME=1", () => {
+    const sinRealtime = buildDbStartCommand("linux", {});
+    expect(sinRealtime.args).toEqual(argv(excludedDefault));
+
+    const conRealtime = buildDbStartCommand("linux", { KIN_INCLUDE_REALTIME: "1" });
+    expect(conRealtime.args).toEqual(argv(excludedWithRealtime));
+    expect(conRealtime.env.KIN_INCLUDE_REALTIME).toBe("1");
   });
 });
 

@@ -100,7 +100,7 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   `kin.motivo_rechazo_id` y la observación en `kin.observacion_rechazo` (D-25, D-55).
 - La pantalla `/consola/solicitudes/[id]` ofrece solo las acciones que la máquina admite para el
   estado y la clave (`accionesDisponibles` en `src/lib/solicitud/evaluacion.ts`); el alta enlaza a
-  esa pantalla. La bandeja que las listará es KIN-011.
+  esa pantalla. La bandeja `/consola/solicitudes` (KIN-011) las lista y enlaza el detalle.
 
 ## Roles y políticas de acceso (RBAC + RLS)
 

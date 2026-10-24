@@ -1,0 +1,496 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { UserRole } from "@/db/enums";
+import {
+  ETIQUETA_PROPIETARIO,
+  ESTADOS_TERMINALES,
+  GRUPO_ESTADO,
+  INTERVALO_RESPALDO_MS,
+  proximaAccionBandeja,
+  propietarioActual,
+  resumenCambios,
+  tiempoTranscurrido,
+  type FilaBandeja,
+  type GrupoEstado,
+} from "@/lib/solicitud/bandeja";
+import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
+import { crearClienteRealtime } from "@/lib/supabase/client";
+
+interface Props {
+  filas: FilaBandeja[];
+  total: number;
+  pagina: number;
+  paginas: number;
+  consulta: string;
+  rol: UserRole;
+}
+
+type EstadoVivo = "conectando" | "activo" | "inactivo";
+
+export function mensajeEstadoVivo(estado: EstadoVivo): string {
+  if (estado === "activo") return "Actualización en vivo activa.";
+  if (estado === "conectando") return "Conectando actualización en vivo.";
+  const frecuencia = INTERVALO_RESPALDO_MS / 1000;
+  return `Actualización en vivo no disponible. La bandeja se actualiza cada ${frecuencia} segundos.`;
+}
+
+type RespuestaBandeja = {
+  filas: FilaBandeja[];
+  total: number;
+  pagina: number;
+  paginas: number;
+};
+
+const CLASE_GRUPO: Record<GrupoEstado, string> = {
+  pendiente: "border-pending-accent bg-pending-background",
+  activo: "border-active-accent bg-active-background",
+  finalizado: "border-finished-accent bg-finished-background",
+  alerta: "border-alert-accent bg-alert-background",
+};
+
+const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Santiago",
+});
+
+const FORMATO_HORA = new Intl.DateTimeFormat("es-CL", {
+  timeStyle: "medium",
+  timeZone: "America/Santiago",
+});
+
+const fechaHora = (valor: string): string => {
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return "Fecha no disponible";
+  return FORMATO_FECHA.format(fecha);
+};
+
+const esEstadoTerminal = (estado: FilaBandeja["estado"]): boolean =>
+  ESTADOS_TERMINALES.some((terminal) => terminal === estado);
+
+const enlaceDetalle = (fila: FilaBandeja, rol: UserRole): string | null => {
+  if (rol === "operadora") return `/consola/solicitudes/${encodeURIComponent(fila.id)}`;
+  if (rol === "gestor_cama" && fila.estado === "en_gestion_cama") {
+    return `/consola/cama/${encodeURIComponent(fila.id)}`;
+  }
+  return null;
+};
+
+const enlacePagina = (numero: number, consulta: string): string => {
+  const parametros = new URLSearchParams(consulta);
+  if (numero > 1) parametros.set("pagina", String(numero));
+  else parametros.delete("pagina");
+  const query = parametros.toString();
+  return query ? `/consola/solicitudes?${query}` : "/consola/solicitudes";
+};
+
+const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
+  <span
+    class={`inline-flex max-w-full items-center rounded-control border-l-4 px-2 py-1 text-base
+      text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
+  >
+    {ETIQUETA_ESTADO_SOLICITUD[estado]}
+  </span>
+);
+
+const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
+  const enlace = enlaceDetalle(fila, rol);
+  if (!enlace) return <span class="text-body">Solo lectura</span>;
+  return (
+    <a
+      href={enlace}
+      aria-label={`Ver detalle de la solicitud ${fila.folio}`}
+      class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
+        focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+    >
+      Ver detalle
+    </a>
+  );
+};
+
+export default function BandejaSolicitudes({
+  filas: filasIniciales,
+  total: totalInicial,
+  pagina: paginaInicial,
+  paginas: paginasIniciales,
+  consulta,
+  rol,
+}: Props) {
+  const [filas, setFilas] = useState(filasIniciales);
+  const [total, setTotal] = useState(totalInicial);
+  const [pagina, setPagina] = useState(paginaInicial);
+  const [paginas, setPaginas] = useState(paginasIniciales);
+  const [estadoVivo, setEstadoVivo] = useState<EstadoVivo>("conectando");
+  const [anuncioCambios, setAnuncioCambios] = useState("");
+  const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
+  const [errorActualizacion, setErrorActualizacion] = useState<string | null>(null);
+  const filasActuales = useRef(filasIniciales);
+  const secuencia = useRef(0);
+  const enVuelo = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let cancelado = false;
+    let cliente: ReturnType<typeof crearClienteRealtime> | null = null;
+    let canal: RealtimeChannel | null = null;
+    let temporizadorToken: ReturnType<typeof setTimeout> | null = null;
+    let temporizadorRespaldo: ReturnType<typeof setInterval> | null = null;
+    let temporizadorRecarga: ReturnType<typeof setTimeout> | null = null;
+    let temporizadorAnuncio: ReturnType<typeof setTimeout> | null = null;
+
+    const recargar = async (): Promise<void> => {
+      const actual = ++secuencia.current;
+      enVuelo.current?.abort();
+      const controlador = new AbortController();
+      enVuelo.current = controlador;
+      try {
+        const parametros = new URLSearchParams(consulta);
+        parametros.set("pagina", String(pagina));
+        const respuesta = await fetch(`/api/bandeja?${parametros.toString()}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controlador.signal,
+        });
+        if (!respuesta.ok) throw new Error("respuesta_no_ok");
+        const cuerpo = (await respuesta.json()) as RespuestaBandeja;
+        if (actual !== secuencia.current) return;
+        const cambios = resumenCambios(filasActuales.current, cuerpo.filas);
+        filasActuales.current = cuerpo.filas;
+        if (temporizadorAnuncio) clearTimeout(temporizadorAnuncio);
+        if (cambios > 0) {
+          temporizadorAnuncio = setTimeout(() => {
+            setAnuncioCambios(`${cambios} solicitudes nuevas o cambiadas`);
+          }, 250);
+        } else {
+          setAnuncioCambios("");
+        }
+        setFilas(cuerpo.filas);
+        setTotal(cuerpo.total);
+        setPagina(cuerpo.pagina);
+        setPaginas(cuerpo.paginas);
+        setActualizadoEn(new Date());
+        setErrorActualizacion(null);
+      } catch {
+        if (controlador.signal.aborted) return;
+        setErrorActualizacion(
+          "No se pudo actualizar la bandeja. Se muestra la última información disponible.",
+        );
+      } finally {
+        if (enVuelo.current === controlador) enVuelo.current = null;
+      }
+    };
+
+    const programarRecarga = (): void => {
+      if (temporizadorRecarga) clearTimeout(temporizadorRecarga);
+      temporizadorRecarga = setTimeout(() => {
+        void recargar();
+      }, 250);
+    };
+
+    const renovarToken = async (): Promise<{ token: string; expiraEn: number } | null> => {
+      try {
+        const respuesta = await fetch("/api/auth/token", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!respuesta.ok) return null;
+        const cuerpo = (await respuesta.json()) as { accessToken?: unknown; expiresAt?: unknown };
+        if (typeof cuerpo.accessToken !== "string" || typeof cuerpo.expiresAt !== "number") {
+          return null;
+        }
+        return { token: cuerpo.accessToken, expiraEn: cuerpo.expiresAt * 1000 };
+      } catch {
+        return null;
+      }
+    };
+
+    const programarRenovacion = (expiraEn: number): void => {
+      if (temporizadorToken) clearTimeout(temporizadorToken);
+      const espera = Math.max(0, expiraEn - Date.now() - 60_000);
+      temporizadorToken = setTimeout(async () => {
+        const renovado = await renovarToken();
+        if (cancelado) return;
+        if (!renovado || !cliente) {
+          setEstadoVivo("inactivo");
+          return;
+        }
+        await cliente.realtime.setAuth(renovado.token);
+        programarRenovacion(renovado.expiraEn);
+      }, espera);
+    };
+
+    const conectar = async (): Promise<void> => {
+      const inicial = await renovarToken();
+      if (cancelado) return;
+      if (!inicial) {
+        setEstadoVivo("inactivo");
+        return;
+      }
+      cliente = crearClienteRealtime();
+      await cliente.realtime.setAuth(inicial.token);
+      if (cancelado) return;
+      programarRenovacion(inicial.expiraEn);
+      canal = cliente
+        .channel(`bandeja-${rol}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "solicitud_traslado" },
+          programarRecarga,
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "evento",
+            filter: "agregado=eq.solicitud_traslado",
+          },
+          programarRecarga,
+        )
+        .subscribe((estado) => {
+          if (cancelado) return;
+          if (estado === "SUBSCRIBED") setEstadoVivo("activo");
+          else if (estado === "CHANNEL_ERROR" || estado === "TIMED_OUT" || estado === "CLOSED") {
+            setEstadoVivo("inactivo");
+          }
+        });
+    };
+
+    void conectar().catch(() => {
+      if (!cancelado) setEstadoVivo("inactivo");
+    });
+
+    temporizadorRespaldo = setInterval(() => {
+      if (document.visibilityState === "visible") void recargar();
+    }, INTERVALO_RESPALDO_MS);
+
+    const alVolver = (): void => {
+      if (document.visibilityState === "visible") void recargar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+
+    return () => {
+      cancelado = true;
+      if (temporizadorToken) clearTimeout(temporizadorToken);
+      if (temporizadorRespaldo) clearInterval(temporizadorRespaldo);
+      if (temporizadorRecarga) clearTimeout(temporizadorRecarga);
+      document.removeEventListener("visibilitychange", alVolver);
+      enVuelo.current?.abort();
+      if (cliente && canal) void cliente.removeChannel(canal);
+    };
+  }, [consulta, pagina, rol]);
+
+  const estadoVivoTexto = mensajeEstadoVivo(estadoVivo);
+
+  const sinFilas = filas.length === 0;
+  const ahora = new Date();
+
+  return (
+    <section class="space-y-4" aria-labelledby="bandeja-titulo-lista">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="bandeja-titulo-lista" class="text-heading-medium font-semibold text-ink">
+          Solicitudes
+        </h2>
+        <p data-testid="bandeja-estado-vivo" role="status" class="text-base text-body">
+          {estadoVivoTexto}
+        </p>
+      </div>
+      <p data-testid="bandeja-resumen-cambios" role="status" aria-live="polite" class="sr-only">
+        {anuncioCambios}
+      </p>
+      {actualizadoEn ? (
+        <p data-testid="bandeja-actualizado" class="text-caption text-body">
+          Actualizado: {FORMATO_HORA.format(actualizadoEn)}
+        </p>
+      ) : null}
+      {errorActualizacion ? (
+        <p
+          role="alert"
+          class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
+        >
+          {errorActualizacion}
+        </p>
+      ) : null}
+      {sinFilas ? (
+        <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
+          {pagina > 1 ? "No hay solicitudes en esta página." : "No hay solicitudes con estos filtros."}{" "}
+          {pagina > 1 ? (
+            <a
+              href={enlacePagina(1, consulta)}
+              class="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4"
+            >
+              Volver a la primera página
+            </a>
+          ) : null}
+        </p>
+      ) : (
+        <>
+          <div class="hidden overflow-hidden rounded-surface border border-hairline bg-canvas xl:block">
+            <table class="w-full border-collapse text-left text-base">
+              <caption class="sr-only">
+                Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero
+              </caption>
+              <thead>
+                <tr class="border-b border-hairline bg-surface-soft text-label text-body">
+                  <th scope="col" class="px-4 py-3 font-semibold">Solicitud</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Traslado</th>
+                  <th scope="col" aria-sort="ascending" class="px-4 py-3 font-semibold">Recibida</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Tiempo transcurrido</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Estado</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Propietario</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Próxima acción</th>
+                  <th scope="col" class="px-4 py-3 font-semibold">Detalle</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-hairline">
+                {filas.map((fila) => {
+                  const propietario = propietarioActual(fila.estado);
+                  const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+                  const terminal = esEstadoTerminal(fila.estado);
+                  return (
+                    <tr
+                      key={fila.id}
+                      data-testid={`bandeja-fila-${fila.id}`}
+                      class="align-top transition-colors hover:bg-surface-soft"
+                    >
+                      <td class="px-4 py-3">
+                        <span class="block font-semibold tabular-nums text-ink">{fila.folio}</span>
+                        <span class="block text-body">{fila.pacienteCodigo}</span>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="max-w-xs">
+                          <span class="block whitespace-nowrap text-ink">{fila.clave}</span>
+                          <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                        </div>
+                      </td>
+                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                        {fechaHora(fila.recibidaEn)}
+                      </td>
+                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                        {tiempoTranscurrido(fila.recibidaEn, ahora)}
+                      </td>
+                      <td class="px-4 py-3">
+                        <EtiquetaEstado estado={fila.estado} />
+                      </td>
+                      <td class="px-4 py-3 text-ink">
+                        {propietario
+                          ? ETIQUETA_PROPIETARIO[propietario]
+                          : terminal
+                            ? "No aplica"
+                            : "Sin propietario"}
+                      </td>
+                      <td class="px-4 py-3 text-ink">
+                        {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
+                      </td>
+                      <td class="px-4 py-3">
+                        <EnlaceDetalle fila={fila} rol={rol} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <ul class="space-y-3 xl:hidden">
+            {filas.map((fila) => {
+              const propietario = propietarioActual(fila.estado);
+              const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+              const terminal = esEstadoTerminal(fila.estado);
+              return (
+                <li
+                  key={fila.id}
+                  data-testid={`bandeja-fila-${fila.id}`}
+                  class="rounded-surface border border-hairline bg-canvas p-4"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-base font-semibold tabular-nums text-ink">
+                      Solicitud {fila.folio}
+                    </p>
+                    <EtiquetaEstado estado={fila.estado} />
+                  </div>
+                  <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base">
+                    <dt class="font-semibold text-ink">Paciente</dt>
+                    <dd class="break-words text-ink">{fila.pacienteCodigo}</dd>
+                    <dt class="font-semibold text-ink">Traslado</dt>
+                    <dd class="min-w-0 break-words text-ink">
+                      <div class="max-w-xs">
+                        <span class="block md:whitespace-nowrap text-ink">{fila.clave}</span>
+                        <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                      </div>
+                    </dd>
+                    <dt class="font-semibold text-ink">Recibida</dt>
+                    <dd class="tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</dd>
+                    <dt class="font-semibold text-ink">Tiempo transcurrido</dt>
+                    <dd class="tabular-nums text-ink">
+                      {tiempoTranscurrido(fila.recibidaEn, ahora)}
+                    </dd>
+                    <dt class="font-semibold text-ink">Propietario</dt>
+                    <dd class="text-ink">
+                      {propietario
+                        ? ETIQUETA_PROPIETARIO[propietario]
+                        : terminal
+                          ? "No aplica"
+                          : "Sin propietario"}
+                    </dd>
+                    <dt class="font-semibold text-ink">Próxima acción</dt>
+                    <dd class="text-ink">
+                      {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
+                    </dd>
+                  </dl>
+                  <div class="mt-3">
+                    <EnlaceDetalle fila={fila} rol={rol} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {total > 0 && pagina <= paginas ? (
+        <nav
+          aria-label="Paginación de la bandeja"
+          class="flex flex-wrap items-center justify-between gap-3"
+        >
+          <p class="text-caption text-body">
+            Página {pagina} de {paginas} · {total} {total === 1 ? "solicitud" : "solicitudes"}
+          </p>
+          <div class="flex gap-2">
+            {pagina > 1 ? (
+              <a
+                href={enlacePagina(pagina - 1, consulta)}
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              >
+                Anterior
+              </a>
+            ) : (
+              <span
+                aria-disabled="true"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-body"
+              >
+                Anterior
+              </span>
+            )}
+            {pagina < paginas ? (
+              <a
+                href={enlacePagina(pagina + 1, consulta)}
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              >
+                Siguiente
+              </a>
+            ) : (
+              <span
+                aria-disabled="true"
+                class="inline-flex min-h-11 items-center rounded-control border border-input-border px-4
+                  text-base text-body"
+              >
+                Siguiente
+              </span>
+            )}
+          </div>
+        </nav>
+      ) : null}
+    </section>
+  );
+}

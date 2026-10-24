@@ -17,6 +17,24 @@ export const expectSinViolacionesAxe = async (page: Page): Promise<void> => {
     });
   });
   await page.addScriptTag({ content: AXE_SOURCE });
+  await page.waitForFunction(
+    () => {
+      const entradas = Array.from(document.querySelectorAll("[data-entrar]"));
+      const completas = () =>
+        entradas.every((entrada) => {
+          const animacionActiva = entrada
+            .getAnimations()
+            .some((animacion) => animacion.playState === "running");
+          return getComputedStyle(entrada).opacity === "1" && !animacionActiva;
+        });
+      if (!completas()) return false;
+      return new Promise<boolean>((resolver) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolver(completas())));
+      });
+    },
+    undefined,
+    { timeout: 5_000 },
+  );
   const hallazgos = await page.evaluate(async (etiquetas: string[]) => {
     const axe = (window as unknown as {
       axe: {

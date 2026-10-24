@@ -134,8 +134,9 @@ requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 del Informe 2; migraci
   que un tercero bloquee una cuenta ajena durante esa ventana; es el costo conocido del control. Evidencia:
   `docs/decisiones.md` D-38, Tabla 76/CU-01 del Informe 2 y `src/lib/login.ts`.
 - **Islas y cookie `HttpOnly`. Cerrada (D-37).** La cookie de sesión sigue siendo `HttpOnly`; las islas que
-  necesitan JWT solicitan un token efímero a `GET /api/auth/token`, mantenido solo en memoria y renovado antes de
-  expirar. La implementación entra con KIN-011; la decisión ya no queda pendiente de ese issue. Evidencia:
+  necesitan JWT solicitan el access token de sesión a `GET /api/auth/token`; se conserva en memoria JS, tiene vida
+  1 h y se renueva 60 s antes (D-37). La implementación entra con KIN-011; la decisión ya no queda pendiente de
+  ese issue. Evidencia:
   `docs/decisiones.md` D-37.
 
 ## Suite de integración en Windows: estado
@@ -219,8 +220,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 8. Acceso demo al seed: pendiente que el dueño elija el mecanismo de acceso a la consola con usuarios sintéticos;
    el seed no crea cuentas Supabase Auth y crear una cuenta es un paso separado
    (`docs/TODO-de-la-IA.md`, «Semilla sintética (KIN-006)»).
-9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan un token efímero del endpoint interno; decisión del
-   dueño, 17-oct-2026. Evidencia: `docs/decisiones.md` D-37.
+9. Cerrado (D-37): la cookie sigue `HttpOnly` y las islas usan el access token de sesión del endpoint interno, en
+   memoria JS, vida 1 h, renovado 60 s antes (D-37); decisión del dueño, 17-oct-2026. Evidencia:
+   `docs/decisiones.md` D-37.
 10. Cronograma: pendiente replanificación con el dueño; es planificación, no deuda técnica. El plan se cita en la
     Figura 26 del Informe 2.
 11. Protección de ramas: sigue pendiente que el dueño confirme que Settings de GitHub coincide con D-45: una
@@ -270,8 +272,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 
 ## Pendientes de KIN-007 (17-oct-2026)
 
-1. CP-01 queda parcial: falta la verificación «visible en bandeja ≤ 5 s». La bandeja llega con KIN-011 y el E2E con
-   Playwright cuando existan los E2E (D-08).
+1. CP-01: cubierto por la suma de `tests/integration/registrar-solicitud.test.ts` (alta atómica, folio y evento) y
+   `tests/e2e/bandeja.spec.ts` (la solicitud aparece y cambia en `/consola/solicitudes` en ≤ 5 s con Realtime,
+   KPI-S3). El E2E no rehace el formulario de alta; ese flujo completo sigue en KIN-007.
 2. `solicitud_traslado.solicitante_cargo` y `solicitante_telefono` (D-24) están modelados, pero ningún issue los
    captura en el formulario de alta.
 3. El checklist de requerimientos de la Solicitud de Traslado no aparece en el formulario de alta y no hay issue que
@@ -288,9 +291,10 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 2. Programar exige `programada_para` y solo claves sin cama, en cualquier ruta; no se exige que la fecha
    sea futura ni posterior a `recibida_en`, porque el Informe no lo dice. Confirmar con el dueño si debe
    haber alguna de las dos reglas.
-3. No hay bandeja: la pantalla `/consola/solicitudes/[id]` se llega desde el resultado del alta y por URL.
-   La lista que la enlazará es KIN-011 (CU-08), junto con la verificación «visible en bandeja ≤ 5 s» de
-   CP-01.
+3. Cerrado por KIN-011 (21-oct-2026): la bandeja `/consola/solicitudes` enlaza el detalle
+   `/consola/solicitudes/[id]`, que también sigue accesible desde el resultado del alta y por URL. El E2E
+   `tests/e2e/bandeja.spec.ts` cubre KPI-S3 (visibilidad de INSERT y UPDATE); el alta, el folio y el evento
+   están cubiertos por `tests/integration/registrar-solicitud.test.ts`, no por el E2E de la bandeja.
 4. Cerrado en este cambio: RPC `evaluar_solicitud` y trigger con motivo, fecha y clave en el evento y con
    las guardas contextuales de `evaluar` y `programar` (`00026`), endpoint
    `POST /api/solicitudes/evaluacion`, dominio `src/lib/solicitud/evaluacion.ts`, formulario
@@ -363,9 +367,9 @@ Migraciones de este cierre:
   operación, no deuda técnica (Informe 2, figura 26;
   `docs/configuracion-supabase.md:90-92`).
 
-## KIN-028 (#34) · estado al 2026-10-21
+## KIN-028 (#34) · estado al 2026-10-24
 
-PR #106 abierta (`feat/kin-028-admin` → `develop`, `Closes #34`). CI verde en los siete checks.
+PR #106 mergeada el 21-oct-2026 (`feat/kin-028-admin` → `develop`, `Closes #34`); issue #34 cerrada.
 
 Hecho en la PR:
 - CU-13 usuarios: alta, rol, estado, revocación de sesiones con confirmación, y desactivación con corte de sesiones (`00031`, `src/lib/admin/`).
@@ -376,12 +380,52 @@ Hecho en la PR:
 - Accesibilidad: axe-core 4.14.0 (D-64), con control persistido en `tests/e2e/axe-control.spec.ts`.
 - Decisiones con evidencia: D-60 (catálogos y `vigente`), D-61 (usuarios y sesiones), D-62 a D-64.
 
-Pendiente para cerrar #34:
-- Merge de la PR (decisión del dueño).
-- Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño.
+Seguimiento humano no bloqueante:
+- Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño, si aún no se ha realizado. No bloquea el cierre de #34.
 
-Pendiente de decisión del dueño (no es deuda de código):
-- Operadora aterriza en `/consola/solicitudes/nueva` hasta que exista la bandeja (KIN-011, #17): TODO en `src/lib/vistas/landing.ts`.
-- CU-03 (comparar móvil con móviles disponibles) está como criterio en #20.
+Nota de alcance: CU-03 (comparar móvil con móviles disponibles) está registrado como criterio de #20, fuera del cierre de KIN-028.
 
-Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan identidades sintéticas fijas. `admin-kin028` borra solo lo que creó la corrida (`creadasEnCorrida`) y conserva lo preexistente. Las cuentas que actúan no se borran: `evento` es append-only y referencia a `usuario` por `actor_id` (FK).
+Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
+
+## KIN-011 (#17) · estado al 2026-10-23
+
+Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
+
+- Bandeja en `/consola/solicitudes` (D-62), con búsqueda por folio o `PAC-####`, filtros por estado, clave,
+  rango de fechas y propietario según rol, paginación de 20 y estados vacío/error. `/consola` sigue siendo el
+  aterrizaje por rol.
+- Propietario y próxima acción en cada fila; la clave que requiere cama sale de `clave_traslado.requiere_cama`
+  (D-52), no de un id fijo.
+- `GET /api/bandeja` con Zod compartido y RLS; `GET /api/auth/token` entrega el access token de sesión para Realtime,
+  en memoria JS, vida 1 h, renovado 60 s antes (D-37), sin exponer el refresh token. La cookie HttpOnly sigue siendo
+  la credencial persistente.
+- Migración `00034_bandeja_realtime.sql` publica `solicitud_traslado` y `evento` en `supabase_realtime` de forma
+  idempotente. El stack local mantiene Realtime como opt-in (`KIN_INCLUDE_REALTIME=1 pnpm db:start`); el E2E de CI
+  lo activa. Sin Realtime la isla refresca por respaldo cada 30 s.
+- Aterrizaje: operadora → `/consola/solicitudes`; gestor de cama → `/consola/cama`; jefatura y auditor → placeholder
+  con sus issues; admin → `/admin`. Navegación de consola con el enlace a la bandeja.
+- Pruebas: unitarias de dominio y adaptador, API y render de página; existen pruebas de integración de la
+  publicación Realtime y E2E en `tests/e2e/bandeja.spec.ts` (propietario/próxima acción/búsqueda, paginación y
+  visibilidad de INSERT/UPDATE, KPI-S3; el formulario de alta completo sigue en KIN-007). El E2E usa `2099-12-31`
+  y una marca `E2E KIN-011 <uuid>` para no depender del tamaño de la semilla. El E2E de T3 también verifica el
+  anuncio de cambios tras un INSERT SQL sintético; su ejecución sigue sin verificar por Docker.
+- **Verificación parcial local sin BD (2026-10-23):** `pnpm check` exit 0 (199 archivos, 0 diagnósticos);
+  `pnpm lint` exit 0; `pnpm test` exit 0 (64 archivos, 756 tests); `pnpm build` exit 0; `git diff --check` exit 0;
+  el `awk` de líneas largas exit 0 (0 líneas infractoras). No ejecutar integración, E2E, capturas de navegador,
+  axe ni reduced-motion hasta que Docker esté disponible; permanecen bloqueados/sin verificar. `pnpm audit --prod`
+  no se ejecutó por el alcance T6 reducido.
+- **DECISIÓN — índice compuesto diferido a KIN-031 (#37):** conservar el orden global por `recibida_en` y el
+  desempate `(recibida_en, id)` para paginar de forma estable, pero diferir el índice compuesto a la prueba de carga
+  de KIN-031. El Informe 2 solo especifica `solicitud (estado, recibida_en)` y
+  `drizzle/0002_free_wendell_vaughn.sql` ya define ese índice (`solicitud_traslado_estado_recibida_en_idx`); no se
+  agrega un índice de base de datos en KIN-011.
+- Región viva de cambios resuelta en KIN-011: se anuncia el conteo de solicitudes nuevas o cambiadas en una región
+  independiente de la conexión. Verificado en `d45a4e0`: `pnpm test` 756/756, `pnpm test:integration` 258/258 y
+  `pnpm test:e2e` 45/45. KIN-032 (#38) cubre la accesibilidad de las páginas restantes.
+- La base local tenía la migración `00026` marcada como aplicada sin la firma vigente de `evaluar_solicitud`, el
+  trigger de D-55 ni el catálogo `motivo_rechazo`. Se reemplazaron localmente las funciones y se insertó el catálogo
+  con `ON CONFLICT` desde `00026`, sin `DROP` ni pérdida de datos; un entorno limpio aplica `00026` y `00030` desde
+  cero. No se editó ninguna migración aplicada.
+
+Pendiente:
+- Confirmación visual final del dueño de `/consola/solicitudes` en escritorio y 320 px.

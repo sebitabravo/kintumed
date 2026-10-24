@@ -37,10 +37,16 @@ cp .env.example .env
 pnpm dev
 ```
 
+La bandeja usa Supabase Realtime y el stack local lo excluye por defecto para ahorrar memoria. Para
+probarla en local, levanta el stack con `KIN_INCLUDE_REALTIME=1 pnpm db:start` (PowerShell:
+`$env:KIN_INCLUDE_REALTIME="1"; pnpm db:start`); el E2E de CI ya usa ese opt-in. Sin Realtime la bandeja
+sigue funcionando con el respaldo de 30 s.
+
 En Windows (PowerShell):
 
 ```powershell
 pnpm install
+$env:KIN_INCLUDE_REALTIME = "1"   # opcional: bandeja en vivo
 pnpm db:start
 $env:DATABASE_URL = "<DB_URL de pnpm exec supabase status>"
 pnpm db:migrate
@@ -69,13 +75,14 @@ propósito. Detalle en `docs/configuracion-supabase.md`.
 |---|---|
 | `pnpm test` | Pruebas unitarias con Vitest (una pasada, sin modo watch) |
 | `pnpm test:integration` | Pruebas de integración; requiere Docker y Supabase local en ejecución (`pnpm db:start`) |
+| `pnpm test:e2e` | E2E con Playwright; requiere Docker, Supabase local, migraciones y semilla. La bandeja necesita `KIN_INCLUDE_REALTIME=1` |
 | `pnpm lint` | ESLint; impide que el dominio de `src/lib/` importe `astro`, `@astrojs/*` o `@supabase/*` |
 | `pnpm check` | Typecheck con `astro check` |
 | `pnpm build` | Build de producción (adaptador de Vercel) |
 
-El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test`, `build` e `integration` en cada PR hacia `develop` o `main`. `integration` necesita Docker y Supabase local; los checks requeridos para mergear son los de D-45.
+El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test`, `build`, `integration` y `e2e` en cada PR hacia `develop` o `main`. `integration` y `e2e` necesitan Docker y Supabase local; los checks requeridos para mergear son los de D-45.
 
-Pendientes de issues posteriores: E2E con Playwright y carga con k6.
+El E2E de la bandeja mide CP-01/KPI-S3: un cambio visible en la bandeja en ≤ 5 s. Pendiente de otro issue: carga con k6 (KIN-031).
 
 ## Cómo abrir un PR
 

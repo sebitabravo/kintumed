@@ -273,7 +273,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
               required
               maxlength={12}
               value={valores.pacienteCodigo}
-              onChange={actualizar("pacienteCodigo")}
+              onInput={actualizar("pacienteCodigo")}
               onBlur={() => validarCampo("pacienteCodigo")}
               aria-invalid={errores.pacienteCodigo ? "true" : undefined}
               aria-describedby="pacienteCodigo-error"

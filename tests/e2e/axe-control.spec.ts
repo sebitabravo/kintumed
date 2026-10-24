@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
+import { expectSinViolacionesAxe } from "./_accesibilidad";
 
 // Control de axe-core (D-64): el runner debe reportar una violación conocida. Sin este control, un verde de axe
 // no probaría nada. Si esta prueba falla, las pruebas de accesibilidad de admin-kin028 no son confiables.
@@ -18,4 +19,42 @@ test("control: axe reporta una imagen sin texto alternativo", async ({ page }) =
     return resultado.violations.map((violacion) => violacion.id);
   });
   expect(ids).toContain("image-alt");
+});
+
+test("control: espera una entrada de opacidad registrada después del snapshot", async ({ page }) => {
+  await page.setContent(`
+    <!doctype html>
+    <html lang="es">
+      <head>
+        <title>Prueba de entrada accesible</title>
+        <style>
+          body { background: white; }
+          [data-entrar] { color: rgb(55, 65, 81); }
+        </style>
+      </head>
+      <body>
+        <main><p data-entrar>Texto para contraste</p></main>
+        <script>
+          const entrada = document.querySelector("[data-entrar]");
+          const observador = new MutationObserver((cambios) => {
+            const seInyectoScript = cambios.some((cambio) =>
+              Array.from(cambio.addedNodes).some((nodo) => nodo instanceof HTMLScriptElement),
+            );
+            if (!seInyectoScript) return;
+            document.documentElement.dataset.entradaTardia = "registrada";
+            entrada.animate([{ opacity: 0.5 }, { opacity: 1 }], {
+              duration: 1000,
+              easing: "linear",
+              fill: "both",
+            });
+            observador.disconnect();
+          });
+          observador.observe(document.head, { childList: true });
+        </script>
+      </body>
+    </html>
+  `);
+
+  await expectSinViolacionesAxe(page);
+  await expect(page.locator("html")).toHaveAttribute("data-entrada-tardia", "registrada");
 });

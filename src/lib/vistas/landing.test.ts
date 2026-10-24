@@ -11,8 +11,8 @@ describe("vistaInicial", () => {
     }
   });
 
-  it("lleva a operadora a la captura de solicitud mientras no exista la bandeja", () => {
-    expect(vistaInicial("operadora")).toEqual({ tipo: "ruta", ruta: "/consola/solicitudes/nueva" });
+  it("lleva a operadora a la bandeja de solicitudes", () => {
+    expect(vistaInicial("operadora")).toEqual({ tipo: "ruta", ruta: "/consola/solicitudes" });
   });
 
   it("lleva a gestor de cama a su gestión de cama y a admin a su panel", () => {
@@ -20,8 +20,13 @@ describe("vistaInicial", () => {
     expect(vistaInicial("admin")).toEqual({ tipo: "ruta", ruta: "/admin" });
   });
 
-  it("nombra las issues que traen la vista de jefatura, auditor y tripulación", () => {
-    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-011 · #17 bandeja");
+  it("ya no anuncia la bandeja como pendiente para jefatura", () => {
+    expect(issuesDe(vistaInicial("jefatura"))).not.toContain("KIN-011 · #17 bandeja");
+    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-012 · #18 historial");
+    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-026 · #32 indicadores");
+  });
+
+  it("nombra las issues que traen la vista de auditoría y tripulación", () => {
     expect(issuesDe(vistaInicial("auditor"))).toContain("KIN-029 · #35 auditoría");
     expect(issuesDe(vistaInicial("tripulacion"))).toContain("KIN-016 · #22 PWA instalable");
   });

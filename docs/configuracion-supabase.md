@@ -21,7 +21,7 @@ La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones ba
 
 - **Proveedor:** Email y contraseña (cuentas sintéticas de prueba).
 - **Confirmación de correo:** Desactivada en desarrollo y staging para permitir el inicio inmediato de usuarios operativos sintéticos sin servicio SMTP externo.
-- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`).
+- **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`). El `access_token` que la isla de la bandeja pide para Realtime también dura hasta 3600 s; el residual y sus mitigaciones están en D-37 (`docs/decisiones.md`): no hay `refresh_token` en JS, el cliente no persiste la sesión y el endpoint valida origen y responde `no-store`.
   El cliente de servidor usa los métodos `getAll`/`setAll` de `@supabase/ssr` (los métodos `get`/`set`/`remove` están deprecados y pierden refrescos de sesión) y el middleware copia a cada respuesta las cabeceras anticaché que la librería entrega al escribir la sesión.
 - **Roles en JWT y prevención de escalada de privilegios:** La fuente exclusiva y no editable por el cliente para el rol institucional del usuario es `app_metadata.role` (controlado estrictamente por el servidor). Por motivos de seguridad y control de acceso, `user_metadata` NUNCA se utiliza como fuente de rol; cualquier intento de inyectar o alterar el rol vía `user_metadata` es rechazado retornando `null`. El rol se valida exhaustivamente contra `USER_ROLES` (`operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin`, `auditor`).
 - **Fuente del rol y cuentas inactivas:** `app_metadata.role` no se edita a mano. El trigger `usuario_sincronizar_rol_jwt` (`supabase/migrations/00004_sincronizar_rol_jwt.sql`) lo escribe desde `usuario.rol_id` y lo elimina cuando `usuario.activo = false`. Así el middleware (JWT) y RLS (`rol_actual()`) leen el mismo rol, y una cuenta inactiva no inicia sesión (CU-01, Tabla 76 del Informe 2). Para crear una cuenta: crear el usuario en Supabase Auth y luego su fila en `usuario`.
@@ -50,7 +50,12 @@ Nunca se crea ni se cambia esquema desde el dashboard de Supabase, y no se edita
 Requisitos: Docker corriendo y `pnpm install`. La CLI va como devDependency fijada en 2.120.0.
 
 1. `pnpm db:start`: levanta el stack local. Excluye storage, realtime, studio, edge, analytics, vector y pooler para
-   caber en Docker de 4 GB. Imprime claves locales de demo: no las copies a docs ni a commits.
+   caber en Docker de 4 GB. La bandeja (KIN-011) usa Realtime: para probarla, ejecuta
+   `KIN_INCLUDE_REALTIME=1 pnpm db:start` (en PowerShell, `$env:KIN_INCLUDE_REALTIME="1"; pnpm db:start`). Es opt-in
+   para no cambiar el default; sin Realtime la bandeja se actualiza con el respaldo de 30 s. La suite
+   `pnpm test:integration` incluye una suscripción Realtime real para verificar RLS por rol, así que también exige
+   este flag; los jobs `integration` y `e2e` de CI ya lo usan. Imprime claves locales de demo: no las copies a docs
+   ni a commits.
 2. Exportar `DATABASE_URL` desde `pnpm exec supabase status -o json` (campo `DB_URL`). No va a un `.env` versionado.
    En PowerShell: `$env:DATABASE_URL = "<DB_URL>"`. En cmd: `set DATABASE_URL=<DB_URL>`.
 3. `pnpm db:migrate`: aplica `drizzle/` primero, igual que en producción.
@@ -106,8 +111,8 @@ Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protoco
 6. Verificar: 30 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
 
 Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`anon`, `authenticated`, `service_role`).
-Local omite servicios (storage, realtime, studio, etc.). `supabase/config.toml` rige el stack local; los ajustes de Auth
-de producción se cargan en el panel.
+Local omite servicios (storage, realtime, studio, etc.) por defecto; Realtime se activa con el opt-in de KIN-011.
+`supabase/config.toml` rige el stack local; los ajustes de Auth de producción se cargan en el panel.
 
 Ajustes de Auth en el panel de `kintumed-staging` y `kintumed-prod` (paso humano, D-34): registro público de usuarios
 desactivado (equivale a `enable_signup = false` local), contraseña mínima de 12 caracteres, y Site URL y URL de
@@ -117,9 +122,10 @@ Paridad de Auth local (KIN-009): `supabase/config.toml` declara `[auth.email] en
 de correo para el inicio de sesión con contraseña, como en producción. El registro público sigue cerrado con
 `[auth] enable_signup = false`. Con el proveedor apagado, `signInWithPassword` responde `email_provider_disabled`.
 
-E2E de gestión de cama (`pnpm test:e2e`, Playwright): requiere Docker, `pnpm db:start`, migraciones y semilla como en el
-paso 5. El servidor lo levanta `scripts/e2e/servidor-dev.mjs` en el puerto 4331 y toma las claves de `supabase status` en
-memoria; no escribe `.env`. El job `e2e` de CI corre el mismo flujo.
+E2E (`pnpm test:e2e`, Playwright): requiere Docker, `pnpm db:start` (con `KIN_INCLUDE_REALTIME=1` para la
+bandeja), migraciones y semilla como en el paso 5. El servidor lo levanta `scripts/e2e/servidor-dev.mjs` en el
+puerto 4331 y toma las claves de `supabase status` en memoria; no escribe `.env`. El job `e2e` de CI corre el mismo
+flujo con Realtime activo.
 
 Prueba del esquema: `pnpm test` incluye `src/db/esquema.test.ts`. Levanta `postgres:17` en un contenedor
 `kintumed-esquema-test`, aplica `drizzle/` y comprueba los rechazos. Requiere Docker corriendo; sin Docker, la suite falla.

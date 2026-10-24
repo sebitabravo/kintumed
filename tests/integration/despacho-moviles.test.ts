@@ -22,6 +22,7 @@ const ID = {
   movilNoVigente: 30245,
   movilBaseNoVigente: 30246,
   movilOcupado: 30247,
+  movilSinNivel: 30248,
 } as const;
 
 let setupError: unknown;
@@ -62,10 +63,11 @@ async function idTipoMovil(client: PoolClient, codigo: string): Promise<number> 
 
 async function prepararFixtures(client: PoolClient): Promise<void> {
   await client.query(
-    `INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES
-       (30251, 'ATS', 'Transporte simple', '2'),
-       (30252, 'BAS', 'Básico', '2'),
-       (30253, 'AVA', 'Avanzado', '2')
+    `INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES
+       (30251, 'ATS', 'Transporte simple', '2', 1),
+       (30252, 'BAS', 'Básico', '2', 2),
+       (30253, 'AVA', 'Avanzado', '2', 3),
+       (30254, 'SNV', 'Sin nivel', '2', NULL)
      ON CONFLICT (codigo) DO NOTHING`,
   );
   await client.query(
@@ -78,6 +80,7 @@ async function prepararFixtures(client: PoolClient): Promise<void> {
   const ats = await idTipoMovil(client, "ATS");
   const bas = await idTipoMovil(client, "BAS");
   const ava = await idTipoMovil(client, "AVA");
+  const sinNivel = await idTipoMovil(client, "SNV");
   const moviles: [number, string, number, number, string, boolean][] = [
     [ID.movilDisponibleAva, "K14L-01", ava, ID.baseVigente, "disponible", true],
     [ID.movilDisponibleBas, "K14L-02", bas, ID.baseVigente, "disponible", true],
@@ -86,6 +89,7 @@ async function prepararFixtures(client: PoolClient): Promise<void> {
     [ID.movilNoVigente, "K14L-05", ava, ID.baseVigente, "disponible", false],
     [ID.movilBaseNoVigente, "K14L-06", ava, ID.baseNoVigente, "disponible", true],
     [ID.movilOcupado, "K14L-07", ava, ID.baseVigente, "disponible", true],
+    [ID.movilSinNivel, "K14L-08", sinNivel, ID.baseVigente, "disponible", true],
   ];
   for (const [id, numero, tipo, base, estado, vigente] of moviles) {
     await client.query(

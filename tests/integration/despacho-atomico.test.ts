@@ -41,6 +41,7 @@ const ID = {
   movilNoVigente: 30145,
   movilBaseNoVigente: 30146,
   movilOcupado: 30147,
+  movilSinNivel: 30148,
   movilInexistente: 30199,
   tripulanteA: "00000000-0000-4000-8000-0000000003a1",
   tripulanteB: "00000000-0000-4000-8000-0000000003a2",
@@ -95,10 +96,11 @@ async function idTipoMovil(client: PoolClient, codigo: string): Promise<number> 
 async function prepararFixtures(client: PoolClient): Promise<void> {
   // ATS, BAS y AVA pueden existir por la semilla: se inserta sin conflicto y se lee por código.
   await client.query(
-    `INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES
-       (30111, 'ATS', 'Transporte simple', '2'),
-       (30112, 'BAS', 'Básico', '2'),
-       (30113, 'AVA', 'Avanzado', '2')
+    `INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES
+       (30111, 'ATS', 'Transporte simple', '2', 1),
+       (30112, 'BAS', 'Básico', '2', 2),
+       (30113, 'AVA', 'Avanzado', '2', 3),
+       (30114, 'SNV', 'Sin nivel', '2', NULL)
      ON CONFLICT (codigo) DO NOTHING`,
   );
   await client.query(
@@ -114,6 +116,7 @@ async function prepararFixtures(client: PoolClient): Promise<void> {
   const ats = await idTipoMovil(client, "ATS");
   const bas = await idTipoMovil(client, "BAS");
   const ava = await idTipoMovil(client, "AVA");
+  const sinNivel = await idTipoMovil(client, "SNV");
   const { rows: roles } = await client.query<{ id: number }>("SELECT id FROM public.rol WHERE codigo = 'tripulacion'");
   const rolTripulacion = roles[0].id;
 
@@ -132,6 +135,7 @@ async function prepararFixtures(client: PoolClient): Promise<void> {
     [ID.movilNoVigente, "K14-AVA03", ava, ID.baseVigente, "disponible", false],
     [ID.movilBaseNoVigente, "K14-AVA04", ava, ID.baseNoVigente, "disponible", true],
     [ID.movilOcupado, "K14-AVA05", ava, ID.baseVigente, "disponible", true],
+    [ID.movilSinNivel, "K14-SNV1", sinNivel, ID.baseVigente, "disponible", true],
   ];
   for (const [id, numero, tipo, base, estado, vigente] of moviles) {
     await client.query(
@@ -407,6 +411,11 @@ const RECHAZOS: [string, Caso, ErrorBd][] = [
     "rechaza un móvil que figura disponible pero tiene atención abierta con movil_no_disponible",
     { actor: "operadora", solicitud: ID.solicitudAva, movil: ID.movilOcupado, tripulacion: tripulacionValida },
     { code: "P0001", message: "movil_no_disponible" },
+  ],
+  [
+    "rechaza un móvil de tipo sin nivel en el catálogo con tipo_movil_desconocido",
+    { actor: "operadora", solicitud: ID.solicitudAts, movil: ID.movilSinNivel, tripulacion: tripulacionValida },
+    { code: "P0001", message: "tipo_movil_desconocido" },
   ],
 ];
 

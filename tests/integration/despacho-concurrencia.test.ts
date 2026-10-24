@@ -122,17 +122,17 @@ async function prepararConcurrencia(client: PoolClient): Promise<void> {
 }
 
 async function asegurarCatalogos(client: PoolClient): Promise<void> {
-  const tipos: [string, number, string][] = [
-    ["ATS", 30171, "Transporte simple"],
-    ["BAS", 30172, "Básico"],
-    ["AVA", 30173, "Avanzado"],
+  const tipos: [string, number, string, number][] = [
+    ["ATS", 30171, "Transporte simple", 1],
+    ["BAS", 30172, "Básico", 2],
+    ["AVA", 30173, "Avanzado", 3],
   ];
-  for (const [codigo, id, nombre] of tipos) {
+  for (const [codigo, id, nombre, nivel] of tipos) {
     const { rowCount } = await client.query("SELECT 1 FROM public.tipo_movil WHERE codigo = $1", [codigo]);
     if (rowCount === 0) {
       await client.query(
-        "INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES ($1, $2, $3, '2')",
-        [id, codigo, nombre],
+        "INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES ($1, $2, $3, '2', $4)",
+        [id, codigo, nombre, nivel],
       );
       creados.tipoMovil.push(id);
     }

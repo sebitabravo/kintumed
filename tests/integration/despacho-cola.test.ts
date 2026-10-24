@@ -91,8 +91,8 @@ async function prepararCola(client: PoolClient): Promise<void> {
      VALUES ($1, 'B014Q', 'Base KIN-014 cola', TRUE)`,
     [ID.base],
   );
-  await asegurarTipoMovil(client, "ATS", 30294, "Transporte simple");
-  await asegurarTipoMovil(client, "AVA", 30295, "Avanzado");
+  await asegurarTipoMovil(client, "ATS", 30294, "Transporte simple", 1);
+  await asegurarTipoMovil(client, "AVA", 30295, "Avanzado", 3);
   await asegurarTipoHito(client);
   const ava = await tipoPorCodigo(client, "AVA");
   const ats = await tipoPorCodigo(client, "ATS");
@@ -126,12 +126,18 @@ async function prepararCola(client: PoolClient): Promise<void> {
   );
 }
 
-async function asegurarTipoMovil(client: PoolClient, codigo: string, id: number, nombre: string): Promise<void> {
+async function asegurarTipoMovil(
+  client: PoolClient,
+  codigo: string,
+  id: number,
+  nombre: string,
+  nivel: number,
+): Promise<void> {
   const { rowCount } = await client.query("SELECT 1 FROM public.tipo_movil WHERE codigo = $1", [codigo]);
   if (rowCount === 0) {
     await client.query(
-      "INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima) VALUES ($1, $2, $3, '2')",
-      [id, codigo, nombre],
+      "INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES ($1, $2, $3, '2', $4)",
+      [id, codigo, nombre, nivel],
     );
     creados.tipoMovil.push(id);
   }

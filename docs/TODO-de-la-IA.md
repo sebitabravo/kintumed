@@ -388,7 +388,7 @@ Pendiente de decisión del dueño (no es deuda de código):
 - La operadora ya aterriza en `/consola/solicitudes` con KIN-011 (#17); el placeholder anterior quedó reemplazado.
 - CU-03 (comparar móvil con móviles disponibles) está como criterio en #20.
 
-Cuentas e2e fijas: `acceso-admin`, `gestion-cama` y `admin-kin028` reutilizan identidades sintéticas fijas. `admin-kin028` borra solo lo que creó la corrida (`creadasEnCorrida`) y conserva lo preexistente. Las cuentas que actúan no se borran: `evento` es append-only y referencia a `usuario` por `actor_id` (FK).
+Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
 
 ## KIN-011 (#17) · estado al 2026-10-23
 

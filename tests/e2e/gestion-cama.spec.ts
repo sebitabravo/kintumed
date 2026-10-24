@@ -15,6 +15,7 @@ const CAPTURAS = join(tmpdir(), "kintumed-e2e-capturas");
 let db: pg.Client;
 let gestorId = "";
 let clave = "";
+let correoEfectivo = CORREO_GESTOR;
 const creadas: string[] = [];
 const pacientesCreados: string[] = [];
 
@@ -73,6 +74,7 @@ test.beforeAll(async () => {
   });
   gestorId = gestor.id;
   clave = gestor.clave;
+  correoEfectivo = gestor.correo;
 });
 
 test.afterEach(async () => {
@@ -95,7 +97,7 @@ test("fecha de recibida en una línea", async ({ page }) => {
     fechaRecibida: "2001-01-02T03:00:00.000Z",
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await page.goto("/consola/cama");
 
   const fecha = page.locator("table tbody tr").first().locator("time");
@@ -125,7 +127,7 @@ test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil
     codigoPaciente: "PAC-990002",
     fechaRecibida: "2001-01-02T03:00:00.000Z",
   });
-  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirDetalle(page, solicitud);
   const lista = page.getByRole("list", { name: "Progreso del traslado" });
   const pasos = lista.locator(":scope > li");
@@ -184,7 +186,7 @@ test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil
 test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el recinto aceptante", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama();
   await page.setViewportSize({ width: 360, height: 800 });
-  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await page.goto("/consola/cama");
   await expectSinViolacionesAxe(page);
   await abrirDetalle(page, solicitud);
@@ -237,7 +239,7 @@ test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el r
 
 test("suspende por cupo tras un intento y deja la solicitud sin acciones de cama (D-48)", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama();
-  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirDetalle(page, solicitud);
 
   await page.getByLabel("Recinto").selectOption({ index: 1 });
@@ -270,7 +272,7 @@ test("suspende por cupo tras un intento y deja la solicitud sin acciones de cama
 
 test("el envío inválido enfoca un resumen con enlaces a los campos y errores anunciables", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama();
-  await iniciarSesion(page, CORREO_GESTOR, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirDetalle(page, solicitud);
 
   await registrarIntento(page);

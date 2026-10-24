@@ -9,6 +9,7 @@ const CORREO_TRIPULACION = "tripulacion-admin.e2e@kintumed.local";
 let db: pg.Client;
 let usuarioId = "";
 let clave = "";
+let correoEfectivo = CORREO_TRIPULACION;
 
 test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -21,6 +22,7 @@ test.beforeAll(async () => {
   });
   usuarioId = tripulacion.id;
   clave = tripulacion.clave;
+  correoEfectivo = tripulacion.correo;
 });
 
 test.afterAll(async () => {
@@ -29,7 +31,7 @@ test.afterAll(async () => {
 });
 
 test("CP-16: tripulación que visita /admin vuelve a /pwa y queda registrada en auditoría", async ({ page }) => {
-  await iniciarSesion(page, CORREO_TRIPULACION, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
 
   await page.goto("/admin");
 

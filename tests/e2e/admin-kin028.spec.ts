@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import pg from "pg";
 import { expect, test } from "@playwright/test";
@@ -5,41 +6,27 @@ import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "
 import { expectSinViolacionesAxe } from "./_accesibilidad";
 
 // KIN-028 (#34) E2E: landing por rol (CU-01, D-62) y administración de usuarios y catálogos (CU-13, CU-14).
-// Datos sintéticos: todas las cuentas y elementos de catálogo llevan el sufijo `e2e` y se borran al final.
+// Datos sintéticos: las cuentas del helper quedan aisladas por corrida.
+// Los usuarios no se borran porque `evento` puede referenciarlos.
 const CAPTURAS = "odd/capturas";
 const CORREO_ADMIN = "admin-kin028.e2e@kintumed.local";
 const CORREO_OPERADORA = "operadora-kin028.e2e@kintumed.local";
 const CORREO_JEFATURA = "jefatura-kin028.e2e@kintumed.local";
 const CORREO_TRIPULACION = "tripulacion-kin028.e2e@kintumed.local";
 const CORREO_GESTOR = "gestor-kin028.e2e@kintumed.local";
-const CORREO_NUEVO = "cuenta-kin028-e2e@kintumed.local";
+const CORREO_NUEVO = `cuenta-kin028-${randomUUID()}@kintumed.local`;
 const CODIGO_RECINTO = "E2E-K28";
 
 let db: pg.Client;
 const cuentas: Record<string, UsuarioSintetico> = {};
 
-// Propiedad: el spec borra solo lo que creó en esta corrida. Si una cuenta o un recinto de prueba ya existe, se conserva.
-const creadasEnCorrida = new Set<string>();
-let nuevoPreexistente = false;
+// El recinto de prueba solo se retira si no existía antes; las cuentas se conservan por sus referencias de auditoría.
 let recintoPreexistente = false;
-
-const existeAuth = async (correo: string): Promise<boolean> =>
-  (await db.query("SELECT 1 FROM auth.users WHERE email = $1", [correo])).rowCount !== 0;
-
-const borrarCuentaAuth = async (id: string) =>
-  fetch(`${process.env.PUBLIC_SUPABASE_URL}/auth/v1/admin/users/${id}`, {
-    method: "DELETE",
-    headers: {
-      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`,
-    },
-  });
 
 test.beforeAll(async () => {
   mkdirSync(CAPTURAS, { recursive: true });
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
-  nuevoPreexistente = await existeAuth(CORREO_NUEVO);
   recintoPreexistente = (await db.query("SELECT 1 FROM public.recinto WHERE codigo = $1", [CODIGO_RECINTO])).rowCount !== 0;
   const datos = [
     { clave: "admin", correo: CORREO_ADMIN, rol: "admin", nombre: "Administrador E2E KIN-028", cargo: "Prueba" },
@@ -49,39 +36,25 @@ test.beforeAll(async () => {
     { clave: "gestor", correo: CORREO_GESTOR, rol: "gestor_cama", nombre: "Gestor E2E KIN-028", cargo: "Prueba" },
   ];
   for (const { clave, ...cuenta } of datos) {
-    const existia = await existeAuth(cuenta.correo);
     cuentas[clave] = await asegurarUsuarioSintetico(db, cuenta);
-    if (!existia) creadasEnCorrida.add(cuentas[clave]!.id);
   }
 });
 
 test.afterAll(async () => {
-  if (!nuevoPreexistente) {
-    const { rows } = await db.query<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [CORREO_NUEVO]);
-    for (const { id } of rows) {
-      await db.query("DELETE FROM public.usuario WHERE id = $1", [id]);
-      await borrarCuentaAuth(id);
-    }
-  }
   if (!recintoPreexistente) {
     await db.query("DELETE FROM public.recinto WHERE codigo = $1", [CODIGO_RECINTO]);
-  }
-  for (const id of creadasEnCorrida) {
-    await db.query("DELETE FROM public.auditoria_acceso WHERE usuario_id = $1", [id]);
-    await db.query("DELETE FROM public.usuario WHERE id = $1", [id]);
-    await borrarCuentaAuth(id);
   }
   await db.end();
 });
 
 test("landing por rol: operadora llega a la bandeja de solicitudes", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
+  await iniciarSesion(page, cuentas.operadora!.correo, cuentas.operadora!.clave);
 
   await expect(page).toHaveURL(/\/consola\/solicitudes$/);
 });
 
 test("landing por rol: jefatura ve el placeholder con sus issues, no un 404", async ({ page }) => {
-  await iniciarSesion(page, CORREO_JEFATURA, cuentas.jefatura!.clave);
+  await iniciarSesion(page, cuentas.jefatura!.correo, cuentas.jefatura!.clave);
 
   await expect(page.getByRole("heading", { name: "Esta vista aún no está disponible" })).toBeVisible();
   await expect(page.getByText("KIN-012 · #18 historial")).toBeVisible();
@@ -90,7 +63,7 @@ test("landing por rol: jefatura ve el placeholder con sus issues, no un 404", as
 });
 
 test("landing por rol: tripulación ve el placeholder de PWA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_TRIPULACION, cuentas.tripulacion!.clave);
+  await iniciarSesion(page, cuentas.tripulacion!.correo, cuentas.tripulacion!.clave);
 
   await page.goto("/pwa");
 
@@ -98,7 +71,7 @@ test("landing por rol: tripulación ve el placeholder de PWA", async ({ page }) 
 });
 
 test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
 
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("main").getByRole("link", { name: /Usuarios/ })).toBeVisible();
@@ -108,7 +81,7 @@ test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async
 
 test("tabla adaptable de usuarios", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
 
   const tabla = page.getByRole("table", { name: "Cuentas de usuarios" });
@@ -140,7 +113,7 @@ test("tabla adaptable de usuarios", async ({ page }) => {
 });
 
 test("admin: el contador conserva el valor completo desde el primer render sin animar cifras", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
 
   const contador = page.locator("[data-contador]");
@@ -156,7 +129,7 @@ test("admin: el contador conserva el valor completo desde el primer render sin a
 });
 
 test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista (antes 403)", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
 
   await page.getByLabel("Correo", { exact: true }).fill(CORREO_NUEVO);
@@ -176,7 +149,7 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
 });
 
 test("admin: agregar y desactivar un recinto sin borrarlo (CU-14)", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/catalogos?catalogo=recinto");
 
   await page.getByLabel("Sigla", { exact: true }).fill(CODIGO_RECINTO);
@@ -196,19 +169,19 @@ test("admin: agregar y desactivar un recinto sin borrarlo (CU-14)", async ({ pag
 });
 
 test("axe: /admin sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
   await expectSinViolacionesAxe(page);
 });
 
 test("axe: /admin/usuarios sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
   await expectSinViolacionesAxe(page);
 });
 
 test("axe: /admin/catalogos (recintos y móviles) sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/catalogos?catalogo=recinto");
   await expectSinViolacionesAxe(page);
   await page.goto("/admin/catalogos?catalogo=movil");
@@ -221,13 +194,13 @@ test("axe: /login sin violaciones WCAG 2.2 AA", async ({ page }) => {
 });
 
 test("axe: /logout autenticado sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/logout");
   await expectSinViolacionesAxe(page);
 });
 
 test("axe: vistas de operadora sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
+  await iniciarSesion(page, cuentas.operadora!.correo, cuentas.operadora!.clave);
   await page.goto("/consola");
   await expectSinViolacionesAxe(page);
   await page.goto("/consola/solicitudes/nueva");
@@ -237,7 +210,7 @@ test("axe: vistas de operadora sin violaciones WCAG 2.2 AA", async ({ page }) =>
 });
 
 test("axe: vistas de gestión de cama sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_GESTOR, cuentas.gestor!.clave);
+  await iniciarSesion(page, cuentas.gestor!.correo, cuentas.gestor!.clave);
   await page.goto("/consola/cama");
   await expectSinViolacionesAxe(page);
   await page.goto("/consola/cama/123e4567-e89b-12d3-a456-426614174000");
@@ -246,7 +219,7 @@ test("axe: vistas de gestión de cama sin violaciones WCAG 2.2 AA", async ({ pag
 
 test("/admin/usuarios no desborda el viewport de 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin/usuarios");
 
   const medicion = await page.evaluate(() => ({
@@ -276,7 +249,7 @@ test("/admin/usuarios no desborda el viewport de 320 px", async ({ page }) => {
 });
 
 test("el skip-link es el primer foco de consola y enfoca el contenido", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, cuentas.operadora!.clave);
+  await iniciarSesion(page, cuentas.operadora!.correo, cuentas.operadora!.clave);
   await page.goto("/consola");
   await page.keyboard.press("Tab");
   await expect(page.locator("a[href='#contenido']")).toBeFocused();
@@ -288,7 +261,7 @@ test("el skip-link es el primer foco de consola y enfoca el contenido", async ({
 
 test("el título móvil de la vista cambia con navegación cliente persistente", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
   const titulo = page.getByLabel("Vista actual");
   await expect(titulo).toHaveText("Administración");
@@ -301,7 +274,7 @@ test("el título móvil de la vista cambia con navegación cliente persistente",
 
 test("la navegación persistente desliza el indicador y anima una sola entrada de contenido", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await iniciarSesion(page, CORREO_ADMIN, cuentas.admin!.clave);
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
 
   const indicador = page.locator("[data-indicador-nav]");
@@ -329,12 +302,12 @@ test("la navegación persistente desliza el indicador y anima una sola entrada d
 });
 
 test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_JEFATURA, cuentas.jefatura!.clave);
+  await iniciarSesion(page, cuentas.jefatura!.correo, cuentas.jefatura!.clave);
   await expectSinViolacionesAxe(page);
 });
 
 test("axe: placeholder de tripulación sin violaciones WCAG 2.2 AA", async ({ page }) => {
-  await iniciarSesion(page, CORREO_TRIPULACION, cuentas.tripulacion!.clave);
+  await iniciarSesion(page, cuentas.tripulacion!.correo, cuentas.tripulacion!.clave);
   await page.goto("/pwa");
   await expectSinViolacionesAxe(page);
 });

@@ -5,6 +5,7 @@ import pg from "pg";
 export interface UsuarioSintetico {
   id: string;
   clave: string;
+  correo: string;
 }
 
 const llamarAdminApi = (metodo: string, ruta: string, cuerpo: unknown) =>
@@ -24,27 +25,23 @@ export const asegurarUsuarioSintetico = async (
   db: pg.Client,
   { correo, rol, nombre, cargo }: { correo: string; rol: string; nombre: string; cargo: string },
 ): Promise<UsuarioSintetico> => {
+  const correoEfectivo = correo.replace("@", `+${randomUUID()}@`);
   const clave = `${randomUUID()}-Aa1`;
-  const existente = await db.query<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [correo]);
-  let id = existente.rows[0]?.id ?? "";
-  if (id) {
-    await llamarAdminApi("PUT", `/auth/v1/admin/users/${id}`, { password: clave });
-  } else {
-    const respuesta = await llamarAdminApi("POST", "/auth/v1/admin/users", {
-      email: correo,
-      password: clave,
-      email_confirm: true,
-    });
-    id = ((await respuesta.json()) as { id: string }).id;
-  }
+  const respuesta = await llamarAdminApi("POST", "/auth/v1/admin/users", {
+    email: correoEfectivo,
+    password: clave,
+    email_confirm: true,
+  });
+  const id = ((await respuesta.json()) as { id: string }).id;
+
+  // No borrar estas cuentas: `evento.actor_id` puede referenciarlas y el historial es append-only.
   await db.query(
     `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
      VALUES ($1, (SELECT id FROM public.rol WHERE codigo = $2), $3, $4,
-             (SELECT id FROM public.base ORDER BY id LIMIT 1), TRUE, now())
-     ON CONFLICT (id) DO UPDATE SET rol_id = EXCLUDED.rol_id, activo = TRUE`,
+             (SELECT id FROM public.base ORDER BY id LIMIT 1), TRUE, now())`,
     [id, rol, nombre, cargo],
   );
-  return { id, clave };
+  return { id, clave, correo: correoEfectivo };
 };
 
 export const iniciarSesion = async (page: Page, correo: string, clave: string): Promise<void> => {

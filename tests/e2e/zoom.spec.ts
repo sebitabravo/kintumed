@@ -7,16 +7,19 @@ const CORREO_OPERADORA = "zoom-operadora.e2e@kintumed.local";
 
 let db: pg.Client;
 let clave = "";
+let correoEfectivo = CORREO_OPERADORA;
 
 test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
-  ({ clave } = await asegurarUsuarioSintetico(db, {
+  const operadora = await asegurarUsuarioSintetico(db, {
     correo: CORREO_OPERADORA,
     rol: "operadora",
     nombre: "Operadora zoom",
     cargo: "Operadora",
-  }));
+  });
+  clave = operadora.clave;
+  correoEfectivo = operadora.correo;
 });
 
 test.afterAll(async () => {
@@ -25,7 +28,7 @@ test.afterAll(async () => {
 
 test("con texto al 200 % los campos de la solicitud se apilan en una columna", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 800 });
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await page.goto("/consola/solicitudes/nueva");
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
 

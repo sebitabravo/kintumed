@@ -21,6 +21,7 @@ const MARCA = `${MARCA_BASE} ${randomUUID()}`;
 let db: pg.Client;
 let operadoraId = "";
 let clave = "";
+let correoEfectivo = CORREO_OPERADORA;
 let claveId = 0;
 const solicitudes: string[] = [];
 const pacientes: string[] = [];
@@ -109,6 +110,7 @@ test.beforeAll(async () => {
   });
   operadoraId = operadora.id;
   clave = operadora.clave;
+  correoEfectivo = operadora.correo;
 
   // D-52: la clave que requiere cama es un metadato, no un id fijo. Se elige una sin cama para
   // ejercitar la acción "Programar traslado" sin depender del catálogo histórico.
@@ -131,7 +133,7 @@ test.afterAll(async () => {
 
 test("muestra propietario y próxima acción, busca por folio y rechaza identidad", async ({ page }) => {
   const { id, folio } = await crearSolicitud();
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
 
   const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
@@ -157,7 +159,7 @@ test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async (
   }
 
   await page.setViewportSize({ width: 320, height: 800 });
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
 
   const visibles = page.locator('[data-testid^="bandeja-fila-"]:visible');
@@ -189,7 +191,7 @@ test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async (
 test("la tabla de 7 columnas no desborda a 1024 px y usa tarjetas", async ({ page }) => {
   await crearSolicitud();
   await page.setViewportSize({ width: 1024, height: 900 });
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
 
   await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
@@ -205,7 +207,7 @@ test("la tabla de 7 columnas no desborda a 1024 px y usa tarjetas", async ({ pag
 test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) => {
   const { id } = await crearSolicitud();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
 
   const filaDesktop = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
@@ -248,7 +250,7 @@ test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) =
 });
 
 test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
 
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
@@ -277,7 +279,7 @@ test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ pag
 
 test("T6: captura bandeja poblada y comprueba desbordamiento en varios anchos", async ({ page }) => {
   const { id } = await crearSolicitud();
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
     timeout: 15_000,
@@ -311,7 +313,7 @@ test("T6: captura bandeja poblada y comprueba desbordamiento en varios anchos", 
 });
 
 test("preserva salaCamaOrigen al pasar al siguiente control", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await page.goto("/consola/solicitudes/nueva");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 
@@ -331,7 +333,7 @@ test("preserva salaCamaOrigen al pasar al siguiente control", async ({ page }) =
 });
 
 test("preserva observaciones al pasar a Registrar solicitud", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await page.goto("/consola/solicitudes/nueva");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 
@@ -354,7 +356,7 @@ test("preserva observaciones al pasar a Registrar solicitud", async ({ page }) =
 });
 
 test("T6: captura estados vacío y error de carga", async ({ page }) => {
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page, `${CONSULTA_BANDEJA}&q=999999999`);
   await expect(page.getByText("No hay solicitudes con estos filtros.")).toBeVisible();
   await page.screenshot({
@@ -377,7 +379,7 @@ test("T6: captura estados vacío y error de carga", async ({ page }) => {
 
 test("T6: bandeja cumple axe WCAG 2.2 AA", async ({ page }) => {
   const { id } = await crearSolicitud();
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
   await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
   await expectSinViolacionesAxe(page);
@@ -386,7 +388,7 @@ test("T6: bandeja cumple axe WCAG 2.2 AA", async ({ page }) => {
 test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { id } = await crearSolicitud();
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
   await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
 
@@ -411,7 +413,7 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
 
 test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ page }) => {
   await crearSolicitud();
-  await iniciarSesion(page, CORREO_OPERADORA, clave);
+  await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page, "/consola/solicitudes");
 
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {

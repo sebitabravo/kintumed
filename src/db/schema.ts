@@ -354,7 +354,7 @@ export const atencionTraslado = pgTable(
       .notNull()
       .unique()
       .references(() => solicitudTraslado.id),
-    numeroFat: integer("numero_fat").notNull().unique(),
+    numeroFat: integer("numero_fat").notNull().unique().generatedByDefaultAsIdentity({ startWith: 10001 }),
     movilId: smallint("movil_id")
       .notNull()
       .references(() => movil.id),

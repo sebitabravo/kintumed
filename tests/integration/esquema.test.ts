@@ -321,6 +321,23 @@ WHERE id = '${ID.solicitud}';`),
     expect(nullable.status, nullable.stderr).toBe(0);
   });
 
+  it("numero_fat usa una identidad BY DEFAULT que inicia en 10001", () => {
+    assertSetupReady(setupError);
+    const identity = ejecutarSql(`
+      SELECT attidentity::text || '|' || (
+        SELECT seqstart::text
+        FROM pg_sequence
+        WHERE seqrelid = pg_get_serial_sequence('public.atencion_traslado', 'numero_fat')::regclass
+      )
+      FROM pg_attribute
+      WHERE attrelid = 'public.atencion_traslado'::regclass
+        AND attname = 'numero_fat'
+        AND NOT attisdropped;
+    `);
+    expect(identity.status, identity.stderr).toBe(0);
+    expect(identity.stdout.trim()).toBe("d|10001");
+  });
+
   it("acepta la cadena solicitud, atención, signos, evento e hito con valores válidos", () => {
     assertSetupReady(setupError);
     const cadena = [

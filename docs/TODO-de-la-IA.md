@@ -367,9 +367,9 @@ Migraciones de este cierre:
   operación, no deuda técnica (Informe 2, figura 26;
   `docs/configuracion-supabase.md:90-92`).
 
-## KIN-028 (#34) · estado al 2026-10-21
+## KIN-028 (#34) · estado al 2026-10-24
 
-PR #106 abierta (`feat/kin-028-admin` → `develop`, `Closes #34`). CI verde en los siete checks.
+PR #106 mergeada el 21-oct-2026 (`feat/kin-028-admin` → `develop`, `Closes #34`); issue #34 cerrada.
 
 Hecho en la PR:
 - CU-13 usuarios: alta, rol, estado, revocación de sesiones con confirmación, y desactivación con corte de sesiones (`00031`, `src/lib/admin/`).
@@ -380,13 +380,10 @@ Hecho en la PR:
 - Accesibilidad: axe-core 4.14.0 (D-64), con control persistido en `tests/e2e/axe-control.spec.ts`.
 - Decisiones con evidencia: D-60 (catálogos y `vigente`), D-61 (usuarios y sesiones), D-62 a D-64.
 
-Pendiente para cerrar #34:
-- Merge de la PR (decisión del dueño).
-- Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño.
+Seguimiento humano no bloqueante:
+- Confirmación visual final de `/admin`, `/admin/usuarios` y `/admin/catalogos` por el dueño, si aún no se ha realizado. No bloquea el cierre de #34.
 
-Pendiente de decisión del dueño (no es deuda de código):
-- La operadora ya aterriza en `/consola/solicitudes` con KIN-011 (#17); el placeholder anterior quedó reemplazado.
-- CU-03 (comparar móvil con móviles disponibles) está como criterio en #20.
+Nota de alcance: CU-03 (comparar móvil con móviles disponibles) está registrado como criterio de #20, fuera del cierre de KIN-028.
 
 Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
 

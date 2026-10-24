@@ -39,7 +39,7 @@
     "motion": "14.3.0",
     "preact": "10.29.8",
     "tailwindcss": "4.3.3",
-    "zod": "4.6.5"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",

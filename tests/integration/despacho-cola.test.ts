@@ -16,6 +16,7 @@ import {
   fixtures,
   LOCAL_ANON_KEY,
   LOCAL_API_URL,
+  limpiar,
   pool,
 } from "./_bootstrap";
 
@@ -55,6 +56,7 @@ afterAll(async () => {
   try {
     await enTransaccion(limpiarCola);
   } finally {
+    await limpiar();
     await pool.end();
   }
 });

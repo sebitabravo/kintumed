@@ -2,7 +2,7 @@
 // termina en ROLLBACK: crea sus catálogos y fixtures dentro de ella y no deja filas.
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { aplicarMigraciones, assertSetupReady, crearUsuariosSinteticos, fixtures, pool } from "./_bootstrap";
+import { aplicarMigraciones, assertSetupReady, crearUsuariosSinteticos, fixtures, limpiar, pool } from "./_bootstrap";
 
 type ErrorBd = { code?: string; message?: string };
 type FilaListado = { movil_id: number; numero: string; tipo_codigo: string; base_codigo: string };
@@ -36,6 +36,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await limpiar();
   await pool.end();
 });
 

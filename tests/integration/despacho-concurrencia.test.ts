@@ -4,7 +4,7 @@
 // (si se borrara, limpiar() de otros archivos fallaría por la FK evento.actor_id).
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { aplicarMigraciones, assertSetupReady, crearUsuariosSinteticos, fixtures, pool } from "./_bootstrap";
+import { aplicarMigraciones, assertSetupReady, crearUsuariosSinteticos, fixtures, limpiar, pool } from "./_bootstrap";
 
 type ErrorBd = { code?: string; message?: string };
 
@@ -50,6 +50,7 @@ afterAll(async () => {
   try {
     await enTransaccion(limpiarConcurrencia);
   } finally {
+    await limpiar();
     await pool.end();
   }
 });

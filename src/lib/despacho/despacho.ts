@@ -26,6 +26,9 @@ export const esquemaDespacho = z
 
 export type EntradaDespacho = z.infer<typeof esquemaDespacho>;
 
+// CU-07 paso 2: el listado de móviles compatibles se pide por solicitud, desde la query string.
+export const esquemaListadoMoviles = z.object({ solicitudId: z.uuid() }).strict();
+
 /** CU-07: solo la operadora de turno (rol despacho) asigna móviles. */
 export function puedeDespachar(rol: UserRole): boolean {
   return rol === "operadora";

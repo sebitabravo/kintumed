@@ -423,8 +423,8 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
   `drizzle/0002_free_wendell_vaughn.sql` ya define ese índice (`solicitud_traslado_estado_recibida_en_idx`); no se
   agrega un índice de base de datos en KIN-011.
 - Región viva de cambios resuelta en KIN-011: se anuncia el conteo de solicitudes nuevas o cambiadas en una región
-  independiente de la conexión. La cobertura unitaria pasa dentro de `pnpm test`; la prueba E2E está escrita,
-  pero no ejecutada por el bloqueo de Docker. KIN-032 (#38) cubre la accesibilidad de las páginas restantes.
+  independiente de la conexión. Verificado en `d45a4e0`: `pnpm test` 756/756, `pnpm test:integration` 258/258 y
+  `pnpm test:e2e` 45/45. KIN-032 (#38) cubre la accesibilidad de las páginas restantes.
 - La base local tenía la migración `00026` marcada como aplicada sin la firma vigente de `evaluar_solicitud`, el
   trigger de D-55 ni el catálogo `motivo_rechazo`. Se reemplazaron localmente las funciones y se insertó el catálogo
   con `ON CONFLICT` desde `00026`, sin `DROP` ni pérdida de datos; un entorno limpio aplica `00026` y `00030` desde

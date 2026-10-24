@@ -4,7 +4,7 @@ El texto normativo de los requisitos vive en el Informe 2 (42 RF, 16 RNF, 23 CU,
 
 ## Requisitos funcionales (RF)
 
-El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RF-06, RF-07, RF-09, RF-28, RF-34 y RF-42.
+El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RF-07, RF-28, RF-34 y RF-42. RF-06 y RF-09 los cubre KIN-014 (#20).
 
 ## Requisitos no funcionales (RNF)
 

@@ -163,6 +163,11 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
         // El rechazo sin motivo está bloqueado (CU-04); el id del motivo llega por la RPC, aquí por el GUC.
         await client.query("SELECT set_config('kin.motivo_rechazo_id', '1', true)");
       }
+      if (pair === "programada->despachada") {
+        // D-67: `asignar_movil` solo lo escribe despachar_solicitud, que fija este GUC. Esta matriz valida la máquina
+        // y su evento; la RPC tiene sus pruebas en despacho-atomico.test.ts.
+        await client.query("SELECT set_config('kin.despacho', 'on', true)");
+      }
       await client.query("SAVEPOINT update_attempt");
       let error: TransitionError | undefined;
       try {

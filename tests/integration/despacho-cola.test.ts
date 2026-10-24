@@ -167,7 +167,7 @@ async function limpiarCola(client: PoolClient): Promise<void> {
 }
 
 // Ejecuta como el actor dedicado dentro de una transacción confirmada: los eventos quedan con ese actor.
-async function comoActor<T>(sql: string, params: unknown[]): Promise<T[]> {
+async function comoActor<T extends Record<string, unknown>>(sql: string, params: unknown[]): Promise<T[]> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

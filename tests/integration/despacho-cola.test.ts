@@ -6,8 +6,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { cargarBandeja } from "../../src/lib/supabase/bandeja";
 import { proximaAccionBandeja } from "../../src/lib/solicitud/bandeja";
+import { cargarBandeja } from "../../src/lib/supabase/bandeja";
 import {
   aplicarMigraciones,
   assertSetupReady,
@@ -34,7 +34,8 @@ const TRIPULACION = JSON.stringify([
 ]);
 const FECHA_PROGRAMADA = "2026-10-30T15:00:00Z";
 
-const creados = { tipoMovil: [] as number[] };
+// Catálogos que la prueba crea solo si faltan (CI arranca de una base limpia); los que cree se borran al final.
+const creados = { tipoMovil: [] as number[], tipoHito: [] as number[] };
 let setupError: unknown;
 
 beforeAll(async () => {
@@ -90,6 +91,7 @@ async function prepararCola(client: PoolClient): Promise<void> {
   );
   await asegurarTipoMovil(client, "ATS", 30294, "Transporte simple");
   await asegurarTipoMovil(client, "AVA", 30295, "Avanzado");
+  await asegurarTipoHito(client);
   const ava = await tipoPorCodigo(client, "AVA");
   const ats = await tipoPorCodigo(client, "ATS");
 
@@ -133,6 +135,15 @@ async function asegurarTipoMovil(client: PoolClient, codigo: string, id: number,
   }
 }
 
+// La RPC de despacho exige el hito 'despacho': en una base limpia (CI) no existe hasta que se crea aquí.
+async function asegurarTipoHito(client: PoolClient): Promise<void> {
+  const { rowCount } = await client.query("SELECT 1 FROM public.tipo_hito WHERE codigo = 'despacho'");
+  if (rowCount === 0) {
+    await client.query("INSERT INTO public.tipo_hito (id, codigo, orden) VALUES (30296, 'despacho', 1)");
+    creados.tipoHito.push(30296);
+  }
+}
+
 async function tipoPorCodigo(client: PoolClient, codigo: string): Promise<number> {
   const { rows } = await client.query<{ id: number }>("SELECT id FROM public.tipo_movil WHERE codigo = $1", [
     codigo,
@@ -163,6 +174,10 @@ async function limpiarCola(client: PoolClient): Promise<void> {
   if (creados.tipoMovil.length > 0) {
     await client.query("DELETE FROM public.tipo_movil WHERE id = ANY($1::int[])", [creados.tipoMovil]);
     creados.tipoMovil.length = 0;
+  }
+  if (creados.tipoHito.length > 0) {
+    await client.query("DELETE FROM public.tipo_hito WHERE id = ANY($1::int[])", [creados.tipoHito]);
+    creados.tipoHito.length = 0;
   }
 }
 
@@ -199,21 +214,24 @@ test("una solicitud programada aparece en la cola de despacho y sale al despacha
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
   // La semilla local deja decenas de programadas y la página 1 trae las más antiguas: se busca por folio,
   // que es el filtro exacto de la bandeja (interpretarBusqueda), para que la solicitud de la prueba esté presente.
-  const [{ folio }] = (await pool.query<{ folio: number }>(
-    "SELECT folio FROM public.solicitud_traslado WHERE id = $1",
-    [ID.solicitud],
-  )).rows;
+  const [{ folio }] = (
+    await pool.query<{ folio: number }>("SELECT folio FROM public.solicitud_traslado WHERE id = $1", [ID.solicitud])
+  ).rows;
   const colaDeDespacho = { q: String(folio), estado: "programada" as const, propietario: "todas" as const, pagina: 1 };
 
   const antes = await cargarBandeja(supabase, colaDeDespacho, []);
   expect(antes.ok).toBe(true);
   if (!antes.ok) return;
   const filaEnCola = antes.filas.find((fila) => fila.id === ID.solicitud);
-  expect(filaEnCola).toMatchObject({ estado: "programada" });
-  // Sin clave que requiera cama: la próxima acción de una programada es asignar el móvil.
-  expect(proximaAccionBandeja("programada", false)).toEqual({ accion: "asignar_movil", etiqueta: "Asignar móvil" });
+  expect(filaEnCola).toMatchObject({ estado: "programada", claveRequiereCama: false });
+  // La próxima acción sale de la fila que devolvió la bandeja, no de un valor fijo de la prueba.
+  expect(filaEnCola && proximaAccionBandeja(filaEnCola.estado, filaEnCola.claveRequiereCama)).toEqual({
+    accion: "asignar_movil",
+    etiqueta: "Asignar móvil",
+  });
 
   // CU-07: el despacho pasa por la RPC, la misma vía que la pantalla de despacho. Si falla, comoActor lanza.
   const [atencion] = await comoActor<{ estado: string }>(

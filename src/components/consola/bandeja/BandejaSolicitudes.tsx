@@ -73,8 +73,14 @@ const enlaceDetalle = (fila: FilaBandeja, rol: UserRole): string | null => {
   if (rol === "gestor_cama" && fila.estado === "en_gestion_cama") {
     return `/consola/cama/${encodeURIComponent(fila.id)}`;
   }
+  if (rol === "jefatura" || rol === "admin" || rol === "auditor") {
+    return `/consola/historial/${encodeURIComponent(fila.id)}`;
+  }
   return null;
 };
+
+const etiquetaDetalle = (rol: UserRole): string =>
+  rol === "jefatura" || rol === "admin" || rol === "auditor" ? "Ver historial" : "Ver detalle";
 
 const enlacePagina = (numero: number, consulta: string): string => {
   const parametros = new URLSearchParams(consulta);
@@ -96,14 +102,15 @@ const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
 const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
   const enlace = enlaceDetalle(fila, rol);
   if (!enlace) return <span class="text-body">Solo lectura</span>;
+  const etiqueta = etiquetaDetalle(rol);
   return (
     <a
       href={enlace}
-      aria-label={`Ver detalle de la solicitud ${fila.folio}`}
+      aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
       class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
         focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
     >
-      Ver detalle
+      {etiqueta}
     </a>
   );
 };

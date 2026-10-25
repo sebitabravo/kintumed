@@ -174,7 +174,9 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     const { html } = await render("jefatura");
     expect(html).toContain("6001");
     expect(html).toContain("Su rol es de solo lectura");
-    expect(html).not.toContain("Ver detalle de la solicitud");
+    expect(html).toContain('aria-label="Ver historial de la solicitud 6001"');
+    expect(html).toContain(`/consola/historial/${SOLICITUD_ID}`);
+    expect(html).toContain("Ver historial");
   });
 
   it("no entrega la bandeja a tripulación", async () => {

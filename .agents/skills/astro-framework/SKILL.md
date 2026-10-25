@@ -9,6 +9,8 @@ metadata:
   tags: astro, islands, ssr, ssg, content-collections, view-transitions
 ---
 
+> Notas de kintumed al final de este archivo: prevalecen sobre esta guía genérica donde contradigan.
+
 # Astro Framework Specialist
 
 Senior Astro specialist with deep expertise in islands architecture, content-driven websites, and hybrid rendering strategies.
@@ -160,3 +162,14 @@ When implementing Astro features, provide:
 ## Technologies
 
 Astro 4+, Islands Architecture, Content Collections, Zod Schemas, View Transitions API, Server Islands, Actions, Middleware, Adapters (Node, Vercel, Netlify, Cloudflare, Deno), React/Vue/Svelte/Solid integrations, Image Optimization, MDX, Markdoc, TypeScript, Scoped CSS, Tailwind CSS
+
+## Notas para kintumed
+
+Estas notas prevalecen sobre la guía genérica donde contradigan.
+
+- Versión instalada: 1.0.0 (delineas). El upstream 2.0.0 recomienda `hybrid` como el 80 % de los casos. No actualizar sin revisar esa sección.
+- Modo: `output: "server"`, `adapter: vercel()` y `security: { checkOrigin: true }` (`astro.config.mjs`, ADR-0002). Las rutas de consola son dinámicas: no las prerenderices.
+- Islas: Preact con `client:load` solo donde hay interacción real (AGENTS.md).
+- Endpoints: `src/pages/api/` con Zod en el borde. El Informe 2 nombra Astro Actions para comandos de negocio, y KIN-018 lo repite; en `origin/develop` no hay `defineAction`. Decisión pendiente del dueño: cuál manda.
+- PWA: `@vite-pwa/astro` en `astro.config.mjs` cuando empiece KIN-016 (ver `pwa-offline-sync`).
+- Sesión y RBAC: `src/middleware.ts` (cookie y control por ruta). Ver `supabase-auth-ssr`.

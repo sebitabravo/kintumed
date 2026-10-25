@@ -103,6 +103,10 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
     expect(respuesta.status).toBe(500);
     expect(html).toContain("Reintentar");
     expect(html).not.toContain("Operadora Sintética");
+    const enlaceReintentar = html.match(
+      /<a href="\/consola\/historial\/[^"]+"[^>]*>\s*Reintentar\s*<\/a>/,
+    )?.[0];
+    expect(enlaceReintentar).toContain("focus-visible:ring-2");
   });
 
   it("muestra discrepancia de estado y no imprime UUID ni datos crudos", async () => {

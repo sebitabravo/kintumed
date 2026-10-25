@@ -5,7 +5,7 @@ import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { TARJETA } from "@/components/ui/clases";
+import { ENLACE, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import {
   formatearFechaHora,
@@ -68,7 +68,7 @@ const estadoDistinto = Boolean(
     ) : errorCarga ? (
       <Aviso tono="error">
         <p>No se pudo cargar el historial. Recargue la página para volver a intentarlo.</p>
-        <a href={rutaActual} class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+        <a href={rutaActual} class={`${ENLACE} font-semibold underline`}>
           Reintentar
         </a>
       </Aviso>

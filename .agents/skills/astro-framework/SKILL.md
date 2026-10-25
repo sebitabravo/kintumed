@@ -167,9 +167,9 @@ Astro 4+, Islands Architecture, Content Collections, Zod Schemas, View Transitio
 
 Estas notas prevalecen sobre la guía genérica donde contradigan.
 
-- Versión instalada: 1.0.0 (delineas). El upstream 2.0.0 recomienda `hybrid` como el 80 % de los casos. No actualizar sin revisar esa sección.
+- Astro instalado: 7.3.5 (`package.json`). La 1.0.0 de esta skill es la del autor, no la de Astro.
 - Modo: `output: "server"`, `adapter: vercel()` y `security: { checkOrigin: true }` (`astro.config.mjs`, ADR-0002). Las rutas de consola son dinámicas: no las prerenderices.
-- Islas: Preact con `client:load` solo donde hay interacción real (AGENTS.md).
+- Islas: Preact mínimas, solo con interacción real (AGENTS.md).
 - Endpoints: `src/pages/api/` con Zod en el borde. El Informe 2 nombra Astro Actions para comandos de negocio, y KIN-018 lo repite; en `origin/develop` no hay `defineAction`. Decisión pendiente del dueño: cuál manda.
 - PWA: `@vite-pwa/astro` en `astro.config.mjs` cuando empiece KIN-016 (ver `pwa-offline-sync`).
 - Sesión y RBAC: `src/middleware.ts` (cookie y control por ruta). Ver `supabase-auth-ssr`.

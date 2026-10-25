@@ -31,13 +31,11 @@ const CATALOGOS = {
 };
 
 describe("puedeVerHistorial", () => {
-  it("solo deja entrar a jefatura, admin y auditor", () => {
-    for (const rol of ["jefatura", "admin", "auditor"] as const) {
+  it("permite los cinco roles de consola y deniega a tripulación", () => {
+    for (const rol of ["operadora", "gestor_cama", "jefatura", "admin", "auditor"] as const) {
       expect(puedeVerHistorial(rol)).toBe(true);
     }
-    for (const rol of ["operadora", "gestor_cama", "tripulacion"] as const) {
-      expect(puedeVerHistorial(rol)).toBe(false);
-    }
+    expect(puedeVerHistorial("tripulacion")).toBe(false);
   });
 });
 
@@ -127,14 +125,14 @@ describe("reconstruirHistorial", () => {
     expect(entrada.detalle).not.toContain("texto libre");
   });
 
-  it("marca al actor ausente sin mostrar su id", () => {
+  it("usa el id persistido cuando RLS no permite leer el nombre del actor", () => {
     const [entrada] = reconstruirHistorial(
       [evento({ actorId: "00000000-0000-4000-8000-0000000000ff" })],
       ACTORES,
       CATALOGOS,
     );
 
-    expect(entrada.actor).toBe("Actor no disponible");
+    expect(entrada.actor).toBe("00000000-0000-4000-8000-0000000000ff");
   });
 
   it("muestra la fecha de programación en formato local", () => {

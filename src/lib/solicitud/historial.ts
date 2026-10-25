@@ -34,7 +34,13 @@ export type CatalogosHistorial = {
   motivosRechazo: ReadonlyMap<number, string>;
 };
 
-const ROLES_HISTORIAL: readonly UserRole[] = ["jefatura", "admin", "auditor"];
+const ROLES_HISTORIAL: readonly UserRole[] = [
+  "operadora",
+  "gestor_cama",
+  "jefatura",
+  "admin",
+  "auditor",
+];
 
 export function puedeVerHistorial(rol: UserRole): boolean {
   return ROLES_HISTORIAL.includes(rol);
@@ -164,7 +170,7 @@ export function reconstruirHistorial(
   return ordenarEventos(eventos).map((evento) => ({
     ocurridoEn: evento.ocurridoEn,
     recibidoEn: evento.recibidoEn,
-    actor: actores.get(evento.actorId) ?? "Actor no disponible",
+    actor: actores.get(evento.actorId) ?? evento.actorId,
     hito: ETIQUETA_HITO[evento.tipo] ?? "Evento registrado",
     resultado: resultadoDe(evento),
     detalle: detalleDe(evento, catalogos),

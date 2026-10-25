@@ -108,13 +108,12 @@ Desvíos respecto de la guía: la regla de imports solo cubre el dominio (D-07);
 
 - **Rollback transaccional de negocio.** Corresponde al despacho atómico (KIN-014), no al DDL.
 
-## Alcance de lectura de `evento`
+## Pregunta abierta para el docente: alcance de `evento`
 
-Resuelta (D-50, revisada por decisión del dueño el 25-oct-2026). Todo rol activo lee sus propios
-eventos. Jefatura, admin y auditor pueden leer eventos de otros actores solo para solicitudes y
-atenciones visibles por sus políticas SELECT, de modo que KIN-012 reconstruya la historia completa;
-no obtienen lectura global de otros agregados. Evidencia: migraciones `00027` y `00035`, pruebas
-`tests/integration/rls.test.ts` y `tests/integration/historial.test.ts`, y `docs/adr/0005`.
+Resuelta (D-50). La Tabla 20 del Informe 2 dice «propios» para `evento` y «en sus atenciones» para hitos,
+controles, incidentes y entrega, así que `evento` se limita por actor (`actor_id = auth.uid()`). No cambia el
+requisito. Evidencia: `docs/decisiones.md` D-50; Tabla 20 del Informe 2; migración
+`supabase/migrations/00027_evento_sin_insert_cliente.sql` y prueba `tests/integration/rls.test.ts`.
 
 ## Pendientes de integración de KIN-004
 
@@ -258,9 +257,7 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
    cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento
    aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012
-   (cubierto por `tests/integration/historial.test.ts`, `src/pages/_historial.page.test.ts` y
-   `src/lib/solicitud/historial.test.ts`; la pantalla reserva el historial a jefatura, admin y auditor),
-   KIN-014 (CP-04, concurrencia de despacho).
+   (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015 (`docs/requisitos.md:50-51`). Aplicado: el cuerpo de #16
    dice «CP: —» y ningún CP queda asignado a KIN-010. Ver también la auditoría de cumplimiento del 2026-10-21
    (`odd/auditoria-cumplimiento-2026-10-21.md`): CU-03 (móviles disponibles) queda como criterio en #20.

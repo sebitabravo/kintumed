@@ -47,11 +47,16 @@ function comoEvento(fila: Registro): EventoHistorial | null {
   if (
     typeof fila.id !== "string" ||
     typeof fila.agregado !== "string" ||
+    typeof fila.agregado_id !== "string" ||
     typeof fila.tipo !== "string" ||
     typeof fila.actor_id !== "string" ||
     typeof fila.origen !== "string" ||
     typeof fila.ocurrido_en !== "string" ||
-    typeof fila.recibido_en !== "string"
+    typeof fila.recibido_en !== "string" ||
+    (fila.estado_anterior !== null && typeof fila.estado_anterior !== "string") ||
+    (fila.estado_nuevo !== null && typeof fila.estado_nuevo !== "string") ||
+    (fila.datos !== null &&
+      (typeof fila.datos !== "object" || Array.isArray(fila.datos)))
   ) {
     return null;
   }
@@ -62,10 +67,7 @@ function comoEvento(fila: Registro): EventoHistorial | null {
     tipo: fila.tipo,
     estadoAnterior: typeof fila.estado_anterior === "string" ? fila.estado_anterior : null,
     estadoNuevo: typeof fila.estado_nuevo === "string" ? fila.estado_nuevo : null,
-    datos:
-      fila.datos !== null && typeof fila.datos === "object" && !Array.isArray(fila.datos)
-        ? (fila.datos as Record<string, unknown>)
-        : null,
+    datos: fila.datos as Record<string, unknown> | null,
     actorId: fila.actor_id,
     origen: fila.origen,
     ocurridoEn: fila.ocurrido_en,
@@ -109,9 +111,16 @@ export async function cargarHistorialSolicitud(
     .order("id", { ascending: true });
   if (eventosResp.error) return { ok: false, motivo: "error" };
 
-  const eventos = comoFilas(eventosResp.data)
-    .map(comoEvento)
-    .filter((evento): evento is EventoHistorial => evento !== null);
+  if (!Array.isArray(eventosResp.data)) return { ok: false, motivo: "error" };
+  const eventosParseados = eventosResp.data.map((fila) =>
+    fila !== null && typeof fila === "object" && !Array.isArray(fila)
+      ? comoEvento(fila as Registro)
+      : null,
+  );
+  if (eventosParseados.some((evento) => evento === null)) {
+    return { ok: false, motivo: "error" };
+  }
+  const eventos = eventosParseados as EventoHistorial[];
   const actorIds = [...new Set(eventos.map((evento) => evento.actorId))];
   const recintoIds = [...new Set(
     eventos

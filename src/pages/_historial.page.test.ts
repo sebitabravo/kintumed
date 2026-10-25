@@ -55,7 +55,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
       } as unknown as App.Locals,
     });
 
-  it.each(["jefatura", "admin", "auditor"])("permite la lectura a %s", async (rol) => {
+  it.each(["operadora", "gestor_cama", "jefatura", "admin", "auditor"])("permite la lectura a %s", async (rol) => {
     const respuesta = await render(rol);
     const html = await respuesta.text();
 
@@ -71,12 +71,15 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
     expect(adaptador.cargarHistorialSolicitud).toHaveBeenCalledWith({}, ID);
   });
 
-  it.each(["operadora", "gestor_cama", "tripulacion"])("deniega a %s antes de consultar", async (rol) => {
+  it("deniega a tripulación antes de consultar", async () => {
+    const rol = "tripulacion";
     const respuesta = await render(rol);
     const html = await respuesta.text();
 
     expect(respuesta.status).toBe(403);
-    expect(html).toContain("Esta pantalla es para jefatura, administración o auditoría.");
+    expect(html).toContain(
+      "Esta pantalla está disponible para operadora, gestor de cama, jefatura, administración y auditoría.",
+    );
     expect(adaptador.cargarHistorialSolicitud).not.toHaveBeenCalled();
   });
 

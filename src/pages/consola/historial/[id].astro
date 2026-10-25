@@ -58,7 +58,9 @@ const estadoDistinto = Boolean(
 
     {!autorizado ? (
       <Aviso tono="error">
-        <p>Esta pantalla es para jefatura, administración o auditoría.</p>
+        <p>
+          Esta pantalla está disponible para operadora, gestor de cama, jefatura, administración y auditoría.
+        </p>
         <p>Solicite acceso a la persona administradora del proyecto.</p>
       </Aviso>
     ) : !idValido || (!historial && !errorCarga) ? (

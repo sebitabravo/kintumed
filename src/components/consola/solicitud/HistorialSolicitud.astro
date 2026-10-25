@@ -1,24 +1,11 @@
 ---
-import type { EntradaHistorial } from "@/lib/solicitud/historial";
+import { formatearFechaHora, type EntradaHistorial } from "@/lib/solicitud/historial";
 
 interface Props {
   entradas: readonly EntradaHistorial[];
 }
 
 const { entradas } = Astro.props;
-const FORMATO = new Intl.DateTimeFormat("es-CL", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "America/Santiago",
-});
-const fechaHora = (valor: string): string => {
-  const fecha = new Date(valor);
-  return Number.isNaN(fecha.getTime()) ? "Fecha no disponible" : FORMATO.format(fecha);
-};
 ---
 
 <ol aria-label="Eventos de la solicitud en orden cronológico" class="space-y-0">
@@ -29,14 +16,14 @@ const fechaHora = (valor: string): string => {
         class="absolute left-0 top-1 size-3 -translate-x-1/2 rounded-full border-2 border-canvas bg-brand"
       ></span>
       <p class="text-caption text-body">
-        Ocurrido: <time datetime={entrada.ocurridoEn}>{fechaHora(entrada.ocurridoEn)}</time>
+        Ocurrido: <time datetime={entrada.ocurridoEn}>{formatearFechaHora(entrada.ocurridoEn)}</time>
       </p>
       <h3 class="mt-1 text-base font-semibold text-ink">{entrada.hito}</h3>
       <p class="text-base text-body">{entrada.resultado}</p>
       {entrada.detalle ? <p class="text-base text-body">{entrada.detalle}</p> : null}
-      <p class="text-caption text-body">Actor: {entrada.actor}</p>
+      <p class="break-all text-caption text-body">Actor: {entrada.actor}</p>
       <p class="text-caption text-body">
-        Recibido: <time datetime={entrada.recibidoEn}>{fechaHora(entrada.recibidoEn)}</time>
+        Recibido: <time datetime={entrada.recibidoEn}>{formatearFechaHora(entrada.recibidoEn)}</time>
       </p>
     </li>
   ))}

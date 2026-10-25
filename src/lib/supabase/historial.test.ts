@@ -159,4 +159,18 @@ describe("cargarHistorialSolicitud", () => {
     );
     expect(resultado).toEqual({ ok: false, motivo: "error" });
   });
+
+  it("falla la carga completa si la consulta devuelve una fila evento malformada", async () => {
+    const tablasConEventoInvalido = {
+      ...TABLAS,
+      evento: [...TABLAS.evento, { ...TABLAS.evento[0], id: 42 }],
+    };
+
+    const resultado = await cargarHistorialSolicitud(
+      crearSupabaseFalso(tablasConEventoInvalido).supabase,
+      SOLICITUD,
+    );
+
+    expect(resultado).toEqual({ ok: false, motivo: "error" });
+  });
 });

@@ -1,6 +1,12 @@
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { transicionar, type AccionSolicitud, type EstadoSolicitud } from "../../src/lib/estados";
+import {
+  ordenarEventos,
+  reconstruirHistorial,
+  type EventoHistorial,
+} from "../../src/lib/solicitud/historial";
+import { ETIQUETA_ESTADO_SOLICITUD } from "../../src/lib/solicitud/presentacion";
 import { REQUEST_STATES, USER_ROLES } from "../../src/db/enums";
 import { DISTRIBUCION_ESTADOS, generarCasos, type CasosSeed } from "../../scripts/seed/generar-casos";
 import { aplicarCasos } from "../../scripts/seed/persistencia";
@@ -269,6 +275,109 @@ describe("semilla sintética contra Postgres real", () => {
         state = result.estadoNuevo;
       }
       expect(state).toBe(request.estado);
+    }
+  });
+
+  it("CP-17 reconstruye la cronología, el actor y el resultado de las 200 solicitudes sintéticas", async () => {
+    await aplicarCasos(cliente, CASOS);
+    const idsAtencion = CASOS.atenciones.map((atencion) => atencion.id);
+    const eventosDb = await cliente.query<{
+      id: string;
+      agregado: string;
+      agregado_id: string;
+      tipo: string;
+      estado_anterior: string | null;
+      estado_nuevo: string | null;
+      datos: Record<string, unknown> | null;
+      actor_id: string;
+      origen: string;
+      ocurrido_en: string;
+      recibido_en: string;
+    }>(
+      `SELECT id::text, agregado, agregado_id::text, tipo, estado_anterior, estado_nuevo,
+              datos, actor_id::text, origen, ocurrido_en::text, recibido_en::text
+       FROM public.evento
+       WHERE agregado_id = ANY($1::uuid[])
+       ORDER BY ocurrido_en, recibido_en, id`,
+      [[...IDS_SOLICITUD, ...idsAtencion]],
+    );
+    const usuariosDb = await cliente.query<{ id: string; nombre_visible: string }>(
+      "SELECT id::text, nombre_visible FROM public.usuario WHERE id = ANY($1::uuid[])",
+      [IDS_USUARIO],
+    );
+    const actores = new Map(usuariosDb.rows.map((usuario) => [usuario.id, usuario.nombre_visible]));
+    const resultadoEsperado = (evento: EventoHistorial): string => {
+      if (evento.estadoNuevo && (REQUEST_STATES as readonly string[]).includes(evento.estadoNuevo)) {
+        return ETIQUETA_ESTADO_SOLICITUD[evento.estadoNuevo as EstadoSolicitud];
+      }
+      if (evento.tipo.startsWith("hito_")) return "Hito registrado";
+      if (evento.tipo === "intento_cama") {
+        const etiquetas: Record<string, string> = {
+          aceptada: "Aceptada",
+          rechazada: "Rechazada",
+          sin_respuesta: "Sin respuesta",
+        };
+        const resultado = evento.datos?.resultado;
+        if (typeof resultado !== "string") return "Resultado no disponible";
+        return etiquetas[resultado] ?? "Resultado no disponible";
+      }
+      return "Evento registrado";
+    };
+    const eventoDominio = (evento: (typeof eventosDb.rows)[number]): EventoHistorial => ({
+      id: evento.id,
+      agregado: evento.agregado,
+      tipo: evento.tipo,
+      estadoAnterior: evento.estado_anterior,
+      estadoNuevo: evento.estado_nuevo,
+      datos: evento.datos,
+      actorId: evento.actor_id,
+      origen: evento.origen,
+      ocurridoEn: evento.ocurrido_en,
+      recibidoEn: evento.recibido_en,
+    });
+    const eventoSeedDominio = (evento: CasosSeed["eventos"][number]): EventoHistorial => ({
+      id: evento.id,
+      agregado: evento.agregado,
+      tipo: evento.tipo,
+      estadoAnterior: evento.estadoAnterior,
+      estadoNuevo: evento.estadoNuevo,
+      datos: evento.datos,
+      actorId: evento.actorId,
+      origen: evento.origen,
+      ocurridoEn: evento.ocurridoEn,
+      recibidoEn: evento.recibidoEn,
+    });
+
+    expect(eventosDb.rows).toHaveLength(CASOS.eventos.length);
+    expect(CASOS.solicitudes).toHaveLength(200);
+    for (const solicitud of CASOS.solicitudes) {
+      const atencionIds = CASOS.atenciones
+        .filter((atencion) => atencion.solicitudId === solicitud.id)
+        .map((atencion) => atencion.id);
+      const eventosEsperados = CASOS.eventos
+        .filter((evento) => evento.agregadoId === solicitud.id || atencionIds.includes(evento.agregadoId))
+        .map(eventoSeedDominio);
+      const eventosPersistidos = eventosDb.rows
+        .filter((evento) => evento.agregado_id === solicitud.id || atencionIds.includes(evento.agregado_id))
+        .map(eventoDominio);
+      const cronologiaEsperada = ordenarEventos(eventosEsperados);
+      const cronologiaPersistida = ordenarEventos(eventosPersistidos);
+      const entradas = reconstruirHistorial(eventosPersistidos, actores, {
+        recintos: new Map(),
+        motivosRechazo: new Map(),
+      });
+
+      expect(cronologiaPersistida.map((evento) => evento.id)).toEqual(
+        cronologiaEsperada.map((evento) => evento.id),
+      );
+      expect(entradas).toHaveLength(cronologiaEsperada.length);
+      expect(entradas.map((entrada) => entrada.actor)).toEqual(
+        cronologiaEsperada.map((evento) => actores.get(evento.actorId)),
+      );
+      expect(entradas.map((entrada) => entrada.resultado)).toEqual(
+        cronologiaEsperada.map(resultadoEsperado),
+      );
+      expect(entradas.every((entrada) => entrada.hito.trim())).toBe(true);
     }
   });
 

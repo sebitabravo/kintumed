@@ -14,6 +14,7 @@ import {
   type GrupoEstado,
 } from "@/lib/solicitud/bandeja";
 import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
+import { puedeVerHistorial } from "@/lib/solicitud/historial";
 import { crearClienteRealtime } from "@/lib/supabase/client";
 
 interface Props {
@@ -68,19 +69,17 @@ const fechaHora = (valor: string): string => {
 const esEstadoTerminal = (estado: FilaBandeja["estado"]): boolean =>
   ESTADOS_TERMINALES.some((terminal) => terminal === estado);
 
+const enlaceHistorial = (fila: FilaBandeja): string =>
+  `/consola/historial/${encodeURIComponent(fila.id)}`;
+
 const enlaceDetalle = (fila: FilaBandeja, rol: UserRole): string | null => {
   if (rol === "operadora") return `/consola/solicitudes/${encodeURIComponent(fila.id)}`;
   if (rol === "gestor_cama" && fila.estado === "en_gestion_cama") {
     return `/consola/cama/${encodeURIComponent(fila.id)}`;
   }
-  if (rol === "jefatura" || rol === "admin" || rol === "auditor") {
-    return `/consola/historial/${encodeURIComponent(fila.id)}`;
-  }
+  if (puedeVerHistorial(rol)) return enlaceHistorial(fila);
   return null;
 };
-
-const etiquetaDetalle = (rol: UserRole): string =>
-  rol === "jefatura" || rol === "admin" || rol === "auditor" ? "Ver historial" : "Ver detalle";
 
 const enlacePagina = (numero: number, consulta: string): string => {
   const parametros = new URLSearchParams(consulta);
@@ -101,17 +100,33 @@ const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
 
 const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
   const enlace = enlaceDetalle(fila, rol);
-  if (!enlace) return <span class="text-body">Solo lectura</span>;
-  const etiqueta = etiquetaDetalle(rol);
+  const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
+  const etiqueta = enlace === historial ? "Ver historial" : "Ver detalle";
   return (
-    <a
-      href={enlace}
-      aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-      class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
-        focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-    >
-      {etiqueta}
-    </a>
+    <div class="flex flex-wrap gap-3">
+      {enlace ? (
+        <a
+          href={enlace}
+          aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
+          class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
+            focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        >
+          {etiqueta}
+        </a>
+      ) : (
+        <span class="text-body">Solo lectura</span>
+      )}
+      {historial && enlace !== historial ? (
+        <a
+          href={historial}
+          aria-label={`Ver historial de la solicitud ${fila.folio}`}
+          class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
+            focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        >
+          Ver historial
+        </a>
+      ) : null}
+    </div>
   );
 };
 

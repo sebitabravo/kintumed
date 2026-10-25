@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { createClient } from "@supabase/supabase-js";
+import { generarCasos } from "../../scripts/seed/generar-casos";
+import { cargarHistorialSolicitud } from "../../src/lib/supabase/historial";
 import {
   aplicarMigraciones,
   assertSetupReady,
+  crearSesionSintetica,
   crearUsuariosSinteticos,
   fixtures,
+  LOCAL_ANON_KEY,
+  LOCAL_API_URL,
   limpiar,
   pool,
 } from "./_bootstrap";
@@ -17,6 +23,7 @@ const EVENTOS = [
 ] as const;
 const OTRO_EVENTO = "00000000-0000-4000-8000-000000001106";
 let setupError: unknown;
+const CASOS = generarCasos();
 
 beforeAll(async () => {
   try {
@@ -33,6 +40,34 @@ afterAll(async () => {
   } finally {
     await pool.end();
   }
+});
+
+test("carga por PostgREST y muestra actor_id cuando RLS oculta el nombre", async () => {
+  assertSetupReady(setupError);
+  const solicitud = CASOS.solicitudes[0]!;
+  const atencion = CASOS.atenciones.find((fila) => fila.solicitudId === solicitud.id);
+  const eventosEsperados = CASOS.eventos
+    .filter((evento) => evento.agregadoId === solicitud.id || evento.agregadoId === atencion?.id)
+    .sort((a, b) =>
+      a.ocurridoEn.localeCompare(b.ocurridoEn) ||
+      a.recibidoEn.localeCompare(b.recibidoEn) ||
+      a.id.localeCompare(b.id),
+    );
+  const token = await crearSesionSintetica("operadora");
+  const supabase = createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const resultado = await cargarHistorialSolicitud(supabase, solicitud.id);
+
+  expect(resultado.ok).toBe(true);
+  if (!resultado.ok) throw new Error("Se esperaba cargar el historial desde Supabase local.");
+  expect(resultado.historial.entradas).toHaveLength(eventosEsperados.length);
+  expect(resultado.historial.entradas.map((entrada) => entrada.actor)).toEqual(
+    eventosEsperados.map((evento) => evento.actorId),
+  );
+  expect(resultado.historial.entradas.every((entrada) => entrada.resultado.trim().length > 0)).toBe(true);
 });
 
 test("jefatura reconstruye el orden del historial y no puede mutar eventos", async () => {

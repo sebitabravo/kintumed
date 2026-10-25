@@ -130,6 +130,8 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("Operadora");
     expect(html).toContain("Programar traslado");
     expect(html).toContain("Ver detalle de la solicitud 6001");
+    expect(html).toContain('aria-label="Ver historial de la solicitud 6001"');
+    expect(html).toContain(`/consola/historial/${SOLICITUD_ID}`);
     expect(html).not.toContain(">en_gestion_cama<");
     expect(html).not.toContain("Clave histórica inactiva");
   });
@@ -149,6 +151,8 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("Gestión de cama");
     expect(html).toContain("Gestionar cama");
     expect(html).toContain("/consola/cama/id-cama");
+    expect(html).toContain('aria-label="Ver historial de la solicitud 6002"');
+    expect(html).toContain("/consola/historial/id-cama");
   });
 
   it.each(["cerrada", "rechazada"] as const)(
@@ -178,6 +182,31 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain(`/consola/historial/${SOLICITUD_ID}`);
     expect(html).toContain("Ver historial");
   });
+
+  it.each(["operadora", "gestor_cama", "jefatura", "admin", "auditor"] as const)(
+    "%s puede abrir el historial desde la bandeja",
+    async (rol) => {
+      const solicitudId = rol === "gestor_cama" ? "solicitud-gestor" : SOLICITUD_ID;
+      const folio = rol === "gestor_cama" ? 6002 : 6001;
+      const tablas = rol === "gestor_cama"
+        ? {
+            ...FILAS_BASE,
+            solicitud_traslado: [
+              {
+                ...FILAS_BASE.solicitud_traslado[0],
+                id: solicitudId,
+                folio,
+                estado: "en_gestion_cama",
+              },
+            ],
+          }
+        : FILAS_BASE;
+      const { html } = await render(rol, { tablas });
+
+      expect(html).toContain(`aria-label="Ver historial de la solicitud ${folio}"`);
+      expect(html).toContain(`/consola/historial/${solicitudId}`);
+    },
+  );
 
   it("no entrega la bandeja a tripulación", async () => {
     const { html } = await render("tripulacion");

@@ -13,8 +13,8 @@ ruta; la base conserva las políticas de cada tabla como frontera de acceso a fi
 la política `evento_select` de `00009` permite lectura a operadora, gestor de cama, jefatura, admin y
 auditor; tripulación solo lee sus propios eventos. Auditor mantiene solo lectura en todas las tablas
 (D-15). KIN-012 presenta la historia de la solicitud y su
-atención para los cinco roles de consola, y la consulta sigue sujeta a RLS. La resolución del actor
-respeta `usuario_select`; si RLS oculta su nombre, la interfaz muestra el `actor_id` persistido (D-72).
+atención para los cinco roles de consola, y la consulta sigue sujeta a RLS. La línea de tiempo muestra
+siempre el `actor_id` persistido y no resuelve nombres desde `usuario` (D-72).
 
 ## Alternativas descartadas
 

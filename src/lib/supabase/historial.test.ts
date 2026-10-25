@@ -76,7 +76,7 @@ const TABLAS: Tablas = {
       estado_anterior: null,
       estado_nuevo: null,
       datos: { intento_id: "dato-interno", observacion: "no mostrar" },
-      actor_id: OTRO_ACTOR,
+      actor_id: null,
       origen: "web",
       ocurrido_en: "2026-10-20T12:02:00.000Z",
       recibido_en: "2026-10-20T12:02:01.000Z",
@@ -121,10 +121,8 @@ describe("cargarHistorialSolicitud", () => {
       "Registro de la solicitud",
       "Llegada al destino",
     ]);
-    expect(resultado.historial.entradas.map((entrada) => entrada.actor)).toEqual([
-      "Operadora Sintética",
-      "Despachador Sintético",
-    ]);
+    expect(resultado.historial.entradas.map((entrada) => entrada.actor)).toEqual([ACTOR, "—"]);
+    expect(falso.llamadas.some((llamada) => llamada.tabla === "usuario")).toBe(false);
     expect(resultado.historial.entradas[0]?.recibidoEn).toBe("2026-10-20T12:00:01.000Z");
     expect(JSON.stringify(resultado.historial.entradas)).not.toContain("dato-interno");
     expect(falso.llamadas).toContainEqual({

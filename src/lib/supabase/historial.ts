@@ -49,7 +49,7 @@ function comoEvento(fila: Registro): EventoHistorial | null {
     typeof fila.agregado !== "string" ||
     typeof fila.agregado_id !== "string" ||
     typeof fila.tipo !== "string" ||
-    typeof fila.actor_id !== "string" ||
+    (typeof fila.actor_id !== "string" && fila.actor_id !== null) ||
     typeof fila.origen !== "string" ||
     typeof fila.ocurrido_en !== "string" ||
     typeof fila.recibido_en !== "string" ||
@@ -121,17 +121,13 @@ export async function cargarHistorialSolicitud(
     return { ok: false, motivo: "error" };
   }
   const eventos = eventosParseados as EventoHistorial[];
-  const actorIds = [...new Set(eventos.map((evento) => evento.actorId))];
   const recintoIds = [...new Set(
     eventos
       .filter((evento) => evento.tipo === "intento_cama")
       .map((evento) => evento.datos?.recinto_id)
       .filter((id): id is number => typeof id === "number" && Number.isInteger(id)),
   )];
-  const [actoresResp, claveResp, destinoResp, motivosResp, recintosResp] = await Promise.all([
-    actorIds.length > 0
-      ? supabase.from("usuario").select("id, nombre_visible").in("id", actorIds)
-      : Promise.resolve({ data: [], error: null }),
+  const [claveResp, destinoResp, motivosResp, recintosResp] = await Promise.all([
     supabase.from("clave_traslado").select("id, descripcion").eq("id", filaSolicitud.clave_id).maybeSingle(),
     supabase.from("recinto").select("id, nombre").eq("id", filaSolicitud.destino_solicitado_id).maybeSingle(),
     supabase.from("motivo_rechazo").select("id, nombre"),
@@ -139,15 +135,10 @@ export async function cargarHistorialSolicitud(
       ? supabase.from("recinto").select("id, nombre").in("id", recintoIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  if (actoresResp.error || claveResp.error || destinoResp.error || motivosResp.error || recintosResp.error) {
+  if (claveResp.error || destinoResp.error || motivosResp.error || recintosResp.error) {
     return { ok: false, motivo: "error" };
   }
 
-  const actores = new Map<string, string>(
-    comoFilas(actoresResp.data)
-      .filter((fila) => typeof fila.id === "string" && typeof fila.nombre_visible === "string")
-      .map((fila) => [fila.id as string, fila.nombre_visible as string]),
-  );
   const catalogos: CatalogosHistorial = {
     recintos: comoMapaNumerico(comoFilas(recintosResp.data)),
     motivosRechazo: comoMapaNumerico(comoFilas(motivosResp.data)),
@@ -166,7 +157,7 @@ export async function cargarHistorialSolicitud(
         clave: typeof clave.descripcion === "string" ? clave.descripcion : "Clave no disponible",
         destino: typeof destino.nombre === "string" ? destino.nombre : "Destino no disponible",
       },
-      entradas: reconstruirHistorial(eventos, actores, catalogos),
+      entradas: reconstruirHistorial(eventos, catalogos),
       estadoReconstruido: reconstruirEstado(eventos),
     },
   };

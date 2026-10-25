@@ -22,9 +22,6 @@ const evento = (extra: Partial<EventoHistorial> = {}): EventoHistorial => ({
   ...extra,
 });
 
-const ACTORES = new Map([
-  ["00000000-0000-4000-8000-0000000000aa", "Operadora Sintética"],
-]);
 const CATALOGOS = {
   recintos: new Map([[30002, "Recinto demo"]]),
   motivosRechazo: new Map([[2, "Falta de móvil"]]),
@@ -77,15 +74,14 @@ describe("ordenarEventos", () => {
 });
 
 describe("reconstruirHistorial", () => {
-  it("traduce hito, resultado y actor sin exponer UUIDs", () => {
-    const [entrada] = reconstruirHistorial([evento()], ACTORES, CATALOGOS);
+  it("traduce hito y resultado y muestra el id persistido del actor", () => {
+    const [entrada] = reconstruirHistorial([evento()], CATALOGOS);
 
     expect(entrada).toMatchObject({
       hito: "Registro de la solicitud",
       resultado: "Registrada",
-      actor: "Operadora Sintética",
+      actor: "00000000-0000-4000-8000-0000000000aa",
     });
-    expect(JSON.stringify(entrada)).not.toContain("00000000-0000-4000");
   });
 
   it("usa el resultado del intento de cama y el recinto", () => {
@@ -97,7 +93,6 @@ describe("reconstruirHistorial", () => {
           datos: { resultado: "aceptada", recinto_id: 30002 },
         }),
       ],
-      ACTORES,
       CATALOGOS,
     );
 
@@ -117,7 +112,6 @@ describe("reconstruirHistorial", () => {
           datos: { motivo_rechazo_id: 2, observacion: "texto libre" },
         }),
       ],
-      ACTORES,
       CATALOGOS,
     );
 
@@ -125,14 +119,25 @@ describe("reconstruirHistorial", () => {
     expect(entrada.detalle).not.toContain("texto libre");
   });
 
-  it("usa el id persistido cuando RLS no permite leer el nombre del actor", () => {
+  it("muestra el id persistido del actor aunque el usuario ya no exista", () => {
     const [entrada] = reconstruirHistorial(
       [evento({ actorId: "00000000-0000-4000-8000-0000000000ff" })],
-      ACTORES,
       CATALOGOS,
     );
 
     expect(entrada.actor).toBe("00000000-0000-4000-8000-0000000000ff");
+  });
+
+  it("muestra un guion cuando el id del actor está vacío", () => {
+    const [entrada] = reconstruirHistorial([evento({ actorId: "" })], CATALOGOS);
+
+    expect(entrada.actor).toBe("—");
+  });
+
+  it("muestra un guion cuando el id del actor es nulo", () => {
+    const [entrada] = reconstruirHistorial([evento({ actorId: null })], CATALOGOS);
+
+    expect(entrada.actor).toBe("—");
   });
 
   it("muestra la fecha de programación en formato local", () => {
@@ -144,7 +149,6 @@ describe("reconstruirHistorial", () => {
           datos: { programada_para: "2026-10-20T15:00:00.000Z" },
         }),
       ],
-      ACTORES,
       CATALOGOS,
     );
 
@@ -162,7 +166,6 @@ describe("reconstruirHistorial", () => {
           estadoNuevo: null,
         }),
       ],
-      ACTORES,
       CATALOGOS,
     );
 
@@ -175,7 +178,6 @@ describe("reconstruirHistorial", () => {
   it("no falla con un tipo desconocido", () => {
     const [entrada] = reconstruirHistorial(
       [evento({ tipo: "evento_nuevo" })],
-      ACTORES,
       CATALOGOS,
     );
 

@@ -1,5 +1,5 @@
 // Historial de una solicitud (KIN-012, RF-16/CU-10): dominio puro. Ordena los eventos, los traduce
-// a lenguaje de interfaz y reconstruye el estado sin exponer `datos`, UUIDs ni texto libre. No
+// a lenguaje de interfaz y reconstruye el estado sin exponer `datos` ni texto libre. No
 // conoce Astro, Supabase ni el navegador (D-03); la base sigue siendo la autoridad de RLS.
 
 import { REQUEST_STATES, type UserRole } from "../../db/enums.ts";
@@ -13,7 +13,7 @@ export type EventoHistorial = {
   estadoAnterior: string | null;
   estadoNuevo: string | null;
   datos: Record<string, unknown> | null;
-  actorId: string;
+  actorId: string | null;
   origen: string;
   ocurridoEn: string;
   recibidoEn: string;
@@ -164,13 +164,12 @@ function detalleDe(evento: EventoHistorial, catalogos: CatalogosHistorial): stri
 
 export function reconstruirHistorial(
   eventos: readonly EventoHistorial[],
-  actores: ReadonlyMap<string, string>,
   catalogos: CatalogosHistorial,
 ): EntradaHistorial[] {
   return ordenarEventos(eventos).map((evento) => ({
     ocurridoEn: evento.ocurridoEn,
     recibidoEn: evento.recibidoEn,
-    actor: actores.get(evento.actorId) ?? evento.actorId,
+    actor: evento.actorId === null || evento.actorId.trim() === "" ? "—" : evento.actorId,
     hito: ETIQUETA_HITO[evento.tipo] ?? "Evento registrado",
     resultado: resultadoDe(evento),
     detalle: detalleDe(evento, catalogos),

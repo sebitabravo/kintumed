@@ -301,11 +301,6 @@ describe("semilla sintética contra Postgres real", () => {
        ORDER BY ocurrido_en, recibido_en, id`,
       [[...IDS_SOLICITUD, ...idsAtencion]],
     );
-    const usuariosDb = await cliente.query<{ id: string; nombre_visible: string }>(
-      "SELECT id::text, nombre_visible FROM public.usuario WHERE id = ANY($1::uuid[])",
-      [IDS_USUARIO],
-    );
-    const actores = new Map(usuariosDb.rows.map((usuario) => [usuario.id, usuario.nombre_visible]));
     const resultadoEsperado = (evento: EventoHistorial): string => {
       if (evento.estadoNuevo && (REQUEST_STATES as readonly string[]).includes(evento.estadoNuevo)) {
         return ETIQUETA_ESTADO_SOLICITUD[evento.estadoNuevo as EstadoSolicitud];
@@ -362,7 +357,7 @@ describe("semilla sintética contra Postgres real", () => {
         .map(eventoDominio);
       const cronologiaEsperada = ordenarEventos(eventosEsperados);
       const cronologiaPersistida = ordenarEventos(eventosPersistidos);
-      const entradas = reconstruirHistorial(eventosPersistidos, actores, {
+      const entradas = reconstruirHistorial(eventosPersistidos, {
         recintos: new Map(),
         motivosRechazo: new Map(),
       });
@@ -372,7 +367,7 @@ describe("semilla sintética contra Postgres real", () => {
       );
       expect(entradas).toHaveLength(cronologiaEsperada.length);
       expect(entradas.map((entrada) => entrada.actor)).toEqual(
-        cronologiaEsperada.map((evento) => actores.get(evento.actorId)),
+        cronologiaEsperada.map((evento) => evento.actorId ?? "—"),
       );
       expect(entradas.map((entrada) => entrada.resultado)).toEqual(
         cronologiaEsperada.map(resultadoEsperado),

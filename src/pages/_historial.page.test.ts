@@ -22,7 +22,7 @@ const CARGADO = {
     {
       ocurridoEn: "2026-10-20T12:00:00.000Z",
       recibidoEn: "2026-10-20T12:00:01.000Z",
-      actor: "Operadora Sintética",
+      actor: ACTOR_ID,
       hito: "Registro de la solicitud",
       resultado: "Registrada",
       detalle: null,
@@ -61,7 +61,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(respuesta.status).toBe(200);
     expect(html).toContain("N.º 6001");
-    expect(html).toContain("Operadora Sintética");
+    expect(html).toContain(ACTOR_ID);
     expect(html).toContain("Registro de la solicitud");
     expect(html).toContain("Ocurrido:");
     expect(html).toContain("Recibido:");
@@ -125,7 +125,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(html).toContain("Estado reconstruido");
     expect(html).toContain("El estado reconstruido no coincide");
-    expect(html).not.toContain(ACTOR_ID);
+    expect(html).toContain(ACTOR_ID);
   });
 
   it("muestra vacío cuando no hay entradas", async () => {

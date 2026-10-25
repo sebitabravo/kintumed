@@ -51,14 +51,14 @@ test("jefatura reconstruye el orden del historial y no puede mutar eventos", asy
         ($2, 'solicitud_traslado', $6, 'test_historial', NULL, NULL, $7, 'web', $8, $10),
         ($3, 'solicitud_traslado', $6, 'test_historial', NULL, NULL, $7, 'web', $11, $12),
         ($4, 'solicitud_traslado', $6, 'test_historial', NULL, NULL, $7, 'web', $8, $10),
-        ($5, 'atencion', $13, 'test_hito', NULL, NULL, $7, 'web', $14, $15),
-        ($16, 'solicitud_traslado', $17, 'test_otro', NULL, NULL, $7, 'web', $8, $10)`,
+        ($5, 'atencion', $13, 'test_hito', NULL, NULL, $18, 'web', $14, $15),
+        ($16, 'solicitud_traslado', $17, 'test_otro', NULL, NULL, $19, 'web', $8, $10)`,
       [
         EVENTOS[2], EVENTOS[1], EVENTOS[3], EVENTOS[0], EVENTOS[4], solicitudId,
-        fixtures.users.jefatura, "2026-10-20T12:00:00.000Z", "2026-10-20T12:00:03.000Z",
+        fixtures.users.operadora, "2026-10-20T12:00:00.000Z", "2026-10-20T12:00:03.000Z",
         "2026-10-20T12:00:02.000Z", "2026-10-20T12:00:01.000Z", "2026-10-20T11:59:59.000Z",
         atencionId, "2026-10-20T12:00:03.000Z", "2026-10-20T12:00:03.000Z", OTRO_EVENTO,
-        fixtures.requestIds[1],
+        fixtures.requestIds[1], fixtures.users.tripulacion, fixtures.users.auditor,
       ],
     );
 

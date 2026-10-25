@@ -14,7 +14,11 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- `evento` admite lectura e inserción según rol. Un trigger de `00005` rechaza `UPDATE` y `DELETE`
+- `evento` admite lectura según D-50: todo rol activo lee sus propios eventos; jefatura, admin y
+  auditor leen además los eventos de solicitudes y atenciones que sus políticas SELECT permiten ver.
+  No hay lectura cruzada de otros agregados. `00035` aplica este alcance en RLS. La inserción directa
+  del cliente está revocada por `00027`; las acciones del servidor escriben el evento dentro de su transacción.
+  Un trigger de `00005` rechaza `UPDATE` y `DELETE`
   de cualquier rol y audita el intento. `00006` abre el camino de `authenticated` hasta ese trigger:
   el trigger es la única barrera para modificar eventos; desde `00009` solo llega quien tiene rol activo (D-18).
   `00007` rechaza `TRUNCATE` con `42501`, sin auditoría.
@@ -24,9 +28,10 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
 - La vista `/consola/historial/[id]` lee eventos de `solicitud_traslado` y de su `atencion_traslado`,
   ordenados por `ocurrido_en`, `recibido_en` e `id`.
-- Es de solo lectura para jefatura, admin y auditor. No expone `datos` crudo, UUIDs ni observaciones.
+- Es de solo lectura para jefatura, admin y auditor. RLS permite reconstruir los eventos de varios
+  actores solo dentro de solicitudes/atenciones visibles. No expone `datos` crudo, UUIDs ni observaciones.
 - El estado reconstruido se compara con `solicitud_traslado.estado`; una diferencia se presenta como
-  error de integridad. La inmutabilidad sigue garantizada por los triggers existentes, sin migración nueva.
+  error de integridad. La inmutabilidad sigue garantizada por los triggers existentes.
 
 ## Catálogos
 

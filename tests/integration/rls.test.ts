@@ -25,6 +25,11 @@ const ids = {
     "00000000-0000-4000-8000-000000000405",
     "00000000-0000-4000-8000-000000000406",
   ],
+  unrelatedEvent: "00000000-0000-4000-8000-000000000408",
+  orphanRequestEvent: "00000000-0000-4000-8000-000000000409",
+  orphanAttentionEvent: "00000000-0000-4000-8000-000000000410",
+  missingRequest: "00000000-0000-4000-8000-000000000310",
+  missingAttention: "00000000-0000-4000-8000-000000000311",
   audit: 90001,
   export: "00000000-0000-4000-8000-000000000501",
   device: "00000000-0000-4000-8000-000000000601",
@@ -292,6 +297,18 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
       (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
      VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'prueba', $4, $4)`,
     [ids.otherCrewEvent, fixtures.requestIds[0], ids.otherCrew, timestamp],
+  );
+  await db.query(
+    `INSERT INTO public.evento
+      (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
+     VALUES
+       ($1, 'usuario', $2, 'fixture', $3, 'prueba', $4, $4),
+       ($5, 'solicitud_traslado', $6, 'fixture', $3, 'prueba', $4, $4),
+       ($7, 'atencion', $8, 'fixture', $3, 'prueba', $4, $4)`,
+    [
+      ids.unrelatedEvent, ids.otherCrew, fixtures.users.operadora, timestamp,
+      ids.orphanRequestEvent, ids.missingRequest, ids.orphanAttentionEvent, ids.missingAttention,
+    ],
   );
   await db.query(
     `INSERT INTO public.hito_atencion
@@ -939,15 +956,36 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     }
   });
 
-  test.each(["operadora", "gestor_cama", "jefatura", "admin"] as const)(
-    "%s reads every fixture actor's evento (unqualified read, not own-only)",
+  test.each(["operadora", "gestor_cama", "tripulacion"] as const)(
+    "%s reads only its own evento even when other actors share the request",
     async (role) => {
       await asRole(role, async (db) => {
         const result = await db.query<{ id: string; actor_id: string }>(
           "SELECT id, actor_id FROM public.evento WHERE id = ANY($1::uuid[]) ORDER BY id",
           [[...ids.events, ids.otherCrewEvent]],
         );
-        expect(result.rowCount).toBe(ids.events.length + 1);
+        const ownEventId = ids.events[USER_ROLES.indexOf(role)];
+        expect(result.rows).toEqual([{ id: ownEventId, actor_id: fixtures.users[role] }]);
+      });
+    },
+  );
+
+  test.each(["jefatura", "admin", "auditor"] as const)(
+    "%s reads the complete history of visible requests, not unrelated or orphaned events",
+    async (role) => {
+      await asRole(role, async (db) => {
+        const result = await db.query<{ id: string; actor_id: string }>(
+          "SELECT id, actor_id FROM public.evento WHERE id = ANY($1::uuid[]) ORDER BY id",
+          [
+            [
+              ...ids.events,
+              ids.otherCrewEvent,
+              ids.unrelatedEvent,
+              ids.orphanRequestEvent,
+              ids.orphanAttentionEvent,
+            ],
+          ],
+        );
         expect(result.rows).toEqual([
           ...USER_ROLES.map((actor, index) => ({ id: ids.events[index], actor_id: fixtures.users[actor] })),
           { id: ids.otherCrewEvent, actor_id: ids.otherCrew },
@@ -955,6 +993,17 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
       });
     },
   );
+
+  test("the actor can read its own event without a request aggregate", async () => {
+    await asRole("operadora", async (db) => {
+      await expectOneRow(
+        db,
+        "SELECT id FROM public.evento WHERE id = $1",
+        [ids.unrelatedEvent],
+        "operadora SELECT own unrelated event",
+      );
+    });
+  });
 
   test("rechaza el INSERT directo de operadora en solicitud_traslado (42501, sin fila ni evento)", async () => {
     await asRole("operadora", async (db) => {

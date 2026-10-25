@@ -257,7 +257,9 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
 5. Pruebas de integración que deben entrar con su issue: KIN-007 (alta con evento inicial atómico y rollback)
    cubierto en `tests/integration/registrar-solicitud.test.ts`; KIN-009 (intentos de cama, programar solo con intento
    aceptado, destino igual al recinto aceptante, rollback), KIN-010 (rechazo con motivo persistido y rollback, cubierto en `tests/integration/programar-rechazar.test.ts`), KIN-012
-   (reconstrucción cronológica con desempate por recibido_en), KIN-014 (CP-04, concurrencia de despacho).
+   (cubierto por `tests/integration/historial.test.ts`, `src/pages/_historial.page.test.ts` y
+   `src/lib/solicitud/historial.test.ts`; la operadora y gestión de cama no ven el historial porque RLS solo les
+   muestra el nombre visible de su propia cuenta), KIN-014 (CP-04, concurrencia de despacho).
 6. KIN-010 (#16) cita CP-06, que corresponde a KIN-015 (`docs/requisitos.md:50-51`). Aplicado: el cuerpo de #16
    dice «CP: —» y ningún CP queda asignado a KIN-010. Ver también la auditoría de cumplimiento del 2026-10-21
    (`odd/auditoria-cumplimiento-2026-10-21.md`): CU-03 (móviles disponibles) queda como criterio en #20.

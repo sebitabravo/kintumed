@@ -22,6 +22,11 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
   FK falla (23503) y la sentencia completa se rechaza: no se aplica la mutación ni queda auditoría.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
+- La vista `/consola/historial/[id]` lee eventos de `solicitud_traslado` y de su `atencion_traslado`,
+  ordenados por `ocurrido_en`, `recibido_en` e `id`.
+- Es de solo lectura para jefatura, admin y auditor. No expone `datos` crudo, UUIDs ni observaciones.
+- El estado reconstruido se compara con `solicitud_traslado.estado`; una diferencia se presenta como
+  error de integridad. La inmutabilidad sigue garantizada por los triggers existentes, sin migración nueva.
 
 ## Catálogos
 

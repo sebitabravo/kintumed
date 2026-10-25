@@ -1,0 +1,133 @@
+import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import preactRenderer from "@astrojs/preact/server.js";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const adaptador = vi.hoisted(() => ({ cargarHistorialSolicitud: vi.fn() }));
+vi.mock("@/lib/supabase/historial", () => adaptador);
+
+import HistorialPage from "./consola/historial/[id].astro";
+
+const ID = "550e8400-e29b-41d4-a716-446655440000";
+const ACTOR_ID = "550e8400-e29b-41d4-a716-446655440001";
+const CARGADO = {
+  solicitud: {
+    id: ID,
+    folio: 6001,
+    estado: "registrada" as const,
+    recibidaEn: "2026-10-20T12:00:00.000Z",
+    clave: "Clave demo",
+    destino: "Recinto demo",
+  },
+  entradas: [
+    {
+      ocurridoEn: "2026-10-20T12:00:00.000Z",
+      recibidoEn: "2026-10-20T12:00:01.000Z",
+      actor: "Operadora Sintética",
+      hito: "Registro de la solicitud",
+      resultado: "Registrada",
+      detalle: null,
+    },
+  ],
+  estadoReconstruido: "registrada" as const,
+};
+
+describe("historial /consola/historial/[id] (KIN-012)", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+    container.addServerRenderer({ renderer: preactRenderer });
+    container.addClientRenderer({ name: "@astrojs/preact", entrypoint: "@astrojs/preact/client.js" });
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({ ok: true, historial: CARGADO });
+  });
+
+  const render = (rol: string, id = ID) =>
+    container.renderToResponse(HistorialPage, {
+      request: new Request(`http://localhost:4321/consola/historial/${id}`),
+      params: { id },
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol, email: `${rol}@kintumed.local` },
+      } as unknown as App.Locals,
+    });
+
+  it.each(["jefatura", "admin", "auditor"])("permite la lectura a %s", async (rol) => {
+    const respuesta = await render(rol);
+    const html = await respuesta.text();
+
+    expect(respuesta.status).toBe(200);
+    expect(html).toContain("N.º 6001");
+    expect(html).toContain("Operadora Sintética");
+    expect(html).toContain("Registro de la solicitud");
+    expect(html).toContain("Ocurrido:");
+    expect(html).toContain("Recibido:");
+    expect(html).toContain("20-10-2026");
+    expect(html).toContain("Solo lectura");
+    expect(respuesta.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(adaptador.cargarHistorialSolicitud).toHaveBeenCalledWith({}, ID);
+  });
+
+  it.each(["operadora", "gestor_cama", "tripulacion"])("deniega a %s antes de consultar", async (rol) => {
+    const respuesta = await render(rol);
+    const html = await respuesta.text();
+
+    expect(respuesta.status).toBe(403);
+    expect(html).toContain("Esta pantalla es para jefatura, administración o auditoría.");
+    expect(adaptador.cargarHistorialSolicitud).not.toHaveBeenCalled();
+  });
+
+  it("devuelve 404 para un UUID inválido sin consultar el adaptador", async () => {
+    const respuesta = await render("jefatura", "no-es-uuid");
+
+    expect(respuesta.status).toBe(404);
+    expect(adaptador.cargarHistorialSolicitud).not.toHaveBeenCalled();
+  });
+
+  it("devuelve 404 cuando no existe la solicitud", async () => {
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({ ok: false, motivo: "no_encontrada" });
+    const respuesta = await render("jefatura");
+
+    expect(respuesta.status).toBe(404);
+    expect(await respuesta.text()).toContain("No se encontró la solicitud.");
+  });
+
+  it("devuelve error de carga sin exponer un historial parcial", async () => {
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({ ok: false, motivo: "error" });
+    const respuesta = await render("jefatura");
+    const html = await respuesta.text();
+
+    expect(respuesta.status).toBe(500);
+    expect(html).toContain("Reintentar");
+    expect(html).not.toContain("Operadora Sintética");
+  });
+
+  it("muestra discrepancia de estado y no imprime UUID ni datos crudos", async () => {
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({
+      ok: true,
+      historial: {
+        ...CARGADO,
+        solicitud: { ...CARGADO.solicitud, estado: "programada" },
+        entradas: CARGADO.entradas,
+      },
+    });
+    const html = await (await render("auditor")).text();
+
+    expect(html).toContain("Estado reconstruido");
+    expect(html).toContain("El estado reconstruido no coincide");
+    expect(html).not.toContain(ACTOR_ID);
+  });
+
+  it("muestra vacío cuando no hay entradas", async () => {
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({
+      ok: true,
+      historial: { ...CARGADO, entradas: [], estadoReconstruido: null },
+    });
+    const html = await (await render("jefatura")).text();
+
+    expect(html).toContain("No hay eventos registrados.");
+  });
+});

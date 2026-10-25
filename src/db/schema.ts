@@ -48,7 +48,12 @@ export const tipoMovil = pgTable("tipo_movil", {
   codigo: text("codigo").notNull().unique(),
   nombre: text("nombre").notNull(),
   dotacionMinima: text("dotacion_minima"),
-}, () => [check("tipo_movil_nombre_largo", sql`char_length(nombre) <= 40`)]);
+  // KIN-014 · D-69: orden de capacidad (ATS 1 < BAS 2 < AVA 3). Nulo: sin orden, el despacho lo rechaza.
+  nivel: smallint("nivel"),
+}, () => [
+  check("tipo_movil_nombre_largo", sql`char_length(nombre) <= 40`),
+  check("tipo_movil_nivel", sql`nivel IS NULL OR nivel BETWEEN 1 AND 3`),
+]);
 
 export const tipoHito = pgTable("tipo_hito", {
   id: smallint("id").primaryKey(),
@@ -354,7 +359,7 @@ export const atencionTraslado = pgTable(
       .notNull()
       .unique()
       .references(() => solicitudTraslado.id),
-    numeroFat: integer("numero_fat").notNull().unique(),
+    numeroFat: integer("numero_fat").notNull().unique().generatedByDefaultAsIdentity({ startWith: 10001 }),
     movilId: smallint("movil_id")
       .notNull()
       .references(() => movil.id),

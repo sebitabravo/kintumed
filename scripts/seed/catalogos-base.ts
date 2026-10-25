@@ -30,7 +30,13 @@ export type ClaveTrasladoFila = {
 };
 export type BaseFila = { id: number; codigo: string; nombre: string; vigente: boolean };
 export type RecintoFila = { id: number; codigo: string; nombre: string; tipo: string; comuna: string | null };
-export type TipoMovilFila = { id: number; codigo: string; nombre: string; dotacionMinima: string | null };
+export type TipoMovilFila = {
+  id: number;
+  codigo: string;
+  nombre: string;
+  dotacionMinima: string | null;
+  nivel: number | null;
+};
 export type MotivoFila = { id: number; nombre: string };
 export type RequerimientoFila = { id: number; codigo: string; nombre: string; categoria: string };
 export type ViaIngresoFila = { id: number; nombre: string };
@@ -73,11 +79,15 @@ const BASE: readonly BaseFila[] = ["3", "9", "13", "15", "18", "20", "ASA"].map(
   vigente: false,
 }));
 
+// D-69: orden de capacidad del catálogo. Lo lee `nivel_tipo_movil` (00037), no un CASE en SQL.
+const NIVEL_TIPO_MOVIL: Record<(typeof VEHICLE_TYPES)[number], number> = { ATS: 1, BAS: 2, AVA: 3 };
+
 const TIPO_MOVIL: readonly TipoMovilFila[] = VEHICLE_TYPES.map((codigo, indice) => ({
   id: id(indice),
   codigo,
   nombre: ({ ATS: "Transporte simple", BAS: "Básico", AVA: "Avanzado" })[codigo],
   dotacionMinima: "2",
+  nivel: NIVEL_TIPO_MOVIL[codigo],
 }));
 
 const RECINTO: readonly RecintoFila[] = [

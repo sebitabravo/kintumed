@@ -124,11 +124,31 @@ auto-generado en `.atl/skill-registry.md`, no editarlo a mano):
 | `code-review-excellence` | revisar PRs y mentorear (feedback con severidad) |
 | `writing-plans` | tareas KIN de varios pasos: plan en `odd/tasks/` antes del código |
 | `supabase-postgres-best-practices` | cambios en la BD: tipos, índices, RLS, triggers, migraciones. Manda D-04 y D-17 |
+| `supabase-auth-ssr` | auth, sesión, middleware SSR, claves y funciones `SECURITY DEFINER` de Supabase con `@supabase/ssr`. RLS y su rendimiento: `supabase-postgres-best-practices`. No cubre migraciones |
+| `zod` | esquemas Zod 4.6 en bordes (API, formularios, env): `safeParse`, errores, migración v3→v4. Versión fija 4.6.5 |
+| `pwa-offline-sync` | PWA de la tripulación: Service Worker, cola IndexedDB, `/api/sync` idempotente, logout con pendientes (KIN-016/017/018/023/044) |
+| `playwright-kintumed` | pruebas E2E, axe y modo sin conexión en `tests/e2e/` (KIN-022/023/032) |
+| `drizzle-kintumed` | cambios en `src/db/schema.ts` y migraciones Drizzle (D-04, D-17, D-18) |
 | `kintumed-design` | crear o cambiar UI, componentes, estilos o pantallas de la consola y la PWA: tokens de DESIGN.md, 44 px táctiles, contraste AA |
 
 Antes de implementar, depurar, verificar o planificar, revisa el índice y carga
 la `SKILL.md` que corresponda; si ninguna calza, sigue sin skill. No agregues
 skills sin que el issue lo pida. Las dependencias siguen la regla del párrafo final de «Docker y base local» (aprobación escrita del dueño).
+
+Mapa issue → skill (indica qué cargar; no autoriza crear skills):
+
+| Trabajo | Skill |
+|---|---|
+| KIN-016, 017, 018, 023, 044 (PWA, cola, sync) | `pwa-offline-sync` |
+| KIN-022, 023, 032 (E2E, axe, sin conexión) | `playwright-kintumed` |
+| Cambios en `src/db/schema.ts` o `drizzle/` | `drizzle-kintumed` |
+| Auth, sesión, claves, funciones `SECURITY DEFINER` | `supabase-auth-ssr` |
+| RLS, índices, rendimiento SQL | `supabase-postgres-best-practices` |
+| Validación en bordes (API, formularios, env) | `zod` |
+| Astro, islas, endpoints | `astro-framework` |
+| UI, tokens, contraste | `kintumed-design` |
+
+Tecnología fuera de la sección `## Stack` de este archivo y de `package.json`: no la implementes. Avisa y pide issue. Ninguna skill nueva sin issue.
 
 ## Git y PR
 

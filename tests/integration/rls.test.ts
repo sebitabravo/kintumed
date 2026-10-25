@@ -542,10 +542,10 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
        AND tablename IN ('paciente', 'solicitud_requerimiento', 'tripulante_atencion')
        AND cmd = 'INSERT' ORDER BY policyname`,
     );
+    // D-67: tripulante_atencion ya no tiene política de INSERT; SP 2.1 lo escribe solo despachar_solicitud.
     expect(policies.rows).toEqual([
       { policyname: "paciente_insert" },
       { policyname: "solicitud_requerimiento_insert" },
-      { policyname: "tripulante_atencion_insert" },
     ]);
   });
 
@@ -607,20 +607,22 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     },
   );
 
-  test("operadora can assign crew only to attention she dispatched (SP 2.1)", async () => {
+  // D-67: la operadora ya no escribe tripulación directamente; SP 2.1 pasa por despachar_solicitud.
+  test("operadora cannot assign crew directly: SP 2.1 goes through despachar_solicitud (D-67)", async () => {
     await asRole("operadora", async (db) => {
-      const inserted = await db.query(
+      await expectDenied(
+        db,
         `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
          VALUES ($1, $2, 'charly')`,
         [fixtures.attentionIds[0], ids.otherCrew],
+        "operadora INSERT crew on her own attention (D-67)",
       );
-      expect(inserted.rowCount).toBe(1);
       await expectDenied(
         db,
         `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
          VALUES ($1, $2, 'charly')`,
         [ids.extraAttention, ids.otherCrew],
-        "operadora INSERT assignment for attention she did not dispatch (SP 2.1)",
+        "operadora INSERT crew on an attention she did not dispatch (D-67)",
       );
     });
   });
@@ -1051,14 +1053,16 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
-  test("operadora can dispatch an additional attention", async () => {
+  // D-67: la atención la crea solo despachar_solicitud; el INSERT directo de la operadora queda denegado.
+  test("operadora cannot insert an attention directly: despachar_solicitud is the only path (D-67)", async () => {
     await asRole("operadora", async (db) => {
-      const result = await db.query(
+      await expectDenied(
+        db,
         `INSERT INTO public.atencion_traslado (id, solicitud_id, numero_fat, movil_id, despachador_id, estado)
          VALUES ('00000000-0000-4000-8000-000000000955', $1, 4955, 30001, $2, 'despachada')`,
         [ids.extraRequest, fixtures.users.operadora],
+        "operadora INSERT attention directly (D-67)",
       );
-      expect(result.rowCount).toBe(1);
     });
   });
 

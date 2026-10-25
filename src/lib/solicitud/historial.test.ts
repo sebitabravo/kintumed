@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatearFechaHora,
+  ordenarEventos,
+  puedeVerHistorial,
+  reconstruirEstado,
+  reconstruirHistorial,
+  type EventoHistorial,
+} from "./historial";
+
+const evento = (extra: Partial<EventoHistorial> = {}): EventoHistorial => ({
+  id: "00000000-0000-4000-8000-000000000001",
+  agregado: "solicitud_traslado",
+  tipo: "registrar",
+  estadoAnterior: null,
+  estadoNuevo: "registrada",
+  datos: null,
+  actorId: "00000000-0000-4000-8000-0000000000aa",
+  origen: "web",
+  ocurridoEn: "2026-10-20T12:00:00.000Z",
+  recibidoEn: "2026-10-20T12:00:01.000Z",
+  ...extra,
+});
+
+const ACTORES = new Map([
+  ["00000000-0000-4000-8000-0000000000aa", "Operadora Sintética"],
+]);
+const CATALOGOS = {
+  recintos: new Map([[30002, "Recinto demo"]]),
+  motivosRechazo: new Map([[2, "Falta de móvil"]]),
+};
+
+describe("puedeVerHistorial", () => {
+  it("solo deja entrar a jefatura, admin y auditor", () => {
+    for (const rol of ["jefatura", "admin", "auditor"] as const) {
+      expect(puedeVerHistorial(rol)).toBe(true);
+    }
+    for (const rol of ["operadora", "gestor_cama", "tripulacion"] as const) {
+      expect(puedeVerHistorial(rol)).toBe(false);
+    }
+  });
+});
+
+describe("ordenarEventos", () => {
+  it("ordena por ocurrido_en y desempata por recibido_en", () => {
+    const a = evento({
+      id: "a",
+      ocurridoEn: "2026-10-20T12:00:00.000Z",
+      recibidoEn: "2026-10-20T12:00:03.000Z",
+    });
+    const b = evento({
+      id: "b",
+      ocurridoEn: "2026-10-20T12:00:00.000Z",
+      recibidoEn: "2026-10-20T12:00:02.000Z",
+    });
+    const c = evento({
+      id: "c",
+      ocurridoEn: "2026-10-20T12:00:01.000Z",
+      recibidoEn: "2026-10-20T11:59:59.000Z",
+    });
+
+    expect(ordenarEventos([a, b, c]).map((item) => item.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("desempata por id cuando ambas marcas coinciden", () => {
+    const a = evento({ id: "b" });
+    const b = evento({ id: "a" });
+
+    expect(ordenarEventos([a, b]).map((item) => item.id)).toEqual(["a", "b"]);
+  });
+
+  it("no muta la lista original", () => {
+    const lista = [evento({ id: "b" }), evento({ id: "a" })];
+
+    ordenarEventos(lista);
+
+    expect(lista.map((item) => item.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("reconstruirHistorial", () => {
+  it("traduce hito, resultado y actor sin exponer UUIDs", () => {
+    const [entrada] = reconstruirHistorial([evento()], ACTORES, CATALOGOS);
+
+    expect(entrada).toMatchObject({
+      hito: "Registro de la solicitud",
+      resultado: "Registrada",
+      actor: "Operadora Sintética",
+    });
+    expect(JSON.stringify(entrada)).not.toContain("00000000-0000-4000");
+  });
+
+  it("usa el resultado del intento de cama y el recinto", () => {
+    const [entrada] = reconstruirHistorial(
+      [
+        evento({
+          tipo: "intento_cama",
+          estadoNuevo: null,
+          datos: { resultado: "aceptada", recinto_id: 30002 },
+        }),
+      ],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada).toMatchObject({
+      hito: "Intento de cama",
+      resultado: "Aceptada",
+      detalle: "Recinto: Recinto demo",
+    });
+  });
+
+  it("traduce el motivo del rechazo y no muestra la observación", () => {
+    const [entrada] = reconstruirHistorial(
+      [
+        evento({
+          tipo: "rechazar",
+          estadoNuevo: "rechazada",
+          datos: { motivo_rechazo_id: 2, observacion: "texto libre" },
+        }),
+      ],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada.detalle).toBe("Motivo: Falta de móvil");
+    expect(entrada.detalle).not.toContain("texto libre");
+  });
+
+  it("marca al actor ausente sin mostrar su id", () => {
+    const [entrada] = reconstruirHistorial(
+      [evento({ actorId: "00000000-0000-4000-8000-0000000000ff" })],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada.actor).toBe("Actor no disponible");
+  });
+
+  it("muestra la fecha de programación en formato local", () => {
+    const [entrada] = reconstruirHistorial(
+      [
+        evento({
+          tipo: "programar",
+          estadoNuevo: "programada",
+          datos: { programada_para: "2026-10-20T15:00:00.000Z" },
+        }),
+      ],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada.detalle).toContain("Programada para");
+    expect(entrada.detalle).toContain("20-10-2026");
+  });
+
+  it("rotula los hitos de atención sin inventar estados", () => {
+    const [entrada] = reconstruirHistorial(
+      [
+        evento({
+          agregado: "atencion",
+          tipo: "hito_llegada",
+          estadoAnterior: null,
+          estadoNuevo: null,
+        }),
+      ],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada).toMatchObject({
+      hito: "Llegada al destino",
+      resultado: "Hito registrado",
+    });
+  });
+
+  it("no falla con un tipo desconocido", () => {
+    const [entrada] = reconstruirHistorial(
+      [evento({ tipo: "evento_nuevo" })],
+      ACTORES,
+      CATALOGOS,
+    );
+
+    expect(entrada.hito).toBe("Evento registrado");
+    expect(entrada.resultado).toBe("Registrada");
+  });
+});
+
+describe("reconstruirEstado", () => {
+  it("toma el último estado nuevo en orden cronológico", () => {
+    const eventos = [
+      evento({
+        id: "a",
+        tipo: "evaluar",
+        estadoNuevo: "en_gestion_cama",
+        ocurridoEn: "2026-10-20T12:01:00.000Z",
+      }),
+      evento({
+        id: "b",
+        tipo: "programar",
+        estadoNuevo: "programada",
+        ocurridoEn: "2026-10-20T12:02:00.000Z",
+      }),
+    ];
+
+    expect(reconstruirEstado(eventos)).toBe("programada");
+  });
+
+  it("devuelve null sin eventos de estado", () => {
+    expect(reconstruirEstado([evento({ tipo: "intento_cama", estadoNuevo: null })])).toBeNull();
+  });
+
+  it("ignora un estado que no pertenece a la máquina", () => {
+    expect(reconstruirEstado([evento({ estadoNuevo: "inventado" })])).toBeNull();
+  });
+});
+
+describe("formatearFechaHora", () => {
+  it("usa la zona de Chile y no inventa una fecha para un valor inválido", () => {
+    expect(formatearFechaHora("2026-10-20T15:00:00.000Z")).toContain("20-10-2026");
+    expect(formatearFechaHora("no-es-fecha")).toBe("Fecha no disponible");
+  });
+});

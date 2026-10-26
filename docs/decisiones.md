@@ -86,22 +86,23 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 
 | ID | Estado | Decisión o propuesta |
 |---|---|---|
-| D-73 | Pendiente de confirmar por el dueño | Lectura de hitos de atenciones propias. |
-| D-74 | Pendiente de confirmar por el dueño | Secuencia estricta de hitos. |
+| D-73 | Confirmado por el dueño | Lectura de hitos de atenciones propias. |
+| D-74 | Confirmado por el dueño | Secuencia estricta de hitos. |
 | D-75 | Confirmado por el dueño | Hitos en atenciones abiertas, incluso entregadas. |
-| D-76 | Pendiente de confirmar por el dueño | Efectos de salida y entrega sobre estados. |
+| D-76 | Confirmado por el dueño | Efectos de salida y entrega sobre estados. |
 | D-77 | Confirmado por el dueño | Tablas propias para la preparación RF-10. |
 | D-78 | Confirmado por el dueño | Once ítems de aseo y seguridad. |
-| D-79 | Pendiente de confirmar por el dueño | Catálogo RF-32 de dieciséis documentos. |
+| D-79 | Confirmado por el dueño | Catálogo RF-32 de dieciséis documentos. |
 | D-80 | Confirmado por el dueño | La tripulación marca y desmarca checklists. |
-| D-81 | Pendiente de confirmar por el dueño | Minimización de datos visibles en la FAT. |
-| D-82 | Pendiente de confirmar por el dueño | API de atenciones y landing de tripulación. |
+| D-81 | Confirmado por el dueño | Minimización de datos visibles en la FAT. |
+| D-82 | Confirmado por el dueño | API de atenciones y landing de tripulación. |
 | D-83 | Confirmado por el dueño | Escritura de hitos mediante trigger, no RPC. |
 | D-84 | Implementado | Hora programada separada de la marca del hito. |
 | D-86 | Confirmado por el dueño | Excepción acotada para la carga histórica de hitos. |
 | D-87 | Confirmado por el dueño | Triggers condicionados a identidad de aplicación. |
-| D-88 | Pendiente de confirmar por el dueño | Aislamiento de pruebas HTTP positivas. |
-| D-89 | Pendiente de confirmar por el dueño | Pruebas sin limpieza destructiva de eventos. |
+| D-88 | Confirmado por el dueño | Aislamiento de pruebas HTTP positivas. |
+| D-89 | Confirmado por el dueño | Pruebas sin limpieza destructiva de eventos. |
+| D-90 | Confirmado por el dueño | CI aprovisiona la cuenta de tripulación de CP-05 con clave efímera, solo en el job e2e; la provisión local sigue manual. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -112,10 +113,10 @@ Alcance, motivos y evidencia de las decisiones:
 - **D-73:** `hito_atencion_select` de `00039` permite a tripulación leer hitos
   solo si `usuario_asignado_a_atencion(atencion_id)`. No amplía la lectura de
   `control_signos`, `incidente` ni `entrega_paciente`. Fuente: Tabla 20, CP-05 y
-  el contraste RLS del plan; su estado de confirmación sigue pendiente.
+  el contraste RLS del plan. Confirmado por el dueño, 26-oct-2026.
 - **D-74:** se usa `tipo_hito.orden = max(orden registrado) + 1`, sin duplicados.
   La API traduce fuera de orden y duplicado a 409. Fuente: CU-17, CP-06 y
-  Tabla 73; implementado en `hito_atencion_registrar`, pendiente de confirmación.
+  Tabla 73; implementado en `hito_atencion_registrar`. Confirmado por el dueño, 26-oct-2026.
 - **D-75:** se admiten hitos en `despachada`, `en_curso` y `entregada`; `cerrada`
   devuelve `estado_invalido` (409). Resuelve CU-17 frente a P3/CU-21.
 - **D-76:** `salida` cambia atención y solicitud de `despachada` a `en_curso`;
@@ -147,7 +148,7 @@ Alcance, motivos y evidencia de las decisiones:
   Fuente: Tabla 20, D-14, D-19 y alcance de KIN-020.
 - **D-82:** el middleware agrega `/api/atenciones` solo para `tripulacion` y
   `vistaInicial("tripulacion")` devuelve `/pwa/atenciones`. Fuente: D-62/D-63,
-  `src/middleware.ts` y `src/lib/vistas/landing.ts`; no implica confirmación.
+  `src/middleware.ts` y `src/lib/vistas/landing.ts`. Confirmado por el dueño, 26-oct-2026.
 - **D-83:** INSERT directo con RLS y trigger `BEFORE INSERT`, no una RPC nueva.
   El dispositivo genera `hito_atencion.id` y `ocurrido_en`; el trigger asigna
   `evento_id` y genera el UUID del evento en el servidor. Repetir atención/tipo
@@ -179,11 +180,17 @@ Alcance, motivos y evidencia de las decisiones:
   ni se desactivan sus triggers para limpiar fixtures. Las fixtures SQL usan
   `BEGIN` / `ROLLBACK`; las lecturas HTTP/SSR usan cliente falso en unitarios.
   CP-05 usa el usuario seed y sus asignaciones existentes, con Auth provisionado
-  manualmente por el dueño: no usa Auth Admin, `service_role` ni DML en el test.
+  manualmente por el dueño en local (en CI, por D-90): no usa Auth Admin, `service_role` ni DML en el test.
   Solo inicia sesión por UI y lee una atención asignada determinista. No se
   borran sus residuos; la auditoría de login de la aplicación se conserva.
-  Esta restricción vigente no convierte el registro D-89 en una decisión
-  confirmada: su estado sigue siendo `Pendiente de confirmar por el dueño`.
+  Esta restricción vigente es la base del registro D-89, confirmado por el dueño,
+  26-oct-2026.
+- **D-90:** el job `e2e` de CI aprovisiona la cuenta Auth de tripulación de CP-05 antes de
+  `pnpm test:e2e`, con clave aleatoria por corrida, enmascarada y solo en el stack local
+  efímero. Es una excepción acotada a la provisión manual, solo en CI; la local sigue manual.
+  `fat.spec.ts` no cambia y no llama Auth Admin ni `service_role`. Fuente:
+  `.github/workflows/ci.yml` (paso «Cuenta Auth de tripulación para CP-05») y
+  `docs/configuracion-supabase.md`, sección «Cuenta E2E de tripulación (local)».
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya

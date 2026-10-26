@@ -24,12 +24,10 @@ const contarRegistrosOperativos = async (): Promise<number[]> => {
   return [rows[0]?.total ?? 0];
 };
 
-const capturarPOSTsDeNegocio = (page: Page): string[] => {
+const capturarRutasPOST = (page: Page): string[] => {
   const rutas: string[] = [];
   page.on("request", (request) => {
-    if (request.method() !== "POST") return;
-    const ruta = new URL(request.url()).pathname;
-    if (/^\/api\/atenciones\/[^/]+\/(hitos|checklist)$/.test(ruta)) rutas.push(ruta);
+    if (request.method() === "POST") rutas.push(new URL(request.url()).pathname);
   });
   return rutas;
 };
@@ -50,21 +48,10 @@ test.beforeAll(async () => {
   mkdirSync(DIRECTORIO_EVIDENCIA, { recursive: true });
 
   const existente = await db.query<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [CORREO_TRIPULACION]);
-  let tripulanteId = existente.rows[0]?.id;
+  const tripulanteId = existente.rows[0]?.id;
   if (!tripulanteId) {
-    const respuesta = await fetch(`${process.env.PUBLIC_SUPABASE_URL}/auth/v1/admin/users`, {
-      method: "POST",
-      headers: {
-        apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email: CORREO_TRIPULACION, password: CLAVE_TRIPULACION, email_confirm: true }),
-    });
-    if (!respuesta.ok) throw new Error("No se pudo preparar la cuenta sintética de tripulación.");
-    tripulanteId = ((await respuesta.json()) as { id: string }).id;
+    throw new Error("La cuenta fija de tripulación E2E debe estar preprovisionada en auth.users.");
   }
-  if (!tripulanteId) throw new Error("No se encontró la cuenta sintética de tripulación.");
   await db.query(
     `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
      VALUES ($1, (SELECT id FROM public.rol WHERE codigo = 'tripulacion'),
@@ -87,7 +74,7 @@ test.afterAll(async () => {
 });
 
 test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registros", async ({ page }) => {
-  const publicaciones = capturarPOSTsDeNegocio(page);
+  const rutasPOST = capturarRutasPOST(page);
   const registrosAntes = await contarRegistrosOperativos();
 
   await page.setViewportSize({ width: 360, height: 800 });
@@ -131,6 +118,7 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   await abrirFAT(page);
   await page.screenshot({ path: join(DIRECTORIO_EVIDENCIA, "fat-detalle-desktop.png"), fullPage: true });
 
-  expect(publicaciones).toEqual([]);
+  expect(rutasPOST).toContain("/auth/v1/token");
+  expect(rutasPOST.every((ruta) => ruta.startsWith("/auth/v1/"))).toBe(true);
   await expect.poll(contarRegistrosOperativos).toEqual(registrosAntes);
 });

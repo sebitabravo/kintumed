@@ -26,20 +26,30 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await db.query("DELETE FROM public.auditoria_acceso WHERE usuario_id = $1", [usuarioId]);
   await db.end();
 });
 
-test("CP-16: tripulación que visita /admin vuelve a /pwa y queda registrada en auditoría", async ({ page }) => {
+test("CP-16: deniega /admin a tripulación y conserva su auditoría", async ({ page }) => {
   await iniciarSesion(page, correoEfectivo, clave);
 
+  const contarDenegaciones = async (): Promise<number> => {
+    const { rows } = await db.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM public.auditoria_acceso
+       WHERE usuario_id = $1 AND accion = 'acceso_denegado' AND recurso = '/admin'`,
+      [usuarioId],
+    );
+    return rows[0].total;
+  };
+  const antes = await contarDenegaciones();
   await page.goto("/admin");
 
-  await expect(page).toHaveURL(/\/pwa$/);
+  await expect(page).toHaveURL(/\/pwa\/atenciones$/);
+  expect(await contarDenegaciones()).toBe(antes + 1);
   const { rows } = await db.query<{ accion: string; recurso: string; resultado: string }>(
     `SELECT accion, recurso, resultado FROM public.auditoria_acceso
-     WHERE usuario_id = $1 AND accion = 'acceso_denegado'`,
+     WHERE usuario_id = $1 AND accion = 'acceso_denegado' AND recurso = '/admin'
+     ORDER BY ocurrido_en DESC, id DESC LIMIT 1`,
     [usuarioId],
   );
-  expect(rows).toEqual([{ accion: "acceso_denegado", recurso: "/admin", resultado: "rechazo" }]);
+  expect(rows[0]).toEqual({ accion: "acceso_denegado", recurso: "/admin", resultado: "rechazo" });
 });

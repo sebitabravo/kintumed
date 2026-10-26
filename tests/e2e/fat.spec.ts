@@ -118,7 +118,6 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   await abrirFAT(page);
   await page.screenshot({ path: join(DIRECTORIO_EVIDENCIA, "fat-detalle-desktop.png"), fullPage: true });
 
-  expect(rutasPOST).toContain("/auth/v1/token");
-  expect(rutasPOST.every((ruta) => ruta.startsWith("/auth/v1/"))).toBe(true);
+  expect(rutasPOST).toEqual(["/api/auth/login"]);
   await expect.poll(contarRegistrosOperativos).toEqual(registrosAntes);
 });

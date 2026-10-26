@@ -1,5 +1,6 @@
 ---
 import EvaluacionSolicitud from "@/components/consola/solicitud/EvaluacionSolicitud";
+import ReprogramarSolicitud from "@/components/consola/solicitud/ReprogramarSolicitud";
 import SuspensionSolicitud from "@/components/consola/solicitud/SuspensionSolicitud";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
@@ -10,7 +11,7 @@ import { TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
 import { accionesDisponibles } from "@/lib/solicitud/evaluacion";
-import { puedeSuspenderSolicitud } from "@/lib/solicitud/suspension-presentacion";
+import { puedeReprogramarSolicitud, puedeSuspenderSolicitud } from "@/lib/solicitud/suspension-presentacion";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user?.rol === "operadora";
@@ -224,6 +225,16 @@ const acciones = accionesDisponibles(
 
           <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
+
+        {!errorCarga && puedeReprogramarSolicitud(estado as Parameters<typeof puedeReprogramarSolicitud>[0]) && (
+          <section aria-labelledby="reprogramar" class={`${TARJETA} p-4 sm:p-6`}>
+            <h2 id="reprogramar" class="text-heading-medium font-semibold text-ink">Reprogramar traslado</h2>
+            <p class="mt-1 text-base text-body">
+              Se creará una nueva solicitud vinculada a esta, sin borrar el historial.
+            </p>
+            <div class="mt-5"><ReprogramarSolicitud client:load origenId={id} /></div>
+          </section>
+        )}
 
         {!errorCarga && puedeSuspenderSolicitud(estado as Parameters<typeof puedeSuspenderSolicitud>[0]) && (
           <section aria-labelledby="suspender" class={`${TARJETA} p-4 sm:p-6`}>

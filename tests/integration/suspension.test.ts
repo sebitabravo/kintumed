@@ -314,3 +314,45 @@ test("la suspensión conserva el historial previo y solo agrega un evento", asyn
     expect(posterior.rows[1]).toMatchObject({ tipo: "suspender", estado_nuevo: "suspendida" });
   });
 });
+
+test("KPI-P4: ninguna solicitud suspendida carece de motivo", async () => {
+  await transaction("suspendida", async (client) => {
+    const resultado = await client.query(
+      `SELECT count(*)::int AS total FROM public.solicitud_traslado
+       WHERE estado = 'suspendida' AND motivo_suspension_id IS NULL`,
+    );
+    expect(resultado.rows).toEqual([{ total: 0 }]);
+  });
+});
+
+test("KPI-P4: rechazo nuevo exige motivo y escribe su id", async () => {
+  await transaction("registrada", async (client) => {
+    const sql = "SELECT estado FROM public.evaluar_solicitud($1, $2, $3, $4, $5, $6)";
+    const sinMotivo = await llamar(client, sql, [ORIGEN, "rechazar", null, null, null, true]);
+    expect(sinMotivo.error).toMatchObject({ code: "P0001", message: "motivo_requerido" });
+    const antes = await client.query(
+      "SELECT count(*)::int AS total FROM public.evento WHERE agregado_id = $1", [ORIGEN],
+    );
+    expect(antes.rows).toEqual([{ total: 0 }]);
+    const conMotivo = await llamar(client, sql, [ORIGEN, "rechazar", null, 2, "Sin móvil", true]);
+    expect(conMotivo.error).toBeUndefined();
+    expect(conMotivo.rows).toEqual([{ estado: "rechazada" }]);
+    const eventos = await client.query(
+      "SELECT tipo, datos FROM public.evento WHERE agregado_id = $1", [ORIGEN],
+    );
+    expect(eventos.rows).toEqual([{
+      tipo: "rechazar", datos: { motivo_rechazo_id: 2, observacion: "Sin móvil", servicio_notificado: true },
+    }]);
+  });
+});
+
+test("KPI-P4: suspensión nueva escribe el id de motivo y observación", async () => {
+  await transaction("despachada", async (client) => {
+    const resultado = await llamar(client, SUSPENDER, [ORIGEN, 9005, "Cambio de móvil"]);
+    expect(resultado.error).toBeUndefined();
+    const eventos = await client.query("SELECT tipo, datos FROM public.evento WHERE agregado_id = $1", [ORIGEN]);
+    expect(eventos.rows).toEqual([{
+      tipo: "suspender", datos: { motivo_suspension_id: 9005, motivo: "móvil", observacion: "Cambio de móvil" },
+    }]);
+  });
+});

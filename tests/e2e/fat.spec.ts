@@ -48,10 +48,21 @@ test.beforeAll(async () => {
   mkdirSync(DIRECTORIO_EVIDENCIA, { recursive: true });
 
   const existente = await db.query<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [CORREO_TRIPULACION]);
-  const tripulanteId = existente.rows[0]?.id;
+  let tripulanteId = existente.rows[0]?.id;
   if (!tripulanteId) {
-    throw new Error("La cuenta fija de tripulación E2E debe estar preprovisionada en auth.users.");
+    const respuesta = await fetch(`${process.env.PUBLIC_SUPABASE_URL}/auth/v1/admin/users`, {
+      method: "POST",
+      headers: {
+        apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: CORREO_TRIPULACION, password: CLAVE_TRIPULACION, email_confirm: true }),
+    });
+    if (!respuesta.ok) throw new Error("No se pudo preparar la cuenta sintética de tripulación.");
+    tripulanteId = ((await respuesta.json()) as { id: string }).id;
   }
+  if (!tripulanteId) throw new Error("No se encontró la cuenta sintética de tripulación.");
   await db.query(
     `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
      VALUES ($1, (SELECT id FROM public.rol WHERE codigo = 'tripulacion'),
@@ -118,7 +129,10 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
     await expect(boton).toBeDisabled();
     await expect(boton).toHaveAttribute("aria-describedby");
   }
-  await expect(page.getByRole("checkbox").first()).toBeVisible();
+  const listaDocumentos = page.getByRole("list", { name: "Documentos de salida" });
+  const listaPreparaciones = page.getByRole("list", { name: "Aseo y seguridad" });
+  await expect(listaDocumentos.getByRole("checkbox")).toHaveCount(16);
+  await expect(listaPreparaciones.getByRole("checkbox")).toHaveCount(11);
   await expectSinViolacionesAxe(page);
   await page.screenshot({ path: join(DIRECTORIO_EVIDENCIA, "fat-detalle-360.png"), fullPage: true });
 

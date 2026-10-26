@@ -79,6 +79,11 @@ function formatearHora(valor: string): string {
   }).format(fecha);
 }
 
+function textoHitoRegistrado(ocurridoEn: string): string {
+  const hora = formatearHora(ocurridoEn).replace(/\.$/, "");
+  return `Hito registrado el ${hora}.`;
+}
+
 type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
@@ -228,7 +233,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 (anterior) => anterior.orden === ultimoOrden + 1,
               )?.codigo ?? "despacho";
               const razon = hito.registrado
-                ? `Hito registrado el ${formatearHora(hito.registrado.ocurridoEn)}.`
+                ? textoHitoRegistrado(hito.registrado.ocurridoEn)
                 : estado === "cerrada"
                   ? "La atención está cerrada."
                   : transicion.ok

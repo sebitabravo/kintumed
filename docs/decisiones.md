@@ -82,26 +82,26 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 
 Los estados siguientes son los indicados por el dueño para T10 y prevalecen sobre
 las etiquetas históricas del plan. Implementar una propuesta no equivale a
-confirmarla: las filas `PENDING owner confirmation` siguen sin confirmación del dueño.
+confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirmación del dueño.
 
 | ID | Estado | Decisión o propuesta |
 |---|---|---|
-| D-73 | PENDING owner confirmation | Lectura de hitos de atenciones propias. |
-| D-74 | PENDING owner confirmation | Secuencia estricta de hitos. |
-| D-75 | CONFIRMED by owner | Hitos en atenciones abiertas, incluso entregadas. |
-| D-76 | PENDING owner confirmation | Efectos de salida y entrega sobre estados. |
-| D-77 | CONFIRMED by owner | Tablas propias para la preparación RF-10. |
-| D-78 | CONFIRMED by owner | Once ítems de aseo y seguridad. |
-| D-79 | PENDING owner confirmation | Catálogo RF-32 de dieciséis documentos. |
-| D-80 | CONFIRMED by owner | La tripulación marca y desmarca checklists. |
-| D-81 | PENDING owner confirmation | Minimización de datos visibles en la FAT. |
-| D-82 | PENDING owner confirmation | API de atenciones y landing de tripulación. |
-| D-83 | CONFIRMED by owner | Escritura de hitos mediante trigger, no RPC. |
-| D-84 | IMPLEMENTED | Hora programada separada de la marca del hito. |
-| D-86 | CONFIRMED by owner | Excepción acotada para la carga histórica de hitos. |
-| D-87 | CONFIRMED by owner | Triggers condicionados a identidad de aplicación. |
-| D-88 | PENDING owner confirmation | Aislamiento de pruebas HTTP positivas. |
-| D-89 | PENDING owner confirmation | Pruebas sin limpieza destructiva de eventos. |
+| D-73 | Pendiente de confirmar por el dueño | Lectura de hitos de atenciones propias. |
+| D-74 | Pendiente de confirmar por el dueño | Secuencia estricta de hitos. |
+| D-75 | Confirmado por el dueño | Hitos en atenciones abiertas, incluso entregadas. |
+| D-76 | Pendiente de confirmar por el dueño | Efectos de salida y entrega sobre estados. |
+| D-77 | Confirmado por el dueño | Tablas propias para la preparación RF-10. |
+| D-78 | Confirmado por el dueño | Once ítems de aseo y seguridad. |
+| D-79 | Pendiente de confirmar por el dueño | Catálogo RF-32 de dieciséis documentos. |
+| D-80 | Confirmado por el dueño | La tripulación marca y desmarca checklists. |
+| D-81 | Pendiente de confirmar por el dueño | Minimización de datos visibles en la FAT. |
+| D-82 | Pendiente de confirmar por el dueño | API de atenciones y landing de tripulación. |
+| D-83 | Confirmado por el dueño | Escritura de hitos mediante trigger, no RPC. |
+| D-84 | Implementado | Hora programada separada de la marca del hito. |
+| D-86 | Confirmado por el dueño | Excepción acotada para la carga histórica de hitos. |
+| D-87 | Confirmado por el dueño | Triggers condicionados a identidad de aplicación. |
+| D-88 | Pendiente de confirmar por el dueño | Aislamiento de pruebas HTTP positivas. |
+| D-89 | Pendiente de confirmar por el dueño | Pruebas sin limpieza destructiva de eventos. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -183,7 +183,7 @@ Alcance, motivos y evidencia de las decisiones:
   Solo inicia sesión por UI y lee una atención asignada determinista. No se
   borran sus residuos; la auditoría de login de la aplicación se conserva.
   Esta restricción vigente no convierte el registro D-89 en una decisión
-  confirmada: su estado sigue siendo `PENDING owner confirmation`.
+  confirmada: su estado sigue siendo `Pendiente de confirmar por el dueño`.
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya

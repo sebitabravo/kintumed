@@ -59,37 +59,10 @@ BEGIN
   FROM public.solicitud_traslado AS s
   WHERE s.id = v_atencion.solicitud_id;
 
-  IF v_solicitud.estado = 'suspendida' THEN
-    IF v_atencion.estado NOT IN ('despachada', 'en_curso') THEN
-      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'estado_invalido';
-    END IF;
+  IF v_solicitud.estado = 'suspendida'
+     AND v_atencion.estado IN ('despachada', 'en_curso') THEN
     IF v_tipo.codigo NOT IN ('regreso', 'en_base', 'disponible') THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'estado_invalido';
-    END IF;
-
-    IF (v_tipo.codigo = 'regreso' AND EXISTS (
-          SELECT 1 FROM public.hito_atencion AS h
-          JOIN public.tipo_hito AS t ON t.id = h.tipo_hito_id
-          WHERE h.atencion_id = NEW.atencion_id
-            AND t.codigo IN ('regreso', 'en_base', 'disponible')
-        ))
-       OR (v_tipo.codigo = 'en_base' AND NOT EXISTS (
-          SELECT 1 FROM public.hito_atencion AS h
-          JOIN public.tipo_hito AS t ON t.id = h.tipo_hito_id
-          WHERE h.atencion_id = NEW.atencion_id AND t.codigo = 'regreso'
-        ))
-       OR (v_tipo.codigo = 'disponible' AND (
-          NOT EXISTS (
-            SELECT 1 FROM public.hito_atencion AS h
-            JOIN public.tipo_hito AS t ON t.id = h.tipo_hito_id
-            WHERE h.atencion_id = NEW.atencion_id AND t.codigo = 'regreso'
-          ) OR NOT EXISTS (
-            SELECT 1 FROM public.hito_atencion AS h
-            JOIN public.tipo_hito AS t ON t.id = h.tipo_hito_id
-            WHERE h.atencion_id = NEW.atencion_id AND t.codigo = 'en_base'
-          )
-        )) THEN
-      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hito_fuera_de_orden';
     END IF;
 
     SELECT coalesce(max(t.orden), 6) INTO v_ultimo

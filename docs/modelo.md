@@ -14,14 +14,25 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Historial de eventos (evento)
 
-- `evento` admite lectura e inserción según rol. Un trigger de `00005` rechaza `UPDATE` y `DELETE`
-  de cualquier rol y audita el intento. `00006` abre el camino de `authenticated` hasta ese trigger:
-  el trigger es la única barrera para modificar eventos; desde `00009` solo llega quien tiene rol activo (D-18).
-  `00007` rechaza `TRUNCATE` con `42501`, sin auditoría.
+- La lectura de `evento` sigue la política `evento_select` de `00009`: operadora, gestor de cama,
+  jefatura, admin y auditor leen eventos; tripulación lee solo los propios. Auditor mantiene solo
+  lectura en todas las tablas (D-15). KIN-012 consulta los eventos de la solicitud y su atención para
+  los cinco roles de consola; la página no reemplaza la autorización RLS. La inserción directa del
+  cliente está revocada por `00027`; las acciones del servidor escriben el evento dentro de su transacción.
+- Los triggers `evento_rechazar_update` y `evento_rechazar_delete` (`00005`) impiden modificar o borrar
+  eventos y auditan el intento. `00006` permite que el rol `authenticated` llegue a esos triggers;
+  `00009` limita el acceso al rol de aplicación activo (D-18). `00007` rechaza `TRUNCATE` con `42501`,
+  sin auditoría.
 - La auditoría del trigger usa `auth.uid()` como `usuario_id`. Si el JWT trae un `sub` sin fila en `usuario`, la
   FK falla (23503) y la sentencia completa se rechaza: no se aplica la mutación ni queda auditoría.
 - El UUID lo genera el dispositivo.
 - Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
+- La vista `/consola/historial/[id]` presenta a operadora, gestor de cama, jefatura, admin y auditor
+  eventos de la solicitud y de su `atencion_traslado`, ordenados por `ocurrido_en`, `recibido_en` e `id`.
+- La vista es de solo lectura. No expone `datos` crudo ni observaciones libres; si `usuario_select`
+  oculta el nombre de un actor, muestra el `actor_id` persistido (D-72).
+- El estado reconstruido se compara con `solicitud_traslado.estado`; una diferencia se presenta como
+  error de integridad. La inmutabilidad sigue garantizada por los triggers existentes.
 
 ## Catálogos
 

@@ -186,6 +186,18 @@ test("programs the request only through the accepted attempt and stores the acce
        GROUP BY tipo ORDER BY tipo`,
       [SOLICITUD],
     );
+    const cronologia = await comoAdmin<{ intento_antes_de_confirmacion: boolean }>(
+      client,
+      `SELECT intento.ocurrido_en < confirmacion.ocurrido_en AS intento_antes_de_confirmacion
+       FROM public.evento AS intento
+       CROSS JOIN public.evento AS confirmacion
+       WHERE intento.agregado_id = $1
+         AND intento.tipo = 'intento_cama'
+         AND intento.datos->>'resultado' = 'aceptada'
+         AND confirmacion.agregado_id = $1
+         AND confirmacion.tipo = 'cama_confirmada'`,
+      [SOLICITUD],
+    );
 
     expect(aceptada.rows).toEqual([{ intento_id: expect.any(String), estado: "programada" }]);
     expect(solicitud).toEqual({
@@ -198,6 +210,7 @@ test("programs the request only through the accepted attempt and stores the acce
       { tipo: "cama_confirmada", total: 1 },
       { tipo: "intento_cama", total: 3 },
     ]);
+    expect(cronologia).toEqual([{ intento_antes_de_confirmacion: true }]);
   } finally {
     await client.query("ROLLBACK");
     client.release();

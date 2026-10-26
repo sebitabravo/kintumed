@@ -283,6 +283,21 @@ test("despacha en una transacción: atención, tripulación, hito, eventos y est
     );
     expect(hito.rows).toEqual([{ tipo: "despacho", agregado: "atencion", evento_id: expect.any(String) }]);
 
+    const cronologia = await client.query<{ asignacion_antes_de_despacho: boolean }>(
+      `SELECT asignacion.ocurrido_en < despacho.ocurrido_en AS asignacion_antes_de_despacho
+       FROM public.evento AS asignacion
+       JOIN public.atencion_traslado AS atencion
+         ON atencion.solicitud_id = asignacion.agregado_id
+       JOIN public.evento AS despacho
+         ON despacho.agregado = 'atencion' AND despacho.agregado_id = atencion.id
+       WHERE asignacion.agregado = 'solicitud_traslado'
+         AND asignacion.agregado_id = $1
+         AND asignacion.tipo = 'asignar_movil'
+         AND despacho.tipo = 'hito_despacho'`,
+      [ID.solicitudAts],
+    );
+    expect(cronologia.rows).toEqual([{ asignacion_antes_de_despacho: true }]);
+
     // El evento del hito es append-only: el UPDATE de la operadora no afecta filas y el tipo queda intacto.
     const mutacion = await comoUsuario(
       client,

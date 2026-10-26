@@ -128,7 +128,9 @@ test("allows en_gestion_cama and inserts exactly one event with the actor", asyn
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
+    await client.query("RESET ROLE");
     const before = await client.query("SELECT count(*)::int AS total FROM public.evento");
+    await client.query("SET LOCAL ROLE authenticated");
     await client.query("UPDATE public.solicitud_traslado SET estado = 'en_gestion_cama' WHERE id = $1", [
       fixtures.requestIds[0],
     ]);

@@ -577,6 +577,30 @@ describe("onRequest middleware", () => {
     });
   });
 
+  it("registra en auditoría la denegación de tripulación al historial de consola", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-trip", "tripulacion") }, error: null });
+    const context = Object.assign(crearContexto("/consola/historial/solicitud-sintetica"), {
+      clientAddress: "203.0.113.7",
+      request: new Request("http://localhost:4321/consola/historial/solicitud-sintetica", {
+        headers: { "user-agent": "navegador-sintetico" },
+      }),
+    });
+
+    const res = (await onRequest(context, mockNext)) as Response;
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/pwa");
+    expect(mockNext).not.toHaveBeenCalled();
+    expect(insertarAuditoria).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usuario_id: "user-trip",
+        accion: "acceso_denegado",
+        recurso: "/consola/historial/solicitud-sintetica",
+        resultado: "rechazo",
+      }),
+    );
+  });
+
   it("responde 403 JSON y registra la denegación de tripulación en la API de otro rol", async () => {
     mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-trip", "tripulacion") }, error: null });
 

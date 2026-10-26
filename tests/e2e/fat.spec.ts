@@ -99,7 +99,17 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   }
   await expect(page.getByRole("textbox")).toHaveCount(0);
 
-  const hitos = ["Despacho", "Salida", "Recepción", "Transporte", "Llegada", "Entrega", "Regreso", "En base", "Disponible"];
+  const hitos = [
+    "Despacho",
+    "Salida",
+    "Recepción",
+    "Transporte",
+    "Llegada",
+    "Entrega",
+    "Regreso",
+    "En base",
+    "Disponible",
+  ];
   const botonHito = (etiqueta: string) => page.getByRole("button", { name: new RegExp(`Registrar ${etiqueta}$`, "i") });
   for (const etiqueta of hitos) await expect(botonHito(etiqueta)).toBeVisible();
   await expect(botonHito("Salida")).toBeEnabled();

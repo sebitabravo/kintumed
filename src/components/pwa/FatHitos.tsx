@@ -224,6 +224,9 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 orden: hito.orden,
               });
               const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null;
+              const codigoSiguiente = hitosVisibles.find(
+                (anterior) => anterior.orden === ultimoOrden + 1,
+              )?.codigo ?? "despacho";
               const razon = hito.registrado
                 ? `Hito registrado el ${formatearHora(hito.registrado.ocurridoEn)}.`
                 : estado === "cerrada"
@@ -233,13 +236,15 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                     : transicion.razon === "hito_duplicado"
                       ? "Este hito ya está registrado."
                       : transicion.razon === "hito_fuera_de_orden"
-                        ? `Registre primero «${ETIQUETAS_HITO[
-                          (hitosVisibles.find((anterior) => anterior.orden === ultimoOrden + 1)?.codigo ?? "despacho") as MilestoneType
-                        ]}».`
+                        ? `Registre primero «${ETIQUETAS_HITO[codigoSiguiente as MilestoneType]}».`
                         : "No se puede registrar este hito.";
               const razonId = `hito-${hito.orden}-estado`;
               return (
-                <li key={hito.codigo} class="grid min-w-0 gap-2 rounded-control border border-input-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                <li
+                  key={hito.codigo}
+                  class={`grid min-w-0 gap-2 rounded-control border border-input-border p-3
+                    sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4`}
+                >
                   <div class="min-w-0">
                     <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>
                     <p id={razonId} class="mt-1 text-label text-body">{razon}</p>

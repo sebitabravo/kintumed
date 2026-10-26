@@ -100,9 +100,10 @@ nunca ejecutar un reset remoto. Esta corrección no añade un comando automátic
 
 ## Cuenta E2E de tripulación (local)
 
-CP-05 es de solo lectura: el dueño provisiona Auth manualmente antes de ejecutar
-el spec. El test no llama Auth Admin ni usa `service_role`, y no crea perfiles o
-asignaciones. Los intentos de login de la aplicación sí generan su auditoría.
+CP-05 es de solo lectura: en local, el dueño provisiona Auth manualmente antes de
+ejecutar el spec; en CI lo hace el paso de D-90 (al final de esta sección). El test no
+llama Auth Admin ni usa `service_role`, y no crea perfiles o asignaciones. Los intentos
+de login de la aplicación sí generan su auditoría.
 
 1. Verificar `docker info` y después `pnpm exec supabase status -o json`. Usar
    únicamente el proyecto local `kintumed` (`127.0.0.1:54322` para PostgreSQL).
@@ -125,7 +126,7 @@ asignaciones. Los intentos de login de la aplicación sí generan su auditoría.
    siendo `public.usuario`. Esta copia inicial es necesaria porque el usuario
    seed existe antes de Auth; el trigger de sincronización se ejecuta al cambiar
    el perfil público, no al crear Auth. No cambiar el perfil para forzarlo.
-   No ejecutar este paso desde el test o CI. La
+   No ejecutar este paso desde el test. En CI lo ejecuta solo el paso de D-90. La
    [API oficial de Auth](https://github.com/supabase/auth/blob/master/internal/api/admin.go)
    admite el UUID explícito y esos campos. Si ya existe, conservar la cuenta y
    usar su contraseña sintética vigente; no duplicarla ni borrarla.
@@ -135,8 +136,13 @@ asignaciones. Los intentos de login de la aplicación sí generan su auditoría.
    con ese separador lista toda la suite, no solo ese archivo. El spec obtiene el correo de Auth y
    elige la primera atención asignada por `numero_fat`, con desempate por UUID.
    Si falta la variable, la cuenta o una asignación, falla con un mensaje claro,
-   sin skips ni provisión automática. Al terminar, retirar la variable de la
+   sin skips ni provisión automática en el test. Al terminar, retirar la variable de la
    sesión con `unset E2E_TRIPULACION_CLAVE`.
+
+En CI (D-90), el job `e2e` ejecuta el paso 4 antes de `pnpm test:e2e`: lee de `public.usuario`
+el rol de la fila seed y exige `tripulacion`, crea la cuenta con una clave aleatoria por
+corrida (enmascarada con `::add-mask::`) y la exporta a `E2E_TRIPULACION_CLAVE` solo para
+ese job. Usa la clave `service_role` del stack local efímero, nunca un secret del repositorio.
 
 ## Producción (trabajo humano)
 

@@ -79,6 +79,29 @@ jobs:
           DATABASE_URL="$URL" pnpm db:migrate
           pnpm exec supabase migration up --db-url "$URL"
           pnpm db:seed
+      - name: Cuenta Auth de tripulación para CP-05 (D-90)
+        run: |
+          STATUS="$(pnpm exec supabase status -o json)"
+          API_URL="$(jq -r .API_URL <<<"$STATUS")"
+          SERVICE_KEY="$(jq -r .SERVICE_ROLE_KEY <<<"$STATUS")"
+          UUID="0208b793-90a0-47d1-a566-73f49fc19028"
+          FILA="$(curl -fsS "$API_URL/rest/v1/usuario?select=activo,rol(codigo)&id=eq.$UUID" \
+            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY")"
+          jq -e '.[0].activo' <<<"$FILA" > /dev/null
+          ROL="$(jq -r '.[0].rol.codigo' <<<"$FILA")"
+          [ "$ROL" = "tripulacion" ] || { echo "La fila seed no tiene rol tripulacion"; exit 1; }
+          CLAVE="$(openssl rand -hex 24)"
+          echo "::add-mask::$CLAVE"
+          jq -n --arg clave "$CLAVE" --arg rol "$ROL" --arg uuid "$UUID" '{
+            id: $uuid,
+            email: "tripulacion-kin006.e2e@kintumed.local",
+            password: $clave,
+            email_confirm: true,
+            app_metadata: { role: $rol }
+          }' | curl -fsS -X POST "$API_URL/auth/v1/admin/users" \
+            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" \
+            -H "Content-Type: application/json" --data @- > /dev/null
+          echo "E2E_TRIPULACION_CLAVE=$CLAVE" >> "$GITHUB_ENV"
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
   # El runner Windows corre la suite unitaria completa: valida el shim pnpm.cmd y las rutas de Windows.

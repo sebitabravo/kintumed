@@ -135,10 +135,15 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   const ultimoOrden = visibles.reduce((mayor, { orden }) => Math.max(mayor, orden), 0);
   for (const [indice, [codigo, etiqueta]] of hitos.entries()) {
     const boton = page.getByRole("button", { name: new RegExp(`Registrar ${etiqueta}$`, "i") });
+    const fila = page.locator("li").filter({ has: page.getByRole("heading", { name: etiqueta, exact: true }) });
+    if (visibles.some((hito) => hito.codigo === codigo)) {
+      await expect(boton).toHaveCount(0);
+      await expect(fila.getByText("Hito registrado el")).toBeVisible();
+      continue;
+    }
     await expect(boton).toBeVisible();
     await expect(boton).toHaveAttribute("aria-describedby");
-    const habilitado = atencion.estado !== "cerrada" && indice + 1 === ultimoOrden + 1 &&
-      !visibles.some((hito) => hito.codigo === codigo);
+    const habilitado = atencion.estado !== "cerrada" && indice + 1 === ultimoOrden + 1;
     if (habilitado) await expect(boton).toBeEnabled();
     else await expect(boton).toBeDisabled();
   }

@@ -5,12 +5,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectSinViolacionesAxe } from "./_accesibilidad";
 import { iniciarSesion } from "./_sesion";
 
-const ATENCION_ID = "db2d60c1-a279-4953-8f5d-935d95460ad9";
-const CORREO_TRIPULACION = "tripulacion-fat.e2e@kintumed.local";
-const CLAVE_TRIPULACION = "Fat-e2e-synthetic-account-2026";
+const TRIPULACION_ID = "0208b793-90a0-47d1-a566-73f49fc19028";
 const DIRECTORIO_EVIDENCIA = "odd/evidence/kin-015";
 
 let db: pg.Client;
+let correoTripulacion = "";
+let claveTripulacion = "";
+let atencion: { id: string; numero_fat: number; estado: string };
+let requerimientos: string[] = [];
+let registrados: { codigo: string; orden: number }[] = [];
 
 const contarRegistrosOperativos = async (): Promise<number[]> => {
   const { rows } = await db.query<{ total: number }>(
@@ -19,7 +22,7 @@ const contarRegistrosOperativos = async (): Promise<number[]> => {
        (SELECT count(*) FROM public.documento_atencion WHERE atencion_id = $1) +
        (SELECT count(*) FROM public.preparacion_atencion WHERE atencion_id = $1)
      )::int AS total`,
-    [ATENCION_ID],
+    [atencion.id],
   );
   return [rows[0]?.total ?? 0];
 };
@@ -38,50 +41,61 @@ const abrirLista = async (page: Page): Promise<void> => {
 };
 
 const abrirFAT = async (page: Page): Promise<void> => {
-  await page.goto(`/pwa/atenciones/${ATENCION_ID}`);
-  await expect(page.getByRole("heading", { name: "FAT N.º 7072" })).toBeVisible();
+  await page.goto(`/pwa/atenciones/${atencion.id}`);
+  await expect(page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` })).toBeVisible();
 };
 
 test.beforeAll(async () => {
-  db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  claveTripulacion = process.env.E2E_TRIPULACION_CLAVE ?? "";
+  if (!claveTripulacion.trim()) {
+    throw new Error("Falta E2E_TRIPULACION_CLAVE: expórtela sin guardarla en el repositorio.");
+  }
+  db = new pg.Client({
+    connectionString: process.env.DATABASE_URL,
+    options: "-c default_transaction_read_only=on",
+  });
   await db.connect();
   mkdirSync(DIRECTORIO_EVIDENCIA, { recursive: true });
 
-  const existente = await db.query<{ id: string }>("SELECT id FROM auth.users WHERE email = $1", [CORREO_TRIPULACION]);
-  let tripulanteId = existente.rows[0]?.id;
-  if (!tripulanteId) {
-    const respuesta = await fetch(`${process.env.PUBLIC_SUPABASE_URL}/auth/v1/admin/users`, {
-      method: "POST",
-      headers: {
-        apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email: CORREO_TRIPULACION, password: CLAVE_TRIPULACION, email_confirm: true }),
-    });
-    if (!respuesta.ok) throw new Error("No se pudo preparar la cuenta sintética de tripulación.");
-    tripulanteId = ((await respuesta.json()) as { id: string }).id;
+  const cuenta = await db.query<{ email: string | null }>(
+    "SELECT email FROM auth.users WHERE id = $1",
+    [TRIPULACION_ID],
+  );
+  correoTripulacion = cuenta.rows[0]?.email ?? "";
+  if (!correoTripulacion) {
+    throw new Error(
+      "Falta la cuenta Auth de tripulación seed (0208b793-90a0-47d1-a566-73f49fc19028). " +
+      "El dueño debe provisionarla según docs/configuracion-supabase.md.",
+    );
   }
-  if (!tripulanteId) throw new Error("No se encontró la cuenta sintética de tripulación.");
-  await db.query(
-    `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
-     VALUES ($1, (SELECT id FROM public.rol WHERE codigo = 'tripulacion'),
-             'Tripulación sintética E2E FAT', 'Tripulación',
-             (SELECT id FROM public.base ORDER BY id LIMIT 1), TRUE, now())
-     ON CONFLICT (id) DO NOTHING`,
-    [tripulanteId],
+  const asignada = await db.query<{ id: string; numero_fat: number; estado: string }>(
+    `SELECT a.id, a.numero_fat, a.estado
+     FROM public.atencion_traslado a
+     JOIN public.tripulante_atencion t ON t.atencion_id = a.id
+     WHERE t.usuario_id = $1 ORDER BY a.numero_fat, a.id LIMIT 1`,
+    [TRIPULACION_ID],
   );
-
-  await db.query(
-    `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
-     VALUES ($1, $2, 'tango')
-     ON CONFLICT (atencion_id, usuario_id) DO NOTHING`,
-    [ATENCION_ID, tripulanteId],
+  const primera = asignada.rows[0];
+  if (!primera) throw new Error("La tripulación seed no tiene atenciones asignadas; revise la semilla local.");
+  atencion = primera;
+  const requisitos = await db.query<{ nombre: string }>(
+    `SELECT r.nombre FROM public.solicitud_requerimiento sr
+     JOIN public.requerimiento r ON r.id = sr.requerimiento_id
+     JOIN public.atencion_traslado a ON a.solicitud_id = sr.solicitud_id
+     WHERE a.id = $1 ORDER BY r.id`,
+    [atencion.id],
   );
+  requerimientos = requisitos.rows.map(({ nombre }) => nombre);
+  const hitos = await db.query<{ codigo: string; orden: number }>(
+    `SELECT t.codigo, t.orden FROM public.hito_atencion h
+     JOIN public.tipo_hito t ON t.id = h.tipo_hito_id WHERE h.atencion_id = $1`,
+    [atencion.id],
+  );
+  registrados = hitos.rows;
 });
 
 test.afterAll(async () => {
-  await db.end();
+  await db?.end();
 });
 
 test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registros", async ({ page }) => {
@@ -89,9 +103,9 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   const registrosAntes = await contarRegistrosOperativos();
 
   await page.setViewportSize({ width: 360, height: 800 });
-  await iniciarSesion(page, CORREO_TRIPULACION, CLAVE_TRIPULACION);
+  await iniciarSesion(page, correoTripulacion, claveTripulacion);
   await abrirLista(page);
-  const enlaceFat = page.locator(`a[href="/pwa/atenciones/${ATENCION_ID}"]`);
+  const enlaceFat = page.locator(`a[href="/pwa/atenciones/${atencion.id}"]`);
   await expect(enlaceFat).toBeVisible();
   await expect(enlaceFat).toContainText("Origen");
   await expect(enlaceFat).toContainText("Destino");
@@ -101,8 +115,9 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   await enlaceFat.click();
   await expect(page.getByRole("region", { name: "Datos de la atención" })).toBeVisible();
   await expect(page.getByText("Requerimientos de la solicitud")).toBeVisible();
-  await expect(page.getByText("Camilla", { exact: true })).toBeVisible();
-  await expect(page.getByText("Sentado", { exact: true })).toBeVisible();
+  for (const nombre of requerimientos) {
+    await expect(page.getByText(nombre, { exact: true })).toBeVisible();
+  }
   await expect(page.getByText("Tipo de móvil", { exact: true })).toBeVisible();
   for (const etiqueta of ["Origen", "Destino", "Tipo de móvil"]) {
     const valor = page.locator("dt").filter({ hasText: etiqueta }).locator("xpath=following-sibling::dd");
@@ -111,23 +126,21 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   await expect(page.getByRole("textbox")).toHaveCount(0);
 
   const hitos = [
-    "Despacho",
-    "Salida",
-    "Recepción",
-    "Transporte",
-    "Llegada",
-    "Entrega",
-    "Regreso",
-    "En base",
-    "Disponible",
+    ["despacho", "Despacho"], ["salida", "Salida"], ["recepcion", "Recepción"],
+    ["transporte", "Transporte"], ["llegada", "Llegada"], ["entrega", "Entrega"],
+    ["regreso", "Regreso"], ["en_base", "En base"], ["disponible", "Disponible"],
   ];
-  const botonHito = (etiqueta: string) => page.getByRole("button", { name: new RegExp(`Registrar ${etiqueta}$`, "i") });
-  for (const etiqueta of hitos) await expect(botonHito(etiqueta)).toBeVisible();
-  await expect(botonHito("Salida")).toBeEnabled();
-  for (const etiqueta of hitos.filter((item) => item !== "Salida")) {
-    const boton = botonHito(etiqueta);
-    await expect(boton).toBeDisabled();
+  const codigos = hitos.map(([codigo]) => codigo);
+  const visibles = registrados.filter(({ codigo }) => codigos.includes(codigo));
+  const ultimoOrden = visibles.reduce((mayor, { orden }) => Math.max(mayor, orden), 0);
+  for (const [indice, [codigo, etiqueta]] of hitos.entries()) {
+    const boton = page.getByRole("button", { name: new RegExp(`Registrar ${etiqueta}$`, "i") });
+    await expect(boton).toBeVisible();
     await expect(boton).toHaveAttribute("aria-describedby");
+    const habilitado = atencion.estado !== "cerrada" && indice + 1 === ultimoOrden + 1 &&
+      !visibles.some((hito) => hito.codigo === codigo);
+    if (habilitado) await expect(boton).toBeEnabled();
+    else await expect(boton).toBeDisabled();
   }
   const listaDocumentos = page.getByRole("list", { name: "Documentos de salida" });
   const listaPreparaciones = page.getByRole("list", { name: "Aseo y seguridad" });

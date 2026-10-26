@@ -98,6 +98,46 @@ La recuperación compatible es la reconstrucción de volúmenes descrita arriba 
 antes de RLS. Toda reconstrucción destruye datos: requiere confirmación explícita contra la base local correcta;
 nunca ejecutar un reset remoto. Esta corrección no añade un comando automático de recuperación.
 
+## Cuenta E2E de tripulación (local)
+
+CP-05 es de solo lectura: el dueño provisiona Auth manualmente antes de ejecutar
+el spec. El test no llama Auth Admin ni usa `service_role`, y no crea perfiles o
+asignaciones. Los intentos de login de la aplicación sí generan su auditoría.
+
+1. Verificar `docker info` y después `pnpm exec supabase status -o json`. Usar
+   únicamente el proyecto local `kintumed` (`127.0.0.1:54322` para PostgreSQL).
+   Tomar `API_URL`, `DB_URL` y `SERVICE_ROLE_KEY` en memoria, sin imprimir claves
+   ni crear `.env`. No reiniciar ni limpiar la base para esta provisión.
+2. Comprobar por SELECT el usuario seed `0208b793-90a0-47d1-a566-73f49fc19028`:
+   nombre «Usuario sintético KIN-006 tripulacion», activo y rol `tripulacion`.
+   No crear ni modificar `public.usuario` o `tripulante_atencion`.
+3. Definir una contraseña sintética en `E2E_TRIPULACION_CLAVE` mediante entrada
+   oculta de la terminal (`read -r -s E2E_TRIPULACION_CLAVE`) y después
+   `export E2E_TRIPULACION_CLAVE`, solo en esa sesión. No incluir su valor en
+   comandos guardados, documentación, capturas o commits.
+4. Solo el dueño: comprobar primero si Auth ya contiene ese UUID. Si falta,
+   enviar manualmente `POST <API_URL>/auth/v1/admin/users`, autenticado con la
+   clave local del paso 1 en `apikey` y `Authorization: Bearer <clave local>`,
+   con los campos `id` (el UUID seed), `email` (por
+   ejemplo `tripulacion-kin006.e2e@kintumed.local`), `password` (el valor de
+   `E2E_TRIPULACION_CLAVE`) y `email_confirm: true`. Copiar a `app_metadata.role`
+   el código de rol leído de la fila seed, sin elegir otro rol: la fuente sigue
+   siendo `public.usuario`. Esta copia inicial es necesaria porque el usuario
+   seed existe antes de Auth; el trigger de sincronización se ejecuta al cambiar
+   el perfil público, no al crear Auth. No cambiar el perfil para forzarlo.
+   No ejecutar este paso desde el test o CI. La
+   [API oficial de Auth](https://github.com/supabase/auth/blob/master/internal/api/admin.go)
+   admite el UUID explícito y esos campos. Si ya existe, conservar la cuenta y
+   usar su contraseña sintética vigente; no duplicarla ni borrarla.
+5. Verificar por SELECT que el UUID y correo Auth corresponden al usuario seed
+   y que `raw_app_meta_data.role` coincide con el rol seed. En la misma sesión:
+   `pnpm test:e2e tests/e2e/fat.spec.ts`. Pasar la ruta sin `--`: el runner local
+   con ese separador lista toda la suite, no solo ese archivo. El spec obtiene el correo de Auth y
+   elige la primera atención asignada por `numero_fat`, con desempate por UUID.
+   Si falta la variable, la cuenta o una asignación, falla con un mensaje claro,
+   sin skips ni provisión automática. Al terminar, retirar la variable de la
+   sesión con `unset E2E_TRIPULACION_CLAVE`.
+
 ## Producción (trabajo humano)
 
 Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protocolo de operaciones destructivas.

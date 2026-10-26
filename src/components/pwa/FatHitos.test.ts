@@ -126,6 +126,47 @@ describe("acciones de la FAT", () => {
     }
   });
 
+  it("bloquea todos los hitos de una solicitud suspendida y explica el motivo sin ocultar la lista", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const seccion = buscarNodos(elemento, ({ props }) => props?.["aria-labelledby"] === "hitos-titulo")[0];
+    const hitos = buscarNodos(seccion, ({ type }) => type === "li");
+    const acciones = botones(seccion);
+
+    expect(hitos).toHaveLength(9);
+    expect(acciones).toHaveLength(8);
+    for (const { props } of acciones) {
+      expect(props?.disabled).toBe(true);
+      const ids = String(props?.["aria-describedby"]).split(/\s+/);
+      expect(ids).toContain("hitos-suspension-aviso");
+    }
+    expect(textoNodo(buscarPorId(seccion, "hitos-suspension-aviso"))).toBe(
+      "Traslado suspendido: no se registran hitos mientras la solicitud esté suspendida",
+    );
+    expect(textoNodo(seccion)).not.toContain("Siguiente hito disponible.");
+    expect(textoNodo(buscarPorId(seccion, "hito-1-estado"))).toMatch(/^Hito registrado el /);
+  });
+
+  it("una solicitud suspendida no cambia la disponibilidad de sus checklists", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+    expect(controles).toHaveLength(4);
+    for (const { props } of controles) expect(props?.disabled).toBe(false);
+  });
+
+  it("no envía un hito si se invoca su manejador con la solicitud suspendida", async () => {
+    const solicitar = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", solicitar);
+    try {
+      const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, solicitudEstado: "suspendida" } });
+      const salida = botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar salida");
+      expect(salida).toBeDefined();
+      await (salida!.props!.onClick as () => Promise<void>)();
+      expect(solicitar).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("mantiene deshabilitadas todas las acciones de registro de una atención cerrada", () => {
     const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, estado: "cerrada" } });
     const acciones = botones(elemento);

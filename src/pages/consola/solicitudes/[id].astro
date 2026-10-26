@@ -1,5 +1,6 @@
 ---
 import EvaluacionSolicitud from "@/components/consola/solicitud/EvaluacionSolicitud";
+import SuspensionSolicitud from "@/components/consola/solicitud/SuspensionSolicitud";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
@@ -9,6 +10,7 @@ import { TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
 import { accionesDisponibles } from "@/lib/solicitud/evaluacion";
+import { puedeSuspenderSolicitud } from "@/lib/solicitud/suspension-presentacion";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user?.rol === "operadora";
@@ -23,6 +25,9 @@ let recintos = new Map<number, string>();
 let motivosRechazo: { id: number; nombre: string; exigeObservacion: boolean }[] = [];
 let motivoRechazo: string | null = null;
 let observacionRechazo: string | null = null;
+let motivosSuspension: { id: number; nombre: string }[] = [];
+let motivoSuspension: string | null = null;
+let observacionSuspension: string | null = null;
 let errorCarga = false;
 
 // Un identificador que no es UUID no llega a la base: es una solicitud inexistente, no un fallo de carga.
@@ -43,7 +48,8 @@ if (autorizado && idValido) {
     Astro.response.status = 404;
   } else {
     solicitud = solicitudResp.data as Record<string, unknown>;
-    const [clavesResp, recintosResp, eventosResp, motivosRechazoResp] = await Promise.all([
+    const [clavesResp, recintosResp, eventosResp, motivosRechazoResp, suspensionesResp, motivosSuspensionResp] =
+      await Promise.all([
       supabase.from("clave_traslado").select("id, descripcion, requiere_cama").eq("id", solicitud.clave_id),
       supabase.from("recinto").select("id, nombre"),
       supabase
@@ -58,9 +64,13 @@ if (autorizado && idValido) {
         .from("motivo_rechazo")
         .select("id,nombre,exige_clave_con_cama,exige_observacion")
         .order("id"),
+      supabase.from("evento").select("datos").eq("agregado", "solicitud_traslado").eq("agregado_id", id)
+        .eq("tipo", "suspender").order("ocurrido_en", { ascending: false }).limit(1),
+      supabase.from("motivo_suspension").select("id,nombre").order("id"),
     ]);
 
-    if (clavesResp.error || recintosResp.error || eventosResp.error || motivosRechazoResp.error) {
+    if (clavesResp.error || recintosResp.error || eventosResp.error || motivosRechazoResp.error ||
+        suspensionesResp.error || motivosSuspensionResp.error) {
       errorCarga = true;
     } else {
       const claveFila = Array.isArray(clavesResp.data)
@@ -104,6 +114,15 @@ if (autorizado && idValido) {
         typeof datos?.datos?.observacion === "string" && datos.datos.observacion.trim() !== ""
           ? datos.datos.observacion
           : null;
+      motivosSuspension = (Array.isArray(motivosSuspensionResp.data) ? motivosSuspensionResp.data : [])
+        .map((fila) => ({ id: Number(fila.id), nombre: String(fila.nombre) }));
+      const ultimaSuspension = Array.isArray(suspensionesResp.data) ? suspensionesResp.data[0] : undefined;
+      const datosSuspension = ultimaSuspension?.datos as { motivo?: unknown; observacion?: unknown } | undefined;
+      if (solicitud.estado === "suspendida") {
+        motivoSuspension = typeof datosSuspension?.motivo === "string" ? datosSuspension.motivo : null;
+        observacionSuspension = typeof datosSuspension?.observacion === "string" && datosSuspension.observacion.trim()
+          ? datosSuspension.observacion : null;
+      }
     }
   }
 }
@@ -191,10 +210,28 @@ const acciones = accionesDisponibles(
                 <p class="text-base text-ink">Observación: {observacionRechazo}</p>
               </div>
             )}
+            {motivoSuspension && (
+              <div class="min-w-0 sm:col-span-2">
+                <p class="text-base text-ink">Motivo de la suspensión: {motivoSuspension}</p>
+              </div>
+            )}
+            {observacionSuspension && (
+              <div class="min-w-0 sm:col-span-2">
+                <p class="text-base text-ink">Observación de la suspensión: {observacionSuspension}</p>
+              </div>
+            )}
           </div>
 
           <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
+
+        {!errorCarga && puedeSuspenderSolicitud(estado as Parameters<typeof puedeSuspenderSolicitud>[0]) && (
+          <section aria-labelledby="suspender" class={`${TARJETA} p-4 sm:p-6`}>
+            <h2 id="suspender" class="text-heading-medium font-semibold text-ink">Suspender traslado</h2>
+            <p class="mt-1 text-base text-body">La suspensión queda registrada sin borrar el historial.</p>
+            <div class="mt-5"><SuspensionSolicitud client:load solicitudId={id} motivos={motivosSuspension} /></div>
+          </section>
+        )}
 
         {acciones.length > 0 && (
           <section aria-labelledby="evaluar" class={`${TARJETA} p-4 sm:p-6`}>

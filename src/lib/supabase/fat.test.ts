@@ -12,6 +12,8 @@ const FILAS: Record<string, Record<string, unknown>[]> = {
     id: SOLICITUD_ID, folio: 4001, paciente_id: "patient-id", servicio_origen_id: 13,
     destino_solicitado_id: 31, programada_para: "2026-10-26T13:00:00.000Z",
   }],
+  solicitud_requerimiento: [{ solicitud_id: SOLICITUD_ID, requerimiento_id: 1 }],
+  requerimiento: [{ id: 1, nombre: "Camilla" }],
   servicio: [{ id: 13, recinto_id: 21, nombre: "Servicio de origen" }],
   recinto: [{ id: 21, nombre: "Origen" }, { id: 31, nombre: "Destino" }],
   paciente: [{ id: "patient-id", codigo_sintetico: "PAC-0001" }],
@@ -74,6 +76,7 @@ describe("adaptador de lectura FAT", () => {
         destino: "Destino",
         programadaPara: "2026-10-26T13:00:00.000Z",
         tipoMovil: "Ambulancia básica",
+        requerimientos: ["Camilla"],
         hitos: [
           {
             id: "despacho",

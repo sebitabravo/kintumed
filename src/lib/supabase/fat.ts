@@ -32,6 +32,7 @@ export type Fat = BaseAtencion & {
   hitos: HitoFat[];
   documentos: DocumentoFat[];
   preparaciones: PreparacionFat[];
+  requerimientos: string[];
 };
 export type Resultado<T> = { ok: true; [key: string]: T | true } | { ok: false; motivo: "no_encontrada" | "error" };
 export type ResultadoListaAtenciones =
@@ -153,17 +154,35 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
   const atencion = comoRegistro(atencionResp.data);
   const datos = await cargarDatosBase(supabase, [atencion]);
   if (!datos) return { ok: false, motivo: "error" };
-  const [hitosResp, tiposHitoResp, documentosResp, documentosTipoResp, preparacionesResp, preparacionesTipoResp] =
-    await Promise.all([
+  const solicitudId = String(atencion.solicitud_id ?? "");
+  if (!solicitudId) return { ok: false, motivo: "error" };
+  const [
+    hitosResp,
+    tiposHitoResp,
+    documentosResp,
+    documentosTipoResp,
+    preparacionesResp,
+    preparacionesTipoResp,
+    requerimientosAtencionResp,
+  ] = await Promise.all([
       supabase.from("hito_atencion").select("id, tipo_hito_id, ocurrido_en").eq("atencion_id", id),
       supabase.from("tipo_hito").select("id, codigo, orden").order("orden"),
       supabase.from("documento_atencion").select("documento_tipo_id").eq("atencion_id", id),
       supabase.from("documento_tipo").select("id, nombre").order("id"),
       supabase.from("preparacion_atencion").select("preparacion_tipo_id").eq("atencion_id", id),
       supabase.from("preparacion_tipo").select("id, codigo, nombre, vigente").order("id"),
+      supabase.from("solicitud_requerimiento").select("requerimiento_id").eq("solicitud_id", solicitudId),
     ]);
   if (hitosResp.error || tiposHitoResp.error || documentosResp.error || documentosTipoResp.error ||
-      preparacionesResp.error || preparacionesTipoResp.error) return { ok: false, motivo: "error" };
+      preparacionesResp.error || preparacionesTipoResp.error || requerimientosAtencionResp.error) {
+    return { ok: false, motivo: "error" };
+  }
+
+  const requerimientoIds = comoIds(comoFilas(requerimientosAtencionResp.data), "requerimiento_id");
+  const requerimientosResp = requerimientoIds.length
+    ? await supabase.from("requerimiento").select("id, nombre").in("id", requerimientoIds)
+    : { data: [], error: null };
+  if (requerimientosResp.error) return { ok: false, motivo: "error" };
 
   const hitosRegistrados = new Map(
     comoFilas(hitosResp.data).map((fila) => [Number(fila.tipo_hito_id), {
@@ -195,7 +214,10 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
     vigente: fila.vigente === true,
     marcado: preparacionesMarcadas.has(Number(fila.id)),
   }));
+  const requerimientos = comoFilas(requerimientosResp.data)
+    .map((fila) => texto(fila.nombre, ""))
+    .filter(Boolean);
   const base = datos.base[0];
   if (!base) return { ok: false, motivo: "error" };
-  return { ok: true, fat: { ...base, hitos, documentos, preparaciones } };
+  return { ok: true, fat: { ...base, hitos, documentos, preparaciones, requerimientos } };
 }

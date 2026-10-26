@@ -7,8 +7,10 @@ const CASOS = generarCasos();
 const solicitudPorId = new Map(CASOS.solicitudes.map((solicitud) => [solicitud.id, solicitud]));
 const atencionConHitoProgramado = CASOS.atenciones.find((atencion) => {
   const solicitud = solicitudPorId.get(atencion.solicitudId);
+  const tieneRequerimientos = CASOS.requerimientos.some((fila) => fila.solicitudId === atencion.solicitudId);
   return Boolean(
     solicitud?.programadaPara &&
+      tieneRequerimientos &&
       CASOS.hitos.some(
         (hito) => hito.atencionId === atencion.id && hito.ocurridoEn !== solicitud.programadaPara,
       ),
@@ -150,4 +152,20 @@ test("RLS permite leer datos FAT por FK sin campos clínicos y conserva la hora 
     "tipo_movil",
   ]);
   expect(JSON.stringify(fila)).not.toMatch(/nombre_visible|rut|edad|prevision|diagnostico|observacion|cargo|actor_id/i);
+
+  const requerimientos = await client!.query<{ nombre: string }>(
+    `SELECT catalogo.nombre
+     FROM public.solicitud_requerimiento AS asignacion
+     JOIN public.requerimiento AS catalogo ON catalogo.id = asignacion.requerimiento_id
+     WHERE asignacion.solicitud_id = $1
+     ORDER BY catalogo.id`,
+    [solicitud.id],
+  );
+  const requerimientosEsperados = CASOS.requerimientos
+    .filter((filaRequerimiento) => filaRequerimiento.solicitudId === solicitud.id)
+    .map((filaRequerimiento) => CASOS.catalogos.requerimiento.find(
+      (catalogo) => catalogo.id === filaRequerimiento.requerimientoId,
+    )!.nombre);
+  expect(requerimientos.rows.length).toBeGreaterThan(0);
+  expect(requerimientos.rows.map((filaRequerimiento) => filaRequerimiento.nombre)).toEqual(requerimientosEsperados);
 });

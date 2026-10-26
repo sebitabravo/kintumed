@@ -163,6 +163,30 @@ separada de la hora de cada hito, sin copiar campos a la atención (RF-25/RF-39,
   `rol_no_autorizado`; P0002 `solicitud_no_encontrada`; P0001 `estado_invalido`, `clave_no_requiere_cama`, `sin_intentos`.
 - El gestor no puede fijar otro motivo ni cambiar `motivo_suspension_id` fuera de esa suspensión (42501).
 
+## Suspensión y reprogramación de operadora (KIN-021, D-91–D-94)
+
+- `public.suspender_solicitud(p_solicitud_id, p_motivo_id, p_observacion)`
+  (`00040`, `POST /api/solicitudes/suspension`) exige operadora y una solicitud en
+  `en_gestion_cama`, `programada`, `despachada` o `en_curso`. El motivo debe
+  existir en `motivo_suspension`; la observación opcional se recorta y limita a
+  300 caracteres. La observación pasa al trigger mediante un GUC de transacción;
+  el evento `suspender` guarda `motivo_suspension_id`, `motivo` y, si existe,
+  `observacion`. Para `cupo` desde gestión de cama se conserva `sin_intentos`.
+- `public.reprogramar_solicitud(p_origen_id, p_observacion)` (`00040`,
+  `POST /api/solicitudes/reprogramacion`) bloquea el origen, exige estado
+  `suspendida` y rechaza una segunda hija. Inserta una nueva solicitud `registrada`
+  vinculada por `solicitud_origen_id`, copia datos operativos y requerimientos,
+  y escribe su primer evento `reprogramar` con
+  `datos = { solicitudOrigenId: <id del origen> }`. El origen y su historia no
+  cambian. Las guardas de catálogos vigentes siguen aplicándose a la nueva fila.
+- La FAT de la tripulación asignada muestra el estado suspendido y el nombre del
+  motivo, sin incluir la observación. Es un aviso de solo lectura: no cambia la
+  secuencia estricta de hitos. El regreso anticipado está pendiente de decisión
+  del dueño por su conflicto con D-74.
+- KPI-P4 queda como invariante, sin tablero. Desde `00040` los eventos nuevos de
+  rechazo y suspensión llevan el id de motivo; las diez excepciones históricas
+  de rechazo sintético de la semilla se conservan sin alterar (D-94).
+
 ## Evaluación, programación y rechazo (KIN-010, D-55)
 
 - **Vía de la aplicación:** `public.evaluar_solicitud(p_solicitud_id, p_accion, p_programada_para, p_motivo_rechazo_id, p_observacion, p_servicio_notificado)`

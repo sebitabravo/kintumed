@@ -103,6 +103,10 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-88 | Confirmado por el dueño | Aislamiento de pruebas HTTP positivas. |
 | D-89 | Confirmado por el dueño | Pruebas sin limpieza destructiva de eventos. |
 | D-90 | Confirmado por el dueño | CI aprovisiona la cuenta de tripulación de CP-05 con clave efímera, solo en el job e2e; la provisión local sigue manual. |
+| D-91 | Pendiente de confirmar por el dueño | Suspensión de operadora con motivo y observación opcional. |
+| D-92 | Pendiente de confirmar por el dueño | Reprogramación como solicitud nueva vinculada. |
+| D-93 | Pendiente de confirmar por el dueño | Aviso de suspensión de solo lectura; excepción de regreso por decidir. |
+| D-94 | Pendiente de confirmar por el dueño | KPI-P4 como invariante prospectivo y excepción histórica de semilla. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -192,6 +196,26 @@ Alcance, motivos y evidencia de las decisiones:
   `.github/workflows/ci.yml` (paso «Cuenta Auth de tripulación para CP-05») y
   `docs/configuracion-supabase.md`, sección «Cuenta E2E de tripulación (local)».
 
+- **D-91:** `suspender_solicitud` (`00040`) autoriza solo a operadora, bloquea la
+  solicitud y exige uno de los cinco motivos de `motivo_suspension`. Acepta
+  observación opcional de hasta 300 caracteres; el trigger registra su texto si
+  existe junto con el id y nombre del motivo. La guarda de D-48 sigue exigiendo
+  un intento para `cupo` desde `en_gestion_cama`, también para operadora.
+- **D-92:** `reprogramar_solicitud` (`00040`) crea una solicitud registrada
+  vinculada a un origen suspendido, copia sus datos y requerimientos, y escribe
+  como primer evento `reprogramar` con `solicitudOrigenId`. No modifica el origen
+  ni crea una segunda hija. Se mantienen las guardas de catálogos vigentes.
+- **D-93:** la FAT de la tripulación asignada muestra un aviso de solo lectura
+  con el nombre del motivo de la solicitud suspendida, sin la observación. Sigue
+  abierta la decisión del dueño sobre una excepción de D-74 que permita `regreso`,
+  `en_base` y `disponible` tras suspender; no se ha modificado el orden estricto.
+- **D-94:** el KPI-P4 no tiene tablero todavía; el invariante exige motivo en
+  solicitudes suspendidas y en eventos `rechazar` y `suspender` nuevos de la
+  aplicación desde `00040`. Los diez eventos sintéticos `rechazar` históricos
+  de la semilla conservan el texto `No factible` sin `motivo_rechazo_id`: son una
+  excepción histórica documentada, no se modifican por D-89 y alinear la semilla
+  queda fuera de KIN-021.
+
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya
 existentes; las tablas mutables conservan upsert. Reprogramar crea una hija registrada desde un origen suspendido,
@@ -268,6 +292,11 @@ identidad técnica de FAT siguen siendo asuntos distintos, sin continuidad
 asumida. CONAC conserva «Corporación Nacional del Cáncer», como consta en
 `scripts/seed/catalogos-base.ts`; la coincidencia con la hoja se toma del plan,
 no de una nueva validación externa.
+
+**KIN-021, D-93 / D-74:** pendiente de decisión del dueño si se exceptúa el
+orden estricto para registrar `regreso`, `en_base` y `disponible` después de
+una suspensión. El aviso de FAT es solo informativo; las reglas de hitos siguen
+intactas y la regresión de regreso permanece roja.
 
 ## Decisiones pendientes (blocked-decision)
 

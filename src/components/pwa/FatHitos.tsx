@@ -183,13 +183,12 @@ export default function FatHitos({ fat }: { fat: Fat }) {
   };
 
   const registrar = async (codigo: MilestoneType, orden: number): Promise<void> => {
-    if (solicitudSuspendida) return;
     const hito = hitosVisibles.find((item) => item.codigo === codigo && item.orden === orden);
     if (!hito) return;
     const registrados = hitosVisibles
       .filter((item) => item.registrado)
       .map((item) => ({ codigo: item.codigo, orden: item.orden }));
-    const transicion = transicionarHito(estado, registrados, { codigo, orden });
+    const transicion = transicionarHito(estado, registrados, { codigo, orden }, solicitudSuspendida);
     if (!transicion.ok) return;
 
     setOcupado(`hito-${codigo}`);
@@ -226,7 +225,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
         <h2 id="hitos-titulo" class="text-heading-small font-semibold text-ink">Hitos</h2>
         {solicitudSuspendida && (
           <p id="hitos-suspension-aviso" class="mt-1 text-label text-body">
-            Traslado suspendido: no se registran hitos mientras la solicitud esté suspendida
+            Traslado suspendido: solo se permite la secuencia de regreso, en base y disponible.
           </p>
         )}
         {!catalogoValido ? (
@@ -241,8 +240,8 @@ export default function FatHitos({ fat }: { fat: Fat }) {
               const transicion = transicionarHito(estado, hitosRegistrados, {
                 codigo: hito.codigo,
                 orden: hito.orden,
-              });
-              const puedeRegistrar = !solicitudSuspendida && !hito.registrado && transicion.ok && ocupado === null;
+              }, solicitudSuspendida);
+              const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null;
               const codigoSiguiente = hitosVisibles.find(
                 (anterior) => anterior.orden === ultimoOrden + 1,
               )?.codigo ?? "despacho";
@@ -250,10 +249,10 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 ? textoHitoRegistrado(hito.registrado.ocurridoEn)
                 : estado === "cerrada"
                   ? "La atención está cerrada."
-                  : solicitudSuspendida
-                    ? "Registro no disponible."
-                    : transicion.ok
-                      ? "Siguiente hito disponible."
+                  : transicion.ok
+                    ? "Siguiente hito disponible."
+                    : solicitudSuspendida
+                      ? "Registro no disponible."
                       : transicion.razon === "hito_duplicado"
                         ? "Este hito ya está registrado."
                         : transicion.razon === "hito_fuera_de_orden"

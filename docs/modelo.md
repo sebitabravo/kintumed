@@ -104,7 +104,9 @@ la exención de `despachar_solicitud` (D-67); después se exige tripulación asi
 antes de validar reglas de negocio. Tripulación no tiene esa exención de despacho.
 
 Bloquea primero atención y luego solicitud si cambia de estado. Rechaza atención
-cerrada, atención/tipo repetido y orden distinto de `max(tipo_hito.orden) + 1`.
+cerrada y atención/tipo repetido. Rechaza orden distinto de `max(tipo_hito.orden) + 1`,
+salvo el regreso D-93 para una solicitud suspendida con atención `despachada` o
+`en_curso`, que admite solo la secuencia `regreso`, `en_base`, `disponible`.
 El UUID del hito viene del dispositivo; el trigger reemplaza `evento_id` con un
 UUID de servidor e inserta `hito_<codigo>`, agregado `atencion`, actor `auth.uid()`
 y origen `pwa`. `ocurrido_en` viene del dispositivo y `recibido_en` del servidor.
@@ -180,9 +182,11 @@ separada de la hora de cada hito, sin copiar campos a la atención (RF-25/RF-39,
   `datos = { solicitudOrigenId: <id del origen> }`. El origen y su historia no
   cambian. Las guardas de catálogos vigentes siguen aplicándose a la nueva fila.
 - La FAT de la tripulación asignada muestra el estado suspendido y el nombre del
-  motivo, sin incluir la observación. Es un aviso de solo lectura: no cambia la
-  secuencia estricta de hitos. El regreso anticipado está pendiente de decisión
-  del dueño por su conflicto con D-74.
+  motivo, sin incluir la observación. En solicitudes suspendidas con atención en
+  `despachada` o `en_curso`, la tripulación puede registrar solo `regreso`,
+  `en_base` y `disponible`, en ese orden; `salida`, `entrega` y otros hitos quedan
+  bloqueados. Las solicitudes no suspendidas conservan el orden estricto D-74.
+  Decisión confirmada por el dueño, 26-oct-2026 (D-93).
 - KPI-P4 queda como invariante, sin tablero. Desde `00040` los eventos nuevos de
   rechazo y suspensión llevan el id de motivo; las diez excepciones históricas
   de rechazo sintético de la semilla se conservan sin alterar (D-94).

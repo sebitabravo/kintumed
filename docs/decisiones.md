@@ -103,10 +103,10 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-88 | Confirmado por el dueño | Aislamiento de pruebas HTTP positivas. |
 | D-89 | Confirmado por el dueño | Pruebas sin limpieza destructiva de eventos. |
 | D-90 | Confirmado por el dueño | CI aprovisiona la cuenta de tripulación de CP-05 con clave efímera, solo en el job e2e; la provisión local sigue manual. |
-| D-91 | Pendiente de confirmar por el dueño | Suspensión de operadora con motivo y observación opcional. |
-| D-92 | Pendiente de confirmar por el dueño | Reprogramación como solicitud nueva vinculada. |
-| D-93 | Pendiente de confirmar por el dueño | Aviso de suspensión de solo lectura; excepción de regreso por decidir. |
-| D-94 | Pendiente de confirmar por el dueño | KPI-P4 como invariante prospectivo y excepción histórica de semilla. |
+| D-91 | Confirmado por el dueño | Suspensión de operadora con motivo y observación opcional. |
+| D-92 | Confirmado por el dueño | Reprogramación como solicitud nueva vinculada. |
+| D-93 | Confirmado por el dueño | Aviso de suspensión de solo lectura y regreso acotado. |
+| D-94 | Confirmado por el dueño | KPI-P4 como invariante prospectivo y excepción histórica de semilla. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -120,7 +120,9 @@ Alcance, motivos y evidencia de las decisiones:
   el contraste RLS del plan. Confirmado por el dueño, 26-oct-2026.
 - **D-74:** se usa `tipo_hito.orden = max(orden registrado) + 1`, sin duplicados.
   La API traduce fuera de orden y duplicado a 409. Fuente: CU-17, CP-06 y
-  Tabla 73; implementado en `hito_atencion_registrar`. Confirmado por el dueño, 26-oct-2026.
+  Tabla 73; implementado en `hito_atencion_registrar`. Confirmado por el dueño,
+  26-oct-2026. La excepción acotada de regreso para solicitudes suspendidas está
+  documentada en D-93.
 - **D-75:** se admiten hitos en `despachada`, `en_curso` y `entregada`; `cerrada`
   devuelve `estado_invalido` (409). Resuelve CU-17 frente a P3/CU-21.
 - **D-76:** `salida` cambia atención y solicitud de `despachada` a `en_curso`;
@@ -201,20 +203,25 @@ Alcance, motivos y evidencia de las decisiones:
   observación opcional de hasta 300 caracteres; el trigger registra su texto si
   existe junto con el id y nombre del motivo. La guarda de D-48 sigue exigiendo
   un intento para `cupo` desde `en_gestion_cama`, también para operadora.
+  Confirmado por el dueño, 26-oct-2026.
 - **D-92:** `reprogramar_solicitud` (`00040`) crea una solicitud registrada
   vinculada a un origen suspendido, copia sus datos y requerimientos, y escribe
   como primer evento `reprogramar` con `solicitudOrigenId`. No modifica el origen
   ni crea una segunda hija. Se mantienen las guardas de catálogos vigentes.
+  Confirmado por el dueño, 26-oct-2026.
 - **D-93:** la FAT de la tripulación asignada muestra un aviso de solo lectura
-  con el nombre del motivo de la solicitud suspendida, sin la observación. Sigue
-  abierta la decisión del dueño sobre una excepción de D-74 que permita `regreso`,
-  `en_base` y `disponible` tras suspender; no se ha modificado el orden estricto.
+  con el nombre del motivo de la solicitud suspendida, sin la observación. Solo
+  cuando la solicitud está `suspendida` y la atención en `despachada` o `en_curso`,
+  la tripulación puede registrar `regreso` si no hay ningún hito de retorno previo,
+  `en_base` después de `regreso` y `disponible` después de `en_base`. `salida`,
+  `entrega` y los demás hitos siguen bloqueados. Para solicitudes no suspendidas
+  se conserva el orden estricto de D-74. Confirmado por el dueño, 26-oct-2026.
 - **D-94:** el KPI-P4 no tiene tablero todavía; el invariante exige motivo en
   solicitudes suspendidas y en eventos `rechazar` y `suspender` nuevos de la
   aplicación desde `00040`. Los diez eventos sintéticos `rechazar` históricos
   de la semilla conservan el texto `No factible` sin `motivo_rechazo_id`: son una
   excepción histórica documentada, no se modifican por D-89 y alinear la semilla
-  queda fuera de KIN-021.
+  queda fuera de KIN-021. Confirmado por el dueño, 26-oct-2026.
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya
@@ -293,10 +300,10 @@ asumida. CONAC conserva «Corporación Nacional del Cáncer», como consta en
 `scripts/seed/catalogos-base.ts`; la coincidencia con la hoja se toma del plan,
 no de una nueva validación externa.
 
-**KIN-021, D-93 / D-74:** pendiente de decisión del dueño si se exceptúa el
-orden estricto para registrar `regreso`, `en_base` y `disponible` después de
-una suspensión. El aviso de FAT es solo informativo; las reglas de hitos siguen
-intactas y la regresión de regreso permanece roja.
+**KIN-021, D-93 / D-74:** decisión confirmada por el dueño, 26-oct-2026. La
+excepción de regreso aplica solo a solicitudes suspendidas con atención
+`despachada` o `en_curso`; la secuencia `regreso`, `en_base`, `disponible` no
+altera el orden estricto de solicitudes no suspendidas.
 
 ## Decisiones pendientes (blocked-decision)
 

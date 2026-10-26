@@ -78,6 +78,113 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-72 | En el historial KIN-012, la línea de tiempo muestra siempre el `evento.actor_id` persistido como identificador del actor; si viene vacío o nulo, muestra `—`. No se consultan nombres en `usuario`: `usuario_select` (00009) no deja a operadora ni a gestor de cama leer filas ajenas. | Misma vista para todos los roles y sin depender de RLS de usuarios. El informe pide «con actor» (HU-03, RF-16, CP-17), no un formato de nombre. | Decisión del dueño en el chat, 2026-10-25; PR #110; `src/lib/solicitud/historial.ts`, `src/lib/supabase/historial.ts`, `tests/integration/seed.test.ts` |
 | D-58 | Criterio «README ejecutable en 3 comandos» de #7 reformulado por el dueño (20-oct-2026). El README tiene cinco pasos: `pnpm install`, `pnpm db:start`, migraciones (`pnpm db:migrate` y `supabase migration up`), `.env` y `pnpm dev`. `pnpm db:start` no migra la base. Completar `.env` exige valores de `supabase status` y `AUDIT_HMAC_KEY`, un secreto que AGENTS.md prohíbe generar o leer. Nuevo criterio: el README documenta esa secuencia y es ejecutable por una persona con esos valores. | Forzar tres comandos obligaría a generar secretos o a versionar credenciales por defecto (AGENTS.md, Secretos). | AGENTS.md («Sin secretos en el repo»); README «Entorno local»; issue #7 |
 
+### Registro FAT (KIN-015)
+
+Los estados siguientes son los indicados por el dueño para T10 y prevalecen sobre
+las etiquetas históricas del plan. Implementar una propuesta no equivale a
+confirmarla: las filas `PENDING owner confirmation` siguen sin confirmación del dueño.
+
+| ID | Estado | Decisión o propuesta |
+|---|---|---|
+| D-73 | PENDING owner confirmation | Lectura de hitos de atenciones propias. |
+| D-74 | PENDING owner confirmation | Secuencia estricta de hitos. |
+| D-75 | CONFIRMED by owner | Hitos en atenciones abiertas, incluso entregadas. |
+| D-76 | PENDING owner confirmation | Efectos de salida y entrega sobre estados. |
+| D-77 | CONFIRMED by owner | Tablas propias para la preparación RF-10. |
+| D-78 | CONFIRMED by owner | Once ítems de aseo y seguridad. |
+| D-79 | PENDING owner confirmation | Catálogo RF-32 de dieciséis documentos. |
+| D-80 | CONFIRMED by owner | La tripulación marca y desmarca checklists. |
+| D-81 | PENDING owner confirmation | Minimización de datos visibles en la FAT. |
+| D-82 | PENDING owner confirmation | API de atenciones y landing de tripulación. |
+| D-83 | CONFIRMED by owner | Escritura de hitos mediante trigger, no RPC. |
+| D-84 | IMPLEMENTED | Hora programada separada de la marca del hito. |
+| D-86 | CONFIRMED by owner | Excepción acotada para la carga histórica de hitos. |
+| D-87 | CONFIRMED by owner | Triggers condicionados a identidad de aplicación. |
+| D-88 | PENDING owner confirmation | Aislamiento de pruebas HTTP positivas. |
+| D-89 | PENDING owner confirmation | Pruebas sin limpieza destructiva de eventos. |
+
+D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
+el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
+precondición ni se asigna a D-85 un estado de confirmación.
+
+Alcance, motivos y evidencia de las decisiones:
+
+- **D-73:** `hito_atencion_select` de `00039` permite a tripulación leer hitos
+  solo si `usuario_asignado_a_atencion(atencion_id)`. No amplía la lectura de
+  `control_signos`, `incidente` ni `entrega_paciente`. Fuente: Tabla 20, CP-05 y
+  el contraste RLS del plan; su estado de confirmación sigue pendiente.
+- **D-74:** se usa `tipo_hito.orden = max(orden registrado) + 1`, sin duplicados.
+  La API traduce fuera de orden y duplicado a 409. Fuente: CU-17, CP-06 y
+  Tabla 73; implementado en `hito_atencion_registrar`, pendiente de confirmación.
+- **D-75:** se admiten hitos en `despachada`, `en_curso` y `entregada`; `cerrada`
+  devuelve `estado_invalido` (409). Resuelve CU-17 frente a P3/CU-21.
+- **D-76:** `salida` cambia atención y solicitud de `despachada` a `en_curso`;
+  `entrega`, de `en_curso` a `entregada`. Los demás hitos no cambian estado y
+  `disponible` no libera el móvil (D-68; KIN-025). El trigger de transiciones de
+  solicitud (`00026`) es el único que escribe su evento; no se duplica desde el
+  trigger de hito. Fuente: Figura 17, `src/lib/estados.ts` y `00039`.
+- **D-77 / D-78:** RF-10 incorpora `preparacion_tipo` (con `vigente`) y
+  `preparacion_atencion`, ampliando el modelo lógico original de 29 tablas.
+  Sus once ítems provienen de «Aseo y Seguridad» del formulario físico; Camilla
+  y Sentado siguen siendo requerimientos de la solicitud, no preparación.
+  Fuente: RF-10, formulario y `drizzle/0015` / `00039`. El contraste con el Excel
+  queda a cargo humano, aunque estas dos decisiones están confirmadas.
+- **D-79:** `00039` carga por migración los dieciséis ítems de «Documentos de
+  Salida», sin «Otros» ni texto libre. `documento_tipo` no tiene `vigente` y no
+  se le agrega esa columna. La carga usa `ON CONFLICT (id) DO NOTHING`, sin
+  ampliar la semilla de demostración. Fuente: Tabla 72 y formulario físico.
+- **D-80:** tripulación asignada hace INSERT y DELETE en `documento_atencion`
+  y `preparacion_atencion`; UPDATE sigue denegado. RLS delimita la asignación y
+  `registrar_checklist_evento` rechaza atenciones cerradas, duplicados e ítems
+  de preparación no vigentes; genera `checklist_marcado` / `checklist_desmarcado`.
+  No comprueba `vigente` en documentos porque esa columna no existe. Fuente:
+  RF-32, D-32 y `00039`; la tripulación es quien marca ambos checklists.
+- **D-81:** la FAT implementada expone solo el código sintético del paciente,
+  sin datos clínicos, observaciones libres, receptor ni nombres de compañeros
+  u operadora. El plan propone además función de tripulante y marca «tú»;
+  `src/lib/supabase/fat.ts` todavía no expone esos campos. La propuesta completa
+  sigue pendiente; los nombres ajenos requerirían ampliar la RLS de `usuario`.
+  Fuente: Tabla 20, D-14, D-19 y alcance de KIN-020.
+- **D-82:** el middleware agrega `/api/atenciones` solo para `tripulacion` y
+  `vistaInicial("tripulacion")` devuelve `/pwa/atenciones`. Fuente: D-62/D-63,
+  `src/middleware.ts` y `src/lib/vistas/landing.ts`; no implica confirmación.
+- **D-83:** INSERT directo con RLS y trigger `BEFORE INSERT`, no una RPC nueva.
+  El dispositivo genera `hito_atencion.id` y `ocurrido_en`; el trigger asigna
+  `evento_id` y genera el UUID del evento en el servidor. Repetir atención/tipo
+  produce `hito_duplicado` antes de comprobar la PK; la API devuelve 409. El
+  despacho de operadora conserva `despachar_solicitud` (D-67), con sus eventos;
+  el insert directo de despacho por tripulación no queda exento. Fuente: D-32,
+  Tabla 20 y `00039`. Es una excepción al contrato original de UUID de evento
+  generado por el dispositivo.
+- **D-84:** la FAT muestra `solicitud_traslado.programada_para` como «Programada»,
+  por FK y separada de `hito_atencion.ocurrido_en`, sin copiarla a la atención.
+  Fuente: RF-25 y RF-39; implementado sin cambio de esquema.
+- **D-86:** `scripts/seed/persistencia.ts` desactiva `hito_atencion_registrar`
+  únicamente alrededor de la carga de `hito_atencion` y lo reactiva en `finally`.
+  El `BEFORE INSERT` corre antes de `ON CONFLICT`; la carga histórica incluye
+  atenciones cerradas. No es permiso para desactivar triggers append-only.
+- **D-87:** ambos triggers pasan sin validar ni generar evento cuando
+  `auth.uid() IS NULL`; las cargas privilegiadas de hitos aportan su propio
+  `evento_id`. Con identidad de aplicación, revalidan rol y asignación antes
+  de las reglas de negocio. El hito de despacho de operadora tiene su exención
+  acotada antes de autorizar tripulación. No se usa `current_user`, que dentro
+  de `SECURITY DEFINER` es el dueño de la función. Fuente: `00039`.
+- **D-88:** rechazos 401/403/400/404/409 sin escritura se prueban por HTTP;
+  respuestas positivas 201 de hito y 200 de checklist, como unitarios del handler
+  con `locals.supabase` falso. Una escritura HTTP confirmada deja eventos
+  append-only que bloquean teardown; no se cambia PostgREST para evitarlos.
+  El CP-05 final es de solo lectura: no constituye cobertura HTTP positiva de
+  escritura. Fuente: aislamiento de T7 y decisión final sobre CP-05.
+- **D-89:** `evento` permanece append-only por AGENTS.md; no se borran eventos
+  ni se desactivan sus triggers para limpiar fixtures. Las fixtures SQL usan
+  `BEGIN` / `ROLLBACK`; las lecturas HTTP/SSR usan cliente falso en unitarios.
+  CP-05 usa el usuario seed y sus asignaciones existentes, con Auth provisionado
+  manualmente por el dueño: no usa Auth Admin, `service_role` ni DML en el test.
+  Solo inicia sesión por UI y lee una atención asignada determinista. No se
+  borran sus residuos; la auditoría de login de la aplicación se conserva.
+  Esta restricción vigente no convierte el registro D-89 en una decisión
+  confirmada: su estado sigue siendo `PENDING owner confirmation`.
+
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya
 existentes; las tablas mutables conservan upsert. Reprogramar crea una hija registrada desde un origen suspendido,
@@ -125,6 +232,35 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 11. **AEROMÉDICO en `tipo_movil` (KIN-008).** El Excel lo lista, pero el Informe 2, Tabla 67, solo define ATS, BAS y AVA. No se carga AEROMÉDICO hasta conocer su código y equivalencia; no se inventa un mapeo.
 12. **Claves, bases y catálogos de la unidad (KIN-042; KIN-008 / PR #95).** Las claves Excel 3, 5, 7/1 y 8 no tienen significado definido en el Informe 2 y no se cargan hasta KIN-042. La Tabla 63 define `id smallint`, por lo que `7/1` es una anomalía no numérica y no se reduce a 7. La clave 11 tiene el significado verbal «Domicilio a control hospital o procedimiento hospital», destino sin cama, confirmado por el dueño el 16-oct-2026; se carga en KIN-008 inactiva hasta que el owner la active (decisión del dueño, 17-oct-2026). Las bases del Excel tampoco se definen en el Informe 2. Quedan por confirmar con la unidad el significado de «S. T» en la Hoja de Registro y la expansión de CAT (KIN-042).
 13. **Exportación por fila o agregada (KIN-027).** El Excel tiene estructura de hoja de registro, pero SP 3.2, RF-26 y CU-12 describen estadística agregada. D-33 conserva la interpretación agregada; confirmar con el owner si subsiste una necesidad distinta sin incluir datos identificables.
+
+### Aclaraciones FAT (KIN-015)
+
+Se conservan los estados reales del plan: resolver un punto no cierra los demás
+ni confirma las decisiones que el dueño dejó pendientes en el registro anterior.
+
+| Tema | Estado | Nota |
+|---|---|---|
+| Hitos tras entrega: CU-17 frente a P3/CU-21 | Resuelta por el dueño | D-75. |
+| RF-10 sin tabla en el modelo de 29 tablas | Resuelta por el dueño | D-77. |
+| Tabla 20: escritura de hitos frente a solo RPC | Resuelta por el dueño | D-83: triggers. |
+| RF-32 marcable frente a lectura derivada RLS | Resuelta por el dueño | D-80: marca tripulación. |
+| Hito `traslado` frente a `transporte` | Corregida en T10 | Tabla 73 y `MILESTONE_TYPES`. |
+| Dotación ATS del catálogo frente al reglamento citado | Abierta | KIN-014; sin cambios en KIN-015. |
+| Nombres AEB/AEA y BAS/AVA frente a ATS/BAS/AVA | Abierta | Mapeo pendiente. |
+| «Ingreso a CONAC» y «Hora a control» como documentos | Abierta | D-79; posible reclasificación. |
+| Identidad `numero_fat` frente al folio del papel | Abierta | D-70; continuidad pendiente. |
+| Nombres de tripulación y RLS de `usuario` | Abierta | D-81; requeriría otra policy. |
+| Expansión de CONAC | Contrastada con fuentes del plan | Semilla y hoja de operadora; sin cambio. |
+
+El contraste de dotación no se resuelve aquí: D-31/D-69 fijan dos personas para
+ATS; el plan señala diferencias con el artículo 16 del reglamento de traslado
+que cita, incluido el caso con camilla y las exigencias de personal para Básico.
+La validación corresponde al dueño en KIN-014; tampoco se adopta una equivalencia
+entre las siglas del reglamento y las del Informe. La numeración impresa y la
+identidad técnica de FAT siguen siendo asuntos distintos, sin continuidad
+asumida. CONAC conserva «Corporación Nacional del Cáncer», como consta en
+`scripts/seed/catalogos-base.ts`; la coincidencia con la hoja se toma del plan,
+no de una nueva validación externa.
 
 ## Decisiones pendientes (blocked-decision)
 

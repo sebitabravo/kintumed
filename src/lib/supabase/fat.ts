@@ -29,6 +29,8 @@ export type PreparacionFat = {
   marcado: boolean;
 };
 export type Fat = BaseAtencion & {
+  solicitudEstado: string;
+  motivoSuspension: string | null;
   hitos: HitoFat[];
   documentos: DocumentoFat[];
   preparaciones: PreparacionFat[];
@@ -58,7 +60,7 @@ async function cargarDatosBase(supabase: SupabaseClient, atenciones: Registro[])
 
   const solicitudesResp = await supabase
     .from("solicitud_traslado")
-    .select("id, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para")
+    .select("id, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para, estado, motivo_suspension_id")
     .in("id", solicitudIds);
   if (solicitudesResp.error) return null;
   const solicitudes = comoFilas(solicitudesResp.data);
@@ -218,6 +220,17 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
     .map((fila) => texto(fila.nombre, ""))
     .filter(Boolean);
   const base = datos.base[0];
-  if (!base) return { ok: false, motivo: "error" };
-  return { ok: true, fat: { ...base, hitos, documentos, preparaciones, requerimientos } };
+  const solicitud = datos.solicitudesPorId.get(solicitudId);
+  if (!base || !solicitud) return { ok: false, motivo: "error" };
+  const solicitudEstado = texto(solicitud.estado, "");
+  let motivoSuspension: string | null = null;
+  if (solicitudEstado === "suspendida" && solicitud.motivo_suspension_id != null) {
+    const motivoResp = await supabase.from("motivo_suspension").select("nombre")
+      .eq("id", solicitud.motivo_suspension_id).maybeSingle();
+    if (motivoResp.error) return { ok: false, motivo: "error" };
+    motivoSuspension = texto(comoRegistro(motivoResp.data).nombre, "") || null;
+  }
+  return {
+    ok: true, fat: { ...base, solicitudEstado, motivoSuspension, hitos, documentos, preparaciones, requerimientos },
+  };
 }

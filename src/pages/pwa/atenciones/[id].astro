@@ -55,6 +55,13 @@ if (noEncontrada) Astro.response.status = 404;
       </Vacio>
     )}
 
+    {fat?.solicitudEstado === "suspendida" && (
+      <Aviso tono="error">
+        <p class="font-semibold">Traslado suspendido</p>
+        <p>Motivo: {fat.motivoSuspension ?? "Motivo no disponible"}.</p>
+      </Aviso>
+    )}
+
     {fat && (
       <section aria-label="Datos de la atención" class={`${TARJETA} overflow-hidden`}>
         <header

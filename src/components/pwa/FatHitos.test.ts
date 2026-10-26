@@ -23,6 +23,8 @@ const fatConHitoRegistrado: Fat = {
   id: ATENCION_ID,
   numero: 7072,
   estado: "despachada",
+  solicitudEstado: "despachada",
+  motivoSuspension: null,
   pacienteCodigo: "PAC-0001",
   origen: "Recinto sintético · Servicio sintético",
   destino: "Destino sintético",

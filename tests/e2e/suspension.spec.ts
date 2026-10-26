@@ -47,6 +47,7 @@ test.beforeAll(async () => {
   );
   claveId = clave.rows[0]?.id;
   if (!claveId) throw new Error("Falta una clave vigente que no requiera cama.");
+  // El helper usa UUID y claves efímeras para aislar cuentas, no como resultados esperados.
   operadora = await asegurarUsuarioSintetico(db, {
     correo: "operadora.kin021.e2e@kintumed.local", rol: "operadora",
     nombre: "Operadora sintética KIN-021", cargo: "Operadora",

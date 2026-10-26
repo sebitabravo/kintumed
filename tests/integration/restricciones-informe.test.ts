@@ -24,6 +24,7 @@ const EXPECTED_PRIMARY_KEYS = [
   "intento_cama(id)",
   "tripulante_atencion(atencion_id,usuario_id)",
   "documento_atencion(atencion_id,documento_tipo_id)",
+  "preparacion_atencion(atencion_id,preparacion_tipo_id)",
   "hito_atencion(id)",
   "atencion_traslado(id)",
   "control_signos(id)",
@@ -41,6 +42,7 @@ const EXPECTED_PRIMARY_KEYS = [
   "base(id)",
   "tipo_hito(id)",
   "documento_tipo(id)",
+  "preparacion_tipo(id)",
   "tipo_incidente(id)",
   "exportacion_estadistica(id)",
 ] as const;
@@ -61,6 +63,8 @@ const EXPECTED_UNIQUE_KEYS = [
   "base(codigo)",
   "tipo_hito(codigo)",
   "documento_tipo(nombre)",
+  "preparacion_tipo(codigo)",
+  "preparacion_tipo(nombre)",
   "tipo_incidente(nombre)",
   "motivo_suspension(nombre)",
   "motivo_rechazo(nombre)", // D-55
@@ -92,6 +96,8 @@ const EXPECTED_FOREIGN_KEYS = [
   "tripulante_atencion(usuario_id)->usuario(id)",
   "documento_atencion(atencion_id)->atencion_traslado(id)",
   "documento_atencion(documento_tipo_id)->documento_tipo(id)",
+  "preparacion_atencion(atencion_id)->atencion_traslado(id)",
+  "preparacion_atencion(preparacion_tipo_id)->preparacion_tipo(id)",
   "evento(actor_id)->usuario(id)",
   "evento(dispositivo_id)->dispositivo(id)",
   "hito_atencion(atencion_id)->atencion_traslado(id)",
@@ -220,9 +226,9 @@ test("matches Informe 2 primary, unique, and foreign-key constraints exactly", a
   };
 
   expect(actual).toEqual({
-    primaryKeys: { expectedCount: 31, actualCount: 31, missing: [], extra: [] },
-    uniqueKeys: { expectedCount: 21, actualCount: 21, missing: [], extra: [] },
-    foreignKeys: { expectedCount: 43, actualCount: 43, missing: [], extra: [] },
+    primaryKeys: { expectedCount: 33, actualCount: 33, missing: [], extra: [] },
+    uniqueKeys: { expectedCount: 23, actualCount: 23, missing: [], extra: [] },
+    foreignKeys: { expectedCount: 45, actualCount: 45, missing: [], extra: [] },
   });
   expect(authConstraintPresent, `Unexpected auth FK found: ${DOCUMENTED_ABSENT_AUTH_FOREIGN_KEY}`).toBe(false);
 });

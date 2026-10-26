@@ -267,11 +267,17 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
     transformar: { datos: (valor) => JSON.stringify(valor) },
     ignorarSiExiste: true,
   });
-  await insertar(cliente, {
-    tabla: tablas.hitoAtencion,
-    filas: casos.hitos,
-    ignorarSiExiste: true,
-  });
+  // D-86: la carga histórica conserva eventos y atenciones cerradas; BEFORE INSERT precede a ON CONFLICT.
+  await cliente.query("ALTER TABLE public.hito_atencion DISABLE TRIGGER hito_atencion_registrar");
+  try {
+    await insertar(cliente, {
+      tabla: tablas.hitoAtencion,
+      filas: casos.hitos,
+      ignorarSiExiste: true,
+    });
+  } finally {
+    await cliente.query("ALTER TABLE public.hito_atencion ENABLE TRIGGER hito_atencion_registrar");
+  }
   await insertar(cliente, {
     tabla: tablas.incidente,
     filas: casos.incidentes,

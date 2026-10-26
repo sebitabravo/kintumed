@@ -1,4 +1,4 @@
-import { REQUEST_STATES } from "../db/enums.ts";
+import { REQUEST_STATES, type CareState } from "../db/enums.ts";
 
 export type EstadoSolicitud = (typeof REQUEST_STATES)[number];
 
@@ -147,4 +147,34 @@ export function transicionar(
 
 export function accionesPermitidas(estadoActual: EstadoSolicitud | null): AccionSolicitud[] {
   return (reglasTransicion.get(estadoActual) ?? []).map(({ accion }) => accion);
+}
+
+export type HitoOrdenado = { codigo: string; orden: number };
+export type ResultadoTransicionHito =
+  | { ok: true; estadoNuevo: CareState; accionSolicitud: AccionSolicitud | null }
+  | { ok: false; razon: "estado_invalido" | "hito_duplicado" | "hito_fuera_de_orden" };
+
+export function transicionarHito(
+  estadoAtencion: CareState,
+  hitosRegistrados: readonly HitoOrdenado[],
+  hito: HitoOrdenado,
+): ResultadoTransicionHito {
+  if (estadoAtencion === "cerrada") return { ok: false, razon: "estado_invalido" };
+  if (hitosRegistrados.some(({ codigo }) => codigo === hito.codigo)) {
+    return { ok: false, razon: "hito_duplicado" };
+  }
+  const ultimoOrden = hitosRegistrados.reduce((max, { orden }) => Math.max(max, orden), 0);
+  if (hito.orden !== ultimoOrden + 1) return { ok: false, razon: "hito_fuera_de_orden" };
+
+  const accionSolicitud: AccionSolicitud | null =
+    hito.codigo === "salida" && estadoAtencion === "despachada" ? "hito_salida"
+      : hito.codigo === "entrega" && estadoAtencion === "en_curso" ? "registrar_entrega" : null;
+  if (accionSolicitud) {
+    const resultado = transicionar(estadoAtencion, accionSolicitud);
+    if (resultado.ok && (resultado.estadoNuevo === "en_curso" || resultado.estadoNuevo === "entregada")) {
+      return { ok: true, estadoNuevo: resultado.estadoNuevo, accionSolicitud };
+    }
+    return { ok: false, razon: "estado_invalido" };
+  }
+  return { ok: true, estadoNuevo: estadoAtencion, accionSolicitud: null };
 }

@@ -5,7 +5,8 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 ## Agregados: solicitud_traslado y atencion_traslado
 
 - `solicitud_traslado`: la necesidad. Unos 9 estados, desde Registrada hasta Cerrada, con Suspendida y Rechazada. Las transiciones las decide una sola máquina de estados (`src/lib/estados.ts`).
-- `atencion_traslado`: la ejecución (la FAT). Tiene 9 hitos: despacho, salida, recepción, traslado, llegada, entrega, regreso, en_base y disponible.
+- `atencion_traslado`: la ejecución (la FAT). Tiene 9 hitos: despacho, salida, recepción, transporte, llegada,
+  entrega, regreso, en_base y disponible.
 - Relación 1 a 0-1 entre solicitud y atención. La FAT referencia la solicitud y no copia sus campos (RF-39).
 - Una reprogramación crea una solicitud nueva, vinculada por `solicitud_origen_id`. El historial no se borra.
 - El alta (RF-01/RF-02/RF-29, CU-02; RF-03 no aplica, D-46) entra por `public.registrar_solicitud` (`00021`, D-44): revalida rol,
@@ -25,8 +26,10 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
   sin auditoría.
 - La auditoría del trigger usa `auth.uid()` como `usuario_id`. Si el JWT trae un `sub` sin fila en `usuario`, la
   FK falla (23503) y la sentencia completa se rechaza: no se aplica la mutación ni queda auditoría.
-- El UUID lo genera el dispositivo.
-- Dos marcas de tiempo: `ocurrido_en` (dispositivo) y `recibido_en` (servidor).
+- Para hitos de KIN-015, el dispositivo genera `hito_atencion.id`; el servidor genera el UUID de `evento`
+  mediante trigger. Los eventos de checklist también reciben UUID del servidor (`00039`, D-83).
+- Dos marcas de tiempo: `ocurrido_en` (instante de ocurrencia) y `recibido_en` (recepción en servidor).
+  En hitos la primera la aporta el dispositivo; en checklists ambas son del servidor.
 - La vista `/consola/historial/[id]` presenta a operadora, gestor de cama, jefatura, admin y auditor
   eventos de la solicitud y de su `atencion_traslado`, ordenados por `ocurrido_en`, `recibido_en` e `id`.
 - La vista es de solo lectura. No expone `datos` crudo ni observaciones libres; si `usuario_select`
@@ -64,6 +67,78 @@ repara bases que ya tenían otras filas en esos ids.
 de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin necesitar
 Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
 demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
+
+## FAT, hitos y checklists (KIN-015)
+
+Las tablas nuevas están en `src/db/schema.ts` y `drizzle/0015_wild_shooting_star.sql`;
+las policies, catálogos y triggers están en `supabase/migrations/00039_fat_hitos_checklists.sql`.
+El estado de confirmación de cada decisión se registra por separado en D-73 a D-89;
+este apartado describe el comportamiento implementado, no una aprobación de los puntos pendientes.
+
+| Tabla | Clave primaria | Contenido |
+|---|---|---|
+| `preparacion_tipo` | `id` (`smallint`) | `codigo`, `nombre`, `vigente` (default `true`). |
+| `preparacion_atencion` | `(atencion_id, preparacion_tipo_id)` | Marcas de preparación por atención. |
+
+- `preparacion_tipo.codigo` y `nombre` son únicos; sus largos máximos son 15 y 60.
+  El catálogo RF-10 tiene once ítems de «Aseo y Seguridad», sin Camilla ni Sentado:
+  estos siguen en `requerimiento` de la solicitud (D-77/D-78).
+- `preparacion_atencion.atencion_id` referencia `atencion_traslado.id` y
+  `preparacion_tipo_id` referencia `preparacion_tipo.id`. La PK compuesta evita
+  marcas repetidas y hay un índice que encabeza la segunda FK.
+- `documento_atencion` conserva su PK por atención/tipo; `documento_tipo` contiene
+  dieciséis ítems RF-32, sin «Otros». No tiene columna `vigente`: solo el nuevo
+  catálogo de preparación la tiene (D-79). Ambos catálogos se cargan en `00039`
+  con `ON CONFLICT (id) DO NOTHING`, no como ampliación de la semilla de demo.
+- Tripulación asignada puede marcar y desmarcar ambos checklists mediante INSERT/DELETE
+  con RLS; UPDATE no está concedido. Los triggers rechazan la atención cerrada.
+  Las tablas nuevas tienen RLS habilitado; el catálogo admite lectura a roles activos
+  y las marcas siguen el ámbito de la atención (D-80).
+
+### Trigger de hito: `hito_atencion_registrar`
+
+`BEFORE INSERT` sobre `hito_atencion`, con función homónima `SECURITY DEFINER` y
+`search_path = ''`. Sin `auth.uid()` deja pasar una carga privilegiada, que aporta
+su `evento_id`. Con identidad de aplicación, el despacho de operadora conserva
+la exención de `despachar_solicitud` (D-67); después se exige tripulación asignada,
+antes de validar reglas de negocio. Tripulación no tiene esa exención de despacho.
+
+Bloquea primero atención y luego solicitud si cambia de estado. Rechaza atención
+cerrada, atención/tipo repetido y orden distinto de `max(tipo_hito.orden) + 1`.
+El UUID del hito viene del dispositivo; el trigger reemplaza `evento_id` con un
+UUID de servidor e inserta `hito_<codigo>`, agregado `atencion`, actor `auth.uid()`
+y origen `pwa`. `ocurrido_en` viene del dispositivo y `recibido_en` del servidor.
+
+`salida` cambia atención y solicitud de `despachada` a `en_curso`; `entrega`, de
+`en_curso` a `entregada`. Los demás hitos no cambian estado; `disponible` no libera
+el móvil (D-68, KIN-025). El trigger existente `validar_transicion_solicitud`
+(`00026`) es el único escritor del evento de la solicitud, con origen `web` y
+horas de servidor: `00039` no duplica ese evento. Cualquier error revierte el hito,
+sus eventos y los cambios de estado juntos (D-74/D-75/D-76/D-83).
+
+### Función de los triggers de checklist: `registrar_checklist_evento`
+
+La función `SECURITY DEFINER`, con `search_path = ''`, es compartida por
+`documento_atencion_checklist_evento` y `preparacion_atencion_checklist_evento`;
+ambos son `BEFORE INSERT OR DELETE` por fila. Sin identidad de aplicación retorna
+la fila sin validar ni generar evento (D-87). Con identidad, revalida primero
+tripulación y asignación, bloquea la atención y rechaza si está cerrada.
+
+INSERT rechaza una marca repetida; en preparación exige además un ítem vigente.
+DELETE de una marca existente genera su desmarcado; sin fila no se dispara el
+trigger y la API responde `checklist_sin_cambio` (409). El evento es
+`checklist_marcado` o `checklist_desmarcado`, agregado `atencion`, con `datos.tipo`
+(`documento`/`preparacion`) e `item_id`, actor `auth.uid()` y origen `pwa`.
+UUID y ambas marcas de tiempo los genera el servidor. La marca y el evento
+comparten sentencia y rollback; no se modifica ni elimina el historial.
+
+No hay RPC nueva para hitos/checklists ni permiso de ejecución directa de estas
+funciones para `PUBLIC`, `anon` o `authenticated`: se disparan por la tabla.
+La semilla desactiva solo `hito_atencion_registrar` alrededor de su carga histórica
+y lo reactiva en `finally` (D-86), sin desactivar los triggers append-only de `evento`.
+
+La FAT muestra `solicitud_traslado.programada_para` por FK como «Programada»,
+separada de la hora de cada hito, sin copiar campos a la atención (RF-25/RF-39, D-84).
 
 ## Cama y clave 4 (KIN-009, D-47)
 
@@ -124,8 +199,9 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
 - `rol_actual()` resuelve `usuario.rol_id → rol.codigo` para `auth.uid()` y solo devuelve el rol si la
   cuenta está activa. Es `SECURITY DEFINER` con `search_path` fijado para evitar recursión al consultar
   tablas protegidas por RLS.
-- Las tablas del modelo lógico de `public` tienen RLS habilitado y forzado; `supabase/migrations/00001` a `00003`
-  dejan 80 políticas. Estas filtran filas según rol y ámbito: tripulación ve y actualiza solo atenciones
+- Las tablas iniciales del modelo lógico de `public` tienen RLS habilitado y forzado;
+  `supabase/migrations/00001` a `00003` dejan 80 políticas. Estas filtran filas según rol y ámbito:
+  tripulación ve y actualiza solo atenciones
   asignadas, y sus inserciones deben corresponder a esas atenciones. La tabla técnica `bloqueo_login` tiene RLS
   habilitado sin políticas y acceso directo revocado para `PUBLIC`, `anon` y `authenticated`; solo `service_role`
   puede ejecutar las funciones de `supabase/migrations/00017_bloqueo_login.sql`.
@@ -150,7 +226,9 @@ demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
   la visibilidad de la solicitud; `dispositivo` queda acotado al
   usuario propio para roles operativos y a supervisión/admin; `tripulante_atencion` y
   `documento_atencion` siguen el ámbito de atención; `exportacion_estadistica` queda para Jefatura,
-  admin y auditor. No se conceden otras escrituras.
+  admin y auditor. KIN-015 añade la escritura acotada de checklists descrita arriba (D-80),
+  además de la lectura de hitos propios para tripulación asignada (D-73); no amplía la lectura
+  de signos, incidentes o entregas de paciente.
 - `pnpm test:integration` reúne la prueba de esquema en un contenedor PostgreSQL descartable y las
   pruebas RLS contra la base local de Supabase; requiere Docker y Supabase local. `pnpm test`
   selecciona solo el proyecto unitario (`src/**/*.test.ts`) y es el comando de CI. La separación no

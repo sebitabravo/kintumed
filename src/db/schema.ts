@@ -134,6 +134,16 @@ export const requerimiento = pgTable("requerimiento", {
   check("requerimiento_categoria_largo", sql`char_length(categoria) <= 15`),
 ]);
 
+export const preparacionTipo = pgTable("preparacion_tipo", {
+  id: smallint("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  nombre: text("nombre").notNull().unique(),
+  vigente: boolean("vigente").notNull().default(true),
+}, () => [
+  check("preparacion_tipo_codigo_largo", sql`char_length(codigo) <= 15`),
+  check("preparacion_tipo_nombre_largo", sql`char_length(nombre) <= 60`),
+]);
+
 export const documentoTipo = pgTable("documento_tipo", {
   id: smallint("id").primaryKey(),
   nombre: text("nombre").notNull().unique(),
@@ -394,6 +404,22 @@ export const tripulanteAtencion = pgTable(
     index("tripulante_atencion_usuario_id_idx").on(t.usuarioId),
     check("tripulante_atencion_funcion", inValues("funcion", CREW_DUTIES)),
     check("tripulante_atencion_funcion_largo", sql`char_length(funcion) <= 10`),
+  ],
+);
+
+export const preparacionAtencion = pgTable(
+  "preparacion_atencion",
+  {
+    atencionId: uuid("atencion_id")
+      .notNull()
+      .references(() => atencionTraslado.id),
+    preparacionTipoId: smallint("preparacion_tipo_id")
+      .notNull()
+      .references(() => preparacionTipo.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.atencionId, t.preparacionTipoId] }),
+    index("preparacion_atencion_preparacion_tipo_id_idx").on(t.preparacionTipoId),
   ],
 );
 

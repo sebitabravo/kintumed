@@ -6,6 +6,12 @@ const INDICES = [
   ["evento", "evento_agregado_agregado_id_ocurrido_en_idx", "(agregado, agregado_id, ocurrido_en)"],
   ["control_signos", "control_signos_atencion_id_medido_en_idx", "(atencion_id, medido_en)"],
   ["hito_atencion", "hito_atencion_atencion_tipo_uk", "(atencion_id, tipo_hito_id)"],
+  ["preparacion_tipo", "preparacion_tipo_pkey", "(id)"],
+  [
+    "preparacion_atencion",
+    "preparacion_atencion_preparacion_tipo_id_idx",
+    "(preparacion_tipo_id)",
+  ],
 ] as const;
 
 let setupError: unknown;

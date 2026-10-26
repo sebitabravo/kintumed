@@ -62,12 +62,13 @@ test("landing por rol: jefatura ve el placeholder con sus issues, no un 404", as
   await page.screenshot({ path: `${CAPTURAS}/jefatura-placeholder.png`, fullPage: true });
 });
 
-test("landing por rol: tripulación ve el placeholder de PWA", async ({ page }) => {
+test("landing por rol: tripulación aterriza en sus atenciones asignadas", async ({ page }) => {
   await iniciarSesion(page, cuentas.tripulacion!.correo, cuentas.tripulacion!.clave);
 
   await page.goto("/pwa");
 
-  await expect(page.getByText("KIN-016 · #22 PWA instalable")).toBeVisible();
+  await expect(page).toHaveURL(/\/pwa\/atenciones$/);
+  await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
 });
 
 test("admin: /admin es una home con dos tarjetas (Usuarios y Catálogos)", async ({ page }) => {

@@ -1260,7 +1260,15 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
     for (const row of cases) {
       const operadoraInsertAllowed = role === "operadora"
         && ["paciente", "solicitud_requerimiento", "tripulante_atencion"].includes(row.table);
-      if (!operadoraInsertAllowed) {
+      const crewDocumentAllowed = role === "tripulacion" && row.table === "documento_atencion";
+      if (crewDocumentAllowed) {
+        await asRole(role, async (db) => {
+          await db.query("SAVEPOINT crew_document_insert");
+          expect((await db.query(row.insert, row.insertValues)).rowCount).toBe(1);
+          await db.query("ROLLBACK TO SAVEPOINT crew_document_insert");
+          await db.query("RELEASE SAVEPOINT crew_document_insert");
+        });
+      } else if (!operadoraInsertAllowed) {
         await asRole(role, async (db) => {
           await expectDenied(
             db,
@@ -1278,14 +1286,23 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
         row.snapshotValues,
         `${role} UPDATE ${row.table}`,
       );
-      await expectZeroRowsUnchanged(
-        role,
-        row.remove,
-        row.removeValues,
-        row.snapshot,
-        row.snapshotValues,
-        `${role} DELETE ${row.table}`,
-      );
+      if (crewDocumentAllowed) {
+        await asRole(role, async (db) => {
+          await db.query("SAVEPOINT crew_document_delete");
+          expect((await db.query(row.remove, row.removeValues)).rowCount).toBe(1);
+          await db.query("ROLLBACK TO SAVEPOINT crew_document_delete");
+          await db.query("RELEASE SAVEPOINT crew_document_delete");
+        });
+      } else {
+        await expectZeroRowsUnchanged(
+          role,
+          row.remove,
+          row.removeValues,
+          row.snapshot,
+          row.snapshotValues,
+          `${role} DELETE ${row.table}`,
+        );
+      }
     }
   });
 
@@ -1679,14 +1696,38 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
       ["entrega_paciente", "00000000-0000-4000-8000-000000000904"],
     ] as const;
     for (const [table, id] of records) {
-      await expectHiddenExistingRow(
-        fixtures.users[role],
-        `SELECT id FROM public.${table} WHERE id = $1`,
-        [id],
-        `SELECT to_jsonb(r) AS row_value FROM public.${table} AS r WHERE id = $1`,
-        [id],
-        `${role} ${table} row`,
-      );
+      if (role === "tripulacion" && table === "hito_atencion") {
+        const db = activeClient();
+        await asRole(role, (connection) => expectOneRow(
+          connection, "SELECT id FROM public.hito_atencion WHERE id = $1", [id], "assigned crew SELECT hito",
+        ));
+        await db.query("SAVEPOINT unassigned_milestone");
+        try {
+          await privilegedRows(
+            db,
+            "DELETE FROM public.tripulante_atencion WHERE atencion_id = $1 AND usuario_id = $2",
+            [fixtures.attentionIds[0], fixtures.users.tripulacion],
+          );
+          await expectHiddenExistingRow(
+            fixtures.users[role],
+            "SELECT id FROM public.hito_atencion WHERE id = $1", [id],
+            "SELECT to_jsonb(h) AS row_value FROM public.hito_atencion AS h WHERE id = $1", [id],
+            "unassigned crew hito",
+          );
+        } finally {
+          await db.query("ROLLBACK TO SAVEPOINT unassigned_milestone");
+          await db.query("RELEASE SAVEPOINT unassigned_milestone");
+        }
+      } else {
+        await expectHiddenExistingRow(
+          fixtures.users[role],
+          `SELECT id FROM public.${table} WHERE id = $1`,
+          [id],
+          `SELECT to_jsonb(r) AS row_value FROM public.${table} AS r WHERE id = $1`,
+          [id],
+          `${role} ${table} row`,
+        );
+      }
     }
   });
 

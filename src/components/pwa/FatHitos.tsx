@@ -87,14 +87,15 @@ function textoHitoRegistrado(ocurridoEn: string): string {
 type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
+  estado: CareState;
   ocupado: boolean;
   alCambiar: (tipo: TipoChecklist, itemId: number, marcado: boolean) => Promise<void>;
 };
 
-function ControlChecklist({ tipo, item, ocupado, alCambiar }: ControlChecklistProps) {
+function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChecklistProps) {
   const [error, setError] = useState(false);
   const vigente = !("vigente" in item) || item.vigente;
-  const deshabilitado = ocupado || (!vigente && !item.marcado);
+  const deshabilitado = estado === "cerrada" || ocupado || (!vigente && !item.marcado);
   const razonId = `checklist-${tipo}-${item.id}-estado`;
   const accion = item.marcado ? "Desmarcar" : "Marcar";
 
@@ -118,23 +119,25 @@ function ControlChecklist({ tipo, item, ocupado, alCambiar }: ControlChecklistPr
         aria-busy={ocupado}
         disabled={deshabilitado}
         onClick={cambiar}
-        class={`${BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
-          item.marcado ? "border-brand bg-brand-soft" : ""
+        class={`${deshabilitado ? BOTON_PRIMARIO : BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
+          !deshabilitado && item.marcado ? "border-brand bg-brand-soft" : ""
         }`}
       >
         <span class="min-w-0 break-words">{item.nombre}</span>
-        <span class="shrink-0 text-label font-medium text-body">
+        <span class={`shrink-0 text-label font-medium ${deshabilitado ? "text-canvas" : "text-body"}`}>
           {item.marcado ? "Marcado" : "Sin marcar"}
         </span>
       </button>
       <p id={razonId} class="mt-1 text-label text-body">
-        {error
-          ? errorChecklist
-          : !vigente && !item.marcado
-            ? "Preparación no vigente; no puede marcarse."
-            : item.marcado
-              ? "Elemento marcado."
-              : "Elemento sin marcar."}
+        {estado === "cerrada"
+          ? "La atención está cerrada."
+          : error
+            ? errorChecklist
+            : !vigente && !item.marcado
+              ? "Preparación no vigente; no puede marcarse."
+              : item.marcado
+                ? "Elemento marcado."
+                : "Elemento sin marcar."}
       </p>
     </li>
   );
@@ -254,17 +257,19 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                     <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>
                     <p id={razonId} class="mt-1 text-label text-body">{razon}</p>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
-                    aria-describedby={razonId}
-                    aria-busy={ocupado === `hito-${codigo}`}
-                    disabled={!puedeRegistrar}
-                    onClick={() => registrar(codigo, hito.orden)}
-                    class={`${puedeRegistrar ? BOTON_PRIMARIO : BOTON_SECUNDARIO} w-full sm:w-auto`}
-                  >
-                    Registrar {etiqueta.toLocaleLowerCase("es-CL")}
-                  </button>
+                  {!hito.registrado && (
+                    <button
+                      type="button"
+                      aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
+                      aria-describedby={razonId}
+                      aria-busy={ocupado === `hito-${codigo}`}
+                      disabled={!puedeRegistrar}
+                      onClick={() => registrar(codigo, hito.orden)}
+                      class={`${BOTON_PRIMARIO} w-full sm:w-auto`}
+                    >
+                      Registrar {etiqueta.toLocaleLowerCase("es-CL")}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -292,6 +297,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 key={item.id}
                 tipo="documento"
                 item={item}
+                estado={estado}
                 ocupado={ocupado !== null}
                 alCambiar={cambiarMarca}
               />
@@ -311,6 +317,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 key={item.id}
                 tipo="preparacion"
                 item={item}
+                estado={estado}
                 ocupado={ocupado !== null}
                 alCambiar={cambiarMarca}
               />

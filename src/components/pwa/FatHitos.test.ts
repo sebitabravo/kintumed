@@ -41,14 +41,40 @@ const fatConHitoRegistrado: Fat = {
   requerimientos: [],
 };
 
-type Nodo = { props?: { id?: unknown; children?: unknown } };
-
-const buscarPorId = (nodo: unknown, id: string): unknown => {
-  if (Array.isArray(nodo)) return nodo.map((hijo) => buscarPorId(hijo, id)).find(Boolean);
-  if (!nodo || typeof nodo !== "object") return undefined;
-  const props = (nodo as Nodo).props;
-  return props?.id === id ? nodo : buscarPorId(props?.children, id);
+const fatConChecklists: Fat = {
+  ...fatConHitoRegistrado,
+  documentos: [
+    { id: 1, nombre: "Interconsulta", marcado: false },
+    { id: 2, nombre: "Epicrisis", marcado: true },
+  ],
+  preparaciones: [
+    { id: 1, codigo: "LIMPIO", nombre: "Paciente limpio", vigente: true, marcado: false },
+    { id: 2, codigo: "VESTIDO", nombre: "Vestido", vigente: true, marcado: true },
+  ],
 };
+
+type Nodo = {
+  type?: string | ((props: Record<string, unknown>) => unknown);
+  props?: Record<string, unknown>;
+};
+
+const buscarNodos = (nodo: unknown, coincide: (elemento: Nodo) => boolean): Nodo[] => {
+  if (Array.isArray(nodo)) return nodo.flatMap((hijo) => buscarNodos(hijo, coincide));
+  if (!nodo || typeof nodo !== "object") return [];
+  const elemento = nodo as Nodo;
+  if (typeof elemento.type === "function") {
+    return buscarNodos(elemento.type(elemento.props ?? {}), coincide);
+  }
+  return [
+    ...(coincide(elemento) ? [elemento] : []),
+    ...buscarNodos(elemento.props?.children, coincide),
+  ];
+};
+
+const botones = (nodo: unknown): Nodo[] => buscarNodos(nodo, ({ type }) => type === "button");
+
+const buscarPorId = (nodo: unknown, id: string): unknown =>
+  buscarNodos(nodo, ({ props }) => props?.id === id)[0];
 
 const textoNodo = (nodo: unknown): string => {
   if (typeof nodo === "string" || typeof nodo === "number") return String(nodo);
@@ -64,6 +90,63 @@ describe("acciones de la FAT", () => {
 
     expect(mensaje).toMatch(/^Hito registrado el .+\.$/);
     expect(mensaje).not.toMatch(/\.\.$/);
+  });
+
+  it("conserva el estado del hito registrado sin ofrecer otra acción de registro", () => {
+    const elemento = FatHitos({ fat: fatConHitoRegistrado });
+    const acciones = botones(elemento);
+
+    expect(acciones.filter(({ props }) => props?.["aria-label"] === "Registrar despacho")).toHaveLength(0);
+    expect(textoNodo(buscarPorId(elemento, "hito-1-estado"))).toMatch(/^Hito registrado el /);
+    expect(acciones.find(({ props }) => props?.["aria-label"] === "Registrar salida")?.props?.disabled).toBe(false);
+  });
+
+  it("deshabilita documentos y preparación, marcados o no, al estar cerrada", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+
+    expect(controles).toHaveLength(4);
+    for (const { props } of controles) {
+      expect(props).toHaveProperty("disabled", true);
+      expect(textoNodo(buscarPorId(elemento, String(props?.["aria-describedby"]))))
+        .toBe("La atención está cerrada.");
+    }
+  });
+
+  it("mantiene deshabilitadas todas las acciones de registro de una atención cerrada", () => {
+    const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, estado: "cerrada" } });
+    const acciones = botones(elemento);
+
+    expect(acciones.length).toBeGreaterThan(0);
+    for (const { props } of acciones) {
+      expect(props).toHaveProperty("disabled", true);
+    }
+  });
+
+  it("mantiene disabled en hitos fuera de orden y preparaciones no vigentes", () => {
+    const elemento = FatHitos({
+      fat: {
+        ...fatConChecklists,
+        preparaciones: [{ ...fatConChecklists.preparaciones[0], vigente: false }],
+      },
+    });
+    const acciones = botones(elemento);
+
+    for (const nombre of ["Registrar recepción", "Marcar Paciente limpio"]) {
+      expect(acciones.find(({ props }) => props?.["aria-label"] === nombre)?.props)
+        .toHaveProperty("disabled", true);
+    }
+  });
+
+  it("distingue visualmente los controles disabled con tokens y conserva el objetivo de 44 px", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+
+    for (const { props } of botones(elemento)) {
+      const clases = String(props?.class).split(/\s+/);
+      expect(clases).toEqual(expect.arrayContaining([
+        "min-h-11", "disabled:bg-muted", "disabled:cursor-not-allowed", "text-canvas",
+      ]));
+    }
   });
 
   it("envía el hito siguiente al endpoint de la atención con hora e id del dispositivo", async () => {

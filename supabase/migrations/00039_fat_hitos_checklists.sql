@@ -174,3 +174,111 @@ BEFORE INSERT ON public.hito_atencion
 FOR EACH ROW EXECUTE FUNCTION public.hito_atencion_registrar();
 
 COMMIT;
+
+-- KIN-015 T4: la marca y su auditoría comparten la sentencia; un rechazo revierte ambas (D-80, D-87).
+BEGIN;
+
+CREATE FUNCTION public.registrar_checklist_evento()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_atencion_id uuid;
+  v_item_id smallint;
+  v_estado text;
+  v_tipo text;
+  v_vigente boolean;
+  v_evento_en timestamptz;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    IF TG_OP = 'DELETE' THEN
+      RETURN OLD;
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    v_atencion_id := OLD.atencion_id;
+  ELSE
+    v_atencion_id := NEW.atencion_id;
+  END IF;
+
+  IF public.rol_actual() IS DISTINCT FROM 'tripulacion'
+     OR NOT public.usuario_asignado_a_atencion(v_atencion_id) THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'rol_no_autorizado';
+  END IF;
+
+  SELECT a.estado INTO v_estado
+  FROM public.atencion_traslado AS a
+  WHERE a.id = v_atencion_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'atencion_no_encontrada';
+  END IF;
+  IF v_estado = 'cerrada' THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'estado_invalido';
+  END IF;
+
+  IF TG_TABLE_NAME = 'preparacion_atencion' THEN
+    v_tipo := 'preparacion';
+    IF TG_OP = 'DELETE' THEN
+      v_item_id := OLD.preparacion_tipo_id;
+    ELSE
+      v_item_id := NEW.preparacion_tipo_id;
+      SELECT t.vigente INTO v_vigente FROM public.preparacion_tipo AS t WHERE t.id = v_item_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'item_no_encontrado';
+      END IF;
+      IF NOT v_vigente THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'item_no_vigente';
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.preparacion_atencion AS p
+        WHERE p.atencion_id = v_atencion_id AND p.preparacion_tipo_id = v_item_id
+      ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'checklist_sin_cambio';
+      END IF;
+    END IF;
+  ELSE
+    v_tipo := 'documento';
+    IF TG_OP = 'DELETE' THEN
+      v_item_id := OLD.documento_tipo_id;
+    ELSE
+      v_item_id := NEW.documento_tipo_id;
+      IF EXISTS (
+        SELECT 1 FROM public.documento_atencion AS d
+        WHERE d.atencion_id = v_atencion_id AND d.documento_tipo_id = v_item_id
+      ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'checklist_sin_cambio';
+      END IF;
+    END IF;
+  END IF;
+
+  v_evento_en := clock_timestamp();
+  INSERT INTO public.evento (id, agregado, agregado_id, tipo, datos, actor_id, origen, ocurrido_en, recibido_en)
+  VALUES (
+    gen_random_uuid(), 'atencion', v_atencion_id,
+    CASE WHEN TG_OP = 'DELETE' THEN 'checklist_desmarcado' ELSE 'checklist_marcado' END,
+    jsonb_build_object('tipo', v_tipo, 'item_id', v_item_id), auth.uid(), 'pwa', v_evento_en, v_evento_en
+  );
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.registrar_checklist_evento() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER documento_atencion_checklist_evento
+BEFORE INSERT OR DELETE ON public.documento_atencion
+FOR EACH ROW EXECUTE FUNCTION public.registrar_checklist_evento();
+
+CREATE TRIGGER preparacion_atencion_checklist_evento
+BEFORE INSERT OR DELETE ON public.preparacion_atencion
+FOR EACH ROW EXECUTE FUNCTION public.registrar_checklist_evento();
+
+COMMIT;

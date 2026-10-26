@@ -84,6 +84,10 @@ function textoHitoRegistrado(ocurridoEn: string): string {
   return `Hito registrado el ${hora}.`;
 }
 
+const CHECKLIST_DISABLED =
+  `inline-flex min-h-11 items-center justify-center rounded-control border border-input-border bg-surface-soft
+    px-4 text-base font-medium text-body cursor-not-allowed`;
+
 type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
@@ -96,7 +100,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
   const [error, setError] = useState(false);
   const vigente = !("vigente" in item) || item.vigente;
   const deshabilitado = estado === "cerrada" || ocupado || (!vigente && !item.marcado);
-  const razonId = `checklist-${tipo}-${item.id}-estado`;
+  const razonId = estado === "cerrada" ? `checklist-${tipo}-cerrada` : `checklist-${tipo}-${item.id}-estado`;
   const accion = item.marcado ? "Desmarcar" : "Marcar";
 
   const cambiar = async (): Promise<void> => {
@@ -119,26 +123,26 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
         aria-busy={ocupado}
         disabled={deshabilitado}
         onClick={cambiar}
-        class={`${deshabilitado ? BOTON_PRIMARIO : BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
+        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
           !deshabilitado && item.marcado ? "border-brand bg-brand-soft" : ""
         }`}
       >
         <span class="min-w-0 break-words">{item.nombre}</span>
-        <span class={`shrink-0 text-label font-medium ${deshabilitado ? "text-canvas" : "text-body"}`}>
+        <span class="shrink-0 text-label font-medium text-body">
           {item.marcado ? "Marcado" : "Sin marcar"}
         </span>
       </button>
-      <p id={razonId} class="mt-1 text-label text-body">
-        {estado === "cerrada"
-          ? "La atención está cerrada."
-          : error
+      {estado !== "cerrada" && (
+        <p id={razonId} class="mt-1 text-label text-body">
+          {error
             ? errorChecklist
             : !vigente && !item.marcado
               ? "Preparación no vigente; no puede marcarse."
               : item.marcado
                 ? "Elemento marcado."
                 : "Elemento sin marcar."}
-      </p>
+        </p>
+      )}
     </li>
   );
 }
@@ -290,6 +294,9 @@ export default function FatHitos({ fat }: { fat: Fat }) {
 
       <section aria-labelledby="documentos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
         <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+        {estado === "cerrada" && (
+          <p id="checklist-documento-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
+        )}
         {documentos.length ? (
           <ul aria-label="Documentos de salida" class="mt-4 grid gap-3 sm:grid-cols-2">
             {documentos.map((item) => (
@@ -310,6 +317,9 @@ export default function FatHitos({ fat }: { fat: Fat }) {
 
       <section aria-labelledby="preparacion-titulo" class={`${TARJETA} p-4 sm:p-6`}>
         <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+        {estado === "cerrada" && (
+          <p id="checklist-preparacion-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
+        )}
         {preparaciones.length ? (
           <ul aria-label="Aseo y seguridad" class="mt-4 grid gap-3 sm:grid-cols-2">
             {preparaciones.map((item) => (

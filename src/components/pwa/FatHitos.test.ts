@@ -103,13 +103,24 @@ describe("acciones de la FAT", () => {
 
   it("deshabilita documentos y preparación, marcados o no, al estar cerrada", () => {
     const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
-    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
-
-    expect(controles).toHaveLength(4);
-    for (const { props } of controles) {
-      expect(props).toHaveProperty("disabled", true);
-      expect(textoNodo(buscarPorId(elemento, String(props?.["aria-describedby"]))))
-        .toBe("La atención está cerrada.");
+    for (const [titulo, notaId] of [
+      ["documentos-titulo", "checklist-documento-cerrada"],
+      ["preparacion-titulo", "checklist-preparacion-cerrada"],
+    ]) {
+      const seccion = buscarNodos(elemento, ({ props }) => props?.["aria-labelledby"] === titulo)[0];
+      const notas = buscarNodos(seccion, (nodo) => nodo.type === "p" &&
+        textoNodo(nodo) === "La atención está cerrada.");
+      expect(notas).toHaveLength(1);
+      expect(notas[0].props?.id).toBe(notaId);
+      const controles = botones(seccion);
+      expect(controles).toHaveLength(2);
+      for (const { props } of controles) {
+        expect(props).toHaveProperty("disabled", true);
+        expect(props?.["aria-describedby"]).toBe(notaId);
+      }
+      for (const item of buscarNodos(seccion, ({ type }) => type === "li")) {
+        expect(buscarNodos(item, ({ type }) => type === "p")).toHaveLength(0);
+      }
     }
   });
 
@@ -138,15 +149,48 @@ describe("acciones de la FAT", () => {
     }
   });
 
-  it("distingue visualmente los controles disabled con tokens y conserva el objetivo de 44 px", () => {
+  it("conserva el estilo disabled y el objetivo de 44 px de las acciones de hito", () => {
     const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
 
-    for (const { props } of botones(elemento)) {
+    for (const { props } of botones(elemento).filter(({ props }) => props?.role !== "checkbox")) {
       const clases = String(props?.class).split(/\s+/);
       expect(clases).toEqual(expect.arrayContaining([
         "min-h-11", "disabled:bg-muted", "disabled:cursor-not-allowed", "text-canvas",
       ]));
     }
+  });
+
+  it("presenta checklists disabled con superficie suave, texto legible y objetivo de 44 px", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+
+    expect(controles).toHaveLength(4);
+    for (const control of controles) {
+      const clases = String(control.props?.class).split(/\s+/);
+      expect(clases).toEqual(expect.arrayContaining([
+        "min-h-11", "bg-surface-soft", "text-body", "border-input-border", "cursor-not-allowed",
+      ]));
+      expect(clases).not.toContain("bg-primary");
+      expect(clases).not.toContain("disabled:bg-muted");
+      for (const { props } of buscarNodos(control, ({ type }) => type === "span")) {
+        expect(String(props?.class).split(/\s+/)).not.toContain("text-canvas");
+      }
+    }
+  });
+
+  it("conserva las descripciones individuales y controles habilitados en una atención abierta", () => {
+    const elemento = FatHitos({ fat: fatConChecklists });
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+    const razones = controles.map(({ props }) => String(props?.["aria-describedby"]));
+
+    expect(new Set(razones).size).toBe(4);
+    for (const { props } of controles) {
+      expect(props?.disabled).toBe(false);
+      expect(textoNodo(buscarPorId(elemento, String(props?.["aria-describedby"]))))
+        .toBe(props?.["aria-checked"] ? "Elemento marcado." : "Elemento sin marcar.");
+    }
+    expect(buscarPorId(elemento, "checklist-documento-cerrada")).toBeUndefined();
+    expect(buscarPorId(elemento, "checklist-preparacion-cerrada")).toBeUndefined();
   });
 
   it("envía el hito siguiente al endpoint de la atención con hora e id del dispositivo", async () => {

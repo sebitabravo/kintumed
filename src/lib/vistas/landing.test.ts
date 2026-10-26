@@ -26,8 +26,8 @@ describe("vistaInicial", () => {
     expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-026 · #32 indicadores");
   });
 
-  it("nombra las issues que traen la vista de auditoría y tripulación", () => {
+  it("nombra la auditoría pendiente y dirige la tripulación a sus atenciones", () => {
     expect(issuesDe(vistaInicial("auditor"))).toContain("KIN-029 · #35 auditoría");
-    expect(issuesDe(vistaInicial("tripulacion"))).toContain("KIN-016 · #22 PWA instalable");
+    expect(vistaInicial("tripulacion")).toEqual({ tipo: "ruta", ruta: "/pwa/atenciones" });
   });
 });

@@ -21,6 +21,6 @@ export function vistaInicial(rol: UserRole): VistaInicial {
     case "auditor":
       return { tipo: "pendiente", issues: ["KIN-029 · #35 auditoría", "KIN-012 · #18 historial"] };
     case "tripulacion":
-      return { tipo: "pendiente", issues: ["KIN-016 · #22 PWA instalable"] };
+      return { tipo: "ruta", ruta: "/pwa/atenciones" };
   }
 }

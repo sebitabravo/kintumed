@@ -1,0 +1,38 @@
+import type { APIRoute } from "astro";
+import { validarOrigenPeticion } from "@/lib/origen";
+import { esquemaReprogramacion, revisarPiiSuspension, traducirErrorSuspension } from "@/lib/solicitud/suspension";
+
+const json = (status: number, cuerpo: unknown): Response =>
+  new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
+
+export const POST: APIRoute = async ({ request, url, locals }) => {
+  if (!validarOrigenPeticion(request, url)) return json(403, { error: "origen_invalido" });
+  if (!locals.user) return json(401, { error: "sesion_requerida" });
+  if (locals.user.rol !== "operadora") return json(403, { error: "rol_no_autorizado" });
+
+  let entrada: unknown;
+  try {
+    entrada = await request.json();
+  } catch {
+    return json(400, { error: "datos_invalidos" });
+  }
+  const validado = esquemaReprogramacion.safeParse(entrada);
+  if (!validado.success) return json(400, { error: "datos_invalidos" });
+  const datos = validado.data;
+  const hallazgos = revisarPiiSuspension(datos);
+  if (hallazgos.length) return json(422, { error: "posible_pii", hallazgos });
+
+  const { data, error } = await locals.supabase.rpc("reprogramar_solicitud", {
+    p_origen_id: datos.origenId,
+    p_observacion: datos.observacion,
+  });
+  if (error) {
+    const traducido = traducirErrorSuspension(error);
+    return json(traducido.status, { error: traducido.codigo });
+  }
+  const fila: unknown = Array.isArray(data) ? data[0] : null;
+  if (!fila || typeof fila !== "object" || !("id" in fila) || typeof fila.id !== "string") {
+    return json(500, { error: "error_interno" });
+  }
+  return json(201, { id: fila.id });
+};

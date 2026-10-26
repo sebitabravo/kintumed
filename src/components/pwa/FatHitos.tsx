@@ -1,0 +1,315 @@
+import { useState } from "preact/hooks";
+import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import type { CareState, MilestoneType } from "@/db/enums";
+import { transicionarHito } from "@/lib/estados";
+
+const ETIQUETAS_HITO: Record<MilestoneType, string> = {
+  despacho: "Despacho",
+  salida: "Salida",
+  recepcion: "Recepción",
+  transporte: "Transporte",
+  llegada: "Llegada",
+  entrega: "Entrega",
+  regreso: "Regreso",
+  en_base: "En base",
+  disponible: "Disponible",
+};
+
+type RespuestaHito = { id: string; tipoHito: string; ocurridoEn: string };
+type TipoChecklist = "documento" | "preparacion";
+
+const errorHito = "No se pudo registrar el hito. Recargue la ficha para intentarlo nuevamente.";
+const errorChecklist = "No se pudo actualizar la lista de verificación. Recargue la ficha para intentarlo nuevamente.";
+
+export async function registrarHito(
+  solicitar: typeof fetch,
+  atencionId: string,
+  tipoHito: string,
+  id: string,
+  ocurridoEn: string,
+): Promise<RespuestaHito> {
+  const respuesta = await solicitar(`/api/atenciones/${encodeURIComponent(atencionId)}/hitos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, tipoHito, ocurridoEn }),
+  });
+  if (!respuesta.ok) throw new Error(errorHito);
+  const resultado = await respuesta.json() as {
+    ok?: unknown;
+    hito?: { id?: unknown; tipoHito?: unknown; ocurridoEn?: unknown };
+  };
+  if (
+    resultado.ok !== true ||
+    typeof resultado.hito?.id !== "string" ||
+    typeof resultado.hito.tipoHito !== "string" ||
+    typeof resultado.hito.ocurridoEn !== "string"
+  ) {
+    throw new Error(errorHito);
+  }
+  return {
+    id: resultado.hito.id,
+    tipoHito: resultado.hito.tipoHito,
+    ocurridoEn: resultado.hito.ocurridoEn,
+  };
+}
+
+export async function cambiarChecklist(
+  solicitar: typeof fetch,
+  atencionId: string,
+  tipo: TipoChecklist,
+  itemId: number,
+  marcado: boolean,
+): Promise<void> {
+  const respuesta = await solicitar(`/api/atenciones/${encodeURIComponent(atencionId)}/checklist`, {
+    method: marcado ? "POST" : "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tipo, itemId, marcado }),
+  });
+  if (!respuesta.ok) throw new Error(errorChecklist);
+}
+
+function formatearHora(valor: string): string {
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return "Hora no disponible";
+  return new Intl.DateTimeFormat("es-CL", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Santiago",
+  }).format(fecha);
+}
+
+type ControlChecklistProps = {
+  tipo: TipoChecklist;
+  item: DocumentoFat | PreparacionFat;
+  ocupado: boolean;
+  alCambiar: (tipo: TipoChecklist, itemId: number, marcado: boolean) => Promise<void>;
+};
+
+function ControlChecklist({ tipo, item, ocupado, alCambiar }: ControlChecklistProps) {
+  const [error, setError] = useState(false);
+  const vigente = !("vigente" in item) || item.vigente;
+  const deshabilitado = ocupado || (!vigente && !item.marcado);
+  const razonId = `checklist-${tipo}-${item.id}-estado`;
+  const accion = item.marcado ? "Desmarcar" : "Marcar";
+
+  const cambiar = async (): Promise<void> => {
+    setError(false);
+    try {
+      await alCambiar(tipo, item.id, !item.marcado);
+    } catch {
+      setError(true);
+    }
+  };
+
+  return (
+    <li class="min-w-0">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={item.marcado}
+        aria-label={`${accion} ${item.nombre}`}
+        aria-describedby={razonId}
+        aria-busy={ocupado}
+        disabled={deshabilitado}
+        onClick={cambiar}
+        class={`${BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
+          item.marcado ? "border-brand bg-brand-soft" : ""
+        }`}
+      >
+        <span class="min-w-0 break-words">{item.nombre}</span>
+        <span class="shrink-0 text-label font-medium text-body">
+          {item.marcado ? "Marcado" : "Sin marcar"}
+        </span>
+      </button>
+      <p id={razonId} class="mt-1 text-label text-body">
+        {error
+          ? errorChecklist
+          : !vigente && !item.marcado
+            ? "Preparación no vigente; no puede marcarse."
+            : item.marcado
+              ? "Elemento marcado."
+              : "Elemento sin marcar."}
+      </p>
+    </li>
+  );
+}
+
+type Mensaje = { tipo: "error" | "exito"; texto: string } | null;
+
+export default function FatHitos({ fat }: { fat: Fat }) {
+  const [estado, setEstado] = useState(fat.estado as CareState);
+  const [hitos, setHitos] = useState(fat.hitos);
+  const [documentos, setDocumentos] = useState(fat.documentos);
+  const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<Mensaje>(null);
+  const hitosVisibles = hitos.filter((hito) => Object.hasOwn(ETIQUETAS_HITO, hito.codigo));
+  const codigosHito = new Set(hitosVisibles.map((hito) => hito.codigo));
+  const ordenesHito = new Set(hitosVisibles.map((hito) => hito.orden));
+  const catalogoValido = codigosHito.size === 9 && ordenesHito.size === 9;
+
+  const cambiarMarca = async (tipo: TipoChecklist, itemId: number, marcado: boolean): Promise<void> => {
+    const clave = `checklist-${tipo}-${itemId}`;
+    setOcupado(clave);
+    setMensaje(null);
+    try {
+      await cambiarChecklist(fetch, fat.id, tipo, itemId, marcado);
+      if (tipo === "documento") {
+        setDocumentos((actuales) => actuales.map((item) => item.id === itemId ? { ...item, marcado } : item));
+      } else {
+        setPreparaciones((actuales) => actuales.map((item) => item.id === itemId ? { ...item, marcado } : item));
+      }
+      setMensaje({ tipo: "exito", texto: "Lista de verificación actualizada." });
+    } catch {
+      setMensaje({ tipo: "error", texto: errorChecklist });
+      throw new Error(errorChecklist);
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const registrar = async (codigo: MilestoneType, orden: number): Promise<void> => {
+    const hito = hitosVisibles.find((item) => item.codigo === codigo && item.orden === orden);
+    if (!hito) return;
+    const registrados = hitosVisibles
+      .filter((item) => item.registrado)
+      .map((item) => ({ codigo: item.codigo, orden: item.orden }));
+    const transicion = transicionarHito(estado, registrados, { codigo, orden });
+    if (!transicion.ok) return;
+
+    setOcupado(`hito-${codigo}`);
+    setMensaje(null);
+    try {
+      const respuesta = await registrarHito(
+        fetch,
+        fat.id,
+        codigo,
+        crypto.randomUUID(),
+        new Date().toISOString(),
+      );
+      if (respuesta.tipoHito !== codigo) throw new Error(errorHito);
+      setHitos((actuales) => actuales.map((item) => item.codigo === codigo
+        ? { ...item, registrado: { id: respuesta.id, ocurridoEn: respuesta.ocurridoEn } }
+        : item));
+      setEstado(transicion.estadoNuevo);
+      setMensaje({ tipo: "exito", texto: `Hito ${ETIQUETAS_HITO[codigo]} registrado.` });
+    } catch {
+      setMensaje({ tipo: "error", texto: errorHito });
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const hitosRegistrados = hitosVisibles
+    .filter((hito) => hito.registrado)
+    .map((hito) => ({ codigo: hito.codigo, orden: hito.orden }));
+  const ultimoOrden = hitosRegistrados.reduce((mayor, hito) => Math.max(mayor, hito.orden), 0);
+
+  return (
+    <div class="space-y-6" data-testid="fat-hitos">
+      <section aria-labelledby="hitos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+        <h2 id="hitos-titulo" class="text-heading-small font-semibold text-ink">Hitos</h2>
+        {!catalogoValido ? (
+          <p role="alert" class="mt-3 text-body">
+            No se pudo cargar el catálogo de hitos. Recargue la ficha para intentarlo nuevamente.
+          </p>
+        ) : (
+          <ol aria-label="Secuencia de hitos" class="mt-4 space-y-3">
+            {hitosVisibles.map((hito) => {
+              const codigo = hito.codigo as MilestoneType;
+              const etiqueta = ETIQUETAS_HITO[codigo];
+              const transicion = transicionarHito(estado, hitosRegistrados, {
+                codigo: hito.codigo,
+                orden: hito.orden,
+              });
+              const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null;
+              const razon = hito.registrado
+                ? `Hito registrado el ${formatearHora(hito.registrado.ocurridoEn)}.`
+                : estado === "cerrada"
+                  ? "La atención está cerrada."
+                  : transicion.ok
+                    ? "Siguiente hito disponible."
+                    : transicion.razon === "hito_duplicado"
+                      ? "Este hito ya está registrado."
+                      : transicion.razon === "hito_fuera_de_orden"
+                        ? `Registre primero «${ETIQUETAS_HITO[
+                          (hitosVisibles.find((anterior) => anterior.orden === ultimoOrden + 1)?.codigo ?? "despacho") as MilestoneType
+                        ]}».`
+                        : "No se puede registrar este hito.";
+              const razonId = `hito-${hito.orden}-estado`;
+              return (
+                <li key={hito.codigo} class="grid min-w-0 gap-2 rounded-control border border-input-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                  <div class="min-w-0">
+                    <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>
+                    <p id={razonId} class="mt-1 text-label text-body">{razon}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
+                    aria-describedby={razonId}
+                    aria-busy={ocupado === `hito-${codigo}`}
+                    disabled={!puedeRegistrar}
+                    onClick={() => registrar(codigo, hito.orden)}
+                    class={`${puedeRegistrar ? BOTON_PRIMARIO : BOTON_SECUNDARIO} w-full sm:w-auto`}
+                  >
+                    Registrar {etiqueta.toLocaleLowerCase("es-CL")}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      {mensaje && (
+        <p class="text-body"
+          role={mensaje.tipo === "error" ? "alert" : "status"}>
+          {mensaje.texto}
+        </p>
+      )}
+      {ocupado?.startsWith("hito-") && <p role="status" aria-live="polite">Registrando el hito.</p>}
+      {ocupado?.startsWith("checklist-") && (
+        <p role="status" aria-live="polite">Actualizando la lista de verificación.</p>
+      )}
+
+      <section aria-labelledby="documentos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+        <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+        {documentos.length ? (
+          <ul aria-label="Documentos de salida" class="mt-4 grid gap-3 sm:grid-cols-2">
+            {documentos.map((item) => (
+              <ControlChecklist
+                key={item.id}
+                tipo="documento"
+                item={item}
+                ocupado={ocupado !== null}
+                alCambiar={cambiarMarca}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p class="mt-3 text-body">No hay documentos de salida disponibles.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="preparacion-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+        <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+        {preparaciones.length ? (
+          <ul aria-label="Aseo y seguridad" class="mt-4 grid gap-3 sm:grid-cols-2">
+            {preparaciones.map((item) => (
+              <ControlChecklist
+                key={item.id}
+                tipo="preparacion"
+                item={item}
+                ocupado={ocupado !== null}
+                alCambiar={cambiarMarca}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p class="mt-3 text-body">No hay preparaciones disponibles.</p>
+        )}
+      </section>
+    </div>
+  );
+}

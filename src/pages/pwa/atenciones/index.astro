@@ -75,15 +75,13 @@ const fechaHora = (valor: string | null): string => {
                   <dt class="text-label font-medium text-muted">Destino</dt>
                   <dd class="break-words text-body">{atencion.destino}</dd>
                 </div>
-                <div class="flex flex-wrap justify-between gap-2">
-                  <div>
-                    <dt class="text-label font-medium text-muted">Móvil</dt>
-                    <dd class="text-body">{atencion.tipoMovil}</dd>
-                  </div>
-                  <div>
-                    <dt class="text-label font-medium text-muted">Programada</dt>
-                    <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
-                  </div>
+                <div class="min-w-0">
+                  <dt class="text-label font-medium text-muted">Móvil</dt>
+                  <dd class="break-words text-body">{atencion.tipoMovil}</dd>
+                </div>
+                <div class="min-w-0">
+                  <dt class="text-label font-medium text-muted">Programada</dt>
+                  <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
                 </div>
               </dl>
               <span class={`${ENLACE} mt-auto`}>Abrir FAT</span>

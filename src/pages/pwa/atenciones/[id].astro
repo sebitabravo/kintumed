@@ -1,5 +1,6 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
+import FatHitos from "@/components/pwa/FatHitos";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -104,5 +105,7 @@ if (noEncontrada) Astro.response.status = 404;
         )}
       </section>
     )}
+
+    {fat && <FatHitos client:load fat={fat} />}
   </div>
 </ConsolaLayout>

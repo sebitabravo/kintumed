@@ -23,6 +23,8 @@ const fatConHitoRegistrado: Fat = {
   id: ATENCION_ID,
   numero: 7072,
   estado: "despachada",
+  solicitudEstado: "despachada",
+  motivoSuspension: null,
   pacienteCodigo: "PAC-0001",
   origen: "Recinto sintético · Servicio sintético",
   destino: "Destino sintético",
@@ -121,6 +123,69 @@ describe("acciones de la FAT", () => {
       for (const item of buscarNodos(seccion, ({ type }) => type === "li")) {
         expect(buscarNodos(item, ({ type }) => type === "p")).toHaveLength(0);
       }
+    }
+  });
+
+  it("habilita solo regreso para una solicitud suspendida y explica la secuencia permitida", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const seccion = buscarNodos(elemento, ({ props }) => props?.["aria-labelledby"] === "hitos-titulo")[0];
+    const hitos = buscarNodos(seccion, ({ type }) => type === "li");
+    const acciones = botones(seccion);
+
+    expect(hitos).toHaveLength(9);
+    expect(acciones).toHaveLength(8);
+    for (const { props } of acciones) {
+      expect(props?.disabled).toBe(props?.["aria-label"] !== "Registrar regreso");
+      const ids = String(props?.["aria-describedby"]).split(/\s+/);
+      expect(ids).toContain("hitos-suspension-aviso");
+    }
+    expect(textoNodo(buscarPorId(seccion, "hitos-suspension-aviso"))).toBe(
+      "Traslado suspendido: solo se permite la secuencia de regreso, en base y disponible.",
+    );
+    expect(textoNodo(seccion)).toContain("Siguiente hito disponible.");
+    expect(textoNodo(buscarPorId(seccion, "hito-1-estado"))).toMatch(/^Hito registrado el /);
+  });
+
+  it("una solicitud suspendida no cambia la disponibilidad de sus checklists", () => {
+    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+    expect(controles).toHaveLength(4);
+    for (const { props } of controles) expect(props?.disabled).toBe(false);
+  });
+
+  it("no envía un hito si se invoca su manejador con la solicitud suspendida", async () => {
+    const solicitar = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", solicitar);
+    try {
+      const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, solicitudEstado: "suspendida" } });
+      const salida = botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar salida");
+      expect(salida).toBeDefined();
+      await (salida!.props!.onClick as () => Promise<void>)();
+      expect(solicitar).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("envía regreso cuando es el siguiente hito permitido durante una suspensión", async () => {
+    const solicitar = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ok: true,
+      hito: {
+        id: "00000000-0000-4000-8000-000000001999",
+        tipoHito: "regreso",
+        ocurridoEn: "2026-10-26T13:07:00.000Z",
+      },
+    }), { status: 201 }));
+    vi.stubGlobal("fetch", solicitar);
+    try {
+      const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, solicitudEstado: "suspendida" } });
+      const regreso = botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar regreso");
+      expect(regreso?.props?.disabled).toBe(false);
+      await (regreso!.props!.onClick as () => Promise<void>)();
+      expect(solicitar).toHaveBeenCalledTimes(1);
+      expect(solicitar.mock.calls[0]?.[0]).toBe(`/api/atenciones/${ATENCION_ID}/hitos`);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

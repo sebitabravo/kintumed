@@ -156,6 +156,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
   const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
+  const solicitudSuspendida = fat.solicitudEstado === "suspendida";
   const hitosVisibles = hitos.filter((hito) => Object.hasOwn(ETIQUETAS_HITO, hito.codigo));
   const codigosHito = new Set(hitosVisibles.map((hito) => hito.codigo));
   const ordenesHito = new Set(hitosVisibles.map((hito) => hito.orden));
@@ -187,7 +188,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
     const registrados = hitosVisibles
       .filter((item) => item.registrado)
       .map((item) => ({ codigo: item.codigo, orden: item.orden }));
-    const transicion = transicionarHito(estado, registrados, { codigo, orden });
+    const transicion = transicionarHito(estado, registrados, { codigo, orden }, solicitudSuspendida);
     if (!transicion.ok) return;
 
     setOcupado(`hito-${codigo}`);
@@ -222,6 +223,11 @@ export default function FatHitos({ fat }: { fat: Fat }) {
     <div class="space-y-6" data-testid="fat-hitos">
       <section aria-labelledby="hitos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
         <h2 id="hitos-titulo" class="text-heading-small font-semibold text-ink">Hitos</h2>
+        {solicitudSuspendida && (
+          <p id="hitos-suspension-aviso" class="mt-1 text-label text-body">
+            Traslado suspendido: solo se permite la secuencia de regreso, en base y disponible.
+          </p>
+        )}
         {!catalogoValido ? (
           <p role="alert" class="mt-3 text-body">
             No se pudo cargar el catálogo de hitos. Recargue la ficha para intentarlo nuevamente.
@@ -234,7 +240,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
               const transicion = transicionarHito(estado, hitosRegistrados, {
                 codigo: hito.codigo,
                 orden: hito.orden,
-              });
+              }, solicitudSuspendida);
               const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null;
               const codigoSiguiente = hitosVisibles.find(
                 (anterior) => anterior.orden === ultimoOrden + 1,
@@ -245,11 +251,13 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                   ? "La atención está cerrada."
                   : transicion.ok
                     ? "Siguiente hito disponible."
-                    : transicion.razon === "hito_duplicado"
-                      ? "Este hito ya está registrado."
-                      : transicion.razon === "hito_fuera_de_orden"
-                        ? `Registre primero «${ETIQUETAS_HITO[codigoSiguiente as MilestoneType]}».`
-                        : "No se puede registrar este hito.";
+                    : solicitudSuspendida
+                      ? "Registro no disponible."
+                      : transicion.razon === "hito_duplicado"
+                        ? "Este hito ya está registrado."
+                        : transicion.razon === "hito_fuera_de_orden"
+                          ? `Registre primero «${ETIQUETAS_HITO[codigoSiguiente as MilestoneType]}».`
+                          : "No se puede registrar este hito.";
               const razonId = `hito-${hito.orden}-estado`;
               return (
                 <li
@@ -265,7 +273,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                     <button
                       type="button"
                       aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
-                      aria-describedby={razonId}
+                      aria-describedby={solicitudSuspendida ? `${razonId} hitos-suspension-aviso` : razonId}
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}

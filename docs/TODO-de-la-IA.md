@@ -3,6 +3,17 @@
 Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 18-oct-2026: lo que
 sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes humanos» (no se cierra con código).
 
+## KIN-021 · suspensión y reprogramación (en revisión)
+
+- En la rama de KIN-021 se implementaron la suspensión de operadora, la hija
+  reprogramada y el aviso FAT de solo lectura. Las decisiones D-91 a D-94
+  fueron confirmadas por el dueño el 26-oct-2026. D-93 permite únicamente la
+  secuencia `regreso`, `en_base`, `disponible` en solicitudes suspendidas con
+  atención `despachada` o `en_curso`; las solicitudes no suspendidas conservan
+  el orden estricto D-74.
+- El tablero de KPI-P4 espera al módulo de KPI; la comprobación prospectiva no
+  altera los diez rechazos históricos sintéticos de la semilla (D-94).
+
 ## Colaboradores y CODEOWNERS
 
 Hecho. Luis Huiriqueo (`TheLouisXD`) es colaborador. `.github/CODEOWNERS` usa `* @sebitabravo` y deja a Luis fuera a
@@ -265,7 +276,7 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
    (`00025`), endpoints de intentos y de suspensión, pantallas `/consola/cama` y `/consola/cama/[id]`, E2E de CP-03 con
    Playwright (`tests/e2e/gestion-cama.spec.ts`, job `e2e` en CI) y el criterio RF-28 en #15.
    Residuales conocidos, sin deuda abierta del PR:
-   - Suspensión con otros motivos (SP 3.1, operadora) queda en KIN-021 (D-48).
+   - Suspensión con otros motivos (SP 3.1, operadora): implementada y confirmada en KIN-021 (D-91, 26-oct-2026).
    - Filtro de nombres en `receptorCargo` (`src/lib/solicitud/pii.ts`): un nombre cuyas dos palabras estén en el
      vocabulario de cargos no se detecta. Sigue abierto hasta que el dueño proporcione la lista de cargos.
    - `DIGITACION 2026` (12 hojas mensuales) no contiene el bloque «Solicitud Cama»: sus campos se rigen por el Informe.

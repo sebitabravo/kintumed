@@ -136,7 +136,12 @@ it("agregar una clave con un número que la unidad ya usa devuelve elemento_dupl
 });
 
 it("cambiar la situación de un elemento inexistente devuelve elemento_no_encontrado", async () => {
-  const res = await cambiarVigenciaElemento(puerto, fixtures.users.admin, "base", 32000, false);
+  const disponible = await pool.query<{ id: number }>(
+    `SELECT n::int AS id FROM generate_series(32000, 32767) n
+     WHERE NOT EXISTS (SELECT 1 FROM public.base WHERE id = n) ORDER BY n DESC LIMIT 1`,
+  );
+  expect(disponible.rows).toHaveLength(1);
+  const res = await cambiarVigenciaElemento(puerto, fixtures.users.admin, "base", disponible.rows[0].id, false);
 
   expect(res).toEqual({ ok: false, estado: 404, codigo: "elemento_no_encontrado" });
 });

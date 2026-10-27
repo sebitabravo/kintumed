@@ -158,11 +158,39 @@ export function transicionarHito(
   estadoAtencion: CareState,
   hitosRegistrados: readonly HitoOrdenado[],
   hito: HitoOrdenado,
+  solicitudSuspendida = false,
 ): ResultadoTransicionHito {
   if (estadoAtencion === "cerrada") return { ok: false, razon: "estado_invalido" };
   if (hitosRegistrados.some(({ codigo }) => codigo === hito.codigo)) {
     return { ok: false, razon: "hito_duplicado" };
   }
+
+  if (solicitudSuspendida) {
+    if (
+      !["despachada", "en_curso"].includes(estadoAtencion)
+    ) {
+      return { ok: false, razon: "estado_invalido" };
+    }
+    const hayRegreso = hitosRegistrados.some(({ codigo }) => codigo === "regreso");
+    const hayEnBase = hitosRegistrados.some(({ codigo }) => codigo === "en_base");
+    const hayDisponible = hitosRegistrados.some(({ codigo }) => codigo === "disponible");
+    if (
+      (hito.codigo === "regreso" && (hayRegreso || hayEnBase || hayDisponible)) ||
+      (hito.codigo === "en_base" && !hayRegreso) ||
+      (hito.codigo === "disponible" && (!hayRegreso || !hayEnBase))
+    ) {
+      return { ok: false, razon: "hito_fuera_de_orden" };
+    }
+    if (!["regreso", "en_base", "disponible"].includes(hito.codigo)) {
+      return { ok: false, razon: "estado_invalido" };
+    }
+    const ultimoOrdenRegreso = hitosRegistrados
+      .filter(({ codigo }) => ["regreso", "en_base", "disponible"].includes(codigo))
+      .reduce((max, { orden }) => Math.max(max, orden), 6);
+    if (hito.orden !== ultimoOrdenRegreso + 1) return { ok: false, razon: "hito_fuera_de_orden" };
+    return { ok: true, estadoNuevo: estadoAtencion, accionSolicitud: null };
+  }
+
   const ultimoOrden = hitosRegistrados.reduce((max, { orden }) => Math.max(max, orden), 0);
   if (hito.orden !== ultimoOrden + 1) return { ok: false, razon: "hito_fuera_de_orden" };
 

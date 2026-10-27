@@ -10,7 +10,8 @@ const FILAS: Record<string, Record<string, unknown>[]> = {
   }],
   solicitud_traslado: [{
     id: SOLICITUD_ID, folio: 4001, paciente_id: "patient-id", servicio_origen_id: 13,
-    destino_solicitado_id: 31, programada_para: "2026-10-26T13:00:00.000Z",
+    destino_solicitado_id: 31, programada_para: "2026-10-26T13:00:00.000Z", estado: "despachada",
+    motivo_suspension_id: null,
   }],
   solicitud_requerimiento: [{ solicitud_id: SOLICITUD_ID, requerimiento_id: 1 }],
   requerimiento: [{ id: 1, nombre: "Camilla" }],
@@ -71,6 +72,8 @@ describe("adaptador de lectura FAT", () => {
         id: ATENCION_ID,
         numero: 4001,
         estado: "despachada",
+        solicitudEstado: "despachada",
+        motivoSuspension: null,
         pacienteCodigo: "PAC-0001",
         origen: "Origen · Servicio de origen",
         destino: "Destino",
@@ -108,5 +111,31 @@ describe("adaptador de lectura FAT", () => {
       ok: false,
       motivo: "no_encontrada",
     });
+  });
+});
+
+describe("aviso de suspensión de la FAT", () => {
+  it("expone estado y motivo por nombre, sin incluir la observación de la operadora", async () => {
+    const tablas = {
+      ...FILAS,
+      solicitud_traslado: [{
+        ...FILAS.solicitud_traslado[0], estado: "suspendida", motivo_suspension_id: 9005,
+        observaciones: "Observación sintética privada",
+      }],
+      motivo_suspension: [{ id: 9005, nombre: "móvil" }],
+    };
+    const resultado = await cargarFat(crearSupabase(tablas), ATENCION_ID);
+    expect(resultado).toMatchObject({ ok: true, fat: { solicitudEstado: "suspendida", motivoSuspension: "móvil" } });
+    expect(JSON.stringify(resultado)).not.toContain("Observación sintética privada");
+  });
+
+  it("avisa un error si falla la lectura del motivo suspendido", async () => {
+    const tablas = {
+      ...FILAS,
+      solicitud_traslado: [{ ...FILAS.solicitud_traslado[0], estado: "suspendida", motivo_suspension_id: 9005 }],
+      motivo_suspension: [{ id: 9005, nombre: "móvil" }],
+    };
+    await expect(cargarFat(crearSupabase(tablas, "motivo_suspension"), ATENCION_ID))
+      .resolves.toEqual({ ok: false, motivo: "error" });
   });
 });

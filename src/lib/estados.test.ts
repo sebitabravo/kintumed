@@ -222,4 +222,48 @@ describe("transicionarHito", () => {
       ok: true, estadoNuevo: "despachada", accionSolicitud: null,
     });
   });
+
+  it("allows only the ordered return milestones for a suspended request", () => {
+    const anteriores = hitos.slice(0, 5);
+    const regreso = hitos[6];
+    const enBase = hitos[7];
+    const disponible = hitos[8];
+
+    expect(transicionarHito("en_curso", anteriores, regreso, true)).toEqual({
+      ok: true, estadoNuevo: "en_curso", accionSolicitud: null,
+    });
+    expect(transicionarHito("en_curso", [...anteriores, regreso], enBase, true)).toEqual({
+      ok: true, estadoNuevo: "en_curso", accionSolicitud: null,
+    });
+    expect(transicionarHito("en_curso", [...anteriores, regreso, enBase], disponible, true)).toEqual({
+      ok: true, estadoNuevo: "en_curso", accionSolicitud: null,
+    });
+    expect(transicionarHito("en_curso", anteriores, enBase, true)).toEqual({
+      ok: false, razon: "hito_fuera_de_orden",
+    });
+    expect(transicionarHito("en_curso", [...anteriores, regreso], regreso, true)).toEqual({
+      ok: false, razon: "hito_duplicado",
+    });
+    expect(transicionarHito("en_curso", [...anteriores, enBase], regreso, true)).toEqual({
+      ok: false, razon: "hito_fuera_de_orden",
+    });
+    expect(transicionarHito("en_curso", [...anteriores, enBase], disponible, true)).toEqual({
+      ok: false, razon: "hito_fuera_de_orden",
+    });
+    expect(transicionarHito("despachada", [hitos[0]], hitos[1], true)).toEqual({
+      ok: false, razon: "estado_invalido",
+    });
+    expect(transicionarHito("en_curso", anteriores, hitos[5], true)).toEqual({
+      ok: false, razon: "estado_invalido",
+    });
+    expect(transicionarHito("entregada", hitos.slice(0, 6), regreso, true)).toEqual({
+      ok: false, razon: "estado_invalido",
+    });
+  });
+
+  it("keeps strict ordering for non-suspended requests", () => {
+    expect(transicionarHito("en_curso", hitos.slice(0, 5), hitos[6])).toEqual({
+      ok: false, razon: "hito_fuera_de_orden",
+    });
+  });
 });

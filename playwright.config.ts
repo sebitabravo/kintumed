@@ -45,7 +45,14 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PUERTO}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "movil",
+      testMatch: /matriz-roles\.spec\.ts$/,
+      use: { ...devices["Pixel 5"] },
+    },
+  ],
   webServer: {
     // Servidor en proceso (ver scripts/e2e/servidor-dev.mjs). Puerto propio y sin reutilizar: otro servidor
     // en 4321 no es esta app y no debe responder las pruebas.

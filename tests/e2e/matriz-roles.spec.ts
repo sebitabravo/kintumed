@@ -1,0 +1,622 @@
+// KIN-022 (#28, HU-06): matriz E2E de los 6 roles en escritorio (chromium) y emulación móvil (Pixel 5).
+// Datos sintéticos: código PAC-900022 y cuentas aisladas; `asegurarUsuarioSintetico` usa `randomUUID`
+// solo para aislar correos y claves de cada corrida, nunca como valor esperado.
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pg from "pg";
+import { devices, expect, test, type Page } from "@playwright/test";
+import { expectSinViolacionesAxe } from "./_accesibilidad";
+import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
+
+const FECHA_FIJA = "2099-10-22T12:00:00.000Z";
+const CODIGO_PACIENTE = "PAC-900022";
+const RUTA_UUID_INVALIDO = "no-es-un-uuid";
+const CAPTURAS = join(tmpdir(), "kintumed-e2e-capturas");
+
+let db: pg.Client;
+const cuentas: Record<string, UsuarioSintetico> = {};
+let pacienteId = "";
+let solicitudId = "";
+let atencionId = "";
+let numeroFat = 0;
+
+const contarDenegaciones = async (usuarioId: string, recurso: string): Promise<number> => {
+  const { rows } = await db.query<{ total: number }>(
+    `SELECT count(*)::int AS total
+     FROM public.auditoria_acceso
+     WHERE usuario_id = $1 AND accion = 'acceso_denegado' AND recurso = $2 AND resultado = 'rechazo'`,
+    [usuarioId, recurso],
+  );
+  return rows[0]?.total ?? 0;
+};
+
+const contarEventosFixture = async (): Promise<number> => {
+  const { rows } = await db.query<{ total: number }>(
+    `SELECT count(*)::int AS total
+     FROM public.evento
+     WHERE agregado_id = ANY($1::uuid[])`,
+    [[solicitudId, atencionId]],
+  );
+  return rows[0]?.total ?? 0;
+};
+
+const verificarRedireccionDenegada = async (opciones: {
+  page: Page;
+  usuarioId: string;
+  rutaProhibida: string;
+  patronDestino: RegExp;
+}): Promise<void> => {
+  const { page, usuarioId, rutaProhibida, patronDestino } = opciones;
+  const antes = await contarDenegaciones(usuarioId, rutaProhibida);
+  await page.goto(rutaProhibida);
+  await expect(page).toHaveURL(patronDestino);
+  expect(await contarDenegaciones(usuarioId, rutaProhibida)).toBe(antes + 1);
+};
+
+const verificarApiRechazada = async (opciones: {
+  page: Page;
+  usuarioId: string;
+  metodo: "GET" | "POST";
+  ruta: string;
+}): Promise<void> => {
+  const { page, usuarioId, metodo, ruta } = opciones;
+  const antes = await contarDenegaciones(usuarioId, ruta);
+  const origen = new URL(page.url()).origin;
+  const respuesta =
+    metodo === "GET"
+      ? await page.request.get(ruta)
+      : await page.request.post(ruta, { headers: { Origin: origen }, data: {} });
+  expect(respuesta.status()).toBe(403);
+  expect(await respuesta.json()).toEqual({ error: "rol_no_autorizado" });
+  expect(await contarDenegaciones(usuarioId, ruta)).toBe(antes + 1);
+};
+
+test.beforeAll(async () => {
+  mkdirSync(CAPTURAS, { recursive: true });
+  db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+
+  await db.query(
+    `DELETE FROM public.tripulante_atencion
+     WHERE atencion_id IN (
+       SELECT a.id FROM public.atencion_traslado a
+       JOIN public.solicitud_traslado s ON s.id = a.solicitud_id
+       JOIN public.paciente p ON p.id = s.paciente_id
+       WHERE p.codigo_sintetico = $1
+     )`,
+    [CODIGO_PACIENTE],
+  );
+  await db.query(
+    `DELETE FROM public.atencion_traslado
+     WHERE solicitud_id IN (
+       SELECT s.id FROM public.solicitud_traslado s
+       JOIN public.paciente p ON p.id = s.paciente_id
+       WHERE p.codigo_sintetico = $1
+     )`,
+    [CODIGO_PACIENTE],
+  );
+  await db.query(
+    `DELETE FROM public.solicitud_traslado
+     WHERE paciente_id IN (SELECT id FROM public.paciente WHERE codigo_sintetico = $1)`,
+    [CODIGO_PACIENTE],
+  );
+  await db.query("DELETE FROM public.paciente WHERE codigo_sintetico = $1", [CODIGO_PACIENTE]);
+
+  const definiciones = [
+    { clave: "operadora", rol: "operadora", nombre: "Operadora sintética KIN-022" },
+    { clave: "gestor_cama", rol: "gestor_cama", nombre: "Gestor sintético KIN-022" },
+    { clave: "tripulacion", rol: "tripulacion", nombre: "Tripulación sintética KIN-022" },
+    { clave: "tripulacion_ajena", rol: "tripulacion", nombre: "Tripulación ajena KIN-022" },
+    { clave: "jefatura", rol: "jefatura", nombre: "Jefatura sintética KIN-022" },
+    { clave: "auditor", rol: "auditor", nombre: "Auditor sintético KIN-022" },
+    { clave: "admin", rol: "admin", nombre: "Administrador sintético KIN-022" },
+  ] as const;
+
+  for (const item of definiciones) {
+    cuentas[item.clave] = await asegurarUsuarioSintetico(db, {
+      correo: `${item.clave}.kin022.e2e@kintumed.local`,
+      rol: item.rol,
+      nombre: item.nombre,
+      cargo: "Prueba sintética KIN-022",
+    });
+  }
+
+  const pacienteResp = await db.query<{ id: string }>(
+    `INSERT INTO public.paciente (codigo_sintetico, es_sintetico, prevision, edad)
+     VALUES ($1, TRUE, 'sintética', 45)
+     RETURNING id`,
+    [CODIGO_PACIENTE],
+  );
+  pacienteId = pacienteResp.rows[0]?.id ?? "";
+
+  const solicitudResp = await db.query<{ id: string }>(
+    `INSERT INTO public.solicitud_traslado
+       (recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id, paciente_id,
+        destino_solicitado_id, tipo_movil_req_id, estado, observaciones, creada_en)
+     VALUES ($1,
+             (SELECT id FROM public.via_ingreso ORDER BY id LIMIT 1),
+             $2,
+             (SELECT id FROM public.clave_traslado WHERE vigente AND requiere_cama ORDER BY id LIMIT 1),
+             (SELECT id FROM public.servicio ORDER BY id LIMIT 1),
+             $3,
+             (SELECT id FROM public.recinto WHERE vigente ORDER BY id LIMIT 1),
+             (SELECT id FROM public.tipo_movil ORDER BY id LIMIT 1),
+             'en_gestion_cama',
+             'Solicitud sintética KIN-022',
+             $1)
+     RETURNING id`,
+    [FECHA_FIJA, cuentas.operadora!.id, pacienteId],
+  );
+  solicitudId = solicitudResp.rows[0]?.id ?? "";
+
+  const atencionResp = await db.query<{ id: string; numero_fat: number }>(
+    `INSERT INTO public.atencion_traslado (solicitud_id, movil_id, despachador_id, estado)
+     VALUES ($1, (SELECT id FROM public.movil WHERE vigente ORDER BY id LIMIT 1), $2, 'despachada')
+     RETURNING id, numero_fat`,
+    [solicitudId, cuentas.operadora!.id],
+  );
+  atencionId = atencionResp.rows[0]?.id ?? "";
+  numeroFat = Number(atencionResp.rows[0]?.numero_fat ?? 0);
+
+  await db.query(
+    `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
+     VALUES ($1, $2, 'tango')`,
+    [atencionId, cuentas.tripulacion!.id],
+  );
+});
+
+test.afterAll(async () => {
+  if (atencionId) {
+    await db.query("DELETE FROM public.tripulante_atencion WHERE atencion_id = $1", [atencionId]);
+    await db.query("DELETE FROM public.atencion_traslado WHERE id = $1", [atencionId]);
+  }
+  if (solicitudId) {
+    await db.query("DELETE FROM public.solicitud_traslado WHERE id = $1", [solicitudId]);
+  }
+  if (pacienteId) {
+    await db.query("DELETE FROM public.paciente WHERE id = $1", [pacienteId]);
+  }
+  await db.end();
+});
+
+test("configura emulación móvil en el proyecto movil y escritorio en chromium", async ({
+  page,
+  isMobile,
+  hasTouch,
+}, testInfo) => {
+  await page.goto("/login");
+  if (testInfo.project.name === "movil") {
+    expect(isMobile).toBe(true);
+    expect(hasTouch).toBe(true);
+    expect(page.viewportSize()).toEqual(devices["Pixel 5"].viewport);
+  } else {
+    expect(testInfo.project.name).toBe("chromium");
+    expect(isMobile).toBe(false);
+  }
+});
+
+test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", async ({ page }) => {
+  const eventosAntes = await contarEventosFixture();
+
+  for (const ruta of ["/consola", "/consola/solicitudes", "/admin", "/pwa/atenciones"]) {
+    await page.goto(ruta);
+    await expect(page).toHaveURL(/\/login$/);
+  }
+
+  const respuestaBandeja = await page.request.get("/api/bandeja");
+  expect(respuestaBandeja.status()).toBe(401);
+  expect(await respuestaBandeja.json()).toEqual({ error: "sesion_requerida" });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("operadora: accede a bandeja, alta, detalle e historial; se le niegan cama, admin y PWA", async ({
+  page,
+}, testInfo) => {
+  const cuenta = cuentas.operadora!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/consola\/solicitudes$/);
+  await expect(page.getByRole("heading", { name: "Bandeja de solicitudes" })).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-operadora-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.getByRole("heading", { name: "Nueva solicitud de traslado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registrar solicitud" })).toBeVisible();
+
+  await page.goto(`/consola/solicitudes/${solicitudId}`);
+  await expect(page.getByRole("region", { name: "Datos de la solicitud" })).toBeVisible();
+
+  const respUuidInvalido = await page.goto(`/consola/solicitudes/${RUTA_UUID_INVALIDO}`);
+  expect(respUuidInvalido?.status()).toBe(404);
+  await expect(page.getByText("No se encontró la solicitud.")).toBeVisible();
+
+  const respHistorial = await page.goto(`/consola/historial/${solicitudId}`);
+  expect(respHistorial?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
+
+  await page.goto("/consola/cama");
+  await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
+
+  await page.goto(`/consola/cama/${solicitudId}`);
+  await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Datos de la solicitud" })).toHaveCount(0);
+
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/admin",
+    patronDestino: /\/consola\/solicitudes$/,
+  });
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/pwa/atenciones",
+    patronDestino: /\/consola\/solicitudes$/,
+  });
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/intentos-cama",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/suspensiones-cama",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: `/api/atenciones/${atencionId}/hitos`,
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/admin/usuarios",
+  });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("gestor_cama: accede a cama, bandeja e historial; se le niegan alta, evaluación, admin y PWA", async ({
+  page,
+}, testInfo) => {
+  const cuenta = cuentas.gestor_cama!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/consola\/cama$/);
+  await expect(page.getByRole("heading", { name: "Gestión de cama" })).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-gestor-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto(`/consola/cama/${solicitudId}`);
+  await expect(page.getByRole("heading", { name: "Detalle de gestión de cama" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Intentos de gestión" })).toBeVisible();
+
+  const respCamaInvalida = await page.goto(`/consola/cama/${RUTA_UUID_INVALIDO}`);
+  expect(respCamaInvalida?.status()).toBe(404);
+
+  await page.goto("/consola/solicitudes");
+  await expect(page.getByRole("heading", { name: "Bandeja de solicitudes" })).toBeVisible();
+
+  const respHistorial = await page.goto(`/consola/historial/${solicitudId}`);
+  expect(respHistorial?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
+
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.getByText("Solo la operadora puede registrar solicitudes.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registrar solicitud" })).toHaveCount(0);
+
+  await page.goto(`/consola/solicitudes/${solicitudId}`);
+  await expect(page.getByText("Esta pantalla es para la operadora de solicitudes.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Datos de la solicitud" })).toHaveCount(0);
+
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/admin",
+    patronDestino: /\/consola\/cama$/,
+  });
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/pwa/atenciones",
+    patronDestino: /\/consola\/cama$/,
+  });
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/solicitudes",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: `/api/atenciones/${atencionId}/hitos`,
+  });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y FAT ajena", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const cuenta = cuentas.tripulacion!;
+  const cuentaAjena = cuentas.tripulacion_ajena!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/pwa\/atenciones$/);
+  await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
+  await expect(page.locator(`a[href="/pwa/atenciones/${atencionId}"]`)).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-tripulacion-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto(`/pwa/atenciones/${atencionId}`);
+  await expect(page.getByRole("heading", { name: `FAT N.º ${numeroFat}` })).toBeVisible();
+  await expect(page.getByText(CODIGO_PACIENTE)).toBeVisible();
+
+  const respUuidInvalido = await page.goto(`/pwa/atenciones/${RUTA_UUID_INVALIDO}`);
+  expect(respUuidInvalido?.status()).toBe(404);
+  await expect(page.getByText("No se encontró la atención asignada.")).toBeVisible();
+
+  for (const rutaConsola of [
+    "/admin",
+    "/consola",
+    "/consola/solicitudes",
+    "/consola/solicitudes/nueva",
+    "/consola/cama",
+    `/consola/historial/${solicitudId}`,
+  ]) {
+    await verificarRedireccionDenegada({
+      page,
+      usuarioId: cuenta.id,
+      rutaProhibida: rutaConsola,
+      patronDestino: /\/pwa\/atenciones$/,
+    });
+  }
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "GET",
+    ruta: "/api/bandeja",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/solicitudes",
+  });
+
+  const contextoAjeno = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const paginaAjena = await contextoAjeno.newPage();
+    await iniciarSesion(paginaAjena, cuentaAjena.correo, cuentaAjena.clave);
+    const respFatAjena = await paginaAjena.goto(`/pwa/atenciones/${atencionId}`);
+    expect(respFatAjena?.status()).toBe(404);
+    await expect(paginaAjena.getByText("No se encontró la atención asignada.")).toBeVisible();
+    await expect(paginaAjena.getByText(CODIGO_PACIENTE)).toHaveCount(0);
+  } finally {
+    await contextoAjeno.close();
+  }
+
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escrituras, admin y PWA", async ({
+  page,
+}, testInfo) => {
+  const cuenta = cuentas.jefatura!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/consola$/);
+  await expect(page.getByRole("heading", { name: "Coordinación de traslados" })).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-jefatura-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto("/consola/solicitudes");
+  await expect(page.getByRole("heading", { name: "Bandeja de solicitudes" })).toBeVisible();
+  await expect(
+    page.getByText("Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones."),
+  ).toBeVisible();
+
+  const respHistorial = await page.goto(`/consola/historial/${solicitudId}`);
+  expect(respHistorial?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
+
+  const respHistorialInvalido = await page.goto(`/consola/historial/${RUTA_UUID_INVALIDO}`);
+  expect(respHistorialInvalido?.status()).toBe(404);
+
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.getByText("Solo la operadora puede registrar solicitudes.")).toBeVisible();
+
+  await page.goto(`/consola/solicitudes/${solicitudId}`);
+  await expect(page.getByText("Esta pantalla es para la operadora de solicitudes.")).toBeVisible();
+
+  await page.goto("/consola/cama");
+  await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
+
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/admin",
+    patronDestino: /\/consola$/,
+  });
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/pwa/atenciones",
+    patronDestino: /\/consola$/,
+  });
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/solicitudes",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/intentos-cama",
+  });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("auditor: consulta bandeja e historial en solo lectura; se le niegan escrituras, admin y PWA", async ({
+  page,
+}, testInfo) => {
+  const cuenta = cuentas.auditor!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/consola$/);
+  await expect(page.getByRole("heading", { name: "Coordinación de traslados" })).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-auditor-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto("/consola/solicitudes");
+  await expect(page.getByRole("heading", { name: "Bandeja de solicitudes" })).toBeVisible();
+  await expect(
+    page.getByText("Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones."),
+  ).toBeVisible();
+
+  const respHistorial = await page.goto(`/consola/historial/${solicitudId}`);
+  expect(respHistorial?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
+
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.getByText("Solo la operadora puede registrar solicitudes.")).toBeVisible();
+
+  await page.goto(`/consola/solicitudes/${solicitudId}`);
+  await expect(page.getByText("Esta pantalla es para la operadora de solicitudes.")).toBeVisible();
+
+  await page.goto("/consola/cama");
+  await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
+
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/admin",
+    patronDestino: /\/consola$/,
+  });
+  await verificarRedireccionDenegada({
+    page,
+    usuarioId: cuenta.id,
+    rutaProhibida: "/pwa/atenciones",
+    patronDestino: /\/consola$/,
+  });
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/solicitudes",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/intentos-cama",
+  });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});
+
+test("admin: accede a administración, bandeja e historial; se le niegan vistas operativas y FAT", async ({
+  page,
+}, testInfo) => {
+  const cuenta = cuentas.admin!;
+  const eventosAntes = await contarEventosFixture();
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { name: "Administración" })).toBeVisible();
+  await expectSinViolacionesAxe(page);
+  await page.screenshot({
+    path: join(CAPTURAS, `kin022-admin-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto("/admin/usuarios");
+  await expect(page.getByRole("heading", { name: "Usuarios" })).toBeVisible();
+
+  await page.goto("/admin/catalogos");
+  await expect(page.getByRole("heading", { name: "Catálogos" })).toBeVisible();
+
+  await page.goto("/consola/solicitudes");
+  await expect(page.getByRole("heading", { name: "Bandeja de solicitudes" })).toBeVisible();
+  await expect(
+    page.getByText("Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones."),
+  ).toBeVisible();
+
+  const respHistorial = await page.goto(`/consola/historial/${solicitudId}`);
+  expect(respHistorial?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
+
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.getByText("Solo la operadora puede registrar solicitudes.")).toBeVisible();
+
+  await page.goto(`/consola/solicitudes/${solicitudId}`);
+  await expect(page.getByText("Esta pantalla es para la operadora de solicitudes.")).toBeVisible();
+
+  await page.goto("/consola/cama");
+  await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
+
+  await page.goto("/pwa/atenciones");
+  await expect(
+    page.getByText("Esta pantalla está disponible para la tripulación asignada."),
+  ).toBeVisible();
+
+  await page.goto(`/pwa/atenciones/${atencionId}`);
+  await expect(
+    page.getByText("Esta pantalla está disponible para la tripulación asignada."),
+  ).toBeVisible();
+  await expect(page.getByText(CODIGO_PACIENTE)).toHaveCount(0);
+
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/solicitudes",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: "/api/intentos-cama",
+  });
+  await verificarApiRechazada({
+    page,
+    usuarioId: cuenta.id,
+    metodo: "POST",
+    ruta: `/api/atenciones/${atencionId}/hitos`,
+  });
+  expect(await contarEventosFixture()).toBe(eventosAntes);
+});

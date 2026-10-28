@@ -2,6 +2,9 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import { pwaInfo } from "virtual:pwa-info";
+import designMd from "../../DESIGN.md?raw";
+import { extraerTokensDisenoPwa } from "@/lib/pwa/manifiesto";
 
 interface Props {
   title: string;
@@ -9,13 +12,23 @@ interface Props {
 }
 
 const { title, transiciones = false } = Astro.props;
+const hrefManifiesto = pwaInfo?.webManifest.href ?? "/manifest.webmanifest";
+const swUrl = pwaInfo?.registerSW?.inlinePath ?? "/sw.js";
+const swScope = pwaInfo?.registerSW?.scope ?? "/";
+const swType = pwaInfo?.registerSW?.type ?? "classic";
+const [br, bg, bb] = extraerTokensDisenoPwa(designMd).brandRgb;
+const themeColor = `rgb(${br}, ${bg}, ${bb})`;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-sw-url={swUrl} data-sw-scope={swScope} data-sw-type={swType}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={themeColor} />
+    <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
+    <link rel="apple-touch-icon" href="/icons/pwa-192x192.png" />
+    <link rel="manifest" href={hrefManifiesto} />
     <title>{title}</title>
     {transiciones && <ClientRouter />}
     <script is:inline>
@@ -32,6 +45,13 @@ const { title, transiciones = false } = Astro.props;
     <script>
       import { inView } from "motion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
+
+      if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+        const swUrl = document.documentElement.dataset.swUrl ?? "/sw.js";
+        const swScope = document.documentElement.dataset.swScope ?? "/";
+        const swType = document.documentElement.dataset.swType === "module" ? "module" : "classic";
+        void navigator.serviceWorker.register(swUrl, { scope: swScope, type: swType }).catch(() => undefined);
+      }
 
       const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
       let temporizadorBarra: number | undefined;

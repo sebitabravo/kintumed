@@ -1,0 +1,128 @@
+---
+import Aviso from "@/components/ui/Aviso.astro";
+import FatHitos from "@/components/pwa/FatHitos";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import { ENLACE, TARJETA } from "@/components/ui/clases";
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { cargarFat } from "@/lib/supabase/fat";
+import { z } from "zod";
+
+interface Props {
+  id: string;
+  rutaBase?: "/pwa/atenciones" | "/pwa/atencion";
+}
+
+const { id, rutaBase = "/pwa/atenciones" } = Astro.props;
+const usuario = Astro.locals.user;
+const autorizado = usuario?.rol === "tripulacion";
+const idValido = z.uuid().safeParse(id).success;
+const resultado = autorizado && idValido ? await cargarFat(Astro.locals.supabase, id) : null;
+const noEncontrada =
+  autorizado && (!idValido || (resultado?.ok === false && resultado.motivo === "no_encontrada"));
+const errorCarga = resultado?.ok === false && resultado.motivo === "error";
+const fat = resultado?.ok ? resultado.fat : null;
+const fechaHora = (valor: string | null): string => {
+  if (!valor) return "Sin programación";
+  const fecha = new Date(valor);
+  return Number.isNaN(fecha.getTime())
+    ? "Fecha no disponible"
+    : new Intl.DateTimeFormat("es-CL", {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "America/Santiago",
+      }).format(fecha);
+};
+
+if (noEncontrada) Astro.response.status = 404;
+---
+
+<ConsolaLayout title="Ficha de atención">
+  <div data-entrar class="mx-auto max-w-4xl space-y-6">
+    <a class={ENLACE} href="/pwa/atenciones">Volver a las atenciones</a>
+    <EncabezadoPagina
+      titulo={fat ? `FAT N.º ${fat.numero}` : "Ficha de atención"}
+      descripcion="Revise los datos operativos de esta atención."
+    />
+
+    {!autorizado && (
+      <Aviso tono="error">Esta pantalla está disponible para la tripulación asignada.</Aviso>
+    )}
+
+    {errorCarga && (
+      <Aviso tono="error">
+        <p>
+          No se pudo cargar la ficha de atención. Recargue la página para intentarlo nuevamente.
+        </p>
+        <a class={ENLACE} href={`${rutaBase}/${encodeURIComponent(id)}`}>Recargar ficha</a>
+      </Aviso>
+    )}
+
+    {noEncontrada && (
+      <Vacio titulo="No se encontró la atención asignada." icono="documento">
+        Verifique el enlace o vuelva a la lista de atenciones.
+      </Vacio>
+    )}
+
+    {fat?.solicitudEstado === "suspendida" && (
+      <Aviso tono="error">
+        <p class="font-semibold">Traslado suspendido</p>
+        <p>Motivo: {fat.motivoSuspension ?? "Motivo no disponible"}.</p>
+      </Aviso>
+    )}
+
+    {fat && (
+      <section aria-label="Datos de la atención" class={`${TARJETA} overflow-hidden`}>
+        <header
+          class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface-soft p-4 sm:p-6"
+        >
+          <div>
+            <p class="text-label font-medium text-body">Código sintético</p>
+            <p class="text-heading-medium font-semibold text-ink">{fat.pacienteCodigo}</p>
+          </div>
+          <EtiquetaEstado estado={fat.estado} prefijo="Estado: " />
+        </header>
+        <dl class="grid gap-5 p-4 sm:grid-cols-2 sm:p-6">
+          <div class="min-w-0">
+            <dt class="text-label font-medium text-muted">Origen</dt>
+            <dd class="mt-1 break-words text-base text-ink">{fat.origen}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-label font-medium text-muted">Destino</dt>
+            <dd class="mt-1 break-words text-base text-ink">{fat.destino}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-label font-medium text-muted">Programada</dt>
+            <dd class="mt-1 text-base text-ink">{fechaHora(fat.programadaPara)}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-label font-medium text-muted">Tipo de móvil</dt>
+            <dd class="mt-1 break-words text-base text-ink">{fat.tipoMovil}</dd>
+          </div>
+        </dl>
+      </section>
+    )}
+
+    {fat && (
+      <section aria-labelledby="requerimientos-titulo" class={TARJETA}>
+        <h2 id="requerimientos-titulo" class="text-heading-small font-semibold text-ink">
+          Requerimientos de la solicitud
+        </h2>
+        {fat.requerimientos.length > 0 ? (
+          <ul class="mt-3 flex flex-wrap gap-2">
+            {fat.requerimientos.map((requerimiento) => (
+              <li class="min-h-11 rounded-control border border-input-border px-3 py-2 text-body">
+                {requerimiento}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="mt-3 text-body">No se registraron requerimientos para esta solicitud.</p>
+        )}
+      </section>
+    )}
+
+    {fat && <FatHitos client:load fat={fat} />}
+  </div>
+</ConsolaLayout>

@@ -107,6 +107,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-92 | Confirmado por el dueño | Reprogramación como solicitud nueva vinculada. |
 | D-93 | Confirmado por el dueño | Aviso de suspensión de solo lectura y regreso acotado. |
 | D-94 | Confirmado por el dueño | KPI-P4 como invariante prospectivo y excepción histórica de semilla. |
+| D-95 | Confirmado por el dueño | PWA instalable (`@vite-pwa/astro@1.2.0`), Service Worker con shell precacheado, caché `NetworkFirst` de `/pwa/*` sin fallback a `/` y alias `/pwa/atencion/[id]`. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -222,6 +223,18 @@ Alcance, motivos y evidencia de las decisiones:
   de la semilla conservan el texto `No factible` sin `motivo_rechazo_id`: son una
   excepción histórica documentada, no se modifican por D-89 y alinear la semilla
   queda fuera de KIN-021. Confirmado por el dueño, 26-oct-2026.
+- **D-95:** KIN-016 (#22) incorpora `@vite-pwa/astro@1.2.0` (fijada, sin rango;
+  publicada el 2025-11-27, pasa el cooldown de 3 días) con
+  `peerDependencyRules.allowedVersions: { "@vite-pwa/astro>astro": "7.3.5" }` en
+  `pnpm-workspace.yaml` porque el rango peer upstream declara `^3 || ^4 || ^5 || ^6`.
+  El manifiesto (`public/manifest.webmanifest`) y los cuatro íconos PNG (`192x192`
+  y `512x512`, `any` y `maskable` separados) se generan desde el SVG maestro
+  propio (`public/icons/icono-maestro.svg`) con los tokens de `DESIGN.md`, sin
+  `data:` URLs. El Service Worker (`generateSW`) fija `navigateFallback: null`,
+  cachea documentos HTML de `/pwa/*` con `NetworkFirst` (nunca `/api/*`) y
+  normaliza `/pwa/atencion/<id>` a la clave canónica `/pwa/atenciones/<id>` para
+  servir la vista FAT sin conexión sin caer al home (`/`). `/pwa` redirige (302)
+  a `/pwa/atenciones`. Confirmado por el dueño, 28-oct-2026.
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya

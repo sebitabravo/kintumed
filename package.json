@@ -34,6 +34,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
     "@tailwindcss/vite": "4.3.3",
+    "@vite-pwa/astro": "1.2.0",
     "astro": "7.3.5",
     "drizzle-orm": "0.45.3",
     "motion": "14.3.0",

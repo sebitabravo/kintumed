@@ -16,12 +16,19 @@ const hrefManifiesto = pwaInfo?.webManifest.href ?? "/manifest.webmanifest";
 const swUrl = pwaInfo?.registerSW?.inlinePath ?? "/sw.js";
 const swScope = pwaInfo?.registerSW?.scope ?? "/";
 const swType = pwaInfo?.registerSW?.type ?? "classic";
+const usuarioId = Astro.locals.user?.id ?? "";
 const [br, bg, bb] = extraerTokensDisenoPwa(designMd).brandRgb;
 const themeColor = `rgb(${br}, ${bg}, ${bb})`;
 ---
 
 <!doctype html>
-<html lang="es" data-sw-url={swUrl} data-sw-scope={swScope} data-sw-type={swType}>
+<html
+  lang="es"
+  data-sw-url={swUrl}
+  data-sw-scope={swScope}
+  data-sw-type={swType}
+  data-usuario-id={usuarioId}
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -36,6 +43,20 @@ const themeColor = `rgb(${br}, ${bg}, ${bb})`;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.documentElement.classList.add("entrada-js");
         setTimeout(() => document.documentElement.classList.remove("entrada-js"), 4000);
+      }
+      try {
+        const uidActual = document.documentElement.dataset.usuarioId || "";
+        const uidPrevio = localStorage.getItem("kintumed_pwa_uid") || "";
+        if ((!uidActual || (uidPrevio && uidPrevio !== uidActual)) && "caches" in window) {
+          void caches.delete("kintumed-pwa-paginas-v1");
+        }
+        if (uidActual) {
+          localStorage.setItem("kintumed_pwa_uid", uidActual);
+        } else {
+          localStorage.removeItem("kintumed_pwa_uid");
+        }
+      } catch {
+        // Ignorar si el navegador restringe el acceso a localStorage.
       }
     </script>
   </head>
@@ -52,6 +73,22 @@ const themeColor = `rgb(${br}, ${bg}, ${bb})`;
         const swType = document.documentElement.dataset.swType === "module" ? "module" : "classic";
         void navigator.serviceWorker.register(swUrl, { scope: swScope, type: swType }).catch(() => undefined);
       }
+
+      document.addEventListener("submit", (evento) => {
+        const formulario = evento.target;
+        if (
+          formulario instanceof HTMLFormElement &&
+          formulario.getAttribute("action") === "/api/auth/logout" &&
+          "caches" in window
+        ) {
+          try {
+            localStorage.removeItem("kintumed_pwa_uid");
+          } catch {
+            // Ignorar si localStorage no está disponible.
+          }
+          void caches.delete("kintumed-pwa-paginas-v1");
+        }
+      });
 
       const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
       let temporizadorBarra: number | undefined;

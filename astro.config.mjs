@@ -41,13 +41,28 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
-            urlPattern: ({ url, request, sameOrigin }) =>
-              sameOrigin &&
-              !url.pathname.startsWith("/api/") &&
-              (url.pathname === "/pwa" || url.pathname.startsWith("/pwa/")) &&
-              (request.mode === "navigate" ||
-                request.destination === "document" ||
-                (request.headers.get("accept") ?? "").includes("text/html")),
+            urlPattern: ({ url, request, sameOrigin }) => {
+              if (
+                sameOrigin &&
+                (url.pathname === "/login" ||
+                  url.pathname === "/logout" ||
+                  url.pathname === "/api/auth/logout")
+              ) {
+                const almacenamiento = /** @type {{ caches?: { delete: (k: string) => unknown } }} */ (
+                  globalThis
+                ).caches;
+                void almacenamiento?.delete("kintumed-pwa-paginas-v1");
+                return false;
+              }
+              return (
+                sameOrigin &&
+                !url.pathname.startsWith("/api/") &&
+                (url.pathname === "/pwa" || url.pathname.startsWith("/pwa/")) &&
+                (request.mode === "navigate" ||
+                  request.destination === "document" ||
+                  (request.headers.get("accept") ?? "").includes("text/html"))
+              );
+            },
             handler: "NetworkFirst",
             options: {
               cacheName: "kintumed-pwa-paginas-v1",
@@ -56,6 +71,10 @@ export default defineConfig({
               expiration: { maxEntries: 30, maxAgeSeconds: 86400 },
               plugins: [
                 {
+                  cacheWillUpdate: async ({ response }) =>
+                    response && response.status === 200 && !response.redirected
+                      ? response
+                      : null,
                   cacheKeyWillBeUsed: async ({ request }) => {
                     const url = new URL(request.url);
                     const sinBarra =

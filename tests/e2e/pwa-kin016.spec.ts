@@ -97,11 +97,11 @@ test("KIN-016: sirve manifiesto web e íconos PNG 192/512 any y maskable sin dat
   expect(await respuestaSvg.text()).toContain("<svg");
 });
 
-test("KIN-016: registra Service Worker y sirve /pwa/atencion/<id> en modo offline sin caer a /", async ({
+test("KIN-016: sirve /pwa/atencion/<id> offline con sesión activa y purga el caché al cerrar sesión", async ({
   context,
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 320, height: 800 });
   await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
   await page.goto("/pwa/atenciones");
   await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
@@ -156,6 +156,10 @@ test("KIN-016: registra Service Worker y sirve /pwa/atencion/<id> en modo offlin
       page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
     ).toBeVisible();
     await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+    const sinDesbordeHorizontal = await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+    expect(sinDesbordeHorizontal).toBe(true);
     await expectSinViolacionesAxe(page);
 
     await page.goto(`/pwa/atenciones/${atencion.id}`);
@@ -163,6 +167,32 @@ test("KIN-016: registra Service Worker y sirve /pwa/atencion/<id> en modo offlin
     await expect(
       page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
     ).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+
+  // Al cerrar sesión, el caché de documentos HTML (/pwa/*) debe purgarse y no exponer la FAT sin sesión.
+  await page.goto("/logout");
+  await page.getByTestId("logout-confirmar").click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  const tieneCacheTrasLogout = await page.evaluate(async () =>
+    caches.has("kintumed-pwa-paginas-v1"),
+  );
+  expect(tieneCacheTrasLogout).toBe(false);
+
+  await context.setOffline(true);
+  try {
+    let falloNavegacionOffline = false;
+    try {
+      await page.goto(`/pwa/atencion/${atencion.id}`);
+    } catch {
+      falloNavegacionOffline = true;
+    }
+    expect(falloNavegacionOffline).toBe(true);
+    await expect(
+      page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
+    ).toHaveCount(0);
   } finally {
     await context.setOffline(false);
   }

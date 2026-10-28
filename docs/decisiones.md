@@ -226,15 +226,22 @@ Alcance, motivos y evidencia de las decisiones:
 - **D-95:** KIN-016 (#22) incorpora `@vite-pwa/astro@1.2.0` (fijada, sin rango;
   publicada el 2025-11-27, pasa el cooldown de 3 días) con
   `peerDependencyRules.allowedVersions: { "@vite-pwa/astro>astro": "7.3.5" }` en
-  `pnpm-workspace.yaml` porque el rango peer upstream declara `^3 || ^4 || ^5 || ^6`.
-  El manifiesto (`public/manifest.webmanifest`) y los cuatro íconos PNG (`192x192`
-  y `512x512`, `any` y `maskable` separados) se generan desde el SVG maestro
-  propio (`public/icons/icono-maestro.svg`) con los tokens de `DESIGN.md`, sin
-  `data:` URLs. El Service Worker (`generateSW`) fija `navigateFallback: null`,
-  cachea documentos HTML de `/pwa/*` con `NetworkFirst` (nunca `/api/*`) y
-  normaliza `/pwa/atencion/<id>` a la clave canónica `/pwa/atenciones/<id>` para
-  servir la vista FAT sin conexión sin caer al home (`/`). `/pwa` redirige (302)
-  a `/pwa/atenciones`. Confirmado por el dueño, 28-oct-2026.
+  `pnpm-workspace.yaml` porque el rango peer upstream declara
+  `^1.6.0 || ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0`. El manifiesto
+  (`public/manifest.webmanifest`) y los cuatro íconos PNG (`192x192` y `512x512`,
+  `any` y `maskable` separados) se rasterizan directamente desde la geometría del
+  SVG maestro propio (`public/icons/icono-maestro.svg`) con los tokens de
+  `DESIGN.md`, sin `data:` URLs. El Service Worker (`generateSW`) fija
+  `navigateFallback: null`, cachea documentos HTML de `/pwa/*` con `NetworkFirst`
+  (`kintumed-pwa-paginas-v1`: máx. 30 entradas, TTL 24 h / 86 400 s, solo
+  respuestas 200 no redirigidas y nunca `/api/*`), activos del shell en
+  `kintumed-pwa-shell-v1` (máx. 150 entradas, TTL 7 días / 604 800 s) y normaliza
+  `/pwa/atencion/<id>` a la clave canónica `/pwa/atenciones/<id>` para servir la
+  vista FAT sin conexión sin caer al home (`/`). Al cerrar sesión, visitar
+  `/login` o `/logout`, o cambiar de usuario en el navegador, se purga
+  `kintumed-pwa-paginas-v1` para que ninguna ficha quede accesible sin sesión
+  activa. `/pwa` redirige (302) a `/pwa/atenciones`. Confirmado por el dueño,
+  28-oct-2026.
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya

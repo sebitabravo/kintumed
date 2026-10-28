@@ -74,7 +74,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     ["/pwa/atenciones", AtencionesDetallePage],
     ["/pwa/atencion", AtencionSingularPage],
   ] as const)(
-    "sirve la ficha FAT e inyecta el manifiesto e íconos en %s/[id]",
+    "sirve la ficha FAT e inyecta el manifiesto, íconos y guarda de caché por sesión en %s/[id]",
     async (rutaBase, componente) => {
       const respuesta = await renderDetalle(componente, rutaBase, "tripulacion");
       const html = await respuesta.text();
@@ -87,6 +87,8 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
       expect(html).toContain('href="/icons/icono-maestro.svg"');
       expect(html).toContain('href="/icons/pwa-192x192.png"');
       expect(html).toContain('name="theme-color"');
+      expect(html).toContain(`data-usuario-id="${ACTOR_ID}"`);
+      expect(html).toContain("kintumed-pwa-paginas-v1");
       expect(adaptadorFat.cargarFat).toHaveBeenCalledWith({}, ID);
     },
   );

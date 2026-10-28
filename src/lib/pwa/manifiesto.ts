@@ -46,6 +46,27 @@ export interface CabeceraPng {
   colorType: number;
 }
 
+export interface SegmentoSvg {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  radioTrazo: number;
+}
+
+export interface CirculoSvg {
+  cx: number;
+  cy: number;
+  r: number;
+}
+
+export interface GeometriaSvgMaestro {
+  viewBox: number;
+  rx: number;
+  segmentos: SegmentoSvg[];
+  circulos: CirculoSvg[];
+}
+
 interface PuntoSegmento {
   px: number;
   py: number;
@@ -152,6 +173,15 @@ export function esRutaDocumentoPwaCacheable(pathname: string): boolean {
   return normalizada === "/pwa" || normalizada.startsWith("/pwa/");
 }
 
+export function esRutaInvalidaCachePaginasPwa(pathname: string): boolean {
+  const normalizada = normalizarRutaCachePwa(pathname);
+  return (
+    normalizada === "/login" ||
+    normalizada === "/logout" ||
+    normalizada === "/api/auth/logout"
+  );
+}
+
 export function esActivoShellCacheable(pathname: string, destination: string): boolean {
   if (pathname.startsWith("/api/")) {
     return false;
@@ -174,10 +204,11 @@ export function generarSvgIconoMaestro(tokens: TokensDisenoPwa): string {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">',
     `  <rect width="512" height="512" rx="96" fill="${colorMarca}" />`,
     "  <path",
-    '    d="M116 324H188C242 324 230 188 286 188H372"',
+    '    d="M116 324L188 324L286 188L372 188"',
     `    stroke="${colorLienzo}"`,
     '    stroke-width="24"',
     '    stroke-linecap="round"',
+    '    stroke-linejoin="round"',
     "  />",
     "  <path",
     '    d="M344 152L384 188L344 224"',
@@ -191,6 +222,45 @@ export function generarSvgIconoMaestro(tokens: TokensDisenoPwa): string {
     "</svg>",
     "",
   ].join("\n");
+}
+
+export function extraerGeometriaSvgMaestro(svg: string): GeometriaSvgMaestro {
+  const viewBoxMatch = svg.match(/viewBox="0 0 (\d+) \1"/);
+  const rxMatch = svg.match(/<rect[^>]*\srx="(\d+)"/);
+  const viewBox = Number(viewBoxMatch?.[1] ?? 512);
+  const rx = Number(rxMatch?.[1] ?? 96);
+
+  const segmentos: SegmentoSvg[] = [];
+  for (const pathMatch of svg.matchAll(/<path[\s\S]*?\/>/g)) {
+    const bloque = pathMatch[0];
+    const d = bloque.match(/\sd="([^"]+)"/)?.[1] ?? "";
+    const strokeWidth = Number(bloque.match(/\sstroke-width="(\d+)"/)?.[1] ?? 24);
+    const puntos = [...d.matchAll(/[ML](\d+)\s+(\d+)/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    for (let i = 0; i + 1 < puntos.length; i++) {
+      const actual = puntos[i]!;
+      const siguiente = puntos[i + 1]!;
+      segmentos.push({
+        x1: actual.x,
+        y1: actual.y,
+        x2: siguiente.x,
+        y2: siguiente.y,
+        radioTrazo: strokeWidth / 2,
+      });
+    }
+  }
+
+  const circulos: CirculoSvg[] = [...svg.matchAll(/<circle\s+cx="(\d+)"\s+cy="(\d+)"\s+r="(\d+)"/g)].map(
+    (m) => ({
+      cx: Number(m[1]),
+      cy: Number(m[2]),
+      r: Number(m[3]),
+    }),
+  );
+
+  return { viewBox, rx, segmentos, circulos };
 }
 
 function distanciaSegmento(segmento: PuntoSegmento): number {
@@ -208,43 +278,41 @@ function distanciaSegmento(segmento: PuntoSegmento): number {
   return Math.hypot(px - (x1 + proyeccion * dx), py - (y1 + proyeccion * dy));
 }
 
-function dentroRectanguloRedondeado(u: number, v: number, radio: number): boolean {
-  const dx = Math.max(Math.abs(u - 0.5) - (0.5 - radio), 0);
-  const dy = Math.max(Math.abs(v - 0.5) - (0.5 - radio), 0);
-  return Math.hypot(dx, dy) <= radio;
+function dentroRectanguloRedondeado(px: number, py: number, lado: number, rx: number): boolean {
+  const mitad = lado / 2;
+  const dx = Math.max(Math.abs(px - mitad) - (mitad - rx), 0);
+  const dy = Math.max(Math.abs(py - mitad) - (mitad - rx), 0);
+  return Math.hypot(dx, dy) <= rx;
 }
 
-function dentroSimboloRuta(u: number, v: number, maskable: boolean): boolean {
+function dentroGeometriaSvg(
+  px: number,
+  py: number,
+  geometria: GeometriaSvgMaestro,
+  maskable: boolean,
+): boolean {
+  const mitad = geometria.viewBox / 2;
   const escala = maskable ? 0.76 : 1;
-  const x = (u - 0.5) / escala + 0.5;
-  const y = (v - 0.5) / escala + 0.5;
-  if (x < 0 || x > 1 || y < 0 || y > 1) {
+  const x = (px - mitad) / escala + mitad;
+  const y = (py - mitad) / escala + mitad;
+  if (x < 0 || x > geometria.viewBox || y < 0 || y > geometria.viewBox) {
     return false;
   }
 
-  const grosor = 0.024;
-  const origen = Math.hypot(x - 0.23, y - 0.63) <= 0.058;
-  const destino = Math.hypot(x - 0.8, y - 0.37) <= 0.07;
-  const tramoHorizontalOrigen =
-    distanciaSegmento({ px: x, py: y, x1: 0.23, y1: 0.63, x2: 0.38, y2: 0.63 }) <= grosor;
-  const tramoDiagonal =
-    distanciaSegmento({ px: x, py: y, x1: 0.38, y1: 0.63, x2: 0.56, y2: 0.37 }) <= grosor;
-  const tramoHorizontalDestino =
-    distanciaSegmento({ px: x, py: y, x1: 0.56, y1: 0.37, x2: 0.72, y2: 0.37 }) <= grosor;
-  const flechaSuperior =
-    distanciaSegmento({ px: x, py: y, x1: 0.66, y1: 0.3, x2: 0.74, y2: 0.37 }) <= grosor;
-  const flechaInferior =
-    distanciaSegmento({ px: x, py: y, x1: 0.66, y1: 0.44, x2: 0.74, y2: 0.37 }) <= grosor;
-
-  return (
-    origen ||
-    destino ||
-    tramoHorizontalOrigen ||
-    tramoDiagonal ||
-    tramoHorizontalDestino ||
-    flechaSuperior ||
-    flechaInferior
-  );
+  for (const circulo of geometria.circulos) {
+    if (Math.hypot(x - circulo.cx, y - circulo.cy) <= circulo.r) {
+      return true;
+    }
+  }
+  for (const seg of geometria.segmentos) {
+    if (
+      distanciaSegmento({ px: x, py: y, x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2 }) <=
+      seg.radioTrazo
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const TABLA_CRC = (() => {
@@ -278,19 +346,28 @@ function crearChunkPng(tipo: string, datos: Buffer): Buffer {
 
 export function generarIconoPngPwa(opciones: OpcionesIconoPngPwa): Buffer {
   const { tamano, maskable, brandRgb, canvasRgb } = opciones;
+  const svgMaestro = generarSvgIconoMaestro({
+    brand: "",
+    canvas: "",
+    brandRgb,
+    canvasRgb,
+  });
+  const geometria = extraerGeometriaSvgMaestro(svgMaestro);
   const [br, bg, bb] = brandRgb;
   const [cr, cg, cb] = canvasRgb;
   const bytesPorFila = 1 + tamano * 4;
   const crudo = Buffer.alloc(bytesPorFila * tamano);
+  const factorVista = geometria.viewBox / tamano;
 
   for (let y = 0; y < tamano; y++) {
     const inicioFila = y * bytesPorFila;
     crudo[inicioFila] = 0;
-    const v = (y + 0.5) / tamano;
+    const py = (y + 0.5) * factorVista;
     for (let x = 0; x < tamano; x++) {
-      const u = (x + 0.5) / tamano;
+      const px = (x + 0.5) * factorVista;
       const offset = inicioFila + 1 + x * 4;
-      const enFondo = maskable || dentroRectanguloRedondeado(u, v, 0.1875);
+      const enFondo =
+        maskable || dentroRectanguloRedondeado(px, py, geometria.viewBox, geometria.rx);
       if (!enFondo) {
         crudo[offset] = 0;
         crudo[offset + 1] = 0;
@@ -298,7 +375,7 @@ export function generarIconoPngPwa(opciones: OpcionesIconoPngPwa): Buffer {
         crudo[offset + 3] = 0;
         continue;
       }
-      const esTrazo = dentroSimboloRuta(u, v, maskable);
+      const esTrazo = dentroGeometriaSvg(px, py, geometria, maskable);
       crudo[offset] = esTrazo ? cr : br;
       crudo[offset + 1] = esTrazo ? cg : bg;
       crudo[offset + 2] = esTrazo ? cb : bb;

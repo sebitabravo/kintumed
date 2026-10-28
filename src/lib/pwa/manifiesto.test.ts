@@ -1,9 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   crearManifiestoPwa,
   esActivoShellCacheable,
   esRutaDocumentoPwaCacheable,
+  esRutaInvalidaCachePaginasPwa,
+  extraerGeometriaSvgMaestro,
   extraerTokensDisenoPwa,
   generarIconoPngPwa,
   generarSvgIconoMaestro,
@@ -13,6 +16,19 @@ import {
 
 const contenidoDesignMd = readFileSync(new URL("../../../DESIGN.md", import.meta.url), "utf8");
 const raizPublic = new URL("../../../public/", import.meta.url);
+
+function leerPixelPng(buffer: Buffer, x: number, y: number): [number, number, number, number] {
+  const { ancho } = inspeccionarCabeceraPng(buffer);
+  const largoIdat = buffer.readUInt32BE(33);
+  const crudo = inflateSync(buffer.subarray(41, 41 + largoIdat));
+  const offset = y * (1 + ancho * 4) + 1 + x * 4;
+  return [
+    crudo[offset] ?? 0,
+    crudo[offset + 1] ?? 0,
+    crudo[offset + 2] ?? 0,
+    crudo[offset + 3] ?? 0,
+  ];
+}
 
 describe("dominio PWA (KIN-016)", () => {
   it("extrae los colores de marca y lienzo desde DESIGN.md", () => {
@@ -78,7 +94,7 @@ describe("dominio PWA (KIN-016)", () => {
     expect(normalizarRutaCachePwa("/")).toBe("/");
   });
 
-  it("delimita qué documentos y activos entran al caché sin incluir /api/* ni vistas de consola", () => {
+  it("delimita qué documentos y activos entran al caché e identifica rutas que invalidan páginas cacheadas", () => {
     expect(esRutaDocumentoPwaCacheable("/pwa")).toBe(true);
     expect(esRutaDocumentoPwaCacheable("/pwa/")).toBe(true);
     expect(esRutaDocumentoPwaCacheable("/pwa/atenciones")).toBe(true);
@@ -89,6 +105,11 @@ describe("dominio PWA (KIN-016)", () => {
     expect(esRutaDocumentoPwaCacheable("/admin")).toBe(false);
     expect(esRutaDocumentoPwaCacheable("/login")).toBe(false);
 
+    expect(esRutaInvalidaCachePaginasPwa("/login")).toBe(true);
+    expect(esRutaInvalidaCachePaginasPwa("/logout")).toBe(true);
+    expect(esRutaInvalidaCachePaginasPwa("/api/auth/logout")).toBe(true);
+    expect(esRutaInvalidaCachePaginasPwa("/pwa/atenciones")).toBe(false);
+
     expect(esActivoShellCacheable("/_astro/chunk.js", "script")).toBe(true);
     expect(esActivoShellCacheable("/icons/pwa-192x192.png", "image")).toBe(true);
     expect(esActivoShellCacheable("/manifest.webmanifest", "manifest")).toBe(true);
@@ -98,7 +119,7 @@ describe("dominio PWA (KIN-016)", () => {
     expect(esActivoShellCacheable("/consola/solicitudes", "document")).toBe(false);
   });
 
-  it("genera PNGs reales de 192 y 512 px y SVG maestro sin literales hexadecimales", () => {
+  it("extrae la geometría del SVG maestro y rasteriza los PNG con esas mismas coordenadas", () => {
     const tokens = extraerTokensDisenoPwa(contenidoDesignMd);
     const svg = generarSvgIconoMaestro(tokens);
     expect(svg).toContain("<svg");
@@ -106,33 +127,40 @@ describe("dominio PWA (KIN-016)", () => {
     expect(svg).toContain("rgb(255, 255, 255)");
     expect(svg).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
 
-    const png192 = generarIconoPngPwa({
-      tamano: 192,
+    const geometria = extraerGeometriaSvgMaestro(svg);
+    expect(geometria.viewBox).toBe(512);
+    expect(geometria.rx).toBe(96);
+    expect(geometria.circulos).toEqual([
+      { cx: 116, cy: 324, r: 30 },
+      { cx: 412, cy: 188, r: 36 },
+    ]);
+    expect(geometria.segmentos.length).toBe(5);
+
+    const png512Any = generarIconoPngPwa({
+      tamano: 512,
       maskable: false,
       brandRgb: tokens.brandRgb,
       canvasRgb: tokens.canvasRgb,
     });
-    const png512 = generarIconoPngPwa({
+    const png512Maskable = generarIconoPngPwa({
       tamano: 512,
       maskable: true,
       brandRgb: tokens.brandRgb,
       canvasRgb: tokens.canvasRgb,
     });
 
-    expect(inspeccionarCabeceraPng(png192)).toEqual({
-      ancho: 192,
-      alto: 192,
-      colorType: 6,
-      bitDepth: 8,
-    });
-    expect(inspeccionarCabeceraPng(png512)).toEqual({
-      ancho: 512,
-      alto: 512,
-      colorType: 6,
-      bitDepth: 8,
-    });
+    // En 512x512 (any), los píxeles coinciden exactamente con las coordenadas del SVG maestro:
+    expect(leerPixelPng(png512Any, 116, 324)).toEqual([255, 255, 255, 255]); // círculo origen
+    expect(leerPixelPng(png512Any, 412, 188)).toEqual([255, 255, 255, 255]); // círculo destino
+    expect(leerPixelPng(png512Any, 152, 324)).toEqual([255, 255, 255, 255]); // tramo horizontal origen
+    expect(leerPixelPng(png512Any, 237, 256)).toEqual([255, 255, 255, 255]); // tramo diagonal
+    expect(leerPixelPng(png512Any, 364, 170)).toEqual([255, 255, 255, 255]); // flecha superior
+    expect(leerPixelPng(png512Any, 256, 420)).toEqual([15, 105, 180, 255]); // fondo brand
+    expect(leerPixelPng(png512Any, 4, 4)).toEqual([0, 0, 0, 0]); // esquina exterior a rx=96 transparente
+    expect(leerPixelPng(png512Maskable, 4, 4)).toEqual([15, 105, 180, 255]); // maskable cubre esquina
+
     expect(() => inspeccionarCabeceraPng(Buffer.from("no-es-png"))).toThrow(/Firma PNG inválida/);
-    const sinIhdr = Buffer.from(png192);
+    const sinIhdr = Buffer.from(png512Any);
     sinIhdr.write("XXXX", 12, "ascii");
     expect(() => inspeccionarCabeceraPng(sinIhdr)).toThrow(/Falta el chunk IHDR/);
   });
@@ -155,13 +183,22 @@ describe("dominio PWA (KIN-016)", () => {
       const rutaArchivo = new URL(rutaRelativa, raizPublic);
       expect(existsSync(rutaArchivo), `Falta ${icono.src}`).toBe(true);
       const dimension = icono.sizes === "192x192" ? 192 : 512;
-      const cabecera = inspeccionarCabeceraPng(readFileSync(rutaArchivo));
+      const maskable = icono.purpose === "maskable";
+      const pngDisco = readFileSync(rutaArchivo);
+      const cabecera = inspeccionarCabeceraPng(pngDisco);
       expect(cabecera).toEqual({
         ancho: dimension,
         alto: dimension,
         colorType: 6,
         bitDepth: 8,
       });
+      const pngEsperado = generarIconoPngPwa({
+        tamano: dimension,
+        maskable,
+        brandRgb: tokens.brandRgb,
+        canvasRgb: tokens.canvasRgb,
+      });
+      expect(pngDisco.equals(pngEsperado), `${icono.src} difiere del SVG rasterizado`).toBe(true);
     }
   });
 });

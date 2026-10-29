@@ -31,14 +31,20 @@ const contarDenegaciones = async (usuarioId: string, recurso: string): Promise<n
   return rows[0]?.total ?? 0;
 };
 
-const contarEventosFixture = async (): Promise<number> => {
-  const { rows } = await db.query<{ total: number }>(
-    `SELECT count(*)::int AS total
-     FROM public.evento
-     WHERE agregado_id = ANY($1::uuid[])`,
+const snapshotEventosFixture = async (): Promise<Record<string, unknown>[]> => {
+  const { rows } = await db.query<Record<string, unknown>>(
+    `SELECT * FROM public.evento
+     WHERE agregado_id = ANY($1::uuid[])
+     ORDER BY id`,
     [[solicitudId, atencionId]],
   );
-  return rows[0]?.total ?? 0;
+  return rows;
+};
+
+const verificarEventosSinCambios = async (antes: Record<string, unknown>[]): Promise<void> => {
+  const despues = await snapshotEventosFixture();
+  expect(despues).toHaveLength(antes.length);
+  expect(despues).toEqual(antes);
 };
 
 const verificarRedireccionDenegada = async (opciones: {
@@ -62,14 +68,18 @@ const verificarApiRechazada = async (opciones: {
 }): Promise<void> => {
   const { page, usuarioId, metodo, ruta } = opciones;
   const antes = await contarDenegaciones(usuarioId, ruta);
+  const eventosAntes = await snapshotEventosFixture();
   const origen = new URL(page.url()).origin;
   const respuesta =
     metodo === "GET"
       ? await page.request.get(ruta)
-      : await page.request.post(ruta, { headers: { Origin: origen }, data: {} });
+      : metodo === "POST"
+        ? await page.request.post(ruta, { headers: { Origin: origen }, data: {} })
+        : await page.request.delete(ruta, { headers: { Origin: origen }, data: {} });
   expect(respuesta.status()).toBe(403);
   expect(await respuesta.json()).toEqual({ error: "rol_no_autorizado" });
   expect(await contarDenegaciones(usuarioId, ruta)).toBe(antes + 1);
+  await verificarEventosSinCambios(eventosAntes);
 };
 
 test.beforeAll(async () => {
@@ -108,6 +118,7 @@ test.beforeAll(async () => {
     { clave: "gestor_cama", rol: "gestor_cama", nombre: "Gestor sintético KIN-022" },
     { clave: "tripulacion", rol: "tripulacion", nombre: "Tripulación sintética KIN-022" },
     { clave: "tripulacion_ajena", rol: "tripulacion", nombre: "Tripulación ajena KIN-022" },
+    { clave: "tripulacion_charly", rol: "tripulacion", nombre: "Tripulación charly sintética KIN-022" },
     { clave: "jefatura", rol: "jefatura", nombre: "Jefatura sintética KIN-022" },
     { clave: "auditor", rol: "auditor", nombre: "Auditor sintético KIN-022" },
     { clave: "admin", rol: "admin", nombre: "Administrador sintético KIN-022" },
@@ -133,7 +144,7 @@ test.beforeAll(async () => {
   const solicitudResp = await db.query<{ id: string }>(
     `INSERT INTO public.solicitud_traslado
        (recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id, paciente_id,
-        destino_solicitado_id, tipo_movil_req_id, estado, observaciones, creada_en)
+        destino_solicitado_id, tipo_movil_req_id, estado, programada_para, observaciones, creada_en)
      VALUES ($1,
              (SELECT id FROM public.via_ingreso ORDER BY id LIMIT 1),
              $2,
@@ -142,13 +153,23 @@ test.beforeAll(async () => {
              $3,
              (SELECT id FROM public.recinto WHERE vigente ORDER BY id LIMIT 1),
              (SELECT id FROM public.tipo_movil ORDER BY id LIMIT 1),
-             'en_gestion_cama',
+             'programada',
+             $1,
              'Solicitud sintética KIN-022',
              $1)
      RETURNING id`,
     [FECHA_FIJA, cuentas.operadora!.id, pacienteId],
   );
   solicitudId = solicitudResp.rows[0]?.id ?? "";
+
+  await db.query(
+    `INSERT INTO public.evento
+       (id, agregado, agregado_id, tipo, estado_anterior, estado_nuevo,
+        actor_id, origen, ocurrido_en, recibido_en)
+     VALUES ($1, 'solicitud_traslado', $1, 'cama_confirmada',
+             'en_gestion_cama', 'programada', $2, 'web', $3, $3)`,
+    [solicitudId, cuentas.operadora!.id, FECHA_FIJA],
+  );
 
   const atencionResp = await db.query<{ id: string; numero_fat: number }>(
     `INSERT INTO public.atencion_traslado (solicitud_id, movil_id, despachador_id, estado)
@@ -161,8 +182,8 @@ test.beforeAll(async () => {
 
   await db.query(
     `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
-     VALUES ($1, $2, 'tango')`,
-    [atencionId, cuentas.tripulacion!.id],
+     VALUES ($1, $2, 'tango'), ($1, $3, 'charly')`,
+    [atencionId, cuentas.tripulacion!.id, cuentas.tripulacion_charly!.id],
   );
 });
 
@@ -178,6 +199,37 @@ test.afterAll(async () => {
     await db.query("DELETE FROM public.paciente WHERE id = $1", [pacienteId]);
   }
   await db.end();
+});
+
+test("fixture representa un despacho alcanzable", async () => {
+  const { rows } = await db.query<{
+    solicitud_estado: string;
+    programada_para: Date | null;
+    atencion_estado: string;
+    funciones: string[];
+    eventos: number;
+  }>(
+    `SELECT s.estado AS solicitud_estado,
+            s.programada_para,
+            a.estado AS atencion_estado,
+            array_agg(DISTINCT t.funcion ORDER BY t.funcion) AS funciones,
+            count(DISTINCT e.id)::int AS eventos
+     FROM public.solicitud_traslado AS s
+     JOIN public.atencion_traslado AS a ON a.solicitud_id = s.id
+     JOIN public.tripulante_atencion AS t ON t.atencion_id = a.id
+     LEFT JOIN public.evento AS e
+       ON e.agregado_id = s.id AND e.agregado = 'solicitud_traslado'
+     WHERE s.id = $1
+     GROUP BY s.id, a.id`,
+    [solicitudId],
+  );
+  const fixture = rows[0];
+
+  expect(fixture?.solicitud_estado).toBe("programada");
+  expect(fixture?.programada_para?.toISOString()).toBe(FECHA_FIJA);
+  expect(fixture?.atencion_estado).toBe("despachada");
+  expect(fixture?.funciones).toEqual(["charly", "tango"]);
+  expect(fixture?.eventos).toBeGreaterThan(0);
 });
 
 test("configura emulación móvil en el proyecto movil y escritorio en chromium", async ({
@@ -197,7 +249,7 @@ test("configura emulación móvil en el proyecto movil y escritorio en chromium"
 });
 
 test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", async ({ page }) => {
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
 
   for (const ruta of ["/consola", "/consola/solicitudes", "/admin", "/pwa/atenciones"]) {
     await page.goto(ruta);
@@ -207,14 +259,14 @@ test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", asy
   const respuestaBandeja = await page.request.get("/api/bandeja");
   expect(respuestaBandeja.status()).toBe(401);
   expect(await respuestaBandeja.json()).toEqual({ error: "sesion_requerida" });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("operadora: accede a bandeja, alta, detalle e historial; se le niegan cama, admin y PWA", async ({
   page,
 }, testInfo) => {
   const cuenta = cuentas.operadora!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/consola\/solicitudes$/);
@@ -284,14 +336,14 @@ test("operadora: accede a bandeja, alta, detalle e historial; se le niegan cama,
     metodo: "POST",
     ruta: "/api/admin/usuarios",
   });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("gestor_cama: accede a cama, bandeja e historial; se le niegan alta, evaluación, admin y PWA", async ({
   page,
 }, testInfo) => {
   const cuenta = cuentas.gestor_cama!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/consola\/cama$/);
@@ -349,7 +401,7 @@ test("gestor_cama: accede a cama, bandeja e historial; se le niegan alta, evalua
     metodo: "POST",
     ruta: `/api/atenciones/${atencionId}/hitos`,
   });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y FAT ajena", async ({
@@ -358,7 +410,7 @@ test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y 
 }, testInfo) => {
   const cuenta = cuentas.tripulacion!;
   const cuentaAjena = cuentas.tripulacion_ajena!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/pwa\/atenciones$/);
@@ -419,14 +471,14 @@ test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y 
     await contextoAjeno.close();
   }
 
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escrituras, admin y PWA", async ({
   page,
 }, testInfo) => {
   const cuenta = cuentas.jefatura!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/consola$/);
@@ -484,14 +536,14 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
     metodo: "POST",
     ruta: "/api/intentos-cama",
   });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("auditor: consulta bandeja e historial en solo lectura; se le niegan escrituras, admin y PWA", async ({
   page,
 }, testInfo) => {
   const cuenta = cuentas.auditor!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/consola$/);
@@ -546,14 +598,14 @@ test("auditor: consulta bandeja e historial en solo lectura; se le niegan escrit
     metodo: "POST",
     ruta: "/api/intentos-cama",
   });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });
 
 test("admin: accede a administración, bandeja e historial; se le niegan vistas operativas y FAT", async ({
   page,
 }, testInfo) => {
   const cuenta = cuentas.admin!;
-  const eventosAntes = await contarEventosFixture();
+  const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
   await expect(page).toHaveURL(/\/admin$/);
@@ -618,5 +670,5 @@ test("admin: accede a administración, bandeja e historial; se le niegan vistas 
     metodo: "POST",
     ruta: `/api/atenciones/${atencionId}/hitos`,
   });
-  expect(await contarEventosFixture()).toBe(eventosAntes);
+  await verificarEventosSinCambios(eventosAntes);
 });

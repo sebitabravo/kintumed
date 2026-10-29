@@ -1,14 +1,14 @@
 # Cooldown de cadena de suministro: no se adopta una versión publicada hace menos de 3 días (4320 min).
 minimumReleaseAge: 4320
 # Parche de seguridad urgente: exime solo esa versión con `minimumReleaseAgeExclude` (lista, admite `paquete@x.y.z`),
-# y quita la entrada a cuando pase el cooldown. Sin exenciones por defecto.
+# y quita la entrada cuando pase el cooldown. Sin exenciones por defecto.
 
 # Scripts de instalación: denegados por defecto. esbuild trae su binario como paquete de plataforma
 # y no necesita el postinstall; si un build futuro lo exige, aprobarlo aquí de forma explícita.
 allowBuilds:
   esbuild: false
 
-# KIN-016: @vite-pwa/astro@1.2.0 declara peerDependency hasta Astro 5, pero sus hooks son compatibles con Astro 7.3.5.
+# KIN-016: retirar esta excepción cuando @vite-pwa/astro publique una versión con peer de Astro 7.
 peerDependencyRules:
   allowedVersions:
     "@vite-pwa/astro>astro": "7.3.5"

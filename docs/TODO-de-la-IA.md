@@ -3,6 +3,12 @@
 Pendientes y observaciones del montaje del repositorio. No son issues del tablero. Estado al 18-oct-2026: lo que
 sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes humanos» (no se cierra con código).
 
+## KIN-016 · PWA y actualizaciones
+
+- Hasta KIN-017 se conserva `registerType: "autoUpdate"`.
+- KIN-017 cambia a `prompt` con `registerSW({ onNeedRefresh })` para pedir confirmación antes de activar la versión
+  nueva.
+
 ## KIN-021 · suspensión y reprogramación (en revisión)
 
 - En la rama de KIN-021 se implementaron la suspensión de operadora, la hija

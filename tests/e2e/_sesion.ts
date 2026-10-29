@@ -49,5 +49,7 @@ export const iniciarSesion = async (page: Page, correo: string, clave: string): 
   await page.locator("#email").fill(correo);
   await page.locator("#password").fill(clave);
   await page.getByTestId("login-submit-button").click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
+    waitUntil: "domcontentloaded",
+  });
 };

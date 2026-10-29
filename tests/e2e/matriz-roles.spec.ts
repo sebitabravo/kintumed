@@ -20,6 +20,12 @@ let pacienteId = "";
 let solicitudId = "";
 let atencionId = "";
 let numeroFat = 0;
+let baseFixtureId = 0;
+let movilFixtureId = 0;
+
+// `programada_para` sigue en el futuro; el evento previo al despacho debe ocurrir antes del `clock_timestamp()`
+// que sella la RPC, para que el orden cronológico del fixture sea el mismo que produce la aplicación.
+const EVENTO_CAMA_CONFIRMADA = "2026-10-28T12:00:00.000Z";
 
 const contarDenegaciones = async (usuarioId: string, recurso: string): Promise<number> => {
   const { rows } = await db.query<{ total: number }>(
@@ -256,19 +262,27 @@ const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void =
   }
 };
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }, testInfo) => {
   mkdirSync(CAPTURAS, { recursive: true });
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
 
+  // D-31 deja inactivas las bases de la semilla y la RPC exige una base vigente. El fixture crea una base y un
+  // móvil sintéticos propios (namespace B22-/K22-) y el despacho se ejecuta por el endpoint real.
+  const atencionesPrevias = `SELECT at.id FROM public.atencion_traslado at
+     JOIN public.solicitud_traslado s ON s.id = at.solicitud_id
+     JOIN public.paciente p ON p.id = s.paciente_id
+     WHERE p.codigo_sintetico = $1`;
+  await db.query(
+    `UPDATE public.movil SET estado = 'disponible'
+     WHERE estado = 'despachado'
+       AND id IN (SELECT a.movil_id FROM public.atencion_traslado a WHERE a.id IN (${atencionesPrevias}))`,
+    [CODIGO_PACIENTE],
+  );
+  await db.query(`DELETE FROM public.hito_atencion WHERE atencion_id IN (${atencionesPrevias})`, [CODIGO_PACIENTE]);
   await db.query(
     `DELETE FROM public.tripulante_atencion
-     WHERE atencion_id IN (
-       SELECT a.id FROM public.atencion_traslado a
-       JOIN public.solicitud_traslado s ON s.id = a.solicitud_id
-       JOIN public.paciente p ON p.id = s.paciente_id
-       WHERE p.codigo_sintetico = $1
-     )`,
+     WHERE atencion_id IN (${atencionesPrevias})`,
     [CODIGO_PACIENTE],
   );
   await db.query(
@@ -286,6 +300,8 @@ test.beforeAll(async () => {
     [CODIGO_PACIENTE],
   );
   await db.query("DELETE FROM public.paciente WHERE codigo_sintetico = $1", [CODIGO_PACIENTE]);
+  await db.query("DELETE FROM public.movil WHERE numero LIKE 'K22-%'");
+  await db.query("DELETE FROM public.base WHERE codigo LIKE 'B22-%'");
 
   const definiciones = [
     { clave: "operadora", rol: "operadora", nombre: "Operadora sintética KIN-022" },
@@ -315,6 +331,33 @@ test.beforeAll(async () => {
   );
   pacienteId = pacienteResp.rows[0]?.id ?? "";
 
+  const baseResp = await db.query<{ id: number }>(
+    `INSERT INTO public.base (id, codigo, nombre, vigente)
+     SELECT n, 'B22-' || n, 'Base sintética KIN-022 ' || n, true
+     FROM generate_series(31999, 31000, -1) n
+     WHERE NOT EXISTS (SELECT 1 FROM public.base WHERE id = n OR codigo = 'B22-' || n)
+     ORDER BY n DESC LIMIT 1
+     RETURNING id`,
+  );
+  baseFixtureId = baseResp.rows[0]?.id ?? 0;
+  if (!baseFixtureId) throw new Error("No quedan identificadores para la base sintética KIN-022.");
+
+  const tipoAtsResp = await db.query<{ id: number }>("SELECT id FROM public.tipo_movil WHERE codigo = 'ATS'");
+  const tipoAtsId = tipoAtsResp.rows[0]?.id;
+  if (!tipoAtsId) throw new Error("Falta el tipo de móvil ATS.");
+
+  const movilResp = await db.query<{ id: number }>(
+    `INSERT INTO public.movil (id, numero, tipo_movil_id, base_id, estado, vigente)
+     SELECT n, 'K22-' || n, $1, $2, 'disponible', true
+     FROM generate_series(31999, 31000, -1) n
+     WHERE NOT EXISTS (SELECT 1 FROM public.movil WHERE id = n OR numero = 'K22-' || n)
+     ORDER BY n DESC LIMIT 1
+     RETURNING id`,
+    [tipoAtsId, baseFixtureId],
+  );
+  movilFixtureId = movilResp.rows[0]?.id ?? 0;
+  if (!movilFixtureId) throw new Error("No quedan identificadores para el móvil sintético KIN-022.");
+
   const solicitudResp = await db.query<{ id: string }>(
     `INSERT INTO public.solicitud_traslado
        (recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id, paciente_id,
@@ -326,13 +369,15 @@ test.beforeAll(async () => {
              (SELECT id FROM public.servicio ORDER BY id LIMIT 1),
              $3,
              (SELECT id FROM public.recinto WHERE vigente ORDER BY id LIMIT 1),
-             (SELECT id FROM public.tipo_movil ORDER BY id LIMIT 1),
+             (SELECT id FROM public.tipo_movil
+               WHERE dotacion_minima::integer <= 2 AND public.nivel_tipo_movil(codigo) IS NOT NULL
+               ORDER BY public.nivel_tipo_movil(codigo), id LIMIT 1),
              'programada',
-             $1,
+             $4,
              'Solicitud sintética KIN-022',
              $1)
      RETURNING id`,
-    [FECHA_FIJA, cuentas.operadora!.id, pacienteId],
+    [EVENTO_CAMA_CONFIRMADA, cuentas.operadora!.id, pacienteId, FECHA_FIJA],
   );
   solicitudId = solicitudResp.rows[0]?.id ?? "";
 
@@ -342,29 +387,53 @@ test.beforeAll(async () => {
         actor_id, origen, ocurrido_en, recibido_en)
      VALUES ($1, 'solicitud_traslado', $1, 'cama_confirmada',
              'en_gestion_cama', 'programada', $2, 'web', $3, $3)`,
-    [solicitudId, cuentas.operadora!.id, FECHA_FIJA],
+    [solicitudId, cuentas.operadora!.id, EVENTO_CAMA_CONFIRMADA],
   );
 
-  const atencionResp = await db.query<{ id: string; numero_fat: number }>(
-    `INSERT INTO public.atencion_traslado (solicitud_id, movil_id, despachador_id, estado)
-     VALUES ($1, (SELECT id FROM public.movil WHERE vigente ORDER BY id LIMIT 1), $2, 'despachada')
-     RETURNING id, numero_fat`,
-    [solicitudId, cuentas.operadora!.id],
-  );
-  atencionId = atencionResp.rows[0]?.id ?? "";
-  numeroFat = Number(atencionResp.rows[0]?.numero_fat ?? 0);
+  const contextoOperadora = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+  try {
+    const paginaOperadora = await contextoOperadora.newPage();
+    await iniciarSesion(paginaOperadora, cuentas.operadora!.correo, cuentas.operadora!.clave);
+    const origen = new URL(paginaOperadora.url()).origin;
 
-  await db.query(
-    `INSERT INTO public.tripulante_atencion (atencion_id, usuario_id, funcion)
-     VALUES ($1, $2, 'tango'), ($1, $3, 'charly')`,
-    [atencionId, cuentas.tripulacion!.id, cuentas.tripulacion_charly!.id],
-  );
+    const respMoviles = await paginaOperadora.request.get(
+      `/api/solicitudes/despacho/moviles?solicitudId=${solicitudId}`,
+    );
+    expect(respMoviles.status()).toBe(200);
+    const { moviles } = (await respMoviles.json()) as { moviles: { movilId: number }[] };
+    expect(moviles.map((movil) => movil.movilId)).toContain(movilFixtureId);
+
+    const respDespacho = await paginaOperadora.request.post("/api/solicitudes/despacho", {
+      headers: { Origin: origen },
+      data: {
+        solicitudId,
+        movilId: movilFixtureId,
+        tripulacion: [
+          { usuarioId: cuentas.tripulacion!.id, funcion: "tango" },
+          { usuarioId: cuentas.tripulacion_charly!.id, funcion: "charly" },
+        ],
+      },
+    });
+    expect(respDespacho.status()).toBe(201);
+    const { atencion } = (await respDespacho.json()) as { atencion: { id: string; numeroFat: number } };
+    atencionId = atencion.id;
+    numeroFat = atencion.numeroFat;
+  } finally {
+    await contextoOperadora.close();
+  }
 });
 
 test.afterAll(async () => {
   if (atencionId) {
+    await db.query("DELETE FROM public.hito_atencion WHERE atencion_id = $1", [atencionId]);
     await db.query("DELETE FROM public.tripulante_atencion WHERE atencion_id = $1", [atencionId]);
     await db.query("DELETE FROM public.atencion_traslado WHERE id = $1", [atencionId]);
+  }
+  if (movilFixtureId) {
+    await db.query("DELETE FROM public.movil WHERE id = $1", [movilFixtureId]);
+  }
+  if (baseFixtureId) {
+    await db.query("DELETE FROM public.base WHERE id = $1", [baseFixtureId]);
   }
   if (solicitudId) {
     await db.query("DELETE FROM public.solicitud_traslado WHERE id = $1", [solicitudId]);
@@ -391,35 +460,52 @@ test("la matriz API contiene 76 denegaciones por rol", () => {
   expect(total).toBe(76);
 });
 
-test("fixture representa un despacho alcanzable", async () => {
+test("fixture reproduce el estado que deja despachar_solicitud", async () => {
   const { rows } = await db.query<{
     solicitud_estado: string;
-    programada_para: Date | null;
     atencion_estado: string;
-    funciones: string[];
-    eventos: number;
+    movil_estado: string;
+    funciones: string[] | null;
+    hitos: string[] | null;
+    eventos_atencion: string[] | null;
+    eventos_solicitud: string[] | null;
+    hitos_con_evento: number;
   }>(
     `SELECT s.estado AS solicitud_estado,
-            s.programada_para,
             a.estado AS atencion_estado,
-            array_agg(DISTINCT t.funcion ORDER BY t.funcion) AS funciones,
-            count(DISTINCT e.id)::int AS eventos
-     FROM public.solicitud_traslado AS s
-     JOIN public.atencion_traslado AS a ON a.solicitud_id = s.id
-     JOIN public.tripulante_atencion AS t ON t.atencion_id = a.id
-     LEFT JOIN public.evento AS e
-       ON e.agregado_id = s.id AND e.agregado = 'solicitud_traslado'
-     WHERE s.id = $1
-     GROUP BY s.id, a.id`,
+            m.estado AS movil_estado,
+            (SELECT array_agg(t.funcion ORDER BY t.funcion)
+               FROM public.tripulante_atencion t WHERE t.atencion_id = a.id) AS funciones,
+            (SELECT array_agg(th.codigo ORDER BY th.orden)
+               FROM public.hito_atencion h JOIN public.tipo_hito th ON th.id = h.tipo_hito_id
+              WHERE h.atencion_id = a.id) AS hitos,
+            (SELECT array_agg(e.tipo ORDER BY e.ocurrido_en)
+               FROM public.evento e WHERE e.agregado = 'atencion' AND e.agregado_id = a.id) AS eventos_atencion,
+            (SELECT array_agg(e.tipo || ':' || e.estado_anterior || '>' || e.estado_nuevo ORDER BY e.ocurrido_en)
+               FROM public.evento e WHERE e.agregado = 'solicitud_traslado' AND e.agregado_id = s.id) AS eventos_solicitud,
+            (SELECT count(*)::int
+               FROM public.hito_atencion h JOIN public.evento e ON e.id = h.evento_id
+              WHERE h.atencion_id = a.id AND e.tipo = 'hito_despacho') AS hitos_con_evento
+     FROM public.solicitud_traslado s
+     JOIN public.atencion_traslado a ON a.solicitud_id = s.id
+     JOIN public.movil m ON m.id = a.movil_id
+     WHERE s.id = $1`,
     [solicitudId],
   );
-  const fixture = rows[0];
 
-  expect(fixture?.solicitud_estado).toBe("programada");
-  expect(fixture?.programada_para?.toISOString()).toBe(FECHA_FIJA);
-  expect(fixture?.atencion_estado).toBe("despachada");
-  expect(fixture?.funciones).toEqual(["charly", "tango"]);
-  expect(fixture?.eventos).toBeGreaterThan(0);
+  expect(rows).toHaveLength(1);
+  const fixture = rows[0]!;
+  expect(fixture.solicitud_estado).toBe("despachada");
+  expect(fixture.atencion_estado).toBe("despachada");
+  expect(fixture.movil_estado).toBe("despachado");
+  expect(fixture.funciones).toEqual(["charly", "tango"]);
+  expect(fixture.hitos).toEqual(["despacho"]);
+  expect(fixture.eventos_atencion).toEqual(["hito_despacho"]);
+  expect(fixture.eventos_solicitud).toEqual([
+    "cama_confirmada:en_gestion_cama>programada",
+    "asignar_movil:programada>despachada",
+  ]);
+  expect(fixture.hitos_con_evento).toBe(1);
 });
 
 test("configura emulación móvil en el proyecto movil y escritorio en chromium", async ({

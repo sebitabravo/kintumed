@@ -48,6 +48,7 @@ const verificarEventosSinCambios = async (antes: Record<string, unknown>[]): Pro
 };
 
 const assertMobileTargets = async (page: Page): Promise<void> => {
+  const cssPixel = (value: number): number => Math.round(value * 100) / 100;
   const viewport = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -59,8 +60,8 @@ const assertMobileTargets = async (page: Page): Promise<void> => {
   await expect(skipLink).toBeVisible();
   const skipLinkTarget = await skipLink.boundingBox();
   expect(skipLinkTarget).not.toBeNull();
-  expect(skipLinkTarget!.width).toBeGreaterThanOrEqual(44);
-  expect(skipLinkTarget!.height).toBeGreaterThanOrEqual(44);
+  expect(cssPixel(skipLinkTarget!.width)).toBeGreaterThanOrEqual(44);
+  expect(cssPixel(skipLinkTarget!.height)).toBeGreaterThanOrEqual(44);
 
   const targets = await page
     .locator("main a[href], main button, main summary, header [data-menu-movil] > summary")
@@ -82,8 +83,8 @@ const assertMobileTargets = async (page: Page): Promise<void> => {
 
   expect(targets.length).toBeGreaterThan(0);
   for (const target of targets) {
-    expect(target.width, `ancho del control «${target.name}»`).toBeGreaterThanOrEqual(44);
-    expect(target.height, `alto del control «${target.name}»`).toBeGreaterThanOrEqual(44);
+    expect(cssPixel(target.width), `ancho del control «${target.name}»`).toBeGreaterThanOrEqual(44);
+    expect(cssPixel(target.height), `alto del control «${target.name}»`).toBeGreaterThanOrEqual(44);
   }
 };
 

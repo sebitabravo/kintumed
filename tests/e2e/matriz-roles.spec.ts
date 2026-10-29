@@ -104,7 +104,7 @@ const verificarRedireccionDenegada = async (opciones: {
 const verificarApiRechazada = async (opciones: {
   page: Page;
   usuarioId: string;
-  metodo: "GET" | "POST";
+  metodo: HttpMethod;
   ruta: string;
 }): Promise<void> => {
   const { page, usuarioId, metodo, ruta } = opciones;

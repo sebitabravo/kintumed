@@ -82,6 +82,139 @@ const verificarApiRechazada = async (opciones: {
   await verificarEventosSinCambios(eventosAntes);
 };
 
+const ROLES = [
+  "operadora",
+  "gestor_cama",
+  "tripulacion",
+  "jefatura",
+  "auditor",
+  "admin",
+] as const;
+
+type Role = (typeof ROLES)[number];
+type HttpMethod = "GET" | "POST" | "DELETE";
+
+interface ApiEndpoint {
+  name: string;
+  method: HttpMethod;
+  path: () => string;
+  allowedRoles: readonly Role[];
+}
+
+const API_ENDPOINTS: readonly ApiEndpoint[] = [
+  {
+    name: "/api/bandeja",
+    method: "GET",
+    path: () => "/api/bandeja",
+    allowedRoles: ["operadora", "gestor_cama", "jefatura", "auditor", "admin"],
+  },
+  {
+    name: "/api/solicitudes",
+    method: "POST",
+    path: () => "/api/solicitudes",
+    allowedRoles: ["operadora"],
+  },
+  {
+    name: "/api/intentos-cama",
+    method: "POST",
+    path: () => "/api/intentos-cama",
+    allowedRoles: ["gestor_cama"],
+  },
+  {
+    name: "/api/suspensiones-cama",
+    method: "POST",
+    path: () => "/api/suspensiones-cama",
+    allowedRoles: ["gestor_cama"],
+  },
+  {
+    name: "/api/atenciones/{id}/hitos",
+    method: "POST",
+    path: () => `/api/atenciones/${atencionId}/hitos`,
+    allowedRoles: ["tripulacion"],
+  },
+  {
+    name: "/api/solicitudes/despacho",
+    method: "POST",
+    path: () => "/api/solicitudes/despacho",
+    allowedRoles: ["operadora"],
+  },
+  {
+    name: "/api/solicitudes/evaluacion",
+    method: "POST",
+    path: () => "/api/solicitudes/evaluacion",
+    allowedRoles: ["operadora"],
+  },
+  {
+    name: "/api/solicitudes/suspension",
+    method: "POST",
+    path: () => "/api/solicitudes/suspension",
+    allowedRoles: ["operadora"],
+  },
+  {
+    name: "/api/solicitudes/reprogramacion",
+    method: "POST",
+    path: () => "/api/solicitudes/reprogramacion",
+    allowedRoles: ["operadora"],
+  },
+  {
+    name: "/api/admin/usuarios",
+    method: "POST",
+    path: () => "/api/admin/usuarios",
+    allowedRoles: ["admin"],
+  },
+  {
+    name: "/api/admin/usuarios/{id}/cambiar",
+    method: "POST",
+    path: () => `/api/admin/usuarios/${cuentas.operadora!.id}/cambiar`,
+    allowedRoles: ["admin"],
+  },
+  {
+    name: "/api/admin/usuarios/{id}/revocar",
+    method: "POST",
+    path: () => `/api/admin/usuarios/${cuentas.operadora!.id}/revocar`,
+    allowedRoles: ["admin"],
+  },
+  {
+    name: "/api/admin/catalogos",
+    method: "POST",
+    path: () => "/api/admin/catalogos",
+    allowedRoles: ["admin"],
+  },
+  {
+    name: "/api/admin/catalogos/recinto/1/vigencia",
+    method: "POST",
+    path: () => "/api/admin/catalogos/recinto/1/vigencia",
+    allowedRoles: ["admin"],
+  },
+  {
+    name: "/api/atenciones/{id}/checklist (POST)",
+    method: "POST",
+    path: () => `/api/atenciones/${atencionId}/checklist`,
+    allowedRoles: ["tripulacion"],
+  },
+  {
+    name: "/api/atenciones/{id}/checklist (DELETE)",
+    method: "DELETE",
+    path: () => `/api/atenciones/${atencionId}/checklist`,
+    allowedRoles: ["tripulacion"],
+  },
+];
+
+const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void => {
+  for (const role of deniedRoles) {
+    test(`${endpoint.method} ${endpoint.name} deniega ${role}`, async ({ page }) => {
+      const cuenta = cuentas[role]!;
+      await iniciarSesion(page, cuenta.correo, cuenta.clave);
+      await verificarApiRechazada({
+        page,
+        usuarioId: cuenta.id,
+        metodo: endpoint.method,
+        ruta: endpoint.path(),
+      });
+    });
+  }
+};
+
 test.beforeAll(async () => {
   mkdirSync(CAPTURAS, { recursive: true });
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -201,6 +334,22 @@ test.afterAll(async () => {
   await db.end();
 });
 
+for (const endpoint of API_ENDPOINTS) {
+  roleMatrix(
+    endpoint,
+    ROLES.filter((role) => !endpoint.allowedRoles.includes(role)),
+  );
+}
+
+test("la matriz API contiene 76 denegaciones por rol", () => {
+  const total = API_ENDPOINTS.reduce(
+    (sum, endpoint) => sum + ROLES.filter((role) => !endpoint.allowedRoles.includes(role)).length,
+    0,
+  );
+
+  expect(total).toBe(76);
+});
+
 test("fixture representa un despacho alcanzable", async () => {
   const { rows } = await db.query<{
     solicitud_estado: string;
@@ -312,30 +461,6 @@ test("operadora: accede a bandeja, alta, detalle e historial; se le niegan cama,
     patronDestino: /\/consola\/solicitudes$/,
   });
 
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/intentos-cama",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/suspensiones-cama",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: `/api/atenciones/${atencionId}/hitos`,
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/admin/usuarios",
-  });
   await verificarEventosSinCambios(eventosAntes);
 });
 
@@ -389,18 +514,6 @@ test("gestor_cama: accede a cama, bandeja e historial; se le niegan alta, evalua
     patronDestino: /\/consola\/cama$/,
   });
 
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/solicitudes",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: `/api/atenciones/${atencionId}/hitos`,
-  });
   await verificarEventosSinCambios(eventosAntes);
 });
 
@@ -445,19 +558,6 @@ test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y 
       patronDestino: /\/pwa\/atenciones$/,
     });
   }
-
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "GET",
-    ruta: "/api/bandeja",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/solicitudes",
-  });
 
   const contextoAjeno = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
@@ -524,18 +624,6 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
     patronDestino: /\/consola$/,
   });
 
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/solicitudes",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/intentos-cama",
-  });
   await verificarEventosSinCambios(eventosAntes);
 });
 
@@ -586,18 +674,6 @@ test("auditor: consulta bandeja e historial en solo lectura; se le niegan escrit
     patronDestino: /\/consola$/,
   });
 
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/solicitudes",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/intentos-cama",
-  });
   await verificarEventosSinCambios(eventosAntes);
 });
 
@@ -652,23 +728,5 @@ test("admin: accede a administración, bandeja e historial; se le niegan vistas 
   ).toBeVisible();
   await expect(page.getByText(CODIGO_PACIENTE)).toHaveCount(0);
 
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/solicitudes",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: "/api/intentos-cama",
-  });
-  await verificarApiRechazada({
-    page,
-    usuarioId: cuenta.id,
-    metodo: "POST",
-    ruta: `/api/atenciones/${atencionId}/hitos`,
-  });
   await verificarEventosSinCambios(eventosAntes);
 });

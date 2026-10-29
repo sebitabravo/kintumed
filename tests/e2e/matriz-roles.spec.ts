@@ -47,6 +47,46 @@ const verificarEventosSinCambios = async (antes: Record<string, unknown>[]): Pro
   expect(despues).toEqual(antes);
 };
 
+const assertMobileTargets = async (page: Page): Promise<void> => {
+  const viewport = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
+
+  const skipLink = page.locator('a[href="#contenido"]');
+  await skipLink.focus();
+  await expect(skipLink).toBeVisible();
+  const skipLinkTarget = await skipLink.boundingBox();
+  expect(skipLinkTarget).not.toBeNull();
+  expect(skipLinkTarget!.width).toBeGreaterThanOrEqual(44);
+  expect(skipLinkTarget!.height).toBeGreaterThanOrEqual(44);
+
+  const targets = await page
+    .locator("main a[href], main button, main summary, header [data-menu-movil] > summary")
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== "hidden";
+        })
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            name: element.textContent?.trim().replace(/\s+/g, " ") || element.tagName.toLowerCase(),
+            width: rect.width,
+            height: rect.height,
+          };
+        }),
+    );
+
+  expect(targets.length).toBeGreaterThan(0);
+  for (const target of targets) {
+    expect(target.width, `ancho del control «${target.name}»`).toBeGreaterThanOrEqual(44);
+    expect(target.height, `alto del control «${target.name}»`).toBeGreaterThanOrEqual(44);
+  }
+};
+
 const verificarRedireccionDenegada = async (opciones: {
   page: Page;
   usuarioId: string;
@@ -394,6 +434,7 @@ test("configura emulación móvil en el proyecto movil y escritorio en chromium"
   } else {
     expect(testInfo.project.name).toBe("chromium");
     expect(isMobile).toBe(false);
+    expect(hasTouch).toBe(false);
   }
 });
 
@@ -529,6 +570,7 @@ test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y 
   await expect(page).toHaveURL(/\/pwa\/atenciones$/);
   await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
   await expect(page.locator(`a[href="/pwa/atenciones/${atencionId}"]`)).toBeVisible();
+  if (testInfo.project.name === "movil") await assertMobileTargets(page);
   await expectSinViolacionesAxe(page);
   await page.screenshot({
     path: join(CAPTURAS, `kin022-tripulacion-${testInfo.project.name}.png`),
@@ -538,6 +580,7 @@ test("tripulacion: accede solo a su FAT asignada; se le niegan consola, admin y 
   await page.goto(`/pwa/atenciones/${atencionId}`);
   await expect(page.getByRole("heading", { name: `FAT N.º ${numeroFat}` })).toBeVisible();
   await expect(page.getByText(CODIGO_PACIENTE)).toBeVisible();
+  if (testInfo.project.name === "movil") await assertMobileTargets(page);
 
   const respUuidInvalido = await page.goto(`/pwa/atenciones/${RUTA_UUID_INVALIDO}`);
   expect(respUuidInvalido?.status()).toBe(404);

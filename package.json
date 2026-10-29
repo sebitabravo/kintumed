@@ -12,7 +12,9 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/pwa/finalizar-sw.mjs",
+    "test:sw-build": "pnpm build && node scripts/pwa/verificar-sw.mjs",
+    "pwa:iconos": "node scripts/pwa/generar-iconos.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "lint": "eslint .",
@@ -21,6 +23,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --project unit --coverage",
+    "test:pwa-icons": "vitest run --project pwa-icons",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:start": "node scripts/db/start.ts",

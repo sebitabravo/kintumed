@@ -10,6 +10,14 @@ export default getViteConfig({
           name: "unit",
           // `scripts/` entra porque el generador de la semilla es puro y no abre conexión.
           include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          exclude: ["scripts/pwa/generar-iconos.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "pwa-icons",
+          include: ["scripts/pwa/generar-iconos.test.ts"],
           environment: "node",
         },
       },

@@ -730,3 +730,55 @@ test("admin: accede a administración, bandeja e historial; se le niegan vistas 
 
   await verificarEventosSinCambios(eventosAntes);
 });
+
+const LANDING_PATH_BY_ROLE: Record<Role, string> = {
+  operadora: "/consola/solicitudes",
+  gestor_cama: "/consola/cama",
+  tripulacion: "/pwa/atenciones",
+  jefatura: "/consola",
+  auditor: "/consola",
+  admin: "/admin",
+};
+
+for (const role of ROLES) {
+  test(`PWA aterriza ${role} en su vista y restringe la FAT`, async ({ page }) => {
+    const cuenta = cuentas[role]!;
+    await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+    await page.goto("/pwa");
+    expect(new URL(page.url()).pathname).toBe(LANDING_PATH_BY_ROLE[role]);
+
+    const respuestaFat = await page.goto(`/pwa/atenciones/${atencionId}`);
+    if (role === "tripulacion") {
+      expect(respuestaFat?.status()).toBe(200);
+      await expect(page.getByRole("heading", { name: `FAT N.º ${numeroFat}` })).toBeVisible();
+      await expect(page.getByText(CODIGO_PACIENTE)).toBeVisible();
+      return;
+    }
+
+    if (role === "admin") {
+      expect(new URL(page.url()).pathname).toBe(`/pwa/atenciones/${atencionId}`);
+      await expect(
+        page.getByText("Esta pantalla está disponible para la tripulación asignada."),
+      ).toBeVisible();
+    } else {
+      expect(new URL(page.url()).pathname).toBe(LANDING_PATH_BY_ROLE[role]);
+    }
+    await expect(page.getByText(CODIGO_PACIENTE)).toHaveCount(0);
+  });
+
+  test(`logout cierra la sesión de ${role}`, async ({ page }) => {
+    const cuenta = cuentas[role]!;
+    await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+    await page.goto("/logout");
+    await expect(page.getByRole("heading", { name: "Cerrar sesión" })).toBeVisible();
+    await expect(page.getByTestId("logout-aviso")).toBeVisible();
+    await page.getByTestId("logout-confirmar").click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    const respuestaBandeja = await page.request.get("/api/bandeja");
+    expect(respuestaBandeja.status()).toBe(401);
+    expect(await respuestaBandeja.json()).toEqual({ error: "sesion_requerida" });
+  });
+}

@@ -2,10 +2,11 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const adaptadorFat = vi.hoisted(() => ({ cargarFat: vi.fn() }));
+const adaptadorFat = vi.hoisted(() => ({ cargarFat: vi.fn(), cargarAtencionesAsignadas: vi.fn() }));
 vi.mock("@/lib/supabase/fat", () => adaptadorFat);
 
 import AtencionesDetallePage from "./pwa/atenciones/[id].astro";
+import AtencionesPage from "./pwa/atenciones/index.astro";
 import AtencionSingularPage from "./pwa/atencion/[id].astro";
 import PwaIndexPage from "./pwa/index.astro";
 
@@ -53,6 +54,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adaptadorFat.cargarFat.mockResolvedValue({ ok: true, fat: FAT_SINTETICA });
+    adaptadorFat.cargarAtencionesAsignadas.mockResolvedValue({ ok: true, atenciones: [] });
   });
 
   const renderDetalle = (
@@ -74,7 +76,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     ["/pwa/atenciones", AtencionesDetallePage],
     ["/pwa/atencion", AtencionSingularPage],
   ] as const)(
-    "sirve la ficha FAT e inyecta el manifiesto, íconos y guarda de caché por sesión en %s/[id]",
+    "sirve la ficha FAT y el manifiesto en %s/[id]",
     async (rutaBase, componente) => {
       const respuesta = await renderDetalle(componente, rutaBase, "tripulacion");
       const html = await respuesta.text();
@@ -85,10 +87,10 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
       expect(html).toContain('rel="manifest"');
       expect(html).toContain('href="/manifest.webmanifest"');
       expect(html).toContain('href="/icons/icono-maestro.svg"');
-      expect(html).toContain('href="/icons/pwa-192x192.png"');
+      expect(html).not.toContain('rel="apple-touch-icon"');
       expect(html).toContain('name="theme-color"');
+      expect(html).toContain('content="#0f69b4"');
       expect(html).toContain(`data-usuario-id="${ACTOR_ID}"`);
-      expect(html).toContain("kintumed-pwa-paginas-v1");
       expect(adaptadorFat.cargarFat).toHaveBeenCalledWith({}, ID);
     },
   );
@@ -97,8 +99,31 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     const respuesta = await renderDetalle(AtencionSingularPage, "/pwa/atencion", "operadora");
     const html = await respuesta.text();
 
+    expect(respuesta.status).toBe(403);
     expect(html).toContain("Esta pantalla está disponible para la tripulación asignada.");
     expect(adaptadorFat.cargarFat).not.toHaveBeenCalled();
+  });
+
+  it("responde 503 si no se pudo cargar la ficha FAT", async () => {
+    adaptadorFat.cargarFat.mockResolvedValueOnce({ ok: false, motivo: "error" });
+
+    const respuesta = await renderDetalle(AtencionesDetallePage, "/pwa/atenciones", "tripulacion");
+
+    expect(respuesta.status).toBe(503);
+  });
+
+  it("responde 503 si no se pudo cargar la lista de atenciones", async () => {
+    adaptadorFat.cargarAtencionesAsignadas.mockResolvedValueOnce({ ok: false, motivo: "error" });
+
+    const respuesta = await container.renderToResponse(AtencionesPage, {
+      request: new Request("http://localhost:4321/pwa/atenciones"),
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol: "tripulacion", email: "tripulacion@kintumed.local" },
+      } as unknown as App.Locals,
+    });
+
+    expect(respuesta.status).toBe(503);
   });
 
   it("devuelve 404 en /pwa/atencion/[id] cuando el UUID es inválido", async () => {

@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  crearNombreCachePaginasPwa,
+  purgarPaginasPwa,
+  sincronizarUsuarioPwa,
+} from "./cliente";
+
+describe("cache de páginas PWA", () => {
+  it("versiona el nombre del caché con el identificador del build", () => {
+    expect(crearNombreCachePaginasPwa("abc123")).not.toBe(
+      crearNombreCachePaginasPwa("def456"),
+    );
+  });
+
+  it("purga el caché actual cuando se solicita cerrar sesión", async () => {
+    const cacheStorage = { delete: vi.fn().mockResolvedValue(true) } as unknown as CacheStorage;
+    const nombreCache = crearNombreCachePaginasPwa("test-build");
+
+    await purgarPaginasPwa({ cacheStorage, nombreCache });
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(nombreCache);
+  });
+
+  it("purga las páginas al detectar un cambio de usuario", async () => {
+    const valores = new Map([["kintumed_pwa_uid", "usuario-anterior"]]);
+    const storage = {
+      getItem: vi.fn((clave: string) => valores.get(clave) ?? null),
+      setItem: vi.fn((clave: string, valor: string) => valores.set(clave, valor)),
+    } as unknown as Storage;
+    const cacheStorage = { delete: vi.fn().mockResolvedValue(true) } as unknown as CacheStorage;
+    const nombreCache = crearNombreCachePaginasPwa("test-build");
+
+    await sincronizarUsuarioPwa("usuario-actual", { storage, cacheStorage, nombreCache });
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(nombreCache);
+    expect(storage.setItem).toHaveBeenCalledWith("kintumed_pwa_uid", "usuario-actual");
+  });
+
+  it("purga las páginas si localStorage bloquea la lectura de usuario", async () => {
+    const storage = {
+      getItem: vi.fn(() => {
+        throw new DOMException("Storage bloqueado", "SecurityError");
+      }),
+      setItem: vi.fn(),
+    } as unknown as Storage;
+    const cacheStorage = { delete: vi.fn().mockResolvedValue(true) } as unknown as CacheStorage;
+    const nombreCache = crearNombreCachePaginasPwa("test-build");
+
+    await sincronizarUsuarioPwa("usuario-actual", { storage, cacheStorage, nombreCache });
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(nombreCache);
+  });
+
+  it("purga las páginas si el navegador bloquea el acceso a la propiedad localStorage", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const cacheStorage = { delete: vi.fn().mockResolvedValue(true) } as unknown as CacheStorage;
+    const nombreCache = crearNombreCachePaginasPwa("test-build");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Storage bloqueado", "SecurityError");
+      },
+    });
+
+    try {
+      await sincronizarUsuarioPwa("usuario-actual", { cacheStorage, nombreCache });
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(nombreCache);
+  });
+});

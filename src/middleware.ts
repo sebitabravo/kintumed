@@ -62,6 +62,7 @@ function esRutaProtegida(normalizada: string): boolean {
  */
 export function esRecursoEstatico(pathname: string): boolean {
   const normalizada = normalizarRuta(pathname);
+  if (normalizada === "/pwa/sin-conexion") return true;
   if (esRutaProtegida(normalizada) || normalizada.startsWith("/api/")) {
     return false;
   }
@@ -81,6 +82,7 @@ export function esRecursoEstatico(pathname: string): boolean {
  */
 export function esRutaPublica(pathname: string): boolean {
   const normalizada = normalizarRuta(pathname);
+  if (normalizada === "/pwa/sin-conexion") return true;
   if (esRutaProtegida(normalizada)) {
     return false;
   }

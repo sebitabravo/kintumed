@@ -8,7 +8,7 @@ const vista = Astro.locals.user ? vistaInicial(Astro.locals.user.rol) : null;
 if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
 ---
 
-<ConsolaLayout title="Atención de traslado">
+<ConsolaLayout title="Atención de traslado" pwa>
   <div data-entrar class="mx-auto max-w-md space-y-5">
     <section class={`${TARJETA} p-5`}>
       <div class="flex items-center gap-3">
@@ -41,11 +41,11 @@ if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
       </section>
     )}
 
-    <p class="flex items-start gap-3 rounded-control bg-brand-soft p-4 text-base text-ink">
+      <p class="flex items-start gap-3 rounded-control bg-brand-soft p-4 text-base text-ink">
       <span class="text-brand-strong">
         <Icono nombre="sincronizar" />
       </span>
-       Aplicación instalable con Service Worker activa (KIN-016). La cola local de eventos llega con KIN-017.
+       Kintumed funciona como aplicación instalable. Los eventos sin conexión se incorporarán con KIN-017.
     </p>
   </div>
 </ConsolaLayout>

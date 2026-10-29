@@ -1,5 +1,5 @@
 import pg from "pg";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectSinViolacionesAxe } from "./_accesibilidad";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
 
@@ -11,6 +11,52 @@ let db: pg.Client;
 let tripulacion: UsuarioSintetico;
 let operadora: UsuarioSintetico;
 let atencion: { id: string; numero_fat: number; codigo_sintetico: string };
+
+async function medirLcp(page: Page): Promise<number> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const observador = new PerformanceObserver((lista) => {
+          const entrada = lista.getEntries().at(-1);
+          if (entrada) {
+            observador.disconnect();
+            resolve(entrada.startTime);
+          }
+        });
+        observador.observe({ type: "largest-contentful-paint", buffered: true });
+        window.setTimeout(() => {
+          observador.disconnect();
+          reject(new Error("PerformanceObserver no informó LCP."));
+        }, 3_000);
+      }),
+  );
+}
+
+async function medirRutaPwa(page: Page, ruta: string, nombreTitulo: RegExp): Promise<void> {
+  const inicio = Date.now();
+  const respuesta = await page.goto(ruta);
+  await expect(page.getByRole("heading", { name: nombreTitulo })).toBeVisible();
+  expect(respuesta?.status()).toBe(200);
+  expect(Date.now() - inicio).toBeLessThan(2_000);
+  expect(await medirLcp(page)).toBeLessThan(2_500);
+}
+
+async function rutasEnCachePwa(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const nombres = (await caches.keys()).filter((nombre) =>
+      nombre.startsWith("kintumed-pwa-paginas-"),
+    );
+    const rutas = await Promise.all(
+      nombres.map(async (nombre) =>
+        (await (await caches.open(nombre)).keys()).map((solicitud) =>
+          new URL(solicitud.url).pathname,
+        ),
+      ),
+    );
+    return rutas.flat().sort();
+  });
+}
 
 test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -76,10 +122,13 @@ test("KIN-016: sirve manifiesto web e íconos PNG 192/512 any y maskable sin dat
 
   expect(manifiesto.name).toBe("Kintumed — Traslados de pacientes");
   expect(manifiesto.short_name).toBe("Kintumed");
-  expect(manifiesto.start_url).toBe("/pwa");
+  expect(manifiesto.start_url).toBe("/pwa/atenciones");
   expect(manifiesto.scope).toBe("/");
   expect(manifiesto.display).toBe("standalone");
   expect(manifiesto.icons).toHaveLength(4);
+  expect(
+    manifiesto.icons.map((icono) => `${icono.sizes}:${icono.purpose}`).sort(),
+  ).toEqual(["192x192:any", "192x192:maskable", "512x512:any", "512x512:maskable"]);
 
   for (const icono of manifiesto.icons) {
     expect(icono.src.startsWith("data:")).toBe(false);
@@ -97,14 +146,13 @@ test("KIN-016: sirve manifiesto web e íconos PNG 192/512 any y maskable sin dat
   expect(await respuestaSvg.text()).toContain("<svg");
 });
 
-test("KIN-016: sirve /pwa/atencion/<id> offline con sesión activa y purga el caché al cerrar sesión", async ({
+test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", async ({
   context,
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
-  await page.goto("/pwa/atenciones");
-  await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
+  await medirRutaPwa(page, "/pwa/atenciones", /Atenciones asignadas/);
 
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
     "href",
@@ -112,50 +160,44 @@ test("KIN-016: sirve /pwa/atencion/<id> offline con sesión activa y purga el ca
   );
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
-    "rgb(15, 105, 180)",
+    "#0f69b4",
   );
 
-  const swActivo = await page.evaluate(async () => {
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
+  const swControlaPagina = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return false;
-    const reg = await navigator.serviceWorker.ready;
-    if (reg.active && !navigator.serviceWorker.controller) {
-      await new Promise<void>((resolve) => {
-        navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), {
-          once: true,
-        });
-      });
-    }
-    return Boolean(reg.active);
+    const registro = await navigator.serviceWorker.ready;
+    return Boolean(registro.active && navigator.serviceWorker.controller);
   });
-  expect(swActivo).toBe(true);
+  expect(swControlaPagina).toBe(true);
 
-  await page.goto(`/pwa/atenciones/${atencion.id}`);
-  await expect(
-    page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
-  ).toBeVisible();
+  await medirRutaPwa(
+    page,
+    `/pwa/atenciones/${atencion.id}`,
+    new RegExp(`FAT N.º ${atencion.numero_fat}`),
+  );
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
-
-  // Esperar a que la entrada de caché de la página FAT quede persistida en Cache Storage.
-  await expect
-    .poll(async () =>
-      page.evaluate(async (id) => {
-        const cache = await caches.open("kintumed-pwa-paginas-v1");
-        const coincidencia = await cache.match(
-          new URL(`/pwa/atenciones/${id}`, window.location.origin).toString(),
-        );
-        return Boolean(coincidencia);
-      }, atencion.id),
-    )
-    .toBe(true);
 
   await context.setOffline(true);
   try {
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    await page.goto("/pwa/atenciones");
+    await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Sin conexión: mostrando la última copia guardada.", { exact: true }),
+    ).toBeVisible();
+
     await page.goto(`/pwa/atencion/${atencion.id}`);
     expect(new URL(page.url()).pathname).toBe(`/pwa/atencion/${atencion.id}`);
     await expect(
       page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
     ).toBeVisible();
     await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Sin conexión: mostrando la última copia guardada.", { exact: true }),
+    ).toBeVisible();
     const sinDesbordeHorizontal = await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
@@ -167,35 +209,65 @@ test("KIN-016: sirve /pwa/atencion/<id> offline con sesión activa y purga el ca
     await expect(
       page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
     ).toBeVisible();
+    await expect(
+      page.getByText("Sin conexión: mostrando la última copia guardada.", { exact: true }),
+    ).toBeVisible();
   } finally {
     await context.setOffline(false);
   }
 
-  // Al cerrar sesión, el caché de documentos HTML (/pwa/*) debe purgarse y no exponer la FAT sin sesión.
+  await page.goto("/pwa/sin-conexion");
+  await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
   await page.goto("/logout");
   await page.getByTestId("logout-confirmar").click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+});
 
-  const tieneCacheTrasLogout = await page.evaluate(async () =>
-    caches.has("kintumed-pwa-paginas-v1"),
-  );
-  expect(tieneCacheTrasLogout).toBe(false);
+test("KIN-016: purga las fichas si cambia el usuario o localStorage queda bloqueado", async ({
+  page,
+}) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  await page.goto(`/pwa/atenciones/${atencion.id}`);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
 
-  await context.setOffline(true);
-  try {
-    let falloNavegacionOffline = false;
-    try {
-      await page.goto(`/pwa/atencion/${atencion.id}`);
-    } catch {
-      falloNavegacionOffline = true;
-    }
-    expect(falloNavegacionOffline).toBe(true);
-    await expect(
-      page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
-    ).toHaveCount(0);
-  } finally {
-    await context.setOffline(false);
-  }
+  await page.evaluate(() => localStorage.setItem("kintumed_pwa_uid", "usuario-sintetico-anterior"));
+  await page.goto("/pwa/atenciones");
+  await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+
+  await page.context().addInitScript(() => {
+    const obtener = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (clave: string) {
+      if (clave === "kintumed_pwa_uid") {
+        throw new DOMException("Storage bloqueado", "SecurityError");
+      }
+      return obtener.call(this, clave);
+    };
+  });
+  await page.goto(`/pwa/atenciones/${atencion.id}`);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await page.goto("/pwa/atenciones");
+  await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+});
+
+test("KIN-016: una sesión revocada purga las fichas cacheadas", async ({
+  page,
+}) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  await page.goto(`/pwa/atenciones/${atencion.id}`);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/pwa/atenciones");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
 });
 
 test("KIN-016: rechaza rol no autorizado en /pwa/atencion/<id> y audita el acceso denegado", async ({

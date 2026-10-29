@@ -1,5 +1,6 @@
 // @ts-check
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { defineConfig } from "astro/config";
@@ -7,10 +8,24 @@ import preact from "@astrojs/preact";
 import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import AstroPWA from "@vite-pwa/astro";
+import { getPwaBuildId } from "./scripts/pwa/build-id.mjs";
+import {
+  crearNombreCachePaginasPwa,
+  PREFIJO_CACHE_PAGINAS_PWA,
+} from "./src/lib/pwa/cache-name.mjs";
+
+const requireFromConfig = createRequire(import.meta.url);
+const requireFromPwa = createRequire(requireFromConfig.resolve("@vite-pwa/astro"));
+const rutaWorkboxWindow = path.resolve(
+  path.dirname(requireFromPwa.resolve("workbox-window")),
+  "workbox-window.prod.es5.mjs",
+);
 
 const manifiestoPwa = JSON.parse(
   readFileSync(new URL("./public/manifest.webmanifest", import.meta.url), "utf8"),
 );
+const pwaBuildId = getPwaBuildId();
+const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
 
 export default defineConfig({
   output: "server",
@@ -23,11 +38,16 @@ export default defineConfig({
     preact(),
     AstroPWA({
       registerType: "autoUpdate",
-      injectRegister: "inline",
+      injectRegister: null,
       manifest: manifiestoPwa,
       includeManifestIcons: false,
       workbox: {
-        globPatterns: ["_astro/**/*.{js,css,woff2}", "icons/**/*.{svg,png}"],
+        globPatterns: [
+          "_astro/**/*.{js,css,woff2}",
+          "icons/**/*.{svg,png}",
+          "pwa/sin-conexion/index.html",
+        ],
+        // Sin exclusiones: 323186 bytes gzip. Esta lista mantiene el precache por debajo de 300000 bytes.
         globIgnores: [
           "**/source-sans-3-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}*",
           "**/{BandejaSolicitudes,SuspensionSolicitud,SuspenderPorCupo,ReprogramarSolicitud}*",
@@ -37,23 +57,9 @@ export default defineConfig({
         // Sin fallback al home (/): la navegación offline a la FAT sirve desde caché sin caer al inicio.
         navigateFallback: null,
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
         runtimeCaching: [
           {
             urlPattern: ({ url, request, sameOrigin }) => {
-              if (
-                sameOrigin &&
-                (url.pathname === "/login" ||
-                  url.pathname === "/logout" ||
-                  url.pathname === "/api/auth/logout")
-              ) {
-                const almacenamiento = /** @type {{ caches?: { delete: (k: string) => unknown } }} */ (
-                  globalThis
-                ).caches;
-                void almacenamiento?.delete("kintumed-pwa-paginas-v1");
-                return false;
-              }
               return (
                 sameOrigin &&
                 !url.pathname.startsWith("/api/") &&
@@ -65,16 +71,13 @@ export default defineConfig({
             },
             handler: "NetworkFirst",
             options: {
-              cacheName: "kintumed-pwa-paginas-v1",
+              cacheName: nombreCachePaginasPwa,
               networkTimeoutSeconds: 3,
               cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 30, maxAgeSeconds: 86400 },
+              expiration: { maxEntries: 30, maxAgeSeconds: 3600 },
+              precacheFallback: { fallbackURL: "/pwa/sin-conexion" },
               plugins: [
                 {
-                  cacheWillUpdate: async ({ response }) =>
-                    response && response.status === 200 && !response.redirected
-                      ? response
-                      : null,
                   cacheKeyWillBeUsed: async ({ request }) => {
                     const url = new URL(request.url);
                     const sinBarra =
@@ -87,36 +90,34 @@ export default defineConfig({
                     url.search = "";
                     return url.toString();
                   },
+                  fetchDidSucceed: async ({ response }) => {
+                    if (response.redirected && new URL(response.url).pathname === "/login") {
+                      await Promise.all(
+                        (await globalThis.caches.keys())
+                          .filter((nombre) => nombre.startsWith(PREFIJO_CACHE_PAGINAS_PWA))
+                          .map((nombre) => globalThis.caches.delete(nombre)),
+                      );
+                    }
+                    return response;
+                  },
                 },
               ],
-            },
-          },
-          {
-            urlPattern: ({ url, request, sameOrigin }) =>
-              sameOrigin &&
-              !url.pathname.startsWith("/api/") &&
-              (["script", "style", "worker", "font", "image", "manifest"].includes(
-                request.destination,
-              ) ||
-                url.pathname === "/manifest.webmanifest" ||
-                /^\/(?:_astro|icons|@vite|@id|@fs|src|node_modules)\//.test(url.pathname)),
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "kintumed-pwa-shell-v1",
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 150, maxAgeSeconds: 604800 },
             },
           },
         ],
       },
       devOptions: {
-        enabled: true,
+        // El Service Worker de desarrollo solo se activa en E2E.
+        enabled: process.env.E2E_PUERTO !== undefined,
         suppressWarnings: true,
         resolveTempFolder: () => path.join(os.tmpdir(), "kintumed-pwa-dev"),
       },
     }),
   ],
   vite: {
+    define: { __PWA_BUILD_ID__: JSON.stringify(pwaBuildId) },
+    // La importación virtual del plugin necesita resolver su peer desde el paquete anidado por pnpm.
+    resolve: { alias: { "workbox-window": rutaWorkboxWindow } },
     plugins: [tailwindcss()],
     // ClientRouter (ConsolaLayout) carga estos módulos virtuales; sin pre-empaquetarlos, Vite los descubre
     // en la primera visita, reinicia el optimizador y aborta la navegación (504 Outdated Optimize Dep).

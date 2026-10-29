@@ -35,10 +35,12 @@ const fechaHora = (valor: string | null): string => {
       }).format(fecha);
 };
 
-if (noEncontrada) Astro.response.status = 404;
+if (!autorizado) Astro.response.status = 403;
+else if (errorCarga) Astro.response.status = 503;
+else if (noEncontrada) Astro.response.status = 404;
 ---
 
-<ConsolaLayout title="Ficha de atención">
+<ConsolaLayout title="Ficha de atención" pwa>
   <div data-entrar class="mx-auto max-w-4xl space-y-6">
     <a class={ENLACE} href="/pwa/atenciones">Volver a las atenciones</a>
     <EncabezadoPagina

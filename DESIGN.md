@@ -178,6 +178,11 @@ La bandeja de solicitudes presenta identificadores, estado y datos operativos en
 
 Cuando la PWA esté sin conexión, mostrar un aviso textual persistente sobre el estado de conectividad y las solicitudes pendientes de sincronización; no indicar sincronización completada hasta confirmarla. Para cerrar sesión, usar una pantalla de confirmación con dos botones, «Cancelar» y «Cerrar sesión», de acuerdo con D-27. El orden visual y el de tabulación coinciden.
 
+En KIN-016, el estado de conectividad muestra exactamente «Sin conexión: mostrando la última copia guardada.» si la
+copia tiene menos de una hora, o «Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.» si no
+existe una copia vigente. El aviso no bloquea la página ni informa sincronización o eventos pendientes; esto último
+corresponde a KIN-017.
+
 ### Cola offline y sesión
 
 Cada estado de sincronización tiene texto: `pendiente de sincronizar` para un evento en la cola local del dispositivo; `sincronizado` solo cuando el servidor lo acepta; y `en revisión` cuando llega el mismo UUID con contenido distinto (KIN-018). Nunca descartar ese evento en silencio. El aviso de falta de conexión debe ser visible y no bloquear el registro local. Antes del cierre por expiración de sesión, avisar y ofrecer una recuperación explícita; contemplar además la pérdida del dispositivo y la revocación de sesión desde consola en un plazo máximo de una hora, según el requisito del Informe 2. El cierre de sesión conserva la confirmación de dos botones de D-27; no agregar un contador de eventos pendientes, que sigue pendiente de KIN-017.

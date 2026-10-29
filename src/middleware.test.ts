@@ -28,6 +28,8 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
       expect(esRutaPublica("/manifest.webmanifest")).toBe(true);
+      expect(esRutaPublica("/pwa/sin-conexion")).toBe(true);
+      expect(esRutaPublica("/pwa/sin-conexion/")).toBe(true);
       expect(esRutaPublica("/_astro/main.css")).toBe(true);
       expect(esRutaPublica("/_astro/hoisted.js")).toBe(true);
       expect(esRutaPublica("/_image?href=foo")).toBe(true);

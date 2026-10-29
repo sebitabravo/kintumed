@@ -1,4 +1,5 @@
 /// <reference types="astro/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 type SesionUsuario = import("@/lib/auth").SesionUsuario;
 type SupabaseClient = import("@supabase/supabase-js").SupabaseClient;
@@ -10,22 +11,12 @@ declare namespace App {
   }
 }
 
-declare module "virtual:pwa-info" {
-  export interface PwaInfo {
-    pwaInDevEnvironment: boolean;
-    webManifest: {
-      href: string;
-      useCredentials: boolean;
-      linkTag: string;
-    };
-    registerSW?: {
-      inline: boolean;
-      inlinePath: string;
-      registerPath: string;
-      scope: string;
-      type: "classic" | "module";
-      scriptTag?: string;
-    };
+declare module "virtual:pwa-register" {
+  export interface RegisterSWOptions {
+    immediate?: boolean;
+    onRegisterError?: (error: unknown) => void;
   }
-  export const pwaInfo: PwaInfo | undefined;
+  export function registerSW(options?: RegisterSWOptions): (reloadPage?: boolean) => Promise<void>;
 }
+
+declare const __PWA_BUILD_ID__: string;

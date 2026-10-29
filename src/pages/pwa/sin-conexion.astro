@@ -1,0 +1,35 @@
+---
+import "@/styles/global.css";
+import "@fontsource-variable/source-sans-3";
+
+export const prerender = true;
+
+const themeColor = "#0f69b4";
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={themeColor} />
+    <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Sin conexión · Kintumed</title>
+  </head>
+  <body class="min-h-screen bg-canvas font-sans text-ink">
+    <main class="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-5 px-4 py-8">
+      <h1 class="text-heading-large font-semibold">Sin conexión</h1>
+      <p class="rounded-control border border-hairline bg-pending-background p-4 text-base">
+        Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.
+      </p>
+      <a
+        class="inline-flex min-h-11 items-center justify-center self-start rounded-control bg-brand px-4
+          font-medium text-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus
+          focus-visible:ring-offset-2"
+        href="/pwa/atenciones"
+      >
+        Reintentar
+      </a>
+    </main>
+  </body>
+</html>

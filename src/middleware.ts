@@ -215,7 +215,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const rol = obtenerRolDesdeUsuario(authUser);
       if (rol) {
         context.locals.user = crearSesionUsuario(authUser, rol);
-        // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado.
+        // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado. La comparación de
+        // usuario evita publicar el vencimiento de otra sesión si la cookie no coincide con el usuario validado.
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user.id === authUser.id) {
           context.locals.sesionExpiraEn = session.expires_at;

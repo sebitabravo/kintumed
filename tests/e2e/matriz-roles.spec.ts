@@ -1,9 +1,9 @@
 // KIN-022 (#28, HU-06): matriz E2E de los 6 roles en escritorio (chromium) y emulación móvil (Pixel 5).
 // Datos sintéticos: código PAC-900022 y cuentas aisladas; `asegurarUsuarioSintetico` usa `randomUUID`
 // solo para aislar correos y claves de cada corrida, nunca como valor esperado.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import pg from "pg";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { expectSinViolacionesAxe } from "./_accesibilidad";
@@ -869,6 +869,152 @@ const LANDING_PATH_BY_ROLE: Record<Role, string> = {
   auditor: "/consola",
   admin: "/admin",
 };
+
+const AVISO_OPERADORA = "Esta pantalla es para la operadora de solicitudes.";
+const AVISO_ALTA = "Solo la operadora puede registrar solicitudes.";
+const AVISO_CAMA = "Esta pantalla es para la gestión de camas.";
+const AVISO_TRIPULACION = "Esta pantalla está disponible para la tripulación asignada.";
+
+type Denegacion = { tipo: "redireccion" } | { tipo: "aviso"; texto: string };
+
+interface VistaProtegida {
+  route: string;
+  path: () => string;
+  denegaciones: Partial<Record<Role, Denegacion>>;
+}
+
+const REDIRECCION: Denegacion = { tipo: "redireccion" };
+const soloRedireccion = (roles: readonly Role[]): Partial<Record<Role, Denegacion>> =>
+  Object.fromEntries(roles.map((role) => [role, REDIRECCION] as const));
+const conAviso = (roles: readonly Role[], texto: string): Partial<Record<Role, Denegacion>> =>
+  Object.fromEntries(roles.map((role) => [role, { tipo: "aviso", texto }] as const));
+
+const NO_ADMIN: readonly Role[] = ["operadora", "gestor_cama", "tripulacion", "jefatura", "auditor"];
+const CONSOLA_SIN_PWA: readonly Role[] = ["operadora", "gestor_cama", "jefatura", "auditor"];
+
+const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
+  { route: "/admin", path: () => "/admin", denegaciones: soloRedireccion(NO_ADMIN) },
+  { route: "/admin/usuarios", path: () => "/admin/usuarios", denegaciones: soloRedireccion(NO_ADMIN) },
+  { route: "/admin/catalogos", path: () => "/admin/catalogos", denegaciones: soloRedireccion(NO_ADMIN) },
+  { route: "/consola", path: () => "/consola", denegaciones: soloRedireccion(["tripulacion"]) },
+  { route: "/consola/solicitudes", path: () => "/consola/solicitudes", denegaciones: soloRedireccion(["tripulacion"]) },
+  {
+    route: "/consola/solicitudes/nueva",
+    path: () => "/consola/solicitudes/nueva",
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(["gestor_cama", "jefatura", "auditor", "admin"], AVISO_ALTA),
+    },
+  },
+  {
+    route: "/consola/solicitudes/{id}",
+    path: () => `/consola/solicitudes/${solicitudId}`,
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(["gestor_cama", "jefatura", "auditor", "admin"], AVISO_OPERADORA),
+    },
+  },
+  {
+    route: "/consola/cama",
+    path: () => "/consola/cama",
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(["operadora", "jefatura", "auditor", "admin"], AVISO_CAMA),
+    },
+  },
+  {
+    route: "/consola/cama/{id}",
+    path: () => `/consola/cama/${solicitudId}`,
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(["operadora", "jefatura", "auditor", "admin"], AVISO_CAMA),
+    },
+  },
+  {
+    route: "/consola/historial/{id}",
+    path: () => `/consola/historial/${solicitudId}`,
+    denegaciones: soloRedireccion(["tripulacion"]),
+  },
+  { route: "/pwa", path: () => "/pwa", denegaciones: soloRedireccion(CONSOLA_SIN_PWA) },
+  {
+    route: "/pwa/atenciones",
+    path: () => "/pwa/atenciones",
+    denegaciones: { ...soloRedireccion(CONSOLA_SIN_PWA), ...conAviso(["admin"], AVISO_TRIPULACION) },
+  },
+  {
+    route: "/pwa/atenciones/{id}",
+    path: () => `/pwa/atenciones/${atencionId}`,
+    denegaciones: { ...soloRedireccion(CONSOLA_SIN_PWA), ...conAviso(["admin"], AVISO_TRIPULACION) },
+  },
+];
+
+const RAIZ_PAGINAS = join(process.cwd(), "src", "pages");
+
+const listarArchivos = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entrada) =>
+    entrada.isDirectory() ? listarArchivos(join(dir, entrada.name)) : [join(dir, entrada.name)],
+  );
+
+const patronRuta = (archivo: string, extension: string): string =>
+  `/${relative(RAIZ_PAGINAS, archivo).replace(/\\/g, "/")}`
+    .replace(new RegExp(`\\${extension}$`), "")
+    .replace(/\/index$/, "")
+    .replace(/\[([^\]]+)\]/g, "{$1}");
+
+const inventarioVistas = (): string[] =>
+  ["admin", "consola", "pwa"]
+    .flatMap((carpeta) => listarArchivos(join(RAIZ_PAGINAS, carpeta)))
+    .filter((archivo) => archivo.endsWith(".astro"))
+    .map((archivo) => patronRuta(archivo, ".astro"))
+    .sort();
+
+test("cada vista protegida de src/pages tiene al menos una denegación por rol", () => {
+  expect(VISTAS_PROTEGIDAS.map((vista) => vista.route).sort()).toEqual(inventarioVistas());
+  for (const vista of VISTAS_PROTEGIDAS) {
+    expect(Object.keys(vista.denegaciones).length, vista.route).toBeGreaterThan(0);
+  }
+});
+
+const verificarAvisoDenegado = async (opciones: {
+  page: Page;
+  usuarioId: string;
+  ruta: string;
+  texto: string;
+}): Promise<void> => {
+  const { page, usuarioId, ruta, texto } = opciones;
+  const antes = await contarDenegaciones(usuarioId, ruta);
+  await page.goto(ruta);
+  expect(new URL(page.url()).pathname).toBe(ruta);
+  await expect(page.getByText(texto)).toBeVisible();
+  await expect(page.getByText(CODIGO_PACIENTE)).toHaveCount(0);
+  // La guarda vive en la página: no pasa por el middleware y no audita.
+  expect(await contarDenegaciones(usuarioId, ruta)).toBe(antes);
+};
+
+for (const vista of VISTAS_PROTEGIDAS) {
+  for (const [role, denegacion] of Object.entries(vista.denegaciones) as [Role, Denegacion][]) {
+    test(`vista ${vista.route} deniega ${role}`, async ({ page }) => {
+      const cuenta = cuentas[role]!;
+      const eventosAntes = await snapshotEventosFixture();
+      await iniciarSesion(page, cuenta.correo, cuenta.clave);
+      if (denegacion.tipo === "redireccion") {
+        await verificarRedireccionDenegada({
+          page,
+          usuarioId: cuenta.id,
+          rutaProhibida: vista.path(),
+          patronDestino: new RegExp(`${LANDING_PATH_BY_ROLE[role]}$`),
+        });
+        // tripulacion aterriza en /pwa/atenciones, que lista su atención asignada (pacienteCodigo incluido).
+        if (LANDING_PATH_BY_ROLE[role] !== "/pwa/atenciones") {
+          await expect(page.getByText(CODIGO_PACIENTE)).toHaveCount(0);
+        }
+      } else {
+        await verificarAvisoDenegado({ page, usuarioId: cuenta.id, ruta: vista.path(), texto: denegacion.texto });
+      }
+      await verificarEventosSinCambios(eventosAntes);
+    });
+  }
+}
 
 for (const role of ROLES) {
   test(`PWA aterriza ${role} en su vista y restringe la FAT`, async ({ page }) => {

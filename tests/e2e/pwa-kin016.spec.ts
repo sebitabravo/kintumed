@@ -301,3 +301,33 @@ test("KIN-016: rechaza rol no autorizado en /pwa/atencion/<id> y audita el acces
   await expect(page).toHaveURL(/\/consola\/solicitudes$/);
   expect(await contarDenegaciones()).toBe(antes + 1);
 });
+
+test("KIN-016: la FAT offline vence con la sesión y purga su caché", async ({ page, context }) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+  const expiraMs = Number(expira) * 1000;
+  expect(Number.isFinite(expiraMs)).toBe(true);
+  await page.clock.setFixedTime(expiraMs - 1000);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(ruta);
+    await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+
+    await page.clock.setFixedTime(expiraMs + 1000);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeHidden();
+    expect(new URL(page.url()).pathname).toBe(ruta);
+    await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+});

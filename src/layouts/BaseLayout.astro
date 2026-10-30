@@ -2,19 +2,21 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
 interface Props {
   title: string;
   transiciones?: boolean;
+  sesionExpiraEn?: number;
 }
 
-const { title, transiciones = false } = Astro.props;
+const { title, transiciones = false, sesionExpiraEn } = Astro.props;
 const usuarioId = Astro.locals.user?.id ?? "";
 const themeColor = "#0f69b4";
 ---
 
 <!doctype html>
-<html lang="es" data-usuario-id={usuarioId}>
+<html lang="es" data-usuario-id={usuarioId} data-sesion-expira={sesionExpiraEn}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,6 +24,22 @@ const themeColor = "#0f69b4";
     <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
+    <style is:global>
+      html.sesion-pwa-vencida [data-contenido-pwa] { display: none; }
+      html:not(.sesion-pwa-vencida) [data-sesion-vencida] { display: none; }
+    </style>
+    <script is:inline define:vars={{ prefijo: PREFIJO_CACHE_PAGINAS_PWA }}>
+      // Antes del primer paint: una FAT vencida no debe verse aunque el módulo de la página tarde o falle.
+      const expira = document.documentElement.dataset.sesionExpira;
+      if (expira !== undefined && Date.now() / 1000 >= Number(expira)) {
+        document.documentElement.classList.add("sesion-pwa-vencida");
+        void caches
+          .keys()
+          .then((nombres) =>
+            Promise.all(nombres.filter((n) => n.startsWith(prefijo)).map((n) => caches.delete(n))),
+          );
+      }
+    </script>
     {transiciones && <ClientRouter />}
     <script is:inline>
       // Síncrono, antes del primer paint. La salvaguarda evita contenido oculto si el script de Motion falla.
@@ -39,6 +57,17 @@ const themeColor = "#0f69b4";
       import { inView } from "motion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
       import { purgarPaginasPwa, sincronizarUsuarioPwa } from "@/lib/pwa/cliente";
+      import { sesionVencida } from "@/lib/pwa/sesion";
+
+      // Recalcula tras cada navegación cliente: Astro copia los atributos de <html> de la página nueva.
+      const comprobarVencimientoPwa = () => {
+        const valor = document.documentElement.dataset.sesionExpira;
+        const vencida = sesionVencida(valor === undefined ? undefined : Number(valor), Date.now());
+        document.documentElement.classList.toggle("sesion-pwa-vencida", vencida);
+        if (vencida) void purgarPaginasPwa();
+      };
+      comprobarVencimientoPwa();
+      document.addEventListener("astro:after-swap", comprobarVencimientoPwa);
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         void registerSW({

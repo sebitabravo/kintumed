@@ -371,6 +371,22 @@ test("KIN-016: sin módulo cargado, el timer del head oculta la FAT al vencer si
   }
 });
 
+test("KIN-016: al volver la red, la pestaña vencida recarga y el servidor decide", async ({
+  page,
+  context,
+}) => {
+  await abrirFatConVencimientoCercano(page);
+  await context.setOffline(true);
+  await page.clock.fastForward(61_000);
+  await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+
+  // Con la red de vuelta, el reloj vuelve a la hora real: la sesión sigue vigente en el servidor.
+  await page.clock.setFixedTime(new Date());
+  await context.setOffline(false);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeHidden();
+});
+
 test("KIN-016: la FAT offline vence con la sesión y purga su caché", async ({ page, context }) => {
   await abrirFatConVencimientoCercano(page);
   const ruta = `/pwa/atenciones/${atencion.id}`;

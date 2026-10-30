@@ -266,15 +266,19 @@ test("KIN-016: una sesión revocada purga las fichas cacheadas", async ({
   await expect.poll(() => rutasEnCachePwa(page)).not.toEqual([]);
 
   await page.context().clearCookies();
+  // Con fetch solo actúa el plugin del SW. Navegar a /login ejecutaría BaseLayout, que purga por su cuenta.
   const respuesta = await page.evaluate(async () => {
     const response = await fetch("/pwa/atenciones", {
       headers: { Accept: "text/html" },
       redirect: "follow",
     });
-    return { redirected: response.redirected, url: new URL(response.url).pathname };
+    return { redirected: response.redirected, pathname: new URL(response.url).pathname };
   });
-  expect(respuesta).toEqual({ redirected: true, url: "/login" });
+  expect(respuesta).toEqual({ redirected: true, pathname: "/login" });
   await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+
+  await page.goto("/pwa/atenciones");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("KIN-016: rechaza rol no autorizado en /pwa/atencion/<id> y audita el acceso denegado", async ({

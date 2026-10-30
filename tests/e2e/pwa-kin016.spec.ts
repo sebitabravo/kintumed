@@ -302,6 +302,32 @@ test("KIN-016: rechaza rol no autorizado en /pwa/atencion/<id> y audita el acces
   expect(await contarDenegaciones()).toBe(antes + 1);
 });
 
+test("KIN-016: una pestaña abierta sin red purga la FAT al vencer la sesión", async ({
+  page,
+  context,
+}) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+
+  const expiraSegundos = Number(await page.locator("html").getAttribute("data-sesion-expira"));
+  await page.clock.install({ time: new Date((expiraSegundos - 60) * 1000) });
+  await page.reload();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+
+  await context.setOffline(true);
+  try {
+    await page.clock.fastForward(61_000);
+    await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeHidden();
+    await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("KIN-016: la FAT offline vence con la sesión y purga su caché", async ({ page, context }) => {
   await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
   const ruta = `/pwa/atenciones/${atencion.id}`;

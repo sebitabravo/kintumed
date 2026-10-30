@@ -59,7 +59,11 @@ async function rutasEnCachePwa(page: Page): Promise<string[]> {
 }
 
 // Abre la FAT con red y deja el reloj del navegador a 60 s del vencimiento que el servidor renderizó.
-async function abrirFatConVencimientoCercano(page: Page): Promise<void> {
+// `antesDeRecargar` permite preparar la recarga (p. ej., bloquear un script) sin repetir el setup.
+async function abrirFatConVencimientoCercano(
+  page: Page,
+  antesDeRecargar?: () => Promise<void>,
+): Promise<void> {
   await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
   const ruta = `/pwa/atenciones/${atencion.id}`;
   await page.goto(ruta);
@@ -69,6 +73,7 @@ async function abrirFatConVencimientoCercano(page: Page): Promise<void> {
   const expira = await page.locator("html").getAttribute("data-sesion-expira");
   expect(expira).not.toBeNull();
   await page.clock.install({ time: new Date((Number(expira) - 60) * 1000) });
+  await antesDeRecargar?.();
   await page.reload();
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
 }
@@ -345,19 +350,15 @@ test("KIN-016: sin módulo cargado, el timer del head oculta la FAT al vencer si
   page,
   context,
 }) => {
-  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
-  const ruta = `/pwa/atenciones/${atencion.id}`;
-  await page.goto(ruta);
-  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
-  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
-
-  const expira = await page.locator("html").getAttribute("data-sesion-expira");
-  expect(expira).not.toBeNull();
-  await page.clock.install({ time: new Date((Number(expira) - 60) * 1000) });
   // El script del layout no llega: la salvaguarda inline del head es la única que puede actuar.
-  await page.route(/BaseLayout\.astro\?astro&type=script/, (solicitud) => solicitud.abort());
-  await page.reload();
-  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  let moduloBloqueado = false;
+  await abrirFatConVencimientoCercano(page, async () => {
+    await page.route(/BaseLayout\.astro\?astro&type=script/, (solicitud) => {
+      moduloBloqueado = true;
+      return solicitud.abort();
+    });
+  });
+  expect(moduloBloqueado).toBe(true);
 
   await context.setOffline(true);
   try {
@@ -371,15 +372,9 @@ test("KIN-016: sin módulo cargado, el timer del head oculta la FAT al vencer si
 });
 
 test("KIN-016: la FAT offline vence con la sesión y purga su caché", async ({ page, context }) => {
-  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  await abrirFatConVencimientoCercano(page);
   const ruta = `/pwa/atenciones/${atencion.id}`;
-  await page.goto(ruta);
-  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
-  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
-
-  const expira = await page.locator("html").getAttribute("data-sesion-expira");
-  expect(expira).not.toBeNull();
-  const expiraMs = Number(expira) * 1000;
+  const expiraMs = Number(await page.locator("html").getAttribute("data-sesion-expira")) * 1000;
   expect(Number.isFinite(expiraMs)).toBe(true);
   await page.clock.setFixedTime(expiraMs - 1000);
   await context.setOffline(true);

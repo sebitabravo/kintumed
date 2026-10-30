@@ -24,6 +24,7 @@ const manifiestoPwa = JSON.parse(
 );
 const pwaBuildId = getPwaBuildId();
 const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
+/** @type {import("astro").AstroIntegration} */
 const finalizarServiceWorkerDespuesDeVercel = {
   name: "kintumed-pwa-finalize-service-worker",
   hooks: {

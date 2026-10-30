@@ -25,22 +25,30 @@ const themeColor = "#0f69b4";
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
     <style is:global>
-      html.sesion-pwa-vencida [data-contenido-pwa] { display: none; }
+      html.sesion-pwa-vencida [data-contenido-sesion] { display: none; }
       html:not(.sesion-pwa-vencida) [data-sesion-vencida] { display: none; }
     </style>
     <script is:inline define:vars={{ prefijo: PREFIJO_CACHE_PAGINAS_PWA }}>
       // Antes del primer paint: una FAT vencida no debe verse aunque el módulo de la página tarde o falle.
       // Este script no puede importar el módulo, por eso repite la comparación. Si la purga falla aquí,
       // el módulo la reintenta con purgarPaginasPwa.
+      // Si el vencimiento llega con la pestaña abierta, el timer solo actúa sin red: con red decide el servidor.
       const expira = document.documentElement.dataset.sesionExpira;
-      if (expira !== undefined && Date.now() / 1000 >= Number(expira)) {
-        document.documentElement.classList.add("sesion-pwa-vencida");
-        caches
-          .keys()
-          .then((nombres) =>
-            Promise.all(nombres.filter((n) => n.startsWith(prefijo)).map((n) => caches.delete(n))),
-          )
-          .catch(() => undefined);
+      if (expira !== undefined) {
+        const ocultarYPurgar = () => {
+          document.documentElement.classList.add("sesion-pwa-vencida");
+          caches
+            .keys()
+            .then((nombres) =>
+              Promise.all(nombres.filter((n) => n.startsWith(prefijo)).map((n) => caches.delete(n))),
+            )
+            .catch(() => undefined);
+        };
+        const restanteMs = Number(expira) * 1000 - Date.now();
+        if (restanteMs <= 0) ocultarYPurgar();
+        else if (restanteMs <= 2_147_483_647) {
+          setTimeout(() => navigator.onLine === false && ocultarYPurgar(), restanteMs);
+        }
       }
     </script>
     {transiciones && <ClientRouter />}
@@ -66,30 +74,36 @@ const themeColor = "#0f69b4";
       const TOPE_TIMER_MS = 2_147_483_647;
       let temporizadorVencimiento: number | undefined;
 
-      // Con la pestaña abierta, el vencimiento llega por timer: sin red no hay recarga que lo detecte.
-      const programarVencimientoPwa = (expiraEn: number | undefined) => {
-        clearTimeout(temporizadorVencimiento);
-        if (expiraEn === undefined) return;
-        const restanteMs = expiraEn * 1000 - Date.now();
-        if (restanteMs > 0 && restanteMs <= TOPE_TIMER_MS) {
-          temporizadorVencimiento = window.setTimeout(comprobarVencimientoPwa, restanteMs);
-        }
-      };
-
-      // Se ejecuta al cargar, tras cada navegación cliente (Astro copia los atributos de <html>) y al vencer.
+      // Se ejecuta al cargar, tras cada navegación cliente (Astro copia los atributos de <html>) y al perder red.
       const comprobarVencimientoPwa = () => {
         const valor = document.documentElement.dataset.sesionExpira;
         const expiraEn = valor === undefined ? undefined : Number(valor);
         const vencida = sesionVencida(expiraEn, Date.now());
         document.documentElement.classList.toggle("sesion-pwa-vencida", vencida);
         if (vencida) {
-          document.querySelector("[data-contenido-pwa]")?.remove();
+          document.querySelector("[data-contenido-sesion]")?.remove();
           void purgarPaginasPwa();
         }
         programarVencimientoPwa(expiraEn);
       };
+
+      // Con la pestaña abierta, el vencimiento llega por timer. Con red, el servidor decide en la próxima
+      // navegación (redirige a /login); el timer no ocultaría la FAT por un sello renderizado que pudo renovarse.
+      const alVencerPwa = () => {
+        if (navigator.onLine === false) comprobarVencimientoPwa();
+      };
+      const programarVencimientoPwa = (expiraEn: number | undefined) => {
+        clearTimeout(temporizadorVencimiento);
+        if (expiraEn === undefined) return;
+        const restanteMs = expiraEn * 1000 - Date.now();
+        if (restanteMs > 0 && restanteMs <= TOPE_TIMER_MS) {
+          temporizadorVencimiento = window.setTimeout(alVencerPwa, restanteMs);
+        }
+      };
+
       comprobarVencimientoPwa();
       document.addEventListener("astro:after-swap", comprobarVencimientoPwa);
+      window.addEventListener("offline", comprobarVencimientoPwa);
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         void registerSW({

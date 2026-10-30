@@ -11,7 +11,7 @@ describe("vencimiento de sesión en la PWA", () => {
     });
     expect(htmlPwa).toContain('data-sesion-expira="1900000000"');
     expect(htmlPwa).toContain("data-sesion-vencida");
-    expect(htmlPwa).toContain("data-contenido-pwa");
+    expect(htmlPwa).toContain("data-contenido-sesion");
     const htmlConsola = await container.renderToString(ConsolaLayout, {
       props: { title: "Consola" }, locals,
     });

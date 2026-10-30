@@ -58,6 +58,21 @@ async function rutasEnCachePwa(page: Page): Promise<string[]> {
   });
 }
 
+// Abre la FAT con red y deja el reloj del navegador a 60 s del vencimiento que el servidor renderizó.
+async function abrirFatConVencimientoCercano(page: Page): Promise<void> {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+  await page.clock.install({ time: new Date((Number(expira) - 60) * 1000) });
+  await page.reload();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+}
+
 test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
@@ -302,7 +317,31 @@ test("KIN-016: rechaza rol no autorizado en /pwa/atencion/<id> y audita el acces
   expect(await contarDenegaciones()).toBe(antes + 1);
 });
 
+test("KIN-016: una pestaña abierta con red no oculta la FAT al cruzar el sello", async ({ page }) => {
+  await abrirFatConVencimientoCercano(page);
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeHidden();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(`/pwa/atenciones/${atencion.id}`);
+});
+
 test("KIN-016: una pestaña abierta sin red purga la FAT al vencer la sesión", async ({
+  page,
+  context,
+}) => {
+  await abrirFatConVencimientoCercano(page);
+  await context.setOffline(true);
+  try {
+    await page.clock.fastForward(61_000);
+    await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeHidden();
+    await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
+test("KIN-016: sin módulo cargado, el timer del head oculta la FAT al vencer sin red", async ({
   page,
   context,
 }) => {
@@ -312,8 +351,11 @@ test("KIN-016: una pestaña abierta sin red purga la FAT al vencer la sesión", 
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
   await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
 
-  const expiraSegundos = Number(await page.locator("html").getAttribute("data-sesion-expira"));
-  await page.clock.install({ time: new Date((expiraSegundos - 60) * 1000) });
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+  await page.clock.install({ time: new Date((Number(expira) - 60) * 1000) });
+  // El script del layout no llega: la salvaguarda inline del head es la única que puede actuar.
+  await page.route(/BaseLayout\.astro\?astro&type=script/, (solicitud) => solicitud.abort());
   await page.reload();
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
 

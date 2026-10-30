@@ -251,6 +251,16 @@ describe("onRequest middleware", () => {
     expect(mockGetUser.mock.invocationCallOrder[0]).toBeLessThan(mockGetSession.mock.invocationCallOrder[0]!);
   });
 
+  it("no publica el vencimiento de otra sesión distinta del usuario validado", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("u", "tripulacion") }, error: null });
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "otro" }, expires_at: 1_900_000_000 } }, error: null,
+    });
+    const context = crearContexto("/pwa");
+    await onRequest(context, mockNext);
+    expect(context.locals.sesionExpiraEn).toBeUndefined();
+  });
+
   it("limpia el vencimiento sin usuario validado", async () => {
     const context = crearContexto("/");
     Object.assign(context.locals, { sesionExpiraEn: 1_900_000_000 });

@@ -1046,8 +1046,11 @@ for (const role of ROLES) {
     const cuenta = cuentas[role]!;
     await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
+    const deniegaPwa = (CONSOLA_SIN_PWA as readonly Role[]).includes(role);
+    const denegacionesAntes = await contarDenegaciones(cuenta.id, "/pwa");
     await page.goto("/pwa");
     expect(new URL(page.url()).pathname).toBe(LANDING_PATH_BY_ROLE[role]);
+    expect(await contarDenegaciones(cuenta.id, "/pwa")).toBe(denegacionesAntes + (deniegaPwa ? 1 : 0));
 
     const respuestaFat = await page.goto(`/pwa/atenciones/${atencionId}`);
     if (role === "tripulacion") {
@@ -1074,10 +1077,17 @@ for (const role of ROLES) {
 
     await page.goto("/logout");
     await expect(page.getByRole("heading", { name: "Cerrar sesión" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    // El formulario «Cancelar» es GET sin campos: el navegador agrega «?» a la URL.
+    await expect.poll(() => new URL(page.url()).pathname).toBe(LANDING_PATH_BY_ROLE[role]);
+
+    await page.goto("/logout");
     await expect(page.getByTestId("logout-aviso")).toBeVisible();
     await page.getByTestId("logout-confirmar").click();
     await expect(page).toHaveURL(/\/login$/);
 
+    await page.goto("/pwa");
+    await expect(page).toHaveURL(/\/login$/);
     const respuestaBandeja = await page.request.get("/api/bandeja");
     expect(respuestaBandeja.status()).toBe(401);
     expect(await respuestaBandeja.json()).toEqual({ error: "sesion_requerida" });

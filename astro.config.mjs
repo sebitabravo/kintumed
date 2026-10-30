@@ -106,6 +106,8 @@ export default defineConfig({
                     url.search = "";
                     return url.toString();
                   },
+                  // Este callback se serializa dentro del SW: no puede usar constantes de este módulo.
+                  // El prefijo va literal y debe coincidir con PREFIJO_CACHE_PAGINAS_PWA.
                   fetchDidSucceed: async ({ response }) => {
                     if (response.redirected && new URL(response.url).pathname === "/login") {
                       await Promise.all(

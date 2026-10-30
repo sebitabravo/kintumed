@@ -24,6 +24,9 @@ const manifiestoPwa = JSON.parse(
 );
 const pwaBuildId = getPwaBuildId();
 const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
+// El adaptador de Vercel escribe .vercel/output en su propio astro:build:done. Un hook directo de esta
+// integración corre antes y falla con ENOENT sobre .vercel/output/static/sw.js. Por eso se registra desde
+// astro:config:setup, que la añade después del adaptador.
 /** @type {import("astro").AstroIntegration} */
 const finalizarServiceWorkerDespuesDeVercel = {
   name: "kintumed-pwa-finalize-service-worker",

@@ -203,6 +203,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
   context.locals.supabase = supabase;
   context.locals.user = null;
+  context.locals.sesionExpiraEn = undefined;
 
   try {
     const {
@@ -214,6 +215,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const rol = obtenerRolDesdeUsuario(authUser);
       if (rol) {
         context.locals.user = crearSesionUsuario(authUser, rol);
+        // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado.
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user.id === authUser.id) {
+          context.locals.sesionExpiraEn = session.expires_at;
+        }
       }
     }
   } catch {

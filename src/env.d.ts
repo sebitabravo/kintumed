@@ -7,6 +7,7 @@ type SupabaseClient = import("@supabase/supabase-js").SupabaseClient;
 declare namespace App {
   interface Locals {
     user: SesionUsuario | null;
+    sesionExpiraEn?: number;
     supabase: SupabaseClient;
   }
 }

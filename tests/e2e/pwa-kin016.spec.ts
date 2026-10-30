@@ -263,10 +263,17 @@ test("KIN-016: una sesión revocada purga las fichas cacheadas", async ({
   await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
   await page.goto(`/pwa/atenciones/${atencion.id}`);
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).not.toEqual([]);
 
   await page.context().clearCookies();
-  await page.goto("/pwa/atenciones");
-  await expect(page).toHaveURL(/\/login$/);
+  const respuesta = await page.evaluate(async () => {
+    const response = await fetch("/pwa/atenciones", {
+      headers: { Accept: "text/html" },
+      redirect: "follow",
+    });
+    return { redirected: response.redirected, url: new URL(response.url).pathname };
+  });
+  expect(respuesta).toEqual({ redirected: true, url: "/login" });
   await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
 });
 

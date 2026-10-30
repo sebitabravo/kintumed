@@ -91,6 +91,8 @@ export default defineConfig({
               precacheFallback: { fallbackURL: "/pwa/sin-conexion" },
               plugins: [
                 {
+                  cacheWillUpdate: async ({ response }) =>
+                    (response.redirected ? null : response),
                   cacheKeyWillBeUsed: async ({ request }) => {
                     const url = new URL(request.url);
                     const sinBarra =

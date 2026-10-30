@@ -12,7 +12,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/pwa/finalizar-sw.mjs",
+    "build": "astro build",
     "test:sw-build": "pnpm build && node scripts/pwa/verificar-sw.mjs",
     "pwa:iconos": "node scripts/pwa/generar-iconos.mjs",
     "preview": "astro preview",

@@ -9,6 +9,7 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import AstroPWA from "@vite-pwa/astro";
 import { getPwaBuildId } from "./scripts/pwa/build-id.mjs";
+import { finalizeServiceWorker } from "./scripts/pwa/finalizar-sw.mjs";
 import { crearNombreCachePaginasPwa } from "./src/lib/pwa/cache-name.mjs";
 
 const requireFromConfig = createRequire(import.meta.url);
@@ -23,6 +24,21 @@ const manifiestoPwa = JSON.parse(
 );
 const pwaBuildId = getPwaBuildId();
 const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
+const finalizarServiceWorkerDespuesDeVercel = {
+  name: "kintumed-pwa-finalize-service-worker",
+  hooks: {
+    "astro:config:setup": ({ updateConfig }) => {
+      updateConfig({
+        integrations: [
+          {
+            name: "kintumed-pwa-finalize-vercel-output",
+            hooks: { "astro:build:done": finalizeServiceWorker },
+          },
+        ],
+      });
+    },
+  },
+};
 
 export default defineConfig({
   output: "server",
@@ -110,6 +126,7 @@ export default defineConfig({
         resolveTempFolder: () => path.join(os.tmpdir(), "kintumed-pwa-dev"),
       },
     }),
+    finalizarServiceWorkerDespuesDeVercel,
   ],
   vite: {
     define: { __PWA_BUILD_ID__: JSON.stringify(pwaBuildId) },

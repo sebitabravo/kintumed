@@ -7,6 +7,7 @@ type SupabaseClient = import("@supabase/supabase-js").SupabaseClient;
 declare namespace App {
   interface Locals {
     user: SesionUsuario | null;
+    // Instante absoluto de vencimiento en epoch segundos (no milisegundos ni duración).
     sesionExpiraEn?: number;
     supabase: SupabaseClient;
   }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { PREFIJO_CACHE_PAGINAS_PWA } from "../../src/lib/pwa/cache-name.mjs";
 
 const raizCliente = resolve(".vercel/output/static");
 const rutaSw = resolve(raizCliente, "sw.js");
@@ -29,6 +30,11 @@ assert.match(
 assert.match(sw, /fetchDidSucceed/, "La respuesta de /login debe invalidar el caché.");
 assert.match(sw, /\/login/);
 assert.match(sw, /kintumed-pwa-paginas-[a-f0-9]{12}/);
+assert.match(
+  sw,
+  new RegExp(`\\.filter\\(\\w+=>\\w+\\.startsWith\\("${PREFIJO_CACHE_PAGINAS_PWA}"\\)\\)\\.map\\(`),
+  "La purga por sesión revocada debe filtrar con PREFIJO_CACHE_PAGINAS_PWA.",
+);
 assert.match(sw, /kintumed-pwa-cache-cleanup-v1/);
 assert.doesNotMatch(sw, /cacheName:"kintumed-pwa-shell-v1"/);
 assert.doesNotMatch(sw, /kintumed-pwa-paginas-v1/);

@@ -152,4 +152,16 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     expect(respuesta.status).toBe(302);
     expect(respuesta.headers.get("Location")).toBe("/pwa/atenciones");
   });
+
+  it("no muestra IDs de issues en la entrada PWA", async () => {
+    const respuesta = await container.renderToResponse(PwaIndexPage, {
+      request: new Request("http://localhost:4321/pwa"),
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol: "jefatura", email: "jefatura@kintumed.local" },
+      } as unknown as App.Locals,
+    });
+
+    expect(await respuesta.text()).not.toContain("KIN-017");
+  });
 });

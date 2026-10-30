@@ -142,7 +142,7 @@ type Role = (typeof ROLES)[number];
 type HttpMethod = "GET" | "POST" | "DELETE";
 
 interface ApiEndpoint {
-  name: string;
+  route: string;
   method: HttpMethod;
   path: () => string;
   allowedRoles: readonly Role[];
@@ -150,97 +150,103 @@ interface ApiEndpoint {
 
 const API_ENDPOINTS: readonly ApiEndpoint[] = [
   {
-    name: "/api/bandeja",
+    route: "/api/bandeja",
     method: "GET",
     path: () => "/api/bandeja",
     allowedRoles: ["operadora", "gestor_cama", "jefatura", "auditor", "admin"],
   },
   {
-    name: "/api/solicitudes",
+    route: "/api/solicitudes",
     method: "POST",
     path: () => "/api/solicitudes",
     allowedRoles: ["operadora"],
   },
   {
-    name: "/api/intentos-cama",
+    route: "/api/intentos-cama",
     method: "POST",
     path: () => "/api/intentos-cama",
     allowedRoles: ["gestor_cama"],
   },
   {
-    name: "/api/suspensiones-cama",
+    route: "/api/suspensiones-cama",
     method: "POST",
     path: () => "/api/suspensiones-cama",
     allowedRoles: ["gestor_cama"],
   },
   {
-    name: "/api/atenciones/{id}/hitos",
+    route: "/api/atenciones/{id}/hitos",
     method: "POST",
     path: () => `/api/atenciones/${atencionId}/hitos`,
     allowedRoles: ["tripulacion"],
   },
   {
-    name: "/api/solicitudes/despacho",
+    route: "/api/solicitudes/despacho",
     method: "POST",
     path: () => "/api/solicitudes/despacho",
     allowedRoles: ["operadora"],
   },
   {
-    name: "/api/solicitudes/evaluacion",
+    route: "/api/solicitudes/despacho/moviles",
+    method: "GET",
+    path: () => "/api/solicitudes/despacho/moviles",
+    allowedRoles: ["operadora"],
+  },
+  {
+    route: "/api/solicitudes/evaluacion",
     method: "POST",
     path: () => "/api/solicitudes/evaluacion",
     allowedRoles: ["operadora"],
   },
   {
-    name: "/api/solicitudes/suspension",
+    route: "/api/solicitudes/suspension",
     method: "POST",
     path: () => "/api/solicitudes/suspension",
     allowedRoles: ["operadora"],
   },
   {
-    name: "/api/solicitudes/reprogramacion",
+    route: "/api/solicitudes/reprogramacion",
     method: "POST",
     path: () => "/api/solicitudes/reprogramacion",
     allowedRoles: ["operadora"],
   },
   {
-    name: "/api/admin/usuarios",
+    route: "/api/admin/usuarios",
     method: "POST",
     path: () => "/api/admin/usuarios",
     allowedRoles: ["admin"],
   },
   {
-    name: "/api/admin/usuarios/{id}/cambiar",
+    route: "/api/admin/usuarios/{id}/cambiar",
     method: "POST",
     path: () => `/api/admin/usuarios/${cuentas.operadora!.id}/cambiar`,
     allowedRoles: ["admin"],
   },
   {
-    name: "/api/admin/usuarios/{id}/revocar",
+    route: "/api/admin/usuarios/{id}/revocar",
     method: "POST",
     path: () => `/api/admin/usuarios/${cuentas.operadora!.id}/revocar`,
     allowedRoles: ["admin"],
   },
   {
-    name: "/api/admin/catalogos",
+    route: "/api/admin/catalogos",
     method: "POST",
     path: () => "/api/admin/catalogos",
     allowedRoles: ["admin"],
   },
   {
-    name: "/api/admin/catalogos/recinto/1/vigencia",
+    route: "/api/admin/catalogos/{catalogo}/{id}/vigencia",
     method: "POST",
     path: () => "/api/admin/catalogos/recinto/1/vigencia",
     allowedRoles: ["admin"],
   },
   {
-    name: "/api/atenciones/{id}/checklist (POST)",
+    route: "/api/atenciones/{id}/checklist",
     method: "POST",
     path: () => `/api/atenciones/${atencionId}/checklist`,
     allowedRoles: ["tripulacion"],
   },
   {
-    name: "/api/atenciones/{id}/checklist (DELETE)",
+    route: "/api/atenciones/{id}/checklist",
     method: "DELETE",
     path: () => `/api/atenciones/${atencionId}/checklist`,
     allowedRoles: ["tripulacion"],
@@ -249,7 +255,7 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
 
 const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void => {
   for (const role of deniedRoles) {
-    test(`${endpoint.method} ${endpoint.name} deniega ${role}`, async ({ page }) => {
+    test(`${endpoint.method} ${endpoint.route} deniega ${role}`, async ({ page }) => {
       const cuenta = cuentas[role]!;
       await iniciarSesion(page, cuenta.correo, cuenta.clave);
       await verificarApiRechazada({
@@ -450,15 +456,6 @@ for (const endpoint of API_ENDPOINTS) {
     ROLES.filter((role) => !endpoint.allowedRoles.includes(role)),
   );
 }
-
-test("la matriz API contiene 76 denegaciones por rol", () => {
-  const total = API_ENDPOINTS.reduce(
-    (sum, endpoint) => sum + ROLES.filter((role) => !endpoint.allowedRoles.includes(role)).length,
-    0,
-  );
-
-  expect(total).toBe(76);
-});
 
 test("fixture reproduce el estado que deja despachar_solicitud", async () => {
   const { rows } = await db.query<{
@@ -967,6 +964,34 @@ const inventarioVistas = (): string[] =>
     .filter((archivo) => archivo.endsWith(".astro"))
     .map((archivo) => patronRuta(archivo, ".astro"))
     .sort();
+
+const RAIZ_API = join(RAIZ_PAGINAS, "api");
+const METODOS_HTTP = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+// src/middleware.ts: rutas públicas (`/api/auth/login`, `/api/auth/logout`) o que solo exigen sesión (`/api/auth/token`).
+// No tienen rol que negar.
+const API_SIN_ROL = new Set([
+  "POST /api/auth/login",
+  "GET /api/auth/logout",
+  "POST /api/auth/logout",
+  "GET /api/auth/token",
+]);
+
+const inventarioApi = (): string[] =>
+  listarArchivos(RAIZ_API)
+    .filter((archivo) => archivo.endsWith(".ts") && !archivo.endsWith(".test.ts"))
+    .flatMap((archivo) => {
+      const fuente = readFileSync(archivo, "utf8");
+      const ruta = patronRuta(archivo, ".ts");
+      return METODOS_HTTP.filter((metodo) =>
+        new RegExp(`export\\s+(const|async\\s+function|function)\\s+${metodo}\\b`).test(fuente),
+      ).map((metodo) => `${metodo} ${ruta}`);
+    })
+    .filter((clave) => !API_SIN_ROL.has(clave))
+    .sort();
+
+test("la matriz API tiene una fila por cada endpoint con rol de src/pages/api", () => {
+  expect(API_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.route}`).sort()).toEqual(inventarioApi());
+});
 
 test("cada vista protegida de src/pages tiene al menos una denegación por rol", () => {
   expect(VISTAS_PROTEGIDAS.map((vista) => vista.route).sort()).toEqual(inventarioVistas());

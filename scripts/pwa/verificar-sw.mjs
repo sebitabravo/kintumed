@@ -21,6 +21,8 @@ assert.match(sw, /maxAgeSeconds:3600/, "Las fichas deben vencer a la hora.");
 assert.match(sw, /NetworkFirst/, "Las páginas PWA deben usar NetworkFirst.");
 assert.match(sw, /networkTimeoutSeconds:3/, "NetworkFirst debe esperar tres segundos.");
 assert.match(sw, /PrecacheFallbackPlugin/);
+assert.match(sw, /cacheWillUpdate/, "Las respuestas redirigidas no deben entrar al caché runtime.");
+assert.match(sw, /\.redirected/, "La regla de caché debe revisar si la respuesta fue redirigida.");
 assert.match(sw, /redirected/, "No se deben cachear respuestas redirigidas.");
 assert.match(sw, /fetchDidSucceed/, "La respuesta de /login debe invalidar el caché.");
 assert.match(sw, /\/login/);

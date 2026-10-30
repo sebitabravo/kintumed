@@ -6,7 +6,7 @@ import {
   PREFIJO_CACHE_PAGINAS_PWA,
 } from "../../src/lib/pwa/cache-name.mjs";
 
-const rutaSw = resolve("dist/client/sw.js");
+const rutaSw = resolve(".vercel/output/static/sw.js");
 const marca = "kintumed-pwa-cache-cleanup-v1";
 const nombreCacheActual = crearNombreCachePaginasPwa(getPwaBuildId());
 const codigoLimpieza = `
@@ -27,7 +27,5 @@ const codigoLimpieza = `
 }
 `;
 
-const contenido = readFileSync(rutaSw, "utf8")
-  .replaceAll("nombreCachePaginasPwa", JSON.stringify(nombreCacheActual))
-  .replaceAll("PREFIJO_CACHE_PAGINAS_PWA", JSON.stringify(PREFIJO_CACHE_PAGINAS_PWA));
+const contenido = readFileSync(rutaSw, "utf8");
 if (!contenido.includes(marca)) writeFileSync(rutaSw, `${contenido}${codigoLimpieza}`, "utf8");

@@ -9,10 +9,7 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import AstroPWA from "@vite-pwa/astro";
 import { getPwaBuildId } from "./scripts/pwa/build-id.mjs";
-import {
-  crearNombreCachePaginasPwa,
-  PREFIJO_CACHE_PAGINAS_PWA,
-} from "./src/lib/pwa/cache-name.mjs";
+import { crearNombreCachePaginasPwa } from "./src/lib/pwa/cache-name.mjs";
 
 const requireFromConfig = createRequire(import.meta.url);
 const requireFromPwa = createRequire(requireFromConfig.resolve("@vite-pwa/astro"));
@@ -94,7 +91,7 @@ export default defineConfig({
                     if (response.redirected && new URL(response.url).pathname === "/login") {
                       await Promise.all(
                         (await globalThis.caches.keys())
-                          .filter((nombre) => nombre.startsWith(PREFIJO_CACHE_PAGINAS_PWA))
+                          .filter((nombre) => nombre.startsWith("kintumed-pwa-paginas-"))
                           .map((nombre) => globalThis.caches.delete(nombre)),
                       );
                     }

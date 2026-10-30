@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const raizCliente = resolve("dist/client");
+const raizCliente = resolve(".vercel/output/static");
 const rutaSw = resolve(raizCliente, "sw.js");
 const sw = readFileSync(rutaSw, "utf8");
 const bloquePrecache = sw.match(/precacheAndRoute\(\[(.*?)\],\{directoryIndex:/s)?.[1];

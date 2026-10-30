@@ -153,7 +153,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     expect(respuesta.headers.get("Location")).toBe("/pwa/atenciones");
   });
 
-  it("no muestra IDs de issues en la entrada PWA", async () => {
+  it("no muestra la referencia KIN-017 en la entrada PWA", async () => {
     const respuesta = await container.renderToResponse(PwaIndexPage, {
       request: new Request("http://localhost:4321/pwa"),
       locals: {

@@ -224,7 +224,7 @@ Alcance, motivos y evidencia de las decisiones:
   excepción histórica documentada, no se modifican por D-89 y alinear la semilla
   queda fuera de KIN-021. Confirmado por el dueño, 26-oct-2026.
 - **D-95 (actualización del PR #115):** KIN-016 (#22) conserva
-  `@vite-pwa/astro@1.2.0` fijada y sin nueva dependencia. Se mantiene en
+  `@vite-pwa/astro@1.2.0` fijada. Se mantiene en
   `pnpm-workspace.yaml` la excepción peer `@vite-pwa/astro>astro: 7.3.5` porque
   el paquete declara compatibilidad peer solo hasta Astro 5; se retira cuando
   publique una versión cuyo peer admita Astro 7.

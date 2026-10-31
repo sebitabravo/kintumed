@@ -2,10 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 import {
   crearNombreCachePaginasPwa,
   purgarPaginasPwa,
+  purgarTodasLasPaginasPwa,
   sincronizarUsuarioPwa,
 } from "./cliente";
 
 describe("cache de páginas PWA", () => {
+  it("purga todas las versiones del caché de páginas y conserva los ajenos", async () => {
+    const versionAnterior = crearNombreCachePaginasPwa("build-anterior");
+    const versionActual = crearNombreCachePaginasPwa("build-actual");
+    const cacheStorage = {
+      keys: vi.fn().mockResolvedValue([versionAnterior, versionActual, "otro-cache"]),
+      delete: vi.fn().mockResolvedValue(true),
+    } as unknown as CacheStorage;
+
+    expect(await purgarTodasLasPaginasPwa({ cacheStorage })).toBe(true);
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(versionAnterior);
+    expect(cacheStorage.delete).toHaveBeenCalledWith(versionActual);
+    expect(cacheStorage.delete).toHaveBeenCalledTimes(2);
+  });
+
   it("versiona el nombre del caché con el identificador del build", () => {
     expect(crearNombreCachePaginasPwa("abc123")).not.toBe(
       crearNombreCachePaginasPwa("def456"),

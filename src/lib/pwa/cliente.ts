@@ -1,4 +1,4 @@
-import { crearNombreCachePaginasPwa } from "./cache-name.mjs";
+import { crearNombreCachePaginasPwa, PREFIJO_CACHE_PAGINAS_PWA } from "./cache-name.mjs";
 
 declare const __PWA_BUILD_ID__: string;
 
@@ -24,6 +24,22 @@ export async function purgarPaginasPwa(opciones: OpcionesPurga = {}): Promise<bo
     const cacheStorage = opciones.cacheStorage ?? globalThis.caches;
     const nombreCache = opciones.nombreCache ?? NOMBRE_CACHE_PAGINAS_PWA;
     return await cacheStorage.delete(nombreCache);
+  } catch {
+    return false;
+  }
+}
+
+// Borra cada versión del caché de páginas, no solo la del build actual: el caché de un build anterior también es FAT.
+export async function purgarTodasLasPaginasPwa(
+  opciones: { cacheStorage?: Pick<CacheStorage, "keys" | "delete"> } = {},
+): Promise<boolean> {
+  try {
+    const cacheStorage = opciones.cacheStorage ?? globalThis.caches;
+    const nombres = await cacheStorage.keys();
+    await Promise.all(
+      nombres.filter((n) => n.startsWith(PREFIJO_CACHE_PAGINAS_PWA)).map((n) => cacheStorage.delete(n)),
+    );
+    return true;
   } catch {
     return false;
   }

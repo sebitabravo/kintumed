@@ -38,9 +38,11 @@ const themeColor = "#0f69b4";
         const TOPE_TIMER_MS = 2_147_483_647;
         const comprobarSinRed = () => {
           // Lee el sello al disparar: tras una navegación cliente el valor vigente es el de la página nueva.
-          const valor = document.documentElement.dataset.sesionExpira;
-          if (valor === undefined || navigator.onLine !== false || Date.now() / 1000 < Number(valor)) return;
+          // Un sello no numérico no vence (igual que sesionVencida): NaN nunca cumple la comparación.
+          const sello = Number(document.documentElement.dataset.sesionExpira);
+          if (!(Date.now() / 1000 >= sello) || navigator.onLine !== false) return;
           document.documentElement.classList.add("sesion-pwa-vencida");
+          document.querySelector("[data-contenido-sesion]")?.remove();
           caches
             .keys()
             .then((nombres) =>
@@ -50,6 +52,11 @@ const themeColor = "#0f69b4";
         };
         comprobarSinRed();
         window.addEventListener("offline", comprobarSinRed);
+        document.addEventListener("visibilitychange", comprobarSinRed);
+        // Con la sesión vencida y red de vuelta, recargar deja que el servidor decida (redirige a /login o renderiza).
+        window.addEventListener("online", () => {
+          if (document.documentElement.classList.contains("sesion-pwa-vencida")) location.reload();
+        });
         const valorCarga = document.documentElement.dataset.sesionExpira;
         if (valorCarga !== undefined) {
           const restanteMs = Number(valorCarga) * 1000 - Date.now();
@@ -69,11 +76,21 @@ const themeColor = "#0f69b4";
   <body class="min-h-screen bg-canvas font-sans text-body">
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <slot />
+    <script is:inline>
+      // Si el módulo no cargó, la salvaguarda de head solo ocultó la FAT con CSS: aquí se quita el contenido del DOM.
+      if (document.documentElement.classList.contains("sesion-pwa-vencida")) {
+        document.querySelector("[data-contenido-sesion]")?.remove();
+      }
+    </script>
     <script>
       import { registerSW } from "virtual:pwa-register";
       import { inView } from "motion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
-      import { purgarPaginasPwa, sincronizarUsuarioPwa } from "@/lib/pwa/cliente";
+      import {
+        purgarPaginasPwa,
+        purgarTodasLasPaginasPwa,
+        sincronizarUsuarioPwa,
+      } from "@/lib/pwa/cliente";
       import { sesionVencida } from "@/lib/pwa/sesion";
 
       // setTimeout admite hasta ~24,8 días; la sesión dura 1 h, así que el tope nunca se alcanza.
@@ -90,7 +107,8 @@ const themeColor = "#0f69b4";
         document.documentElement.classList.toggle("sesion-pwa-vencida", ocultar);
         if (ocultar) {
           document.querySelector("[data-contenido-sesion]")?.remove();
-          void purgarPaginasPwa();
+          // Purga todas las versiones: tras una navegación cliente puede quedar caché de una build anterior.
+          void purgarTodasLasPaginasPwa();
         }
         programarVencimientoPwa(expiraEn);
       };
@@ -106,11 +124,8 @@ const themeColor = "#0f69b4";
       comprobarVencimientoPwa();
       document.addEventListener("astro:after-swap", comprobarVencimientoPwa);
       window.addEventListener("offline", comprobarVencimientoPwa);
-      // Al volver la red, la página oculta se recarga para que el servidor decida: redirige a /login o
-      // renderiza la FAT vigente. La recarga no entra en bucle: "online" solo se dispara al recuperar la red.
-      window.addEventListener("online", () => {
-        if (document.documentElement.classList.contains("sesion-pwa-vencida")) location.reload();
-      });
+      // Tras dormir el dispositivo, el timer puede no haber disparado: al reanudar la pestaña se recalcula.
+      document.addEventListener("visibilitychange", comprobarVencimientoPwa);
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         void registerSW({

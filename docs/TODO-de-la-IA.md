@@ -5,9 +5,9 @@ sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes 
 
 ## KIN-016 · PWA y actualizaciones
 
-- Hasta KIN-017 se conserva `registerType: "autoUpdate"`.
-- KIN-017 cambia a `prompt` con `registerSW({ onNeedRefresh })` para pedir confirmación antes de activar la versión
-  nueva.
+- KIN-016 conservó `registerType: "autoUpdate"` hasta KIN-017.
+- KIN-017 lo cambia a `prompt` y muestra el aviso de actualización mediante `onNeedRefresh`; la nueva versión
+  requiere la acción «Actualizar».
 
 ## KIN-021 · suspensión y reprogramación (en revisión)
 

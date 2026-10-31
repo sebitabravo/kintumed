@@ -261,9 +261,9 @@ Alcance, motivos y evidencia de las decisiones:
   precacheado del artefacto de producción y E2E cubre lista y detalle cacheados.
   Ambas frases están en `DESIGN.md`; el aviso no bloquea la ficha.
   `injectRegister: null` evita el registro inline de la integración. La importación
-  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true` y
-  `onRegisterError`; `registerType` seguirá en
-  `autoUpdate` hasta KIN-017, que lo cambiará a un aviso con `onNeedRefresh`.
+  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true`,
+  `onRegisterError` y `onNeedRefresh`. KIN-017 cambia `registerType` a
+  `prompt` y muestra el aviso con la acción explícita «Actualizar».
   `devOptions.enabled` se activa solo al definir `E2E_PUERTO`.
 
   El precache completo sin exclusiones midió 323186 bytes gzip, sobre el límite

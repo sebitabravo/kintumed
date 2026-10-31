@@ -1,0 +1,11 @@
+export const NOMBRE_BD_COLA = "kintumed-sync";
+export const VERSION_BD_COLA = 1;
+export const ALMACEN_EVENTOS = "eventos";
+export const ALMACEN_META = "meta";
+export const CLAVE_VERSION_MANIFIESTO = "version_manifiesto";
+export const EVENTO_COLA_ACTUALIZADA = "kintumed:cola-actualizada";
+export const MAX_LOTE_SYNC = 50;
+
+// `__PWA_BUILD_ID__` lo define Vite; en Node (tests unitarios) no existe y se usa una etiqueta estable.
+export const VERSION_MANIFIESTO_PWA =
+  typeof __PWA_BUILD_ID__ === "undefined" ? "desarrollo" : __PWA_BUILD_ID__;

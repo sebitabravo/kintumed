@@ -2,6 +2,7 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import { BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
 interface Props {
@@ -75,6 +76,18 @@ const themeColor = "#0f69b4";
   </head>
   <body class="min-h-screen bg-canvas font-sans text-body">
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
+    <div hidden data-actualizacion-pwa class="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6 lg:px-10">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class="flex flex-col gap-3 rounded-control border border-hairline bg-pending-background p-4 text-base
+          text-ink sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p>Hay una versión nueva de Kintumed. Actualice para usarla.</p>
+        <button type="button" data-actualizar-pwa class={BOTON_SECUNDARIO}>Actualizar</button>
+      </div>
+    </div>
     <slot />
     <script is:inline>
       // Si el módulo no cargó, la salvaguarda de head solo ocultó la FAT con CSS: aquí se quita el contenido del DOM.
@@ -127,14 +140,37 @@ const themeColor = "#0f69b4";
       // Tras dormir el dispositivo, el timer puede no haber disparado: al reanudar la pestaña se recalcula.
       document.addEventListener("visibilitychange", comprobarVencimientoPwa);
 
+      let actualizacionPwaPendiente = false;
+      let actualizarPwa: ((reloadPage?: boolean) => Promise<void>) | undefined;
+
+      const mostrarAvisoActualizacion = () => {
+        const aviso = document.querySelector<HTMLElement>("[data-actualizacion-pwa]");
+        if (aviso) aviso.hidden = !actualizacionPwaPendiente;
+      };
+
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-        void registerSW({
+        actualizarPwa = registerSW({
           immediate: true,
+          onNeedRefresh() {
+            actualizacionPwaPendiente = true;
+            mostrarAvisoActualizacion();
+          },
           onRegisterError(error: unknown) {
             console.error("No se pudo registrar el Service Worker de la PWA.", error);
           },
         });
       }
+
+      document.addEventListener("click", (evento) => {
+        const objetivo = evento.target;
+        if (!(objetivo instanceof Element) || !objetivo.closest("[data-actualizar-pwa]")) return;
+        const boton = objetivo.closest<HTMLButtonElement>("[data-actualizar-pwa]");
+        if (boton) {
+          boton.disabled = true;
+        }
+        void actualizarPwa?.(true);
+      });
+      document.addEventListener("astro:page-load", mostrarAvisoActualizacion);
 
       const sincronizarSesionPwa = () => {
         if (window.location.pathname === "/login") {

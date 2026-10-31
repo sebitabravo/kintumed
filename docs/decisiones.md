@@ -260,8 +260,9 @@ Alcance, motivos y evidencia de las decisiones:
   solo precachea el punto de entrada; `test:sw-build` verifica el fallback
   precacheado del artefacto de producción y E2E cubre lista y detalle cacheados.
   Ambas frases están en `DESIGN.md`; el aviso no bloquea la ficha.
-  La importación manual `registerSW` vive en `BaseLayout.astro` con
-  `immediate: true` y `onRegisterError`; `registerType` seguirá en
+  `injectRegister: null` evita el registro inline de la integración. La importación
+  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true` y
+  `onRegisterError`; `registerType` seguirá en
   `autoUpdate` hasta KIN-017, que lo cambiará a un aviso con `onNeedRefresh`.
   `devOptions.enabled` se activa solo al definir `E2E_PUERTO`.
 

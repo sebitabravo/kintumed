@@ -364,11 +364,45 @@ test("KIN-016: sin módulo cargado, el timer del head oculta la FAT al vencer si
   try {
     await page.clock.fastForward(61_000);
     await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
-    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeHidden();
+    // El nodo sale del DOM, no solo queda oculto por CSS.
+    await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toHaveCount(0);
     await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
   } finally {
     await context.setOffline(false);
   }
+});
+
+test("KIN-016: sin módulo cargado, volver la red recarga la pestaña vencida", async ({
+  page,
+  context,
+}) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+
+  let moduloBloqueado = false;
+  await page.route(/BaseLayout\.astro\?astro&type=script/, (solicitud) => {
+    moduloBloqueado = true;
+    return solicitud.abort();
+  });
+  await page.reload();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  expect(moduloBloqueado).toBe(true);
+
+  // Sin `clock.install`: el vencimiento se aplica con el evento "offline" del head.
+  await page.clock.setFixedTime((Number(expira) + 1) * 1000);
+  await context.setOffline(true);
+  await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toHaveCount(0);
+
+  // Sin módulo, la recuperación la hace el listener "online" del head: recarga y el servidor decide.
+  await page.clock.setFixedTime(new Date());
+  await context.setOffline(false);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible({ timeout: 15_000 });
 });
 
 test("KIN-016: al volver la red, la pestaña vencida recarga y el servidor decide", async ({
@@ -380,11 +414,11 @@ test("KIN-016: al volver la red, la pestaña vencida recarga y el servidor decid
   await page.goto(ruta);
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
   await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
-  const expiraMs = Number(await page.locator("html").getAttribute("data-sesion-expira")) * 1000;
-  expect(Number.isFinite(expiraMs)).toBe(true);
-
-  // Sin `clock.install`: install pausa los timers de la página y la recarga de recuperación no termina de cargar.
-  await page.clock.setFixedTime(expiraMs + 1000);
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+  // Solo `setFixedTime`, sin `clock.install`: en nuestras corridas, con install la recarga de recuperación
+  // no terminó de cargar (observado, sin causa confirmada).
+  await page.clock.setFixedTime((Number(expira) + 1) * 1000);
   await context.setOffline(true);
   await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
 
@@ -395,11 +429,35 @@ test("KIN-016: al volver la red, la pestaña vencida recarga y el servidor decid
   await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeHidden();
 });
 
+test("KIN-016: al reanudar la pestaña sin red, un vencimiento sin timer oculta la FAT", async ({
+  page,
+  context,
+}) => {
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+
+  // Sin red antes del vencimiento: el evento "offline" ocurre con la sesión aún vigente y no oculta nada.
+  await context.setOffline(true);
+  // Luego el reloj pasa el vencimiento sin disparar timers, como tras dormir el dispositivo.
+  // Solo el evento de reanudación puede ocultar la FAT.
+  await page.clock.setFixedTime((Number(expira) + 1) * 1000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeHidden();
+  await expect.poll(() => rutasEnCachePwa(page)).toEqual([]);
+});
+
 test("KIN-016: la FAT offline vence con la sesión y purga su caché", async ({ page, context }) => {
   await abrirFatConVencimientoCercano(page);
   const ruta = `/pwa/atenciones/${atencion.id}`;
-  const expiraMs = Number(await page.locator("html").getAttribute("data-sesion-expira")) * 1000;
-  expect(Number.isFinite(expiraMs)).toBe(true);
+  const expira = await page.locator("html").getAttribute("data-sesion-expira");
+  expect(expira).not.toBeNull();
+  const expiraMs = Number(expira) * 1000;
   await page.clock.setFixedTime(expiraMs - 1000);
   await context.setOffline(true);
   try {

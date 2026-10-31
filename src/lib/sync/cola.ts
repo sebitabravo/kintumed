@@ -49,7 +49,7 @@ const esquemaEntradaEvento = z
     agregado: z.string().regex(/^[a-z_]{1,20}$/),
     agregadoId: z.uuid(),
     tipo: z.string().regex(/^[a-z_]{1,40}$/),
-    datos: z.record(z.string(), z.unknown()).optional(),
+    datos: z.record(z.string(), z.json()).optional(),
   })
   .strict();
 

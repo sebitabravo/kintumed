@@ -98,6 +98,19 @@ describe("crearEventoCola", () => {
     ).toThrow(ErrorCola);
   });
 
+  it.each([
+    ["BigInt", { valor: BigInt(1) }],
+    ["undefined", { valor: undefined }],
+  ])("rechaza datos que JSON no puede representar (%s)", (_caso, datos) => {
+    expect(() =>
+      crearEventoCola(entrada({ datos }), {
+        ahoraMs: AHORA,
+        versionManifiesto: VERSION,
+        generarUuid: () => UUID_A,
+      }),
+    ).toThrow(ErrorCola);
+  });
+
   it("usa un objeto de datos vacío cuando no se envían datos", () => {
     const creado = crearEventoCola(entrada({ datos: undefined }), {
       ahoraMs: AHORA,

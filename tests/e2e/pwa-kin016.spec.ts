@@ -375,15 +375,23 @@ test("KIN-016: al volver la red, la pestaña vencida recarga y el servidor decid
   page,
   context,
 }) => {
-  await abrirFatConVencimientoCercano(page);
+  await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await page.goto(ruta);
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(ruta);
+  const expiraMs = Number(await page.locator("html").getAttribute("data-sesion-expira")) * 1000;
+  expect(Number.isFinite(expiraMs)).toBe(true);
+
+  // Sin `clock.install`: install pausa los timers de la página y la recarga de recuperación no termina de cargar.
+  await page.clock.setFixedTime(expiraMs + 1000);
   await context.setOffline(true);
-  await page.clock.fastForward(61_000);
   await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
 
   // Con la red de vuelta, el reloj vuelve a la hora real: la sesión sigue vigente en el servidor.
   await page.clock.setFixedTime(new Date());
   await context.setOffline(false);
-  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Sesión vencida" })).toBeHidden();
 });
 

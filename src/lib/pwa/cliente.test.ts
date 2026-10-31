@@ -22,6 +22,17 @@ describe("cache de páginas PWA", () => {
     expect(cacheStorage.delete).toHaveBeenCalledTimes(2);
   });
 
+  it("devuelve false y no borra nada si Cache Storage no puede listar las versiones", async () => {
+    const cacheStorage = {
+      keys: vi.fn().mockRejectedValue(new DOMException("Storage bloqueado", "SecurityError")),
+      delete: vi.fn().mockResolvedValue(true),
+    } as unknown as CacheStorage;
+
+    expect(await purgarTodasLasPaginasPwa({ cacheStorage })).toBe(false);
+
+    expect(cacheStorage.delete).not.toHaveBeenCalled();
+  });
+
   it("versiona el nombre del caché con el identificador del build", () => {
     expect(crearNombreCachePaginasPwa("abc123")).not.toBe(
       crearNombreCachePaginasPwa("def456"),

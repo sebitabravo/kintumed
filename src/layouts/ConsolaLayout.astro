@@ -1,15 +1,18 @@
 ---
 import type { TransitionDirectionalAnimations } from "astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import AvisoConexion from "@/components/pwa/AvisoConexion.astro";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
+import { ENLACE, TARJETA } from "@/components/ui/clases";
 import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
 
 interface Props {
   title: string;
+  pwa?: boolean;
 }
 
-const { title } = Astro.props;
+const { title, pwa = false } = Astro.props;
 const usuario = Astro.locals.user;
 const enlaces = usuario ? enlacesDeNavegacion(usuario.rol) : [];
 
@@ -25,7 +28,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
 };
 ---
 
-<BaseLayout title={title} transiciones>
+<BaseLayout title={title} transiciones sesionExpiraEn={pwa ? Astro.locals.sesionExpiraEn : undefined}>
   <div class="min-h-screen bg-surface-soft lg:grid lg:grid-cols-[var(--width-sidebar)_minmax(0,1fr)]">
     {usuario && (
       <a
@@ -46,7 +49,21 @@ const transicionContenido: TransitionDirectionalAnimations = {
         transition:animate={transicionContenido}
         class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
       >
-        <slot />
+        {pwa && <AvisoConexion />}
+        {
+          pwa && (
+            <section data-sesion-vencida role="status" class={`${TARJETA} p-5`}>
+              <h2 class="text-heading-small font-semibold text-ink">Sesión vencida</h2>
+              <p class="mt-2 text-base text-body">
+                La sesión venció sin conexión. Conecte la red y vuelva a ingresar para ver esta ficha.
+              </p>
+              <a href="/login" class={`${ENLACE} mt-3`}>Volver a ingresar</a>
+            </section>
+          )
+        }
+        <div data-contenido-sesion>
+          <slot />
+        </div>
       </main>
     </div>
   </div>

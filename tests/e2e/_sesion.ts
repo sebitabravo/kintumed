@@ -48,6 +48,42 @@ export const iniciarSesion = async (page: Page, correo: string, clave: string): 
   await page.goto("/login");
   await page.locator("#email").fill(correo);
   await page.locator("#password").fill(clave);
+  const respuestaLoginPendiente = page.waitForResponse((respuesta) => {
+    const solicitud = respuesta.request();
+    return solicitud.method() === "POST" && new URL(respuesta.url()).pathname === "/api/auth/login";
+  });
+  const regresoLoginPendiente = page.waitForResponse(
+    (respuesta) => {
+      if (!respuesta.request().isNavigationRequest()) return false;
+      const location = respuesta.headers().location;
+      return Boolean(location && new URL(location, respuesta.url()).pathname.startsWith("/login"));
+    },
+    { timeout: 0 },
+  );
   await page.getByTestId("login-submit-button").click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  const respuestaLogin = await respuestaLoginPendiente;
+  if (respuestaLogin.status() >= 400) {
+    throw new Error(`El endpoint de login respondió HTTP ${respuestaLogin.status()}.`);
+  }
+
+  const location = respuestaLogin.headers().location;
+  if (location) {
+    const destino = new URL(location, respuestaLogin.url());
+    if (destino.pathname.startsWith("/login")) {
+      const codigo = destino.searchParams.get("error") ?? "sin código";
+      throw new Error(`Inicio de sesión rechazado (${codigo}).`);
+    }
+  }
+
+  const navegacion = await Promise.race([
+    page
+      .waitForURL((url) => !url.pathname.startsWith("/login"), { waitUntil: "domcontentloaded" })
+      .then(() => null),
+    regresoLoginPendiente,
+  ]);
+  if (navegacion) {
+    const destino = new URL(navegacion.headers().location!, navegacion.url());
+    const codigo = destino.searchParams.get("error") ?? "sin código";
+    throw new Error(`La navegación después del login volvió a /login (${codigo}).`);
+  }
 };

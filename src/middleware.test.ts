@@ -28,6 +28,8 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
       expect(esRutaPublica("/manifest.webmanifest")).toBe(true);
+      expect(esRutaPublica("/pwa/sin-conexion")).toBe(true);
+      expect(esRutaPublica("/pwa/sin-conexion/")).toBe(true);
       expect(esRutaPublica("/_astro/main.css")).toBe(true);
       expect(esRutaPublica("/_astro/hoisted.js")).toBe(true);
       expect(esRutaPublica("/_image?href=foo")).toBe(true);
@@ -182,6 +184,7 @@ describe("onRequest middleware", () => {
   let mockNext: MiddlewareNext;
   let mockRedirect: ReturnType<typeof vi.fn>;
   let mockGetUser: ReturnType<typeof vi.fn>;
+  let mockGetSession: ReturnType<typeof vi.fn>;
   let insertarAuditoria: ReturnType<typeof vi.fn>;
 
   const crearUsuario = (id: string, rol?: string): User => ({
@@ -221,10 +224,12 @@ describe("onRequest middleware", () => {
     vi.restoreAllMocks();
     mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
     mockGetUser = vi.fn().mockResolvedValue({ data: { user: null }, error: null });
+    mockGetSession = vi.fn().mockResolvedValue({ data: { session: null }, error: null });
 
     vi.spyOn(serverSupabase, "crearClienteServidor").mockReturnValue({
       auth: {
         getUser: mockGetUser,
+        getSession: mockGetSession,
       },
     } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>);
 
@@ -232,6 +237,36 @@ describe("onRequest middleware", () => {
     vi.spyOn(adminSupabase, "crearClienteAdmin").mockReturnValue({
       from: vi.fn(() => ({ insert: insertarAuditoria })),
     } as unknown as ReturnType<typeof adminSupabase.crearClienteAdmin>);
+  });
+
+  it("expone el vencimiento solo tras validar al mismo usuario", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("u", "tripulacion") }, error: null });
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "u" }, expires_at: 1_900_000_000 } }, error: null,
+    });
+    const context = crearContexto("/pwa");
+    await onRequest(context, mockNext);
+    expect(context.locals.sesionExpiraEn).toBe(1_900_000_000);
+    expect(mockGetSession).toHaveBeenCalledTimes(1);
+    expect(mockGetUser.mock.invocationCallOrder[0]).toBeLessThan(mockGetSession.mock.invocationCallOrder[0]!);
+  });
+
+  it("no publica el vencimiento de otra sesión distinta del usuario validado", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("u", "tripulacion") }, error: null });
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "otro" }, expires_at: 1_900_000_000 } }, error: null,
+    });
+    const context = crearContexto("/pwa");
+    await onRequest(context, mockNext);
+    expect(context.locals.sesionExpiraEn).toBeUndefined();
+  });
+
+  it("limpia el vencimiento sin usuario validado", async () => {
+    const context = crearContexto("/");
+    Object.assign(context.locals, { sesionExpiraEn: 1_900_000_000 });
+    await onRequest(context, mockNext);
+    expect(context.locals.sesionExpiraEn).toBeUndefined();
+    expect(mockGetSession).not.toHaveBeenCalled();
   });
 
   it("permite acceso a ruta pública sin autenticación e inyecta supabase y user: null", async () => {
@@ -293,7 +328,7 @@ describe("onRequest middleware", () => {
       mockGetUser.mockResolvedValueOnce({ data: { user: rol ? crearUsuario("u", rol) : null }, error: null });
       vi.mocked(serverSupabase.crearClienteServidor).mockImplementationOnce(({ cabeceras }) => {
         cabeceras.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
-        return { auth: { getUser: mockGetUser } } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>;
+        return { auth: { getUser: mockGetUser, getSession: mockGetSession } } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>;
       });
 
       const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;

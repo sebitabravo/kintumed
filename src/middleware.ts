@@ -62,6 +62,7 @@ function esRutaProtegida(normalizada: string): boolean {
  */
 export function esRecursoEstatico(pathname: string): boolean {
   const normalizada = normalizarRuta(pathname);
+  if (normalizada === "/pwa/sin-conexion") return true;
   if (esRutaProtegida(normalizada) || normalizada.startsWith("/api/")) {
     return false;
   }
@@ -81,6 +82,7 @@ export function esRecursoEstatico(pathname: string): boolean {
  */
 export function esRutaPublica(pathname: string): boolean {
   const normalizada = normalizarRuta(pathname);
+  if (normalizada === "/pwa/sin-conexion") return true;
   if (esRutaProtegida(normalizada)) {
     return false;
   }
@@ -201,6 +203,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
   context.locals.supabase = supabase;
   context.locals.user = null;
+  context.locals.sesionExpiraEn = undefined;
 
   try {
     const {
@@ -212,6 +215,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const rol = obtenerRolDesdeUsuario(authUser);
       if (rol) {
         context.locals.user = crearSesionUsuario(authUser, rol);
+        // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado. La comparación de
+        // usuario evita publicar el vencimiento de otra sesión si la cookie no coincide con el usuario validado.
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user.id === authUser.id) {
+          context.locals.sesionExpiraEn = session.expires_at;
+        }
       }
     }
   } catch {

@@ -943,6 +943,11 @@ const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
     path: () => `/pwa/atenciones/${atencionId}`,
     denegaciones: { ...soloRedireccion(CONSOLA_SIN_PWA), ...conAviso(["admin"], AVISO_TRIPULACION) },
   },
+  {
+    route: "/pwa/atencion/{id}",
+    path: () => `/pwa/atencion/${atencionId}`,
+    denegaciones: { ...soloRedireccion(CONSOLA_SIN_PWA), ...conAviso(["admin"], AVISO_TRIPULACION) },
+  },
 ];
 
 const RAIZ_PAGINAS = join(process.cwd(), "src", "pages");
@@ -958,11 +963,15 @@ const patronRuta = (archivo: string, extension: string): string =>
     .replace(/\/index$/, "")
     .replace(/\[([^\]]+)\]/g, "{$1}");
 
+// src/middleware.ts: el fallback offline es público por diseño, sin datos de usuario ni rol que negar.
+const VISTAS_SIN_ROL = new Set(["/pwa/sin-conexion"]);
+
 const inventarioVistas = (): string[] =>
   ["admin", "consola", "pwa"]
     .flatMap((carpeta) => listarArchivos(join(RAIZ_PAGINAS, carpeta)))
     .filter((archivo) => archivo.endsWith(".astro"))
     .map((archivo) => patronRuta(archivo, ".astro"))
+    .filter((ruta) => !VISTAS_SIN_ROL.has(ruta))
     .sort();
 
 const RAIZ_API = join(RAIZ_PAGINAS, "api");

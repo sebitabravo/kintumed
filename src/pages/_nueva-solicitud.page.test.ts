@@ -96,8 +96,19 @@ describe("nueva.astro (alta de solicitud, KIN-007)", () => {
 
   it("aplica tokens de diseño y descripciones accesibles a los errores de campo", async () => {
     const html = await renderizar(OPERADORA);
+    const htmlSinColorTema = html.replace(
+      /<meta name="theme-color" content="#[0-9a-fA-F]{3,8}">/,
+      "",
+    );
+    const clasesProhibidas = new RegExp(
+      [
+        "(?:slate-|emerald-|amber-|red-|cyan-|green-|blue-",
+        "|text-sm|text-xs|rounded-md|rounded-lg|shadow-",
+        "|#[0-9a-fA-F]{3,8}\\b)",
+      ].join(""),
+    );
 
-    expect(html).not.toMatch(/(?:slate-|emerald-|amber-|red-|cyan-|green-|blue-|text-sm|text-xs|rounded-md|rounded-lg|shadow-|#[0-9a-fA-F]{3,8}\b)/);
+    expect(htmlSinColorTema).not.toMatch(clasesProhibidas);
     expect(html).toContain("text-heading-large");
     expect(html).toContain("min-h-11");
     expect(html).toContain("text-base");

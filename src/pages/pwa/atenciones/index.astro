@@ -12,6 +12,7 @@ const autorizado = usuario?.rol === "tripulacion";
 const resultado = autorizado ? await cargarAtencionesAsignadas(Astro.locals.supabase) : null;
 const errorCarga = resultado?.ok === false;
 const atenciones = resultado?.ok ? resultado.atenciones : [];
+if (errorCarga) Astro.response.status = 503;
 const fechaHora = (valor: string | null): string => {
   if (!valor) return "Sin programación";
   const fecha = new Date(valor);
@@ -25,7 +26,7 @@ const fechaHora = (valor: string | null): string => {
 };
 ---
 
-<ConsolaLayout title="Atenciones asignadas">
+<ConsolaLayout title="Atenciones asignadas" pwa>
   <div data-entrar class="space-y-6">
     <EncabezadoPagina
       titulo="Atenciones asignadas"

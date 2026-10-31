@@ -1,0 +1,31 @@
+<div
+  hidden
+  data-aviso-conexion
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  class="mb-6 rounded-control border border-hairline bg-pending-background p-4 text-base text-ink"
+>
+  <p hidden data-aviso-con-copia>Sin conexión: mostrando la última copia guardada.</p>
+</div>
+
+<script is:inline>
+  (() => {
+    const actualizarAvisoConexion = () => {
+      const aviso = document.querySelector("[data-aviso-conexion]");
+      if (!(aviso instanceof HTMLElement)) return;
+      const conCopia = aviso.querySelector("[data-aviso-con-copia]");
+      if (conCopia instanceof HTMLElement) conCopia.hidden = navigator.onLine;
+      aviso.hidden = navigator.onLine;
+    };
+
+    if (document.documentElement.dataset.pwaAvisoConectividad !== "instalado") {
+      document.documentElement.dataset.pwaAvisoConectividad = "instalado";
+      window.addEventListener("offline", actualizarAvisoConexion);
+      window.addEventListener("online", actualizarAvisoConexion);
+      document.addEventListener("astro:page-load", actualizarAvisoConexion);
+    }
+
+    actualizarAvisoConexion();
+  })();
+</script>

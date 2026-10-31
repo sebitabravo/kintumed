@@ -2,21 +2,68 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
 interface Props {
   title: string;
   transiciones?: boolean;
+  sesionExpiraEn?: number;
 }
 
-const { title, transiciones = false } = Astro.props;
+const { title, transiciones = false, sesionExpiraEn } = Astro.props;
+const usuarioId = Astro.locals.user?.id ?? "";
+const themeColor = "#0f69b4";
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-usuario-id={usuarioId} data-sesion-expira={sesionExpiraEn}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={themeColor} />
+    <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
+    <style is:global>
+      html.sesion-pwa-vencida [data-contenido-sesion] { display: none; }
+      html:not(.sesion-pwa-vencida) [data-sesion-vencida] { display: none; }
+    </style>
+    <script is:inline define:vars={{ prefijo: PREFIJO_CACHE_PAGINAS_PWA }}>
+      // Antes del primer paint: sin red, una FAT vencida no debe verse aunque el módulo de la página no cargue.
+      // Este script no puede importar el módulo, por eso repite la comparación. Si la purga falla aquí, el módulo
+      // la reintenta al cargar; si el módulo no carga, no hay reintento y el error se descarta a propósito.
+      // Con red no se oculta nada: el servidor decide en la próxima navegación (redirige a /login).
+      // 2_147_483_647 es el máximo de setTimeout (~24,8 días); la sesión dura 1 h.
+      (() => {
+        const TOPE_TIMER_MS = 2_147_483_647;
+        const comprobarSinRed = () => {
+          // Lee el sello al disparar: tras una navegación cliente el valor vigente es el de la página nueva.
+          // Un sello no numérico no vence (igual que sesionVencida): NaN nunca cumple la comparación.
+          const sello = Number(document.documentElement.dataset.sesionExpira);
+          if (!(Date.now() / 1000 >= sello) || navigator.onLine !== false) return;
+          document.documentElement.classList.add("sesion-pwa-vencida");
+          document.querySelector("[data-contenido-sesion]")?.remove();
+          caches
+            .keys()
+            .then((nombres) =>
+              Promise.all(nombres.filter((n) => n.startsWith(prefijo)).map((n) => caches.delete(n))),
+            )
+            .catch(() => undefined);
+        };
+        comprobarSinRed();
+        window.addEventListener("offline", comprobarSinRed);
+        document.addEventListener("visibilitychange", comprobarSinRed);
+        // Con la sesión vencida y red de vuelta, recargar deja que el servidor decida (redirige a /login o renderiza).
+        window.addEventListener("online", () => {
+          if (document.documentElement.classList.contains("sesion-pwa-vencida")) location.reload();
+        });
+        const valorCarga = document.documentElement.dataset.sesionExpira;
+        if (valorCarga !== undefined) {
+          const restanteMs = Number(valorCarga) * 1000 - Date.now();
+          if (restanteMs > 0 && restanteMs <= TOPE_TIMER_MS) setTimeout(comprobarSinRed, restanteMs);
+        }
+      })();
+    </script>
     {transiciones && <ClientRouter />}
     <script is:inline>
       // Síncrono, antes del primer paint. La salvaguarda evita contenido oculto si el script de Motion falla.
@@ -29,9 +76,97 @@ const { title, transiciones = false } = Astro.props;
   <body class="min-h-screen bg-canvas font-sans text-body">
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <slot />
+    <script is:inline>
+      // Si el módulo no cargó, la salvaguarda de head solo ocultó la FAT con CSS: aquí se quita el contenido del DOM.
+      if (document.documentElement.classList.contains("sesion-pwa-vencida")) {
+        document.querySelector("[data-contenido-sesion]")?.remove();
+      }
+    </script>
     <script>
+      import { registerSW } from "virtual:pwa-register";
       import { inView } from "motion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
+      import {
+        purgarPaginasPwa,
+        purgarTodasLasPaginasPwa,
+        sincronizarUsuarioPwa,
+      } from "@/lib/pwa/cliente";
+      import { sesionVencida } from "@/lib/pwa/sesion";
+
+      // setTimeout admite hasta ~24,8 días; la sesión dura 1 h, así que el tope nunca se alcanza.
+      const TOPE_TIMER_MS = 2_147_483_647;
+      let temporizadorVencimiento: number | undefined;
+
+      // Se ejecuta al cargar, tras cada navegación cliente (Astro copia los atributos de <html>), al perder red
+      // y al vencer con la pestaña abierta. Solo oculta y purga sin red: con red decide el servidor en la próxima
+      // navegación (redirige a /login). navigator.onLine indica interfaz, no alcance del servidor; ese límite está en D-97.
+      const comprobarVencimientoPwa = () => {
+        const valor = document.documentElement.dataset.sesionExpira;
+        const expiraEn = valor === undefined ? undefined : Number(valor);
+        const ocultar = sesionVencida(expiraEn, Date.now()) && navigator.onLine === false;
+        document.documentElement.classList.toggle("sesion-pwa-vencida", ocultar);
+        if (ocultar) {
+          document.querySelector("[data-contenido-sesion]")?.remove();
+          // Purga todas las versiones: tras una navegación cliente puede quedar caché de una build anterior.
+          void purgarTodasLasPaginasPwa();
+        }
+        programarVencimientoPwa(expiraEn);
+      };
+      const programarVencimientoPwa = (expiraEn: number | undefined) => {
+        clearTimeout(temporizadorVencimiento);
+        if (expiraEn === undefined) return;
+        const restanteMs = expiraEn * 1000 - Date.now();
+        if (restanteMs > 0 && restanteMs <= TOPE_TIMER_MS) {
+          temporizadorVencimiento = window.setTimeout(comprobarVencimientoPwa, restanteMs);
+        }
+      };
+
+      comprobarVencimientoPwa();
+      document.addEventListener("astro:after-swap", comprobarVencimientoPwa);
+      window.addEventListener("offline", comprobarVencimientoPwa);
+      // Tras dormir el dispositivo, el timer puede no haber disparado: al reanudar la pestaña se recalcula.
+      document.addEventListener("visibilitychange", comprobarVencimientoPwa);
+
+      if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+        void registerSW({
+          immediate: true,
+          onRegisterError(error: unknown) {
+            console.error("No se pudo registrar el Service Worker de la PWA.", error);
+          },
+        });
+      }
+
+      const sincronizarSesionPwa = () => {
+        if (window.location.pathname === "/login") {
+          try {
+            localStorage.removeItem("kintumed_pwa_uid");
+          } catch {
+            // Ignorar si localStorage no está disponible.
+          }
+          void purgarPaginasPwa();
+          return;
+        }
+
+        const uidActual = document.documentElement.dataset.usuarioId || "";
+        if (uidActual) void sincronizarUsuarioPwa(uidActual);
+      };
+      sincronizarSesionPwa();
+      document.addEventListener("astro:page-load", sincronizarSesionPwa);
+
+      document.addEventListener("submit", (evento) => {
+        const formulario = evento.target;
+        if (
+          formulario instanceof HTMLFormElement &&
+          formulario.getAttribute("action") === "/api/auth/logout"
+        ) {
+          try {
+            localStorage.removeItem("kintumed_pwa_uid");
+          } catch {
+            // Ignorar si localStorage no está disponible.
+          }
+          void purgarPaginasPwa();
+        }
+      });
 
       const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
       let temporizadorBarra: number | undefined;

@@ -8,6 +8,11 @@ minimumReleaseAge: 4320
 allowBuilds:
   esbuild: false
 
+# KIN-016: retirar esta excepción cuando @vite-pwa/astro publique una versión con peer de Astro 7.
+peerDependencyRules:
+  allowedVersions:
+    "@vite-pwa/astro>astro": "7.3.5"
+
 # Parche de seguridad: @vercel/routing-utils fija path-to-regexp 6.1.0, vulnerable a ReDoS.
 # Parche de seguridad: GHSA-mrhx-c7xc-m3w5 (zod >= 4.0.0 < 4.6.6) llega por @vercel/cli-config; fuerza 4.6.6.
 # Parche de seguridad: undici >= 8.0.0 < 8.12.2 (GHSA-xjj6-f33q-929c, GHSA-4qv8-2p9j-2685, SRI) llega por astro>unifont.

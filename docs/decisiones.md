@@ -107,6 +107,12 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-92 | Confirmado por el dueño | Reprogramación como solicitud nueva vinculada. |
 | D-93 | Confirmado por el dueño | Aviso de suspensión de solo lectura y regreso acotado. |
 | D-94 | Confirmado por el dueño | KPI-P4 como invariante prospectivo y excepción histórica de semilla. |
+| D-95 | Confirmado por el dueño | PWA: fallback estático, TTL 1 h, start_url /pwa/atenciones, caché versionado. |
+| D-96 | Confirmado por el dueño | Dependencias de desarrollo aprobadas por escrito para KIN-016: `vercel@65.4.0` y `@lhci/cli@0.15.1`, versiones fijadas y publicadas hace más de 3 días. No se agregan al repo mientras no exista un runtime de producción local (ver D-100). |
+| D-97 | Confirmado por el dueño | PWA sin red: al vencer la sesión, la FAT en caché se purga y se quita del DOM; se muestra el aviso «Sesión vencida» con la acción «Volver a ingresar». No se mantiene hasta el TTL. Solo sin red: con red no oculta la FAT y el servidor decide en la próxima navegación (redirige a `/login`). Cubre la carga, la navegación cliente, la pérdida de red y la pestaña abierta, con un timer en el `<head>` (independiente del módulo) y otro en el módulo; ambos leen el sello vigente al disparar. Al volver la red, la página oculta se recarga y decide el servidor. Al reanudar la pestaña (`visibilitychange`) se recalcula, por si el timer no disparó mientras el dispositivo dormía. Sin módulo cargado, el head aplica el mismo comportamiento: oculta, quita el contenido del DOM, purga y recarga al volver la red. La purga borra todas las versiones del caché de páginas, no solo la actual. Límites aceptados: el guard vive en el navegador, depende del reloj del dispositivo (alterable) y de `navigator.onLine` (indica interfaz de red, no alcance del servidor); no reemplaza la autorización de servidor ni RLS. Pérdida aceptada: al quitar el contenido se descartan las entradas no enviadas de la FAT visible; la cola offline de envío es KIN-017. Compromiso aceptado: el sello es el del render, así que si la sesión se renovó después, sin red el aviso puede aparecer antes (ocultar de más, nunca mostrar de más). |
+| D-98 | Límite aceptado por el dueño | Lighthouse CI con rendimiento ≥ 0,85 y LCP < 2,5 s (Informe 2) no se implementa en este PR: requiere un runtime de producción local (ver D-100). |
+| D-99 | Propuesta registrada | PWA: `autoUpdate` se conserva hasta KIN-017; se mantiene `@vite-pwa/astro`; el check "PWA instalable" de Lighthouse se reemplaza por checks de manifest, SW e íconos en E2E; el aviso de copia en caché no se implementa (opcional en la revisión). |
+| D-100 | Límite aceptado por el dueño | E2E contra build de producción no corre localmente: `astro preview` sirve solo `dist/` y sale antes de quedar listo; el SW parcheado vive en `.vercel/output/static/sw.js`; `vercel dev` es el dev server sin modo prebuilt. Cobertura en CI: E2E contra dev y contrato del artefacto de Vercel (`test:sw-build`). Residual: el E2E de producción y la medición de Lighthouse quedan pendientes hasta un preview de Vercel. |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -222,6 +228,55 @@ Alcance, motivos y evidencia de las decisiones:
   de la semilla conservan el texto `No factible` sin `motivo_rechazo_id`: son una
   excepción histórica documentada, no se modifican por D-89 y alinear la semilla
   queda fuera de KIN-021. Confirmado por el dueño, 26-oct-2026.
+- **D-95 (actualización del PR #115):** KIN-016 (#22) conserva
+  `@vite-pwa/astro@1.2.0` fijada. Se mantiene en
+  `pnpm-workspace.yaml` la excepción peer `@vite-pwa/astro>astro: 7.3.5` porque
+  el paquete declara compatibilidad peer solo hasta Astro 5; se retira cuando
+  publique una versión cuyo peer admita Astro 7.
+
+  `scripts/pwa/generar-iconos.mjs` genera el manifiesto y los cuatro PNG desde
+  el SVG maestro y los tokens de `DESIGN.md`; `start_url` es `/pwa/atenciones`.
+  El manifiesto conserva `scope: "/"` para que `/login` y `/logout` sigan dentro
+  de la aplicación instalada; Workbox limita por separado su caché runtime a
+  documentos `/pwa/*`. La ruta `/pwa/atencion/<id>` se normaliza a
+  `/pwa/atenciones/<id>`.
+
+  Workbox usa `NetworkFirst` para HTML PWA con espera de 3 s, máximo 30 entradas,
+  TTL de 3600 s —por el máximo de una hora para revocar sesión ante pérdida o
+  robo del dispositivo— y respuestas guardables solo con estado 200 sin redirección.
+  No cachea `/api/*` y no mantiene caché runtime para el shell: los activos quedan
+  en precache. El nombre `kintumed-pwa-paginas-<commit>` usa el SHA de Vercel o
+  GitHub, o el commit local; al activar se eliminan versiones anteriores y el
+  caché legacy `kintumed-pwa-shell-v1`. Un redirect de `/pwa/*` a `/login` borra
+  las versiones de ese caché. El logout y `/login` llaman a
+  `purgarPaginasPwa()`; el cambio de usuario o un fallo de `localStorage` también
+  invalida las fichas.
+
+  El fallback `/pwa/sin-conexion` es una página prerenderizada sin layout de
+  sesión, incluida en precache y servida por `PrecacheFallbackPlugin`; no hay
+  `navigateFallback` al home. El aviso de copia está en el HTML cacheado para
+  que se ejecute offline; Workbox aplica la vigencia de una hora y el fallback
+  muestra la frase aprobada para una ruta sin copia. En desarrollo el worker
+  solo precachea el punto de entrada; `test:sw-build` verifica el fallback
+  precacheado del artefacto de producción y E2E cubre lista y detalle cacheados.
+  Ambas frases están en `DESIGN.md`; el aviso no bloquea la ficha.
+  `injectRegister: null` evita el registro inline de la integración. La importación
+  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true` y
+  `onRegisterError`; `registerType` seguirá en
+  `autoUpdate` hasta KIN-017, que lo cambiará a un aviso con `onNeedRefresh`.
+  `devOptions.enabled` se activa solo al definir `E2E_PUERTO`.
+
+  El precache completo sin exclusiones midió 323186 bytes gzip, sobre el límite
+  de 300000; se conserva la lista de exclusiones. El build con ella midió
+  158969 bytes gzip en 26 recursos. Confirmado por el dueño, 28-oct-2026.
+
+  Fuentes oficiales: [Workbox plugins](https://developer.chrome.com/docs/workbox/using-plugins),
+  [fallback de precache](https://developer.chrome.com/docs/workbox/migration/migrate-from-v5/),
+  [vite-pwa en Astro](https://vite-pwa-org.netlify.app/frameworks/astro),
+  [Service Worker en desarrollo](https://vite-pwa-org.netlify.app/guide/development),
+  [registro del Service Worker](https://vite-pwa-org.netlify.app/guide/register-service-worker),
+  [prerender de Astro](https://docs.astro.build/en/guides/on-demand-rendering/) y
+  [SHA del commit en Vercel](https://vercel.com/docs/environment-variables/system-environment-variables).
 
 Ampliación de D-25 — La semilla emite la historia de estados con `transicionar`. Una reejecución con un generador distinto
 aborta y pide reset local. Antes de escribir compara todas las columnas de los eventos e hitos con ids ya

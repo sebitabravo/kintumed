@@ -4,9 +4,10 @@ import {
   aplicarResultados,
   contarCola,
   crearEventoCola,
-  encolarEvento,
   esperaReintentoMs,
+  mismoContenido,
   programarFallo,
+  resolverEncolado,
   seleccionarLote,
   type EventoCola,
   type EntradaEventoCola,
@@ -15,6 +16,8 @@ import {
 const UUID_A = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
 const AGREGADO_ID = "550e8400-e29b-41d4-a716-446655440010";
+const USUARIO_ID = "550e8400-e29b-41d4-a716-446655440020";
+const USUARIO_ID_B = "550e8400-e29b-41d4-a716-446655440021";
 const AHORA = 1_764_000_000_000;
 const VERSION = "abc123def456";
 
@@ -28,6 +31,7 @@ const entrada = (cambios: Partial<EntradaEventoCola> = {}): EntradaEventoCola =>
 
 const evento = (cambios: Partial<EventoCola> = {}): EventoCola => ({
   ...crearEventoCola(entrada(), {
+    usuarioId: USUARIO_ID,
     ahoraMs: AHORA,
     versionManifiesto: VERSION,
     generarUuid: () => UUID_A,
@@ -42,8 +46,8 @@ describe("crearEventoCola", () => {
         ...entrada(),
       },
       {
+        usuarioId: USUARIO_ID,
         ahoraMs: AHORA,
-        versionManifiesto: VERSION,
         generarUuid: () => UUID_A,
       },
     );
@@ -53,15 +57,16 @@ describe("crearEventoCola", () => {
     expect(creado.creadoEn).toBe(AHORA);
   });
 
-  it("crea un evento pendiente con UUID, hora del dispositivo y versión del manifiesto", () => {
+  it("crea un evento pendiente con UUID, hora del dispositivo y usuarioId", () => {
     const creado = crearEventoCola(entrada(), {
+      usuarioId: USUARIO_ID,
       ahoraMs: AHORA,
-      versionManifiesto: VERSION,
       generarUuid: () => UUID_A,
     });
 
     expect(creado).toEqual({
       id: UUID_A,
+      usuarioId: USUARIO_ID,
       agregado: "atencion",
       agregadoId: AGREGADO_ID,
       tipo: "hito_salida",
@@ -71,16 +76,34 @@ describe("crearEventoCola", () => {
       intentos: 0,
       proximoIntentoEn: AHORA,
       creadoEn: AHORA,
-      versionManifiesto: VERSION,
-      esquema: 1,
+      revision: 0,
     });
+  });
+
+  it("rechaza un usuarioId ausente o no UUID", () => {
+    expect(() =>
+      crearEventoCola(entrada(), {
+        usuarioId: "no-es-uuid",
+        ahoraMs: AHORA,
+        generarUuid: () => UUID_A,
+      }),
+    ).toThrow(ErrorCola);
+
+    expect(() =>
+      crearEventoCola(entrada(), {
+        // @ts-expect-error usuarioId ausente a propósito
+        usuarioId: undefined,
+        ahoraMs: AHORA,
+        generarUuid: () => UUID_A,
+      }),
+    ).toThrow(ErrorCola);
   });
 
   it("rechaza un UUID que no es UUID", () => {
     expect(() =>
       crearEventoCola(entrada(), {
+        usuarioId: USUARIO_ID,
         ahoraMs: AHORA,
-        versionManifiesto: VERSION,
         generarUuid: () => "no-es-uuid",
       }),
     ).toThrow(ErrorCola);
@@ -89,8 +112,8 @@ describe("crearEventoCola", () => {
   it("rechaza una hora del dispositivo no finita", () => {
     expect(() =>
       crearEventoCola(entrada(), {
+        usuarioId: USUARIO_ID,
         ahoraMs: Number.NaN,
-        versionManifiesto: VERSION,
         generarUuid: () => UUID_A,
       }),
     ).toThrow(ErrorCola);
@@ -102,8 +125,8 @@ describe("crearEventoCola", () => {
   ])("rechaza datos que JSON no puede representar (%s)", (_caso, datos) => {
     expect(() =>
       crearEventoCola(entrada({ datos }), {
+        usuarioId: USUARIO_ID,
         ahoraMs: AHORA,
-        versionManifiesto: VERSION,
         generarUuid: () => UUID_A,
       }),
     ).toThrow(ErrorCola);
@@ -111,8 +134,8 @@ describe("crearEventoCola", () => {
 
   it("usa un objeto de datos vacío cuando no se envían datos", () => {
     const creado = crearEventoCola(entrada({ datos: undefined }), {
+      usuarioId: USUARIO_ID,
       ahoraMs: AHORA,
-      versionManifiesto: VERSION,
       generarUuid: () => UUID_A,
     });
 
@@ -120,36 +143,71 @@ describe("crearEventoCola", () => {
   });
 });
 
-describe("encolarEvento", () => {
-  it("agrega un evento nuevo al final de la cola", () => {
-    const resultado = encolarEvento([], evento());
+describe("resolverEncolado", () => {
+  it("agrega un evento nuevo con revision 0 cuando no existe", () => {
+    const nuevo = evento({ revision: 99 });
+    const resultado = resolverEncolado([], nuevo);
 
     expect(resultado.resultado).toBe("agregado");
-    expect(resultado.eventos).toHaveLength(1);
-    expect(resultado.eventos[0]?.id).toBe(UUID_A);
+    expect(resultado.evento.id).toBe(UUID_A);
+    expect(resultado.evento.revision).toBe(0);
   });
 
-  it("no duplica el mismo UUID con el mismo contenido (replay idéntico)", () => {
-    const original = evento();
+  it("no duplica el mismo UUID con el mismo contenido (replay idéntico) y conserva revisión", () => {
+    const original = evento({ revision: 3 });
 
-    const resultado = encolarEvento([original], evento({ creadoEn: AHORA + 5_000 }));
+    const resultado = resolverEncolado([original], evento({ creadoEn: AHORA + 5_000, revision: 10 }));
 
     expect(resultado.resultado).toBe("replay");
-    expect(resultado.eventos).toEqual([original]);
+    expect(resultado.evento).toEqual(original);
+    expect(resultado.evento.revision).toBe(3);
   });
 
-  it("marca en revisión el mismo UUID con contenido distinto y conserva el original", () => {
-    const original = evento();
+  it("marca en revisión ante divergencia conservando canónico y registrando en divergencias", () => {
+    const original = evento({ revision: 2 });
+    const diferente = evento({
+      ocurridoEn: "2026-10-31T12:05:00.000Z",
+      datos: { tipoHito: "entrega" },
+    });
 
-    const resultado = encolarEvento(
-      [original],
-      evento({ datos: { tipoHito: "entrega" } }),
-    );
+    const resultado = resolverEncolado([original], diferente, AHORA + 10_000);
 
     expect(resultado.resultado).toBe("revision");
-    expect(resultado.eventos).toHaveLength(1);
-    expect(resultado.eventos[0]?.estado).toBe("en_revision");
-    expect(resultado.eventos[0]?.datos).toEqual({ tipoHito: "salida" });
+    expect(resultado.evento.id).toBe(original.id);
+    expect(resultado.evento.estado).toBe("en_revision");
+    expect(resultado.evento.datos).toEqual({ tipoHito: "salida" });
+    expect(resultado.evento.divergencias).toEqual([
+      {
+        ocurridoEn: "2026-10-31T12:05:00.000Z",
+        datos: { tipoHito: "entrega" },
+        recibidoEn: AHORA + 10_000,
+      },
+    ]);
+  });
+
+  it("agrega una segunda divergencia sin pisar la anterior", () => {
+    const original = evento();
+    const dif1 = evento({ datos: { paso: 1 } });
+    const dif2 = evento({ datos: { paso: 2 } });
+
+    const res1 = resolverEncolado([original], dif1, AHORA + 1_000);
+    const res2 = resolverEncolado([res1.evento], dif2, AHORA + 2_000);
+
+    expect(res2.resultado).toBe("revision");
+    expect(res2.evento.divergencias).toHaveLength(2);
+    expect(res2.evento.divergencias?.[0]?.datos).toEqual({ paso: 1 });
+    expect(res2.evento.divergencias?.[1]?.datos).toEqual({ paso: 2 });
+  });
+});
+
+describe("mismoContenido", () => {
+  it("ignora el orden de las claves pero compara usuarioId", () => {
+    const a = evento({ datos: { x: 1, y: 2 } });
+    const b = evento({ datos: { y: 2, x: 1 } });
+    const c = evento({ usuarioId: USUARIO_ID_B, datos: { x: 1, y: 2 } });
+
+    expect(mismoContenido(a, b)).toBe(true);
+    expect(mismoContenido(a, c)).toBe(false);
   });
 });
 

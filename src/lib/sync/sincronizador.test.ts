@@ -15,6 +15,7 @@ import {
 
 const AHORA = 1_764_000_000_000;
 const AGREGADO_ID = "550e8400-e29b-41d4-a716-446655440010";
+const USUARIO_ID = "550e8400-e29b-41d4-a716-446655440020";
 const VERSION = "abc123def456";
 
 const uuid = (indice: number): string =>
@@ -29,6 +30,7 @@ const evento = (indice = 0, cambios: Partial<EventoCola> = {}): EventoCola => ({
       datos: { tipoHito: "salida" },
     },
     {
+      usuarioId: USUARIO_ID,
       ahoraMs: AHORA,
       versionManifiesto: VERSION,
       generarUuid: () => uuid(indice),

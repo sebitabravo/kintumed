@@ -9,6 +9,7 @@ import { crearTransporteHttp } from "./transporte-http";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const AGREGADO_ID = "550e8400-e29b-41d4-a716-446655440010";
+const USUARIO_ID = "550e8400-e29b-41d4-a716-446655440020";
 const AHORA = 1_764_000_000_000;
 
 const evento = (cambios: Partial<EventoCola> = {}): EventoCola => ({
@@ -20,6 +21,7 @@ const evento = (cambios: Partial<EventoCola> = {}): EventoCola => ({
       datos: { tipoHito: "salida" },
     },
     {
+      usuarioId: USUARIO_ID,
       ahoraMs: AHORA,
       versionManifiesto: "abc123def456",
       generarUuid: () => UUID,

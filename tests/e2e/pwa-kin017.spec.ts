@@ -112,7 +112,12 @@ function crearEvento(id: string, versionManifiesto: string): EventoCola {
       tipo: "hito_salida",
       datos: { origen: "KIN-017 E2E" },
     },
-    { ahoraMs: AHORA, versionManifiesto, generarUuid: () => id },
+    {
+      usuarioId: tripulacion?.id ?? "550e8400-e29b-41d4-a716-446655440020",
+      ahoraMs: AHORA,
+      versionManifiesto,
+      generarUuid: () => id,
+    },
   );
 }
 
@@ -263,7 +268,6 @@ test("KIN-017: retiene el evento sin red y sincroniza al volver online", async (
       ocurridoEn: evento.ocurridoEn,
       datos: evento.datos,
       estado: "pendiente",
-      versionManifiesto: evento.versionManifiesto,
     });
     expect(retenidos[0]?.intentos).toBeGreaterThan(0);
   } finally {

@@ -10,8 +10,15 @@ export type ResultadoEvento = "aceptado" | "duplicado" | "en_revision";
 export type ErrorColaCodigo = "dato_invalido";
 export type ErrorSincronizacion = "sin_red" | "sesion_vencida" | "error" | "sin_almacen";
 
+export interface Divergencia {
+  ocurridoEn: string;
+  datos: Record<string, unknown>;
+  recibidoEn: number;
+}
+
 export interface EventoCola {
   id: string;
+  usuarioId: string;
   agregado: string;
   agregadoId: string;
   tipo: string;
@@ -21,8 +28,8 @@ export interface EventoCola {
   intentos: number;
   proximoIntentoEn: number;
   creadoEn: number;
-  versionManifiesto: string;
-  esquema: number;
+  revision: number;
+  divergencias?: Divergencia[];
 }
 
 export interface EntradaEventoCola {
@@ -33,7 +40,8 @@ export interface EntradaEventoCola {
 }
 
 export interface OpcionesCrearEvento {
-  versionManifiesto: string;
+  usuarioId: string;
+  versionManifiesto?: string;
   ahoraMs?: number;
   generarUuid?: () => string;
 }
@@ -71,6 +79,10 @@ export function crearEventoCola(
   const validado = esquemaEntradaEvento.safeParse(entrada);
   if (!validado.success) throw new ErrorCola("dato_invalido");
 
+  if (!opciones?.usuarioId || !z.uuid().safeParse(opciones.usuarioId).success) {
+    throw new ErrorCola("dato_invalido");
+  }
+
   const ahoraMs = opciones.ahoraMs ?? Date.now();
   const fecha = new Date(ahoraMs);
   if (!Number.isFinite(ahoraMs) || Number.isNaN(fecha.getTime())) {
@@ -83,6 +95,7 @@ export function crearEventoCola(
   const datos = validado.data;
   return {
     id,
+    usuarioId: opciones.usuarioId,
     agregado: datos.agregado,
     agregadoId: datos.agregadoId,
     tipo: datos.tipo,
@@ -92,8 +105,7 @@ export function crearEventoCola(
     intentos: 0,
     proximoIntentoEn: ahoraMs,
     creadoEn: ahoraMs,
-    versionManifiesto: opciones.versionManifiesto,
-    esquema: ESQUEMA_COLA,
+    revision: 0,
   };
 }
 
@@ -112,6 +124,7 @@ function serializarEstable(valor: unknown): string {
 
 export function mismoContenido(a: EventoCola, b: EventoCola): boolean {
   return (
+    a.usuarioId === b.usuarioId &&
     a.agregado === b.agregado &&
     a.agregadoId === b.agregadoId &&
     a.tipo === b.tipo &&
@@ -121,22 +134,49 @@ export function mismoContenido(a: EventoCola, b: EventoCola): boolean {
 }
 
 export interface ResultadoEncolar {
-  eventos: EventoCola[];
   resultado: "agregado" | "replay" | "revision";
+  evento: EventoCola;
 }
 
-export function encolarEvento(
-  eventos: readonly EventoCola[],
+export function resolverEncolado(
+  existentes: readonly EventoCola[] | EventoCola | undefined,
   nuevo: EventoCola,
+  ahoraMs: number = Date.now(),
 ): ResultadoEncolar {
-  const existente = eventos.find((evento) => evento.id === nuevo.id);
-  if (!existente) return { eventos: [...eventos, nuevo], resultado: "agregado" };
-  if (mismoContenido(existente, nuevo)) return { eventos: [...eventos], resultado: "replay" };
+  let existente: EventoCola | undefined;
+  if (Array.isArray(existentes)) {
+    existente = existentes.find((evento) => evento.id === nuevo.id);
+  } else if (existentes && "id" in existentes && existentes.id === nuevo.id) {
+    existente = existentes;
+  }
+
+  if (!existente) {
+    return {
+      resultado: "agregado",
+      evento: { ...nuevo, revision: 0 },
+    };
+  }
+
+  if (mismoContenido(existente, nuevo)) {
+    return {
+      resultado: "replay",
+      evento: existente,
+    };
+  }
+
+  const nuevaDivergencia: Divergencia = {
+    ocurridoEn: nuevo.ocurridoEn,
+    datos: nuevo.datos,
+    recibidoEn: ahoraMs,
+  };
+
   return {
-    eventos: eventos.map((evento) =>
-      evento.id === existente.id ? { ...evento, estado: "en_revision" } : evento,
-    ),
     resultado: "revision",
+    evento: {
+      ...existente,
+      estado: "en_revision",
+      divergencias: [...(existente.divergencias ?? []), nuevaDivergencia],
+    },
   };
 }
 

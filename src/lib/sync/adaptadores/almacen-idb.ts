@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { AlmacenCola } from "./almacen";
-import type { EventoCola } from "./cola";
+import type { AlmacenCola } from "../almacen";
+import type { EventoCola } from "../cola";
 import {
   ALMACEN_EVENTOS,
   ALMACEN_META,
@@ -8,7 +8,7 @@ import {
   EVENTO_COLA_ACTUALIZADA,
   NOMBRE_BD_COLA,
   VERSION_BD_COLA,
-} from "./constantes";
+} from "../constantes";
 
 interface EsquemaCola extends DBSchema {
   eventos: {

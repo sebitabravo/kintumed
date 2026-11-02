@@ -1,12 +1,12 @@
 import { z } from "zod";
-import type { EventoCola } from "./cola";
-import { MAX_LOTE_SYNC } from "./constantes";
+import type { EventoCola } from "../cola";
+import { MAX_LOTE_SYNC } from "../constantes";
 import {
   SesionVencidaError,
   ServidorError,
   SinRedError,
   type TransporteSync,
-} from "./transporte";
+} from "../transporte";
 
 const esquemaRespuesta = z
   .object({

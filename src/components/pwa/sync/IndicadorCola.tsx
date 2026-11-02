@@ -1,16 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
 import { BOTON_SECUNDARIO, ENLACE, TARJETA } from "@/components/ui/clases";
 import type { AlmacenCola } from "@/lib/sync/almacen";
-import { crearAlmacenIdb } from "@/lib/sync/almacen-idb";
+import { crearAlmacenIdb } from "@/lib/sync/adaptadores/almacen-idb";
 import {
   contarCola,
-  textoContador,
-  textoEstado,
   type EstadoIndicadorCola,
 } from "@/lib/sync/cola";
+import { textoContador, textoEstado } from "./textos";
 import { EVENTO_COLA_ACTUALIZADA } from "@/lib/sync/constantes";
 import { crearSincronizador, type Sincronizador } from "@/lib/sync/sincronizador";
-import { crearTransporteHttp } from "@/lib/sync/transporte-http";
+import { crearTransporteHttp } from "@/lib/sync/adaptadores/transporte-http";
 
 interface Props {
   versionManifiesto: string;

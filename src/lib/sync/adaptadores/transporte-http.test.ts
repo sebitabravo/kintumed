@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { crearEventoCola, type EventoCola } from "./cola";
+import { crearEventoCola, type EventoCola } from "../cola";
 import {
   SesionVencidaError,
   ServidorError,
   SinRedError,
-} from "./transporte";
+} from "../transporte";
 import { crearTransporteHttp } from "./transporte-http";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";

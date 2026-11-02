@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { crearAlmacenMemoria } from "./almacen";
+import { crearAlmacenMemoria } from "../../../tests/support/almacen-memoria";
 import {
   crearEventoCola,
   type EstadoIndicadorCola,

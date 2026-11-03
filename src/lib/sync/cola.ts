@@ -180,6 +180,7 @@ export function resolverEncolado(
     evento: {
       ...existente,
       estado: "en_revision",
+      revision: existente.revision + 1,
       divergencias: [...(existente.divergencias ?? []), nuevaDivergencia],
     },
   };

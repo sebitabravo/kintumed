@@ -33,6 +33,10 @@ export interface StoreCola {
   leerEstado(): EstadoIndicadorCola;
 }
 
+let storeActivo: StoreCola | null = null;
+let usuarioIdActivo: string | null = null;
+let arranqueStore: Promise<StoreCola> | null = null;
+
 export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
   const ahora = opciones.ahora ?? Date.now;
   const canal = opciones.canal ?? crearCanalCola();
@@ -66,6 +70,7 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
       notificar({
         ...estadoActual,
         ...estadoSinc,
+        error: "error" in estadoSinc ? estadoSinc.error : estadoActual.error,
       });
     },
   });
@@ -168,6 +173,11 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     canal.cerrar();
     limpiadoresDom.forEach((limpiar) => limpiar());
     limpiadoresDom.length = 0;
+    if (storeActivo === instancia) {
+      storeActivo = null;
+      usuarioIdActivo = null;
+      arranqueStore = null;
+    }
   };
 
   const encolar = async (entrada: EntradaEventoCola): Promise<ResultadoEncolar> => {
@@ -211,7 +221,7 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
 
   const leerEstado = (): EstadoIndicadorCola => estadoActual;
 
-  return {
+  const instancia: StoreCola = {
     iniciar,
     detener,
     encolar,
@@ -220,11 +230,9 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     suscribirse,
     leerEstado,
   };
-}
 
-let storeActivo: StoreCola | null = null;
-let usuarioIdActivo: string | null = null;
-let arranqueStore: Promise<StoreCola> | null = null;
+  return instancia;
+}
 
 export async function obtenerStoreCola(opciones: OpcionesStoreCola): Promise<StoreCola> {
   if (storeActivo && usuarioIdActivo === opciones.usuarioId) {

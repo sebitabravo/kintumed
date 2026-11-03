@@ -86,7 +86,7 @@ const themeColor = "#0f69b4";
       >
         <div>
           <p>Hay una versión nueva de Kintumed. Actualice para usarla.</p>
-          <p hidden data-error-actualizacion class="mt-1 text-label text-alert-accent">
+          <p hidden data-error-actualizacion class="mt-1 text-label font-medium text-ink">
             No se pudo actualizar la aplicación. Vuelva a intentarlo.
           </p>
         </div>
@@ -153,6 +153,8 @@ const themeColor = "#0f69b4";
         const aviso = document.querySelector<HTMLElement>("[data-actualizacion-pwa]");
         if (aviso) aviso.hidden = !actualizacionPwaPendiente;
       };
+
+      document.addEventListener("astro:after-swap", mostrarAvisoActualizacion);
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
         actualizarPwa = registerSW({

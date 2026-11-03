@@ -67,6 +67,9 @@ function abrirBase(versionManifiesto: string): Promise<IDBPDatabase<EsquemaCola>
       .then(async (bd) => {
         // La versión vigente se actualiza sin tocar los eventos pendientes de builds anteriores.
         await bd.put(ALMACEN_META, versionManifiesto, CLAVE_VERSION_MANIFIESTO);
+        bd.addEventListener?.("close", () => {
+          apertura = null;
+        });
         return bd;
       })
       .catch((error: unknown) => {

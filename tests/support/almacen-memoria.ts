@@ -9,6 +9,7 @@ import {
 import type { ResultadoEnvio } from "@/lib/sync/transporte";
 
 export interface OpcionesAlmacenMemoria {
+  usuarioId?: string;
   lanzarEnOperacion?: boolean;
   lanzarEnListar?: boolean;
   lanzarEnLiquidar?: boolean;
@@ -33,10 +34,16 @@ export function crearAlmacenMemoria(
     async listar() {
       comprobarFallo();
       if (opciones.lanzarEnListar) throw new ErrorAlmacen("operacion_fallida");
-      return [...eventos.values()].map((evento) => ({ ...evento }));
+      const todos = [...eventos.values()].map((evento) => ({ ...evento }));
+      return opciones.usuarioId
+        ? todos.filter((evento) => evento.usuarioId === opciones.usuarioId)
+        : todos;
     },
     async encolar(nuevo: EventoCola): Promise<ResultadoEncolar> {
       comprobarFallo();
+      if (opciones.usuarioId && nuevo.usuarioId !== opciones.usuarioId) {
+        throw new ErrorAlmacen("usuario_invalido");
+      }
       const res = resolverEncolado([...eventos.values()], nuevo);
       if (res.resultado !== "replay") {
         eventos.set(res.evento.id, { ...res.evento });

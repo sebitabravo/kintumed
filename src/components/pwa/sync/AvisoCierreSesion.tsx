@@ -9,6 +9,7 @@ interface Props {
 
 export default function AvisoCierreSesion({ usuarioId = "", avisoGenerico }: Props) {
   const [texto, setTexto] = useState(avisoGenerico);
+  const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -17,11 +18,16 @@ export default function AvisoCierreSesion({ usuarioId = "", avisoGenerico }: Pro
     void contarColaUsuario(usuarioId)
       .then((conteo) => {
         if (!activo) return;
-        const total = conteo.pendientes + conteo.enRevision;
-        setTexto(textoAvisoCierreSesion(total));
+        const suma = conteo.pendientes + conteo.enRevision;
+        setTotal(suma);
+        setTexto(textoAvisoCierreSesion(suma));
       })
       .catch(() => {
-        // En caso de fallo de almacén, se conserva el aviso genérico
+        if (!activo) return;
+        setTotal(null);
+        setTexto(
+          "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.",
+        );
       });
 
     return () => {
@@ -29,12 +35,16 @@ export default function AvisoCierreSesion({ usuarioId = "", avisoGenerico }: Pro
     };
   }, [usuarioId]);
 
+  const esAlerta = total === null || total > 0;
+
   return (
     <p
-      role="alert"
+      role={esAlerta ? "alert" : "status"}
       aria-atomic="true"
       data-entrar
-      class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
+      class={`rounded-control border border-hairline p-4 text-base text-ink ${
+        esAlerta ? "bg-alert-background" : "bg-surface-soft"
+      }`}
       data-testid="logout-aviso"
     >
       {texto}

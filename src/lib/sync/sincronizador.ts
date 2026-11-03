@@ -89,7 +89,10 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     const pendientes = eventos.filter((evento) => evento.estado === "pendiente");
     if (!pendientes.length) return;
 
-    const proximo = Math.min(...pendientes.map((evento) => evento.proximoIntentoEn));
+    const proximo = pendientes.reduce(
+      (min, evento) => (evento.proximoIntentoEn < min ? evento.proximoIntentoEn : min),
+      pendientes[0].proximoIntentoEn,
+    );
     temporizador = programar(() => {
       temporizador = null;
       void intentar();
@@ -144,7 +147,7 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
 
           const restantes = await opciones.almacen.listar();
           ultimoConteo = contarCola(restantes);
-          notificar({ ...ultimoConteo, sincronizando: false });
+          notificar({ ...ultimoConteo, sincronizando: false, error: undefined });
           programarSiguiente(restantes);
         } catch (error) {
           if (error instanceof ErrorAlmacen) {

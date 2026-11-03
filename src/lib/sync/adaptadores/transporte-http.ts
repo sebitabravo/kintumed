@@ -79,9 +79,6 @@ export function crearTransporteHttp(
             signal: control.signal,
           });
         } catch (error) {
-          if (control.signal.aborted || esAborto(error)) {
-            throw new SinRedError(error);
-          }
           throw new SinRedError(error);
         }
 

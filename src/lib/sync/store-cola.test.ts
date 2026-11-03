@@ -332,4 +332,36 @@ describe("StoreCola", () => {
     store.detener();
     expect(entorno.temporizadores.size).toBe(0);
   });
+
+  it("obtenerStoreCola memoiza por usuarioId y reinicia si cambia de usuario", async () => {
+    const { obtenerStoreCola } = await import("./store-cola");
+    const almacen1 = crearAlmacenMemoria([], { usuarioId: USUARIO_ID });
+    const transporte: TransporteSync = {
+      enviar: vi.fn().mockResolvedValue([]),
+    };
+
+    const s1 = await obtenerStoreCola({
+      usuarioId: USUARIO_ID,
+      versionManifiesto: VERSION,
+      almacen: almacen1,
+      transporte,
+    });
+    const s2 = await obtenerStoreCola({
+      usuarioId: USUARIO_ID,
+      versionManifiesto: VERSION,
+      almacen: almacen1,
+      transporte,
+    });
+    expect(s1).toBe(s2);
+
+    const almacen2 = crearAlmacenMemoria([], { usuarioId: "otro-usuario" });
+    const s3 = await obtenerStoreCola({
+      usuarioId: "otro-usuario",
+      versionManifiesto: VERSION,
+      almacen: almacen2,
+      transporte,
+    });
+    expect(s3).not.toBe(s1);
+    s3.detener();
+  });
 });

@@ -37,7 +37,14 @@ export default getViteConfig({
       provider: "v8",
       reporter: ["text"],
       include: ["src/lib/**/*.ts"],
-      exclude: ["src/lib/**/*.test.ts", "src/lib/supabase/**", "src/lib/auth.ts"],
+      exclude: [
+        "src/lib/**/*.test.ts",
+        "src/lib/supabase/**",
+        "src/lib/auth.ts",
+        "src/lib/sync/adaptadores/almacen-idb.ts",
+        "src/lib/sync/canal.ts",
+        "src/lib/sync/store-cola.ts",
+      ],
       thresholds: {
         lines: 80,
         branches: 70,

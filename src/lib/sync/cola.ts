@@ -8,7 +8,12 @@ export const ESPERA_MAXIMA_MS = 60_000;
 export type EstadoEventoCola = "pendiente" | "en_revision";
 export type ResultadoEvento = "aceptado" | "duplicado" | "en_revision";
 export type ErrorColaCodigo = "dato_invalido";
-export type ErrorSincronizacion = "sin_red" | "sesion_vencida" | "error" | "sin_almacen";
+export type ErrorSincronizacion =
+  | "sin_red"
+  | "sesion_vencida"
+  | "error"
+  | "sin_almacen"
+  | "error_almacen";
 
 export interface Divergencia {
   ocurridoEn: string;

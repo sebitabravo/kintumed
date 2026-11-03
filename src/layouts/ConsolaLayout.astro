@@ -52,7 +52,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
         class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
       >
         {pwa && <AvisoConexion />}
-        {pwa && <IndicadorCola client:load versionManifiesto={VERSION_MANIFIESTO_PWA} />}
+        {pwa && <IndicadorCola client:load usuarioId={usuario?.id} versionManifiesto={VERSION_MANIFIESTO_PWA} />}
         {
           pwa && (
             <section data-sesion-vencida role="status" class={`${TARJETA} p-5`}>

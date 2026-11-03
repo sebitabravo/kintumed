@@ -9,6 +9,17 @@ sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes 
 - KIN-017 lo cambia a `prompt` y muestra el aviso de actualización mediante `onNeedRefresh`; la nueva versión
   requiere la acción «Actualizar».
 
+## KIN-017 · Cola offline (revisión PR #117)
+
+- **Eventos v1 sin dueño**: En una migración v1->v2 donde un evento local no tenía `usuarioId`, se asocia al usuario actual si la sesión coincide o se conserva en cuarentena para no borrarlo; una política de adopción por administrador queda como mejora futura.
+- **Acumulación de cuentas sintéticas en E2E**: `asegurarUsuarioSintetico` genera usuarios en cada corrida sin eliminarlos (debido a `evento.actor_id` append-only). Tras sucesivas corridas, `public.usuario` supera los 50 registros y afecta los tests que asumen la primera página de paginación (`listarCuentas`). Se propone que los tests busquen en todas las páginas o limpien usuarios huérfanos.
+- **Respuesta de `/api/sync` con `.strict()`**: Actualmente se valida con Zod de forma estricta. KIN-018 definirá el endpoint final de servidor y la compatibilidad de esquemas futuros.
+- **Persistencia de almacenamiento**: Evaluar `navigator.storage?.persist?.()` para reducir el riesgo de desalojo de IndexedDB por parte del navegador bajo presión de almacenamiento.
+- **Ciclo de vida IDB**: Manejo de eventos `blocked`, `blocking` y `terminated` en `idb` ante múltiples pestañas actualizando esquemas.
+- **Reloj del dispositivo y jitter**: El backoff de reintento depende de `Date.now()`. Mitigar posible desfase de reloj local y agregar jitter aleatorio para prevenir thundering herd en reconexión masiva.
+- **Caché de páginas PWA por usuario**: Considerar aislar la caché de páginas precacheadas de la PWA por identificador de usuario para dispositivos compartidos.
+
+
 ## KIN-021 · suspensión y reprogramación (en revisión)
 
 - En la rama de KIN-021 se implementaron la suspensión de operadora, la hija

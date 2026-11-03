@@ -1,15 +1,12 @@
 // Suite de trazabilidad 100 % automatizada (KIN-039, RNF-11 / CP-17).
-// Demuestra que el 100 % de los escenarios de prueba cargados por la semilla sintética (RF-20)
-// se reconstruyen en orden cronológico con actor, marcas y resultado (cubriendo los 9 estados
-// de REQUEST_STATES e integrando hitos de atención); valida caminos rechazados (rol ajeno,
-// solicitud inexistente y sintaxis inválida).
+// Lee las 200 solicitudes de la semilla sintética (RF-20) por PostgREST como `auditor`, bajo RLS
+// real, y compara cada entrada con una proyección independiente construida desde `CASOS.eventos`:
+// orden por ocurridoEn, recibidoEn e id; actor; marcas; hito; resultado y detalle. El oráculo no
+// usa `reconstruirHistorial` ni `ordenarEventos` de producción.
 
-import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { generarCasos } from "../../scripts/seed/generar-casos";
-import { aplicarCasos } from "../../scripts/seed/persistencia";
-import { REQUEST_STATES } from "../../src/db/enums";
+import { generarCasos, type CasosSeed } from "../../scripts/seed/generar-casos";
 import { cargarHistorialSolicitud } from "../../src/lib/supabase/historial";
 import {
   aplicarMigraciones,
@@ -23,28 +20,137 @@ import {
 } from "./_bootstrap";
 
 const CASOS = generarCasos();
-const IDS_SOLICITUD = CASOS.solicitudes.map((solicitud) => solicitud.id);
 const ID_INEXISTENTE = "00000000-0000-4000-8000-000000009999";
+const TAMANO_LOTE = 20;
+
+type EventoSeed = CasosSeed["eventos"][number];
+
+// Etiquetas esperadas, independientes de la capa de presentación de producción.
+const ETIQUETA_HITO_ESPERADA: Record<string, string> = {
+  registrar: "Registro de la solicitud",
+  evaluar: "Evaluación de la solicitud",
+  programar: "Programación del traslado",
+  rechazar: "Rechazo de la solicitud",
+  cama_confirmada: "Cama confirmada",
+  intento_cama: "Intento de cama",
+  suspender: "Suspensión de la solicitud",
+  reprogramar: "Reprogramación de la solicitud",
+  asignar_movil: "Asignación de móvil",
+  hito_salida: "Salida del móvil",
+  registrar_entrega: "Registro de entrega",
+  cerrar: "Cierre de la solicitud",
+  hito_despacho: "Despacho del móvil",
+  hito_recepcion: "Recepción en el origen",
+  hito_transporte: "En traslado",
+  hito_llegada: "Llegada al destino",
+  hito_entrega: "Entrega del paciente",
+  hito_regreso: "Regreso a la base",
+  hito_en_base: "Móvil en base",
+  hito_disponible: "Móvil disponible",
+};
+
+const ETIQUETA_ESTADO_ESPERADA: Record<string, string> = {
+  registrada: "Registrada",
+  en_gestion_cama: "En gestión de cama",
+  programada: "Programada",
+  despachada: "Despachada",
+  en_curso: "En curso",
+  entregada: "Entregada",
+  cerrada: "Cerrada",
+  rechazada: "Rechazada",
+  suspendida: "Suspendida",
+};
+
+const ETIQUETA_INTENTO_ESPERADA: Record<string, string> = {
+  aceptada: "Aceptada",
+  rechazada: "Rechazada",
+  sin_respuesta: "Sin respuesta",
+};
 
 let setupError: unknown;
-let cliente: PoolClient;
 let tokenAuditor: string;
 let tokenTripulacion: string;
+
+function clienteConToken(token: string) {
+  return createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+function marcaIso(valor: string): string {
+  return new Date(valor).toISOString();
+}
+
+// Orden esperado por las tres claves del contrato, sin reutilizar el comparador de producción.
+function ordenarEventosDeLaSemilla(eventos: readonly EventoSeed[]): EventoSeed[] {
+  return [...eventos].sort(
+    (primero, segundo) =>
+      primero.ocurridoEn.localeCompare(segundo.ocurridoEn) ||
+      primero.recibidoEn.localeCompare(segundo.recibidoEn) ||
+      primero.id.localeCompare(segundo.id),
+  );
+}
+
+function eventosDeLaSolicitud(solicitudId: string): EventoSeed[] {
+  const atenciones = new Set(
+    CASOS.atenciones
+      .filter((atencion) => atencion.solicitudId === solicitudId)
+      .map((atencion) => atencion.id),
+  );
+  return CASOS.eventos.filter(
+    (evento) => evento.agregadoId === solicitudId || atenciones.has(evento.agregadoId),
+  );
+}
+
+function resultadoEsperado(evento: EventoSeed): string {
+  if (evento.estadoNuevo !== null && Object.hasOwn(ETIQUETA_ESTADO_ESPERADA, evento.estadoNuevo)) {
+    return ETIQUETA_ESTADO_ESPERADA[evento.estadoNuevo]!;
+  }
+  if (evento.tipo.startsWith("hito_")) return "Hito registrado";
+  if (evento.tipo === "intento_cama") {
+    const resultado = evento.datos.resultado;
+    if (typeof resultado !== "string") return "Resultado no disponible";
+    return ETIQUETA_INTENTO_ESPERADA[resultado] ?? "Resultado no disponible";
+  }
+  return "Evento registrado";
+}
+
+// La semilla no escribe `programada_para` ni `motivo_rechazo_id`; por eso esos detalles son null.
+function detalleEsperado(evento: EventoSeed, recintos: ReadonlyMap<number, string>): string | null {
+  switch (evento.tipo) {
+    case "intento_cama": {
+      const recintoId = evento.datos.recinto_id;
+      if (typeof recintoId !== "number" || !Number.isInteger(recintoId)) return null;
+      const recinto = recintos.get(recintoId);
+      return recinto ? `Recinto: ${recinto}` : null;
+    }
+    case "evaluar":
+      return "Derivada a gestión de cama";
+    case "suspender": {
+      const motivo = evento.datos.motivo;
+      return typeof motivo === "string" && motivo.trim() !== "" ? `Motivo: ${motivo}` : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function proyectarEsperado(evento: EventoSeed, recintos: ReadonlyMap<number, string>) {
+  return {
+    ocurridoEn: marcaIso(evento.ocurridoEn),
+    recibidoEn: marcaIso(evento.recibidoEn),
+    actor: evento.actorId,
+    hito: ETIQUETA_HITO_ESPERADA[evento.tipo] ?? "Evento registrado",
+    resultado: resultadoEsperado(evento),
+    detalle: detalleEsperado(evento, recintos),
+  };
+}
 
 beforeAll(async () => {
   try {
     await aplicarMigraciones();
     await crearUsuariosSinteticos();
-
-    cliente = await pool.connect();
-    const solicitudesCount = await cliente.query<{ total: string }>(
-      "SELECT count(*) AS total FROM public.solicitud_traslado WHERE id = ANY($1::uuid[])",
-      [IDS_SOLICITUD],
-    );
-    if (Number(solicitudesCount.rows[0]?.total ?? "0") === 0) {
-      await aplicarCasos(cliente, CASOS);
-    }
-
     tokenAuditor = await crearSesionSintetica("auditor");
     tokenTripulacion = await crearSesionSintetica("tripulacion");
   } catch (error) {
@@ -54,146 +160,123 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    if (cliente) cliente.release();
     await limpiar();
   } finally {
     await pool.end();
   }
 });
 
-describe("KIN-039 — Trazabilidad 100 % automatizada (RNF-11, RF-20, CP-17)", () => {
-  it("reconstruye el 100 % de las 200 solicitudes sintéticas con cronología, actor y resultado", async () => {
+describe("KIN-039 — trazabilidad 100 % automatizada (RNF-11, RF-20, CP-17)", () => {
+  it("reconstruye las 200 solicitudes con la proyección exacta de la semilla", async () => {
     assertSetupReady(setupError);
-
-    const supabase = createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-      global: { headers: { Authorization: `Bearer ${tokenAuditor}` } },
-    });
+    const supabase = clienteConToken(tokenAuditor);
+    const recintos = new Map(
+      CASOS.catalogos.recinto.map((recinto) => [recinto.id, recinto.nombre]),
+    );
 
     expect(CASOS.solicitudes).toHaveLength(200);
+    let solicitudesConEmpate = 0;
+    let solicitudesConActoresDistintos = 0;
+    const estadosFinales = new Set<string>();
 
-    const estadosReconstruidos = new Set<string>();
-    let solicitudesConAtencion = 0;
-
-    // Ejecución por lotes para balancear concurrencia y no saturar conexiones locales.
-    const TAMANO_LOTE = 20;
-    for (let i = 0; i < CASOS.solicitudes.length; i += TAMANO_LOTE) {
-      const lote = CASOS.solicitudes.slice(i, i + TAMANO_LOTE);
+    for (let inicio = 0; inicio < CASOS.solicitudes.length; inicio += TAMANO_LOTE) {
+      const lote = CASOS.solicitudes.slice(inicio, inicio + TAMANO_LOTE);
       const resultados = await Promise.all(
-        lote.map(async (solicitud) => {
-          const res = await cargarHistorialSolicitud(supabase, solicitud.id);
-          return { solicitud, res };
-        }),
+        lote.map(async (solicitud) => ({
+          solicitud,
+          resultado: await cargarHistorialSolicitud(supabase, solicitud.id),
+        })),
       );
 
-      for (const { solicitud, res } of resultados) {
-        expect(res.ok, `Fallo en carga de trazabilidad para solicitud ${solicitud.id}`).toBe(true);
-        if (!res.ok) throw new Error(`Se esperaba éxito al cargar solicitud ${solicitud.id}`);
+      for (const { solicitud, resultado } of resultados) {
+        expect(resultado.ok, `solicitud ${solicitud.folio}`).toBe(true);
+        if (!resultado.ok) throw new Error(`No se pudo cargar el historial del folio ${solicitud.folio}.`);
+        const { historial } = resultado;
 
-        const atencionesIds = CASOS.atenciones
-          .filter((atencion) => atencion.solicitudId === solicitud.id)
-          .map((atencion) => atencion.id);
-        const eventosEsperados = CASOS.eventos.filter(
-          (evento) => evento.agregadoId === solicitud.id || atencionesIds.includes(evento.agregadoId),
-        );
+        const eventos = ordenarEventosDeLaSemilla(eventosDeLaSolicitud(solicitud.id));
+        const esperado = eventos.map((evento) => proyectarEsperado(evento, recintos));
+        const obtenido = historial.entradas.map((entrada) => ({
+          ocurridoEn: marcaIso(entrada.ocurridoEn),
+          recibidoEn: marcaIso(entrada.recibidoEn),
+          actor: entrada.actor,
+          hito: entrada.hito,
+          resultado: entrada.resultado,
+          detalle: entrada.detalle,
+        }));
 
-        // 1. Número de entradas coincide exactamente con los eventos emitidos.
-        expect(res.historial.entradas).toHaveLength(eventosEsperados.length);
+        expect(obtenido, `folio ${solicitud.folio}`).toEqual(esperado);
+        expect(historial.solicitud.id).toBe(solicitud.id);
+        expect(historial.solicitud.folio).toBe(solicitud.folio);
+        expect(historial.solicitud.estado).toBe(solicitud.estado);
+        expect(historial.estadoReconstruido).toBe(solicitud.estado);
 
-        // 2. Cronología: orden ascendente determinista por ocurrido_en con desempate por recibido_en.
-        for (let j = 1; j < res.historial.entradas.length; j++) {
-          const anterior = res.historial.entradas[j - 1]!;
-          const actual = res.historial.entradas[j]!;
-          const tiempoAnterior = Date.parse(anterior.ocurridoEn);
-          const tiempoActual = Date.parse(actual.ocurridoEn);
-          expect(tiempoAnterior <= tiempoActual).toBe(true);
-          if (tiempoAnterior === tiempoActual) {
-            const tiempoAnteriorRecibido = Date.parse(anterior.recibidoEn);
-            const tiempoActualRecibido = Date.parse(actual.recibidoEn);
-            expect(tiempoAnteriorRecibido <= tiempoActualRecibido).toBe(true);
-          }
+        const gruposDeEmpate = new Map<string, EventoSeed[]>();
+        for (const evento of eventos) {
+          const clave = `${evento.ocurridoEn}|${evento.recibidoEn}`;
+          const grupo = gruposDeEmpate.get(clave) ?? [];
+          grupo.push(evento);
+          gruposDeEmpate.set(clave, grupo);
         }
-
-        // 3. Integridad de campos: actor (D-72), marcas, hito y resultado en todas las entradas.
-        for (const entrada of res.historial.entradas) {
-          expect(entrada.actor.trim().length).toBeGreaterThan(0);
-          expect(entrada.actor).not.toBe("undefined");
-          expect(Number.isFinite(Date.parse(entrada.ocurridoEn))).toBe(true);
-          expect(Number.isFinite(Date.parse(entrada.recibidoEn))).toBe(true);
-          expect(entrada.hito.trim().length).toBeGreaterThan(0);
-          expect(entrada.resultado.trim().length).toBeGreaterThan(0);
-        }
-
-        // 4. Estado final reconstruido coincide con el estado persistido de la solicitud.
-        expect(res.historial.estadoReconstruido).toBe(solicitud.estado);
-        if (res.historial.estadoReconstruido) {
-          estadosReconstruidos.add(res.historial.estadoReconstruido);
-        }
-
-        // 5. Validar explícitamente reconstrucción integrada de eventos de solicitud e hitos de atención.
-        if (atencionesIds.length > 0) {
-          solicitudesConAtencion++;
-          const eventosSolicitud = eventosEsperados.filter((e) => e.agregadoId === solicitud.id);
-          const eventosAtencion = eventosEsperados.filter((e) => atencionesIds.includes(e.agregadoId));
-          expect(eventosSolicitud.length).toBeGreaterThan(0);
-          expect(eventosAtencion.length).toBeGreaterThan(0);
-
-          const hitosSolicitud = res.historial.entradas.filter(
-            (entrada) => entrada.resultado !== "Hito registrado",
+        for (const grupo of gruposDeEmpate.values()) {
+          if (grupo.length < 2) continue;
+          const proyecciones = new Set(
+            grupo.map((evento) => JSON.stringify(proyectarEsperado(evento, recintos))),
           );
-          const hitosAtencion = res.historial.entradas.filter(
-            (entrada) => entrada.resultado === "Hito registrado",
-          );
-          expect(hitosSolicitud).toHaveLength(eventosSolicitud.length);
-          expect(hitosAtencion).toHaveLength(eventosAtencion.length);
+          expect(
+            proyecciones.size,
+            `empate indistinguible en folio ${solicitud.folio}`,
+          ).toBe(grupo.length);
+          solicitudesConEmpate++;
         }
+        if (new Set(eventos.map((evento) => evento.actorId)).size > 1) {
+          solicitudesConActoresDistintos++;
+        }
+        if (historial.estadoReconstruido) estadosFinales.add(historial.estadoReconstruido);
       }
     }
 
-    // Validar que las 200 solicitudes cubran y reconstruyan exitosamente los 9 estados de REQUEST_STATES.
-    expect(REQUEST_STATES).toHaveLength(9);
-    for (const estado of REQUEST_STATES) {
-      expect(estadosReconstruidos.has(estado)).toBe(true);
-    }
-    expect(solicitudesConAtencion).toBeGreaterThan(0);
-  }, 45000);
+    // Guardas de la fixture: sin empates ni actores distintos, la comparación no ejercitaría
+    // el desempate por id ni el contrato de actor UUID de D-72.
+    expect(solicitudesConEmpate).toBeGreaterThan(0);
+    expect(solicitudesConActoresDistintos).toBeGreaterThan(0);
+    // Cobertura de los nueve estados finales; las transiciones se prueban en
+    // tests/integration/transiciones-figura-17.test.ts.
+    expect(estadosFinales.size).toBe(9);
+  });
 
-  describe("caminos rechazados: rol ajeno, solicitud inexistente y datos corruptos", () => {
-    it("niega la lectura de historial a un rol sin permiso de consola (tripulación)", async () => {
+  describe("caminos rechazados: rol ajeno, solicitud inexistente e identificador inválido", () => {
+    it("RLS oculta a tripulación la solicitud no asignada y auditor la lee como control positivo", async () => {
       assertSetupReady(setupError);
+      const solicitud = CASOS.solicitudes[0]!;
 
-      const supabaseTripulacion = createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
-        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-        global: { headers: { Authorization: `Bearer ${tokenTripulacion}` } },
-      });
+      const control = await cargarHistorialSolicitud(clienteConToken(tokenAuditor), solicitud.id);
+      expect(control.ok).toBe(true);
+      if (!control.ok) throw new Error("El control positivo de auditoría debía leer la solicitud.");
 
-      // La tripulación no tiene permiso para consultar solicitudes no asignadas.
-      const solicitudAjena = CASOS.solicitudes[0]!;
-      const resultado = await cargarHistorialSolicitud(supabaseTripulacion, solicitudAjena.id);
-      expect(resultado.ok).toBe(false);
+      const denegado = await cargarHistorialSolicitud(
+        clienteConToken(tokenTripulacion),
+        solicitud.id,
+      );
+      expect(denegado).toEqual({ ok: false, motivo: "no_encontrada" });
     });
 
-    it("devuelve motivo no_encontrada ante una solicitud inexistente", async () => {
+    it("devuelve no_encontrada ante una solicitud inexistente", async () => {
       assertSetupReady(setupError);
 
-      const supabase = createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
-        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-        global: { headers: { Authorization: `Bearer ${tokenAuditor}` } },
-      });
-
-      const resultado = await cargarHistorialSolicitud(supabase, ID_INEXISTENTE);
+      const resultado = await cargarHistorialSolicitud(
+        clienteConToken(tokenAuditor),
+        ID_INEXISTENTE,
+      );
       expect(resultado).toEqual({ ok: false, motivo: "no_encontrada" });
     });
 
-    it("devuelve motivo error ante un identificador con sintaxis no válida", async () => {
+    it("devuelve error ante un identificador con sintaxis UUID inválida", async () => {
       assertSetupReady(setupError);
 
-      const supabase = createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
-        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-        global: { headers: { Authorization: `Bearer ${tokenAuditor}` } },
-      });
-
-      const resultado = await cargarHistorialSolicitud(supabase, "id-invalido-no-uuid");
+      const resultado = await cargarHistorialSolicitud(
+        clienteConToken(tokenAuditor),
+        "id-invalido-no-uuid",
+      );
       expect(resultado).toEqual({ ok: false, motivo: "error" });
     });
   });

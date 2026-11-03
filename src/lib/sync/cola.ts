@@ -194,6 +194,69 @@ export function programarFallo(evento: EventoCola, ahoraMs: number): EventoCola 
   };
 }
 
+export type AccionLiquidacion =
+  | { accion: "omitir"; motivo: "ausente" | "cambio" }
+  | { accion: "eliminar" }
+  | { accion: "guardar"; evento: EventoCola };
+
+export function resolverLiquidacion(
+  actual: EventoCola | undefined,
+  enviado: EventoCola,
+  resultado: ResultadoEvento | undefined,
+  ahoraMs: number = Date.now(),
+): AccionLiquidacion {
+  if (!actual) {
+    return { accion: "omitir", motivo: "ausente" };
+  }
+  if (actual.revision !== enviado.revision) {
+    return { accion: "omitir", motivo: "cambio" };
+  }
+  if (resultado === "aceptado" || resultado === "duplicado") {
+    return { accion: "eliminar" };
+  }
+  if (resultado === "en_revision") {
+    return {
+      accion: "guardar",
+      evento: {
+        ...actual,
+        estado: "en_revision",
+        revision: actual.revision + 1,
+      },
+    };
+  }
+  return {
+    accion: "guardar",
+    evento: {
+      ...programarFallo(actual, ahoraMs),
+      revision: actual.revision + 1,
+    },
+  };
+}
+
+export type AccionReintento =
+  | { accion: "omitir"; motivo: "ausente" | "cambio" }
+  | { accion: "guardar"; evento: EventoCola };
+
+export function resolverReintento(
+  actual: EventoCola | undefined,
+  enviado: EventoCola,
+  ahoraMs: number = Date.now(),
+): AccionReintento {
+  if (!actual) {
+    return { accion: "omitir", motivo: "ausente" };
+  }
+  if (actual.revision !== enviado.revision) {
+    return { accion: "omitir", motivo: "cambio" };
+  }
+  return {
+    accion: "guardar",
+    evento: {
+      ...programarFallo(actual, ahoraMs),
+      revision: actual.revision + 1,
+    },
+  };
+}
+
 export interface OpcionesSeleccion {
   max?: number;
   inmediato?: boolean;

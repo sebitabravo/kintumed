@@ -1,8 +1,6 @@
 import type { AlmacenCola } from "./almacen";
 import {
-  aplicarResultados,
   contarCola,
-  programarFallo,
   seleccionarLote,
   type EstadoIndicadorCola,
   type EventoCola,
@@ -11,6 +9,7 @@ import { MAX_LOTE_SYNC } from "./constantes";
 import { SesionVencidaError, SinRedError, type TransporteSync } from "./transporte";
 
 export interface OpcionesSincronizador {
+  usuarioId?: string;
   almacen: AlmacenCola;
   transporte: TransporteSync;
   ahora?: () => number;
@@ -18,6 +17,7 @@ export interface OpcionesSincronizador {
   cancelar?: (id: number) => void;
   maxLote?: number;
   alCambiar?: (estado: EstadoIndicadorCola) => void;
+  conBloqueo?: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
 export interface Sincronizador {
@@ -34,6 +34,15 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     opciones.cancelar ??
     ((id: number) => globalThis.clearTimeout(id as unknown as ReturnType<typeof globalThis.setTimeout>));
   const maxLote = opciones.maxLote ?? MAX_LOTE_SYNC;
+
+  const conBloqueo =
+    opciones.conBloqueo ??
+    (<T>(fn: () => Promise<T>): Promise<T> => {
+      const locks = globalThis.navigator?.locks;
+      return locks && opciones.usuarioId
+        ? (locks.request(`kintumed-sync:${opciones.usuarioId}`, fn) as Promise<T>)
+        : fn();
+    });
 
   let enCurso: Promise<void> | null = null;
   let temporizador: number | null = null;
@@ -61,54 +70,48 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
   };
 
   const ejecutar = async (inmediato: boolean): Promise<void> => {
-    const eventos = await opciones.almacen.listar();
-    const lote = seleccionarLote(eventos, ahora(), { max: maxLote, inmediato });
+    await conBloqueo(async () => {
+      const eventos = await opciones.almacen.listar();
+      const lote = seleccionarLote(eventos, ahora(), { max: maxLote, inmediato });
 
-    if (!lote.length) {
-      notificar({ ...contarCola(eventos), sincronizando: false });
-      programarSiguiente(eventos);
-      return;
-    }
-
-    notificar({ ...contarCola(eventos), sincronizando: true });
-
-    try {
-      const resultados = await opciones.transporte.enviar(lote);
-      const { eliminar, guardar } = aplicarResultados(lote, resultados);
-      const conResultado = new Set(resultados.map((resultado) => resultado.id));
-      const ahoraMs = ahora();
-      // Un id ausente en la respuesta no se descarta: se reprograma para no entrar en un bucle inmediato.
-      const sinResultado = lote
-        .filter((evento) => !conResultado.has(evento.id))
-        .map((evento) => programarFallo(evento, ahoraMs));
-
-      await Promise.all([
-        ...eliminar.map((id) => opciones.almacen.eliminar(id)),
-        ...guardar.map((evento) => opciones.almacen.guardar(evento)),
-        ...sinResultado.map((evento) => opciones.almacen.guardar(evento)),
-      ]);
-
-      const restantes = await opciones.almacen.listar();
-      notificar({ ...contarCola(restantes), sincronizando: false });
-      programarSiguiente(restantes);
-    } catch (error) {
-      if (error instanceof SesionVencidaError) {
-        notificar({ ...contarCola(eventos), sincronizando: false, error: "sesion_vencida" });
+      if (!lote.length) {
+        notificar({ ...contarCola(eventos), sincronizando: false });
+        programarSiguiente(eventos);
         return;
       }
 
-      const ahoraMs = ahora();
-      const fallidos = lote.map((evento) => programarFallo(evento, ahoraMs));
-      await Promise.all(fallidos.map((evento) => opciones.almacen.guardar(evento)));
+      notificar({ ...contarCola(eventos), sincronizando: true });
 
-      const restantes = await opciones.almacen.listar();
-      notificar({
-        ...contarCola(restantes),
-        sincronizando: false,
-        error: error instanceof SinRedError ? "sin_red" : "error",
-      });
-      programarSiguiente(restantes);
-    }
+      try {
+        const resultados = await opciones.transporte.enviar(lote);
+        const ahoraMs = ahora();
+        await opciones.almacen.liquidar(lote, resultados, ahoraMs);
+
+        const restantes = await opciones.almacen.listar();
+        notificar({ ...contarCola(restantes), sincronizando: false });
+        programarSiguiente(restantes);
+      } catch (error) {
+        if (error instanceof SesionVencidaError) {
+          if (temporizador !== null) {
+            cancelar(temporizador);
+            temporizador = null;
+          }
+          notificar({ ...contarCola(eventos), sincronizando: false, error: "sesion_vencida" });
+          return;
+        }
+
+        const ahoraMs = ahora();
+        await opciones.almacen.marcarReintento(lote, ahoraMs);
+
+        const restantes = await opciones.almacen.listar();
+        notificar({
+          ...contarCola(restantes),
+          sincronizando: false,
+          error: error instanceof SinRedError ? "sin_red" : "error",
+        });
+        programarSiguiente(restantes);
+      }
+    });
   };
 
   const intentar = (opcionesIntento: { inmediato?: boolean } = {}): Promise<void> => {

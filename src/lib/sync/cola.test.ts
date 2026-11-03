@@ -8,6 +8,8 @@ import {
   mismoContenido,
   programarFallo,
   resolverEncolado,
+  resolverLiquidacion,
+  resolverReintento,
   seleccionarLote,
   type EventoCola,
   type EntradaEventoCola,
@@ -305,5 +307,83 @@ describe("contarCola", () => {
         evento({ id: "550e8400-e29b-41d4-a716-446655440002", estado: "en_revision" }),
       ]),
     ).toEqual({ pendientes: 2, enRevision: 1 });
+  });
+});
+
+describe("resolverLiquidacion y resolverReintento (compare-and-set)", () => {
+  it("omite por cambio si la revisión actual no coincide con la enviada", () => {
+    const enviado = evento({ revision: 1 });
+    const actual = evento({ revision: 2 });
+
+    expect(resolverLiquidacion(actual, enviado, "aceptado")).toEqual({
+      accion: "omitir",
+      motivo: "cambio",
+    });
+    expect(resolverReintento(actual, enviado, AHORA)).toEqual({
+      accion: "omitir",
+      motivo: "cambio",
+    });
+  });
+
+  it("omite por ausente si el registro actual ya no existe en el almacén", () => {
+    const enviado = evento({ revision: 0 });
+
+    expect(resolverLiquidacion(undefined, enviado, "aceptado")).toEqual({
+      accion: "omitir",
+      motivo: "ausente",
+    });
+    expect(resolverReintento(undefined, enviado, AHORA)).toEqual({
+      accion: "omitir",
+      motivo: "ausente",
+    });
+  });
+
+  it("elimina si coincide la revisión y el resultado es aceptado o duplicado", () => {
+    const actual = evento({ revision: 1 });
+    const enviado = evento({ revision: 1 });
+
+    expect(resolverLiquidacion(actual, enviado, "aceptado")).toEqual({
+      accion: "eliminar",
+    });
+    expect(resolverLiquidacion(actual, enviado, "duplicado")).toEqual({
+      accion: "eliminar",
+    });
+  });
+
+  it("guarda en revisión e incrementa revisión si coincide la revisión y el resultado es en_revision", () => {
+    const actual = evento({ revision: 1 });
+    const enviado = evento({ revision: 1 });
+
+    const accion = resolverLiquidacion(actual, enviado, "en_revision");
+    expect(accion.accion).toBe("guardar");
+    if (accion.accion === "guardar") {
+      expect(accion.evento.estado).toBe("en_revision");
+      expect(accion.evento.revision).toBe(2);
+    }
+  });
+
+  it("guarda con fallo e incrementa revisión si no hubo resultado en el lote", () => {
+    const actual = evento({ revision: 0, intentos: 0 });
+    const enviado = evento({ revision: 0 });
+
+    const accion = resolverLiquidacion(actual, enviado, undefined, AHORA);
+    expect(accion.accion).toBe("guardar");
+    if (accion.accion === "guardar") {
+      expect(accion.evento.intentos).toBe(1);
+      expect(accion.evento.revision).toBe(1);
+      expect(accion.evento.proximoIntentoEn).toBe(AHORA + 2_000);
+    }
+  });
+
+  it("resolverReintento programa fallo e incrementa revisión", () => {
+    const actual = evento({ revision: 4, intentos: 2 });
+    const enviado = evento({ revision: 4 });
+
+    const accion = resolverReintento(actual, enviado, AHORA);
+    expect(accion.accion).toBe("guardar");
+    if (accion.accion === "guardar") {
+      expect(accion.evento.intentos).toBe(3);
+      expect(accion.evento.revision).toBe(5);
+    }
   });
 });

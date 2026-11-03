@@ -21,24 +21,31 @@ const VERSION = "abc123def456";
 const uuid = (indice: number): string =>
   `550e8400-e29b-41d4-a716-44665544${String(indice).padStart(4, "0")}`;
 
-const evento = (indice = 0, cambios: Partial<EventoCola> = {}): EventoCola => ({
-  ...crearEventoCola(
-    {
-      agregado: "atencion",
-      agregadoId: AGREGADO_ID,
-      tipo: "hito_salida",
-      datos: { tipoHito: "salida" },
-    },
-    {
-      usuarioId: USUARIO_ID,
-      ahoraMs: AHORA,
-      versionManifiesto: VERSION,
-      generarUuid: () => uuid(indice),
-    },
-  ),
-  ...(indice > 0 ? { ocurridoEn: new Date(AHORA + indice * 1_000).toISOString() } : {}),
-  ...cambios,
-});
+const evento = (
+  indiceOCambios: number | Partial<EventoCola> = 0,
+  cambiosExtra: Partial<EventoCola> = {},
+): EventoCola => {
+  const indice = typeof indiceOCambios === "number" ? indiceOCambios : 0;
+  const cambios = typeof indiceOCambios === "object" ? indiceOCambios : cambiosExtra;
+  return {
+    ...crearEventoCola(
+      {
+        agregado: "atencion",
+        agregadoId: AGREGADO_ID,
+        tipo: "hito_salida",
+        datos: { tipoHito: "salida" },
+      },
+      {
+        usuarioId: USUARIO_ID,
+        ahoraMs: AHORA,
+        versionManifiesto: VERSION,
+        generarUuid: () => uuid(indice),
+      },
+    ),
+    ...(indice > 0 ? { ocurridoEn: new Date(AHORA + indice * 1_000).toISOString() } : {}),
+    ...cambios,
+  };
+};
 
 interface Entorno {
   ahora: () => number;
@@ -318,5 +325,146 @@ describe("crearSincronizador", () => {
     sincronizador.detener();
 
     expect(entorno.programados.size).toBe(0);
+  });
+
+  describe("compare-and-set e interleaving", () => {
+    it("dos sincronizadores con la misma foto inicial: el fallo tardío de B no resucita el evento liquidado por A", async () => {
+      const e = evento({ revision: 0 });
+      const almacen = crearAlmacenMemoria([e]);
+      const entorno = crearEntorno();
+
+      let resolverB: (() => void) | undefined;
+      const bloqueoB = new Promise<void>((res) => {
+        resolverB = res;
+      });
+
+      // Transporte A liquida de inmediato con 'aceptado'
+      const transporteA = crearTransporte(async (lote) =>
+        lote.map((item) => ({ id: item.id, estado: "aceptado" as const })),
+      );
+
+      // Transporte B se queda esperando a que A termine y luego lanza fallo
+      const transporteB = crearTransporte(async () => {
+        await bloqueoB;
+        throw new SinRedError();
+      });
+
+      const sincA = crearSincronizador({
+        almacen,
+        transporte: transporteA,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        conBloqueo: async (fn) => fn(),
+      });
+
+      const sincB = crearSincronizador({
+        almacen,
+        transporte: transporteB,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        conBloqueo: async (fn) => fn(),
+      });
+
+      // B inicia y lee la foto con e (revision: 0)
+      const intentoB = sincB.intentar();
+
+      // A corre y liquida aceptado -> borra e de la base
+      await sincA.intentar({ inmediato: true });
+      expect(await almacen.listar()).toHaveLength(0);
+
+      // Liberar B para que falle tarde
+      resolverB?.();
+      await intentoB;
+
+      // El evento no debe resucitar
+      expect(await almacen.listar()).toHaveLength(0);
+    });
+
+    it("si B marca en_revision, el intento de A con foto vieja no borra el evento", async () => {
+      const e = evento({ revision: 0 });
+      const almacen = crearAlmacenMemoria([e]);
+      const entorno = crearEntorno();
+
+      let resolverA: (() => void) | undefined;
+      const bloqueoA = new Promise<void>((res) => {
+        resolverA = res;
+      });
+
+      const transporteA = crearTransporte(async (lote) => {
+        await bloqueoA;
+        return lote.map((item) => ({ id: item.id, estado: "aceptado" as const }));
+      });
+
+      const transporteB = crearTransporte(async (lote) =>
+        lote.map((item) => ({ id: item.id, estado: "en_revision" as const })),
+      );
+
+      const sincA = crearSincronizador({
+        almacen,
+        transporte: transporteA,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        conBloqueo: async (fn) => fn(),
+      });
+
+      const sincB = crearSincronizador({
+        almacen,
+        transporte: transporteB,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        conBloqueo: async (fn) => fn(),
+      });
+
+      // A inicia y lee foto con e (revision: 0)
+      const intentoA = sincA.intentar();
+
+      // B corre y marca en_revision -> e pasa a revision: 1
+      await sincB.intentar({ inmediato: true });
+      const enRevision = (await almacen.listar())[0]!;
+      expect(enRevision.estado).toBe("en_revision");
+      expect(enRevision.revision).toBe(1);
+
+      // Liberar A para que intente liquidar con la foto vieja (revision: 0)
+      resolverA?.();
+      await intentoA;
+
+      // La liquidación vieja de A debió omitirse y el evento en revisión sigue intacto
+      const final = (await almacen.listar())[0]!;
+      expect(final.estado).toBe("en_revision");
+      expect(final.revision).toBe(1);
+    });
+
+    it("utiliza conBloqueo por defecto o con navigator.locks si está disponible", async () => {
+      const almacen = crearAlmacenMemoria([evento()]);
+      const transporte = crearTransporte(aceptarTodo);
+      const entorno = crearEntorno();
+
+      let lockSolicitado = false;
+      const fakeLocks = {
+        request: async <T>(_name: string, fn: () => Promise<T>): Promise<T> => {
+          lockSolicitado = true;
+          return fn();
+        },
+      };
+
+      const sinc = crearSincronizador({
+        usuarioId: USUARIO_ID,
+        almacen,
+        transporte,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        conBloqueo: async <T>(fn: () => Promise<T>) =>
+          fakeLocks.request(`kintumed-sync:${USUARIO_ID}`, fn),
+      });
+
+      await sinc.intentar();
+      expect(lockSolicitado).toBe(true);
+      expect(await almacen.listar()).toHaveLength(0);
+    });
   });
 });

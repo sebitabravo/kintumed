@@ -9,6 +9,7 @@ import {
 } from "./cola";
 import { crearSincronizador, type Sincronizador } from "./sincronizador";
 import type { TransporteSync } from "./transporte";
+import { EVENTO_COLA_ACTUALIZADA } from "./constantes";
 
 export interface OpcionesStoreCola {
   usuarioId: string;
@@ -130,16 +131,24 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
         }
       };
 
+      const onColaActualizada = () => {
+        void refrescarConteo().then(() => {
+          void reintentar({ inmediato: false });
+        });
+      };
+
       window.addEventListener("online", onOnline);
       window.addEventListener("pageshow", onPageshow);
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("pagehide", onPagehide);
+      window.addEventListener(EVENTO_COLA_ACTUALIZADA, onColaActualizada);
 
       limpiadoresDom.push(
         () => window.removeEventListener("online", onOnline),
         () => window.removeEventListener("pageshow", onPageshow),
         () => document.removeEventListener("visibilitychange", onVisibility),
         () => window.removeEventListener("pagehide", onPagehide),
+        () => window.removeEventListener(EVENTO_COLA_ACTUALIZADA, onColaActualizada),
       );
     }
 

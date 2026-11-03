@@ -250,7 +250,7 @@ test("KIN-017 (M5): conserva eventos entre recargas y los elimina tras recibir a
   await expect(reintentar).toBeEnabled();
   await reintentar.click();
 
-  await expect.poll(() => enviados.length).toBe(2);
+  await expect.poll(() => enviados.length).toBe(3);
   liberar?.();
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
@@ -258,7 +258,7 @@ test("KIN-017 (M5): conserva eventos entre recargas y los elimina tras recibir a
   );
   await expect.poll(async () => (await operarCola(page, "leer")).eventos.length).toBe(0);
 
-  expect(enviados).toHaveLength(2);
+  expect(enviados).toHaveLength(3);
   expect(enviados.flat().every((enviado) => enviado.id === UUID_ACK)).toBe(true);
   expect(enviados.flat().every((enviado) => enviado.ocurridoEn === evento.ocurridoEn)).toBe(true);
 });
@@ -268,9 +268,14 @@ test("KIN-017 (M5): retiene el evento sin red y sincroniza al volver online", as
   const barrera = new Promise<void>((resolver) => {
     liberar = resolver;
   });
+  let sinRed = false;
   const enviados: EventoEnviado[][] = [];
 
   await page.route("**/api/sync", async (route) => {
+    if (sinRed) {
+      await route.abort("failed");
+      return;
+    }
     const cuerpo = route.request().postDataJSON() as { eventos: EventoEnviado[] };
     enviados.push(cuerpo.eventos);
     await barrera;
@@ -286,6 +291,7 @@ test("KIN-017 (M5): retiene el evento sin red y sincroniza al volver online", as
   await abrirPwa(page);
   const estadoInicial = await operarCola(page, "leer");
   const evento = crearVersionadoEvento(UUID_OFFLINE, estadoInicial.versionManifiesto);
+  sinRed = true;
   await page.context().setOffline(true);
 
   try {
@@ -306,6 +312,7 @@ test("KIN-017 (M5): retiene el evento sin red y sincroniza al volver online", as
       estado: "pendiente",
     });
   } finally {
+    sinRed = false;
     await context.setOffline(false);
   }
 
@@ -371,7 +378,7 @@ test("KIN-017 (T2): fuera de orden con fallo previo conserva A y liquida B cuand
   await operarCola(page, "guardar", eventoB);
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "1 en revisión",
+    "1 evento en revisión",
   );
 
   const restantes = (await operarCola(page, "leer")).eventos;
@@ -407,7 +414,7 @@ test("KIN-017 (T2): respuesta perdida con almacén durable no duplica el evento 
   await operarCola(page, "guardar", evento);
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "No se pudieron sincronizar los eventos.",
+    "Sin conexión: se reintentará al recuperar la red.",
   );
 
   const reintentar = page.getByRole("button", { name: "Reintentar ahora" });

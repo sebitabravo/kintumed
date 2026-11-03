@@ -48,6 +48,7 @@ describe("crearTransporteHttp", () => {
     expect(solicitar).toHaveBeenCalledWith("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: expect.any(AbortSignal),
       body: JSON.stringify({
         eventos: [
           {
@@ -142,4 +143,99 @@ describe("crearTransporteHttp", () => {
       ServidorError,
     );
   });
+
+  it("aborta y lanza SinRedError cuando fetch nunca resuelve tras 15 s y permite reintento exitoso", async () => {
+    vi.useFakeTimers();
+    try {
+      let llamado = 0;
+      const solicitar = vi.fn((_url: string, init?: RequestInit) => {
+        llamado++;
+        if (llamado === 1) {
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              const err = new Error("The operation was aborted.");
+              err.name = "AbortError";
+              reject(err);
+            });
+          });
+        }
+        return Promise.resolve(respuesta({ resultados: [{ id: UUID, estado: "aceptado" }] }));
+      }) as unknown as typeof fetch;
+
+      const transporte = crearTransporteHttp({ solicitar });
+      const promesaEnvio = transporte.enviar([evento()]);
+
+      vi.advanceTimersByTime(15_000);
+      await expect(promesaEnvio).rejects.toBeInstanceOf(SinRedError);
+
+      const exito = await transporte.enviar([evento()]);
+      expect(exito).toEqual([{ id: UUID, estado: "aceptado" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborta y lanza SinRedError cuando json() queda colgado tras 15 s", async () => {
+    vi.useFakeTimers();
+    try {
+      const respuestaColgada = {
+        ok: true,
+        status: 200,
+        json: () => new Promise<unknown>(() => {}),
+      } as unknown as Response;
+
+      const solicitar = vi.fn(async () => respuestaColgada) as unknown as typeof fetch;
+      const transporte = crearTransporteHttp({ solicitar });
+
+      const promesaEnvio = transporte.enviar([evento()]);
+      vi.advanceTimersByTime(15_000);
+
+      await expect(promesaEnvio).rejects.toBeInstanceOf(SinRedError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancela el temporizador al recibir respuesta exitosa", async () => {
+    vi.useFakeTimers();
+    try {
+      const solicitar = vi.fn(async () =>
+        respuesta({ resultados: [{ id: UUID, estado: "aceptado" }] }),
+      ) as unknown as typeof fetch;
+      const transporte = crearTransporteHttp({ solicitar });
+
+      await transporte.enviar([evento()]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("la petición incluye signal y Content-Type", async () => {
+    const solicitar = vi.fn(async () =>
+      respuesta({ resultados: [{ id: UUID, estado: "aceptado" }] }),
+    ) as unknown as typeof fetch;
+    const transporte = crearTransporteHttp({ solicitar });
+
+    await transporte.enviar([evento()]);
+
+    const init = vi.mocked(solicitar).mock.calls[0]?.[1];
+    expect(init?.headers).toEqual({ "Content-Type": "application/json" });
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each([400, 403, 404, 408, 409, 413, 422, 429, 500])(
+    "ServidorError conserva status %i",
+    async (status) => {
+      const solicitar = vi.fn(async () =>
+        respuesta({ error: "fallo" }, status),
+      ) as unknown as typeof fetch;
+      const transporte = crearTransporteHttp({ solicitar });
+
+      await expect(transporte.enviar([evento()])).rejects.toMatchObject({
+        name: "ServidorError",
+        status,
+      });
+    },
+  );
 });

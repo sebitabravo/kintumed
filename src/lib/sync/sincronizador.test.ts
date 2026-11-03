@@ -5,9 +5,11 @@ import {
   type EstadoIndicadorCola,
   type EventoCola,
 } from "./cola";
+import { REINTENTO_ALMACEN_MS } from "./constantes";
 import { crearSincronizador } from "./sincronizador";
 import {
   SesionVencidaError,
+  ServidorError,
   SinRedError,
   type ResultadoEnvio,
   type TransporteSync,
@@ -465,6 +467,169 @@ describe("crearSincronizador", () => {
       await sinc.intentar();
       expect(lockSolicitado).toBe(true);
       expect(await almacen.listar()).toHaveLength(0);
+    });
+  });
+
+  describe("aislamiento de errores y contención (W6 / B5, B7, M1)", () => {
+    it.each([400, 403, 404, 413, 422])(
+      "B5: lote de 50 con error %i en evento 16 aísla el culpable a en_revision y liquida los 49 aceptados",
+      async (status) => {
+        const eventos = Array.from({ length: 50 }, (_, i) => evento(i));
+        const badId = uuid(16);
+        let llamadas = 0;
+        const transporte = crearTransporte(async (lote) => {
+          llamadas++;
+          if (lote.some((e) => e.id === badId)) {
+            throw new ServidorError("error_cliente", status);
+          }
+          return lote.map((e) => ({ id: e.id, estado: "aceptado" as const }));
+        });
+        const almacen = crearAlmacenMemoria(eventos);
+        const entorno = crearEntorno();
+        const sincronizador = crearSincronizador({
+          almacen,
+          transporte,
+          ahora: entorno.ahora,
+          programar: entorno.programar,
+          cancelar: entorno.cancelar,
+        });
+
+        await sincronizador.intentar();
+
+        expect(llamadas).toBeLessThanOrEqual(14);
+        const restantes = await almacen.listar();
+        expect(restantes).toHaveLength(1);
+        expect(restantes[0]?.id).toBe(badId);
+        expect(restantes[0]?.estado).toBe("en_revision");
+
+        // Avanzar el reloj no vuelve a enviar el evento 16
+        const llamadasAntes = llamadas;
+        entorno.avanzar(100_000);
+        await sincronizador.intentar();
+        expect(llamadas).toBe(llamadasAntes);
+      },
+    );
+
+    it.each([408, 429, 500])(
+      "B5: error reintentable %i aplica backoff y no marca los eventos en revisión",
+      async (status) => {
+        const eventos = [evento(0), evento(1)];
+        const transporte = crearTransporte(async () => {
+          throw new ServidorError("error_reintentable", status);
+        });
+        const almacen = crearAlmacenMemoria(eventos);
+        const entorno = crearEntorno();
+        const estados: EstadoIndicadorCola[] = [];
+        const sincronizador = crearSincronizador({
+          almacen,
+          transporte,
+          ahora: entorno.ahora,
+          programar: entorno.programar,
+          cancelar: entorno.cancelar,
+          alCambiar: (estado) => estados.push(estado),
+        });
+
+        await sincronizador.intentar();
+
+        const restantes = await almacen.listar();
+        expect(restantes).toHaveLength(2);
+        expect(restantes.every((e) => e.estado === "pendiente")).toBe(true);
+        expect(restantes[0]?.intentos).toBe(1);
+        expect(estados.at(-1)?.error).toBe("error");
+      },
+    );
+
+    it("B7: si listar rechaza con ErrorAlmacen, intentar() resuelve, publica error_almacen y programa reintento en 30s", async () => {
+      const almacen = crearAlmacenMemoria([evento(0)], { lanzarEnListar: true });
+      const transporte = crearTransporte(aceptarTodo);
+      const entorno = crearEntorno();
+      const estados: EstadoIndicadorCola[] = [];
+      const sincronizador = crearSincronizador({
+        almacen,
+        transporte,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        alCambiar: (estado) => estados.push(estado),
+      });
+
+      // No debe rechazar la promesa
+      await expect(sincronizador.intentar()).resolves.toBeUndefined();
+
+      expect(estados.at(-1)?.error).toBe("error_almacen");
+      expect([...entorno.programados.values()].map((t) => t.ms)).toEqual([REINTENTO_ALMACEN_MS]);
+    });
+
+    it("B7: si liquidar rechaza con ErrorAlmacen, intentar() resuelve, publica error_almacen y programa reintento en 30s", async () => {
+      const almacen = crearAlmacenMemoria([evento(0)], { lanzarEnLiquidar: true });
+      const transporte = crearTransporte(aceptarTodo);
+      const entorno = crearEntorno();
+      const estados: EstadoIndicadorCola[] = [];
+      const sincronizador = crearSincronizador({
+        almacen,
+        transporte,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        alCambiar: (estado) => estados.push(estado),
+      });
+
+      await expect(sincronizador.intentar()).resolves.toBeUndefined();
+
+      expect(estados.at(-1)?.error).toBe("error_almacen");
+      expect([...entorno.programados.values()].map((t) => t.ms)).toEqual([REINTENTO_ALMACEN_MS]);
+    });
+
+    it("B7: si marcarReintento rechaza con ErrorAlmacen dentro del catch, intentar() resuelve y publica error_almacen", async () => {
+      const almacen = crearAlmacenMemoria([evento(0)], { lanzarEnMarcarReintento: true });
+      const transporte = crearTransporte(async () => {
+        throw new SinRedError();
+      });
+      const entorno = crearEntorno();
+      const estados: EstadoIndicadorCola[] = [];
+      const sincronizador = crearSincronizador({
+        almacen,
+        transporte,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+        alCambiar: (estado) => estados.push(estado),
+      });
+
+      await expect(sincronizador.intentar()).resolves.toBeUndefined();
+
+      expect(estados.at(-1)?.error).toBe("error_almacen");
+      expect([...entorno.programados.values()].map((t) => t.ms)).toEqual([REINTENTO_ALMACEN_MS]);
+    });
+
+    it("M1: fallo de red programa timer; reintento inmediato recibe 401; temporizadores quedan limpios y avanzar no envía nada", async () => {
+      const almacen = crearAlmacenMemoria([evento(0)]);
+      let llamada = 0;
+      const transporte = crearTransporte(async () => {
+        llamada++;
+        if (llamada === 1) throw new SinRedError();
+        throw new SesionVencidaError();
+      });
+      const entorno = crearEntorno();
+      const sincronizador = crearSincronizador({
+        almacen,
+        transporte,
+        ahora: entorno.ahora,
+        programar: entorno.programar,
+        cancelar: entorno.cancelar,
+      });
+
+      // 1. Fallo de red
+      await sincronizador.intentar();
+      expect(entorno.programados.size).toBe(1);
+
+      // 2. Reintento inmediato que recibe 401
+      await sincronizador.intentar({ inmediato: true });
+      expect(entorno.programados.size).toBe(0);
+
+      // 3. Avanzar el tiempo no debe disparar ninguna llamada más
+      entorno.avanzar(1_000_000);
+      expect(transporte.enviar).toHaveBeenCalledTimes(2);
     });
   });
 });

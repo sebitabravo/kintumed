@@ -1,4 +1,4 @@
-import type { AlmacenCola, ResultadoLiquidacion } from "@/lib/sync/almacen";
+import { ErrorAlmacen, type AlmacenCola, type ResultadoLiquidacion } from "@/lib/sync/almacen";
 import {
   resolverEncolado,
   resolverLiquidacion,
@@ -10,6 +10,9 @@ import type { ResultadoEnvio } from "@/lib/sync/transporte";
 
 export interface OpcionesAlmacenMemoria {
   lanzarEnOperacion?: boolean;
+  lanzarEnListar?: boolean;
+  lanzarEnLiquidar?: boolean;
+  lanzarEnMarcarReintento?: boolean;
 }
 
 // Implementación en memoria para las pruebas del motor; no se usa en producción.
@@ -22,13 +25,14 @@ export function crearAlmacenMemoria(
 
   const comprobarFallo = () => {
     if (opciones.lanzarEnOperacion) {
-      throw new Error("Fallo simulado en operación de almacén en memoria");
+      throw new ErrorAlmacen("operacion_fallida");
     }
   };
 
   return {
     async listar() {
       comprobarFallo();
+      if (opciones.lanzarEnListar) throw new ErrorAlmacen("operacion_fallida");
       return [...eventos.values()].map((evento) => ({ ...evento }));
     },
     async encolar(nuevo: EventoCola): Promise<ResultadoEncolar> {
@@ -45,6 +49,7 @@ export function crearAlmacenMemoria(
       ahoraMs: number,
     ): Promise<ResultadoLiquidacion> {
       comprobarFallo();
+      if (opciones.lanzarEnLiquidar) throw new ErrorAlmacen("operacion_fallida");
       const aplicados: string[] = [];
       const omitidos: Array<{ id: string; motivo: "ausente" | "cambio" }> = [];
       const resPorId = new Map(resultados.map((r) => [r.id, r.estado]));
@@ -76,6 +81,7 @@ export function crearAlmacenMemoria(
       ahoraMs: number,
     ): Promise<ResultadoLiquidacion> {
       comprobarFallo();
+      if (opciones.lanzarEnMarcarReintento) throw new ErrorAlmacen("operacion_fallida");
       const aplicados: string[] = [];
       const omitidos: Array<{ id: string; motivo: "ausente" | "cambio" }> = [];
 

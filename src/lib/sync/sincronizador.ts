@@ -1,12 +1,18 @@
-import type { AlmacenCola } from "./almacen";
+import { ErrorAlmacen, type AlmacenCola } from "./almacen";
 import {
   contarCola,
   seleccionarLote,
   type EstadoIndicadorCola,
   type EventoCola,
 } from "./cola";
-import { MAX_LOTE_SYNC } from "./constantes";
-import { SesionVencidaError, SinRedError, type TransporteSync } from "./transporte";
+import { MAX_LOTE_SYNC, REINTENTO_ALMACEN_MS } from "./constantes";
+import {
+  ServidorError,
+  SesionVencidaError,
+  SinRedError,
+  type ResultadoEnvio,
+  type TransporteSync,
+} from "./transporte";
 
 export interface OpcionesSincronizador {
   usuarioId?: string;
@@ -23,6 +29,26 @@ export interface OpcionesSincronizador {
 export interface Sincronizador {
   intentar(opciones?: { inmediato?: boolean }): Promise<void>;
   detener(): void;
+}
+
+export type TipoErrorSync = "sesion" | "reintentar" | "permanente";
+
+export function clasificarError(error: unknown): TipoErrorSync {
+  if (error instanceof SesionVencidaError) return "sesion";
+  if (error instanceof ServidorError) {
+    if (error.status === 401) return "sesion";
+    if (
+      error.status === 400 ||
+      error.status === 403 ||
+      error.status === 404 ||
+      error.status === 409 ||
+      error.status === 413 ||
+      error.status === 422
+    ) {
+      return "permanente";
+    }
+  }
+  return "reintentar";
 }
 
 export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizador {
@@ -47,6 +73,7 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
   let enCurso: Promise<void> | null = null;
   let temporizador: number | null = null;
   let detenido = false;
+  let ultimoConteo: { pendientes: number; enRevision: number } = { pendientes: 0, enRevision: 0 };
 
   const notificar = (estado: EstadoIndicadorCola): void => {
     opciones.alCambiar?.(estado);
@@ -69,49 +96,109 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     }, Math.max(0, proximo - ahora()));
   };
 
-  const ejecutar = async (inmediato: boolean): Promise<void> => {
-    await conBloqueo(async () => {
-      const eventos = await opciones.almacen.listar();
-      const lote = seleccionarLote(eventos, ahora(), { max: maxLote, inmediato });
-
-      if (!lote.length) {
-        notificar({ ...contarCola(eventos), sincronizando: false });
-        programarSiguiente(eventos);
-        return;
+  const enviarAislado = async (
+    lote: readonly EventoCola[],
+  ): Promise<readonly ResultadoEnvio[]> => {
+    try {
+      return await opciones.transporte.enviar(lote);
+    } catch (error) {
+      if (clasificarError(error) !== "permanente") {
+        throw error;
       }
+      if (lote.length === 1) {
+        return [{ id: lote[0].id, estado: "en_revision" }];
+      }
+      const medio = Math.ceil(lote.length / 2);
+      const [izq, der] = await Promise.all([
+        enviarAislado(lote.slice(0, medio)),
+        enviarAislado(lote.slice(medio)),
+      ]);
+      return [...izq, ...der];
+    }
+  };
 
-      notificar({ ...contarCola(eventos), sincronizando: true });
+  const ejecutar = async (inmediato: boolean): Promise<void> => {
+    if (temporizador !== null) {
+      cancelar(temporizador);
+      temporizador = null;
+    }
 
-      try {
-        const resultados = await opciones.transporte.enviar(lote);
-        const ahoraMs = ahora();
-        await opciones.almacen.liquidar(lote, resultados, ahoraMs);
+    try {
+      await conBloqueo(async () => {
+        const eventos = await opciones.almacen.listar();
+        ultimoConteo = contarCola(eventos);
+        const lote = seleccionarLote(eventos, ahora(), { max: maxLote, inmediato });
 
-        const restantes = await opciones.almacen.listar();
-        notificar({ ...contarCola(restantes), sincronizando: false });
-        programarSiguiente(restantes);
-      } catch (error) {
-        if (error instanceof SesionVencidaError) {
-          if (temporizador !== null) {
-            cancelar(temporizador);
-            temporizador = null;
-          }
-          notificar({ ...contarCola(eventos), sincronizando: false, error: "sesion_vencida" });
+        if (!lote.length) {
+          notificar({ ...ultimoConteo, sincronizando: false });
+          programarSiguiente(eventos);
           return;
         }
 
-        const ahoraMs = ahora();
-        await opciones.almacen.marcarReintento(lote, ahoraMs);
+        notificar({ ...ultimoConteo, sincronizando: true });
 
-        const restantes = await opciones.almacen.listar();
+        try {
+          const resultados = await enviarAislado(lote);
+          const ahoraMs = ahora();
+          await opciones.almacen.liquidar(lote, resultados, ahoraMs);
+
+          const restantes = await opciones.almacen.listar();
+          ultimoConteo = contarCola(restantes);
+          notificar({ ...ultimoConteo, sincronizando: false });
+          programarSiguiente(restantes);
+        } catch (error) {
+          if (error instanceof ErrorAlmacen) {
+            throw error;
+          }
+
+          if (error instanceof SesionVencidaError || clasificarError(error) === "sesion") {
+            if (temporizador !== null) {
+              cancelar(temporizador);
+              temporizador = null;
+            }
+            notificar({ ...ultimoConteo, sincronizando: false, error: "sesion_vencida" });
+            return;
+          }
+
+          const ahoraMs = ahora();
+          await opciones.almacen.marcarReintento(lote, ahoraMs);
+
+          const restantes = await opciones.almacen.listar();
+          ultimoConteo = contarCola(restantes);
+          notificar({
+            ...ultimoConteo,
+            sincronizando: false,
+            error: error instanceof SinRedError ? "sin_red" : "error",
+          });
+          programarSiguiente(restantes);
+        }
+      });
+    } catch (error) {
+      if (error instanceof ErrorAlmacen) {
+        if (temporizador !== null) {
+          cancelar(temporizador);
+          temporizador = null;
+        }
         notificar({
-          ...contarCola(restantes),
+          ...ultimoConteo,
           sincronizando: false,
-          error: error instanceof SinRedError ? "sin_red" : "error",
+          error: "error_almacen",
         });
-        programarSiguiente(restantes);
+        if (!detenido) {
+          temporizador = programar(() => {
+            temporizador = null;
+            void intentar();
+          }, REINTENTO_ALMACEN_MS);
+        }
+        return;
       }
-    });
+
+      notificar({
+        ...ultimoConteo,
+        sincronizando: false,
+        error: "error",
+      });
+    }
   };
 
   const intentar = (opcionesIntento: { inmediato?: boolean } = {}): Promise<void> => {

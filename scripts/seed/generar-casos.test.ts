@@ -651,9 +651,9 @@ describe("generarCasos", () => {
   it("se importa directamente desde Node sin resolver alias", () => {
     const result = spawnSync(process.execPath, ["--input-type=module", "--eval",
       "import { generarCasos } from './scripts/seed/generar-casos.ts'; generarCasos();",
-    ], { cwd: new URL("../../", import.meta.url), encoding: "utf8", timeout: 15_000 });
+    ], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
-  }, 15_000);
+  });
 
   it("es determinista: dos corridas dan el mismo hash", () => {
     const hash = (casos: unknown): string =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoContador, textoEstado } from "./textos";
+import { textoAvisoCierreSesion, textoContador, textoEstado } from "./textos";
 
 describe("textoContador y textoEstado", () => {
   it("redacta el contador en singular y plural", () => {
@@ -35,5 +35,22 @@ describe("textoContador y textoEstado", () => {
     expect(
       textoEstado({ pendientes: 0, enRevision: 0, sincronizando: false, error: "sin_almacen" }),
     ).toBe("No se pudo abrir la cola local; los eventos no se pueden guardar en este dispositivo.");
+    expect(
+      textoEstado({ pendientes: 0, enRevision: 0, sincronizando: false, error: "error_almacen" }),
+    ).toBe(
+      "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.",
+    );
+  });
+
+  it("redacta el aviso de cierre de sesión según eventos pendientes", () => {
+    expect(textoAvisoCierreSesion(0)).toBe(
+      "No hay eventos pendientes de sincronizar en este dispositivo.",
+    );
+    expect(textoAvisoCierreSesion(1)).toBe(
+      "Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.",
+    );
+    expect(textoAvisoCierreSesion(3)).toBe(
+      "Este dispositivo tiene 3 eventos sin sincronizar. Se guardarán aquí y se enviarán cuando vuelva a ingresar con esta cuenta.",
+    );
   });
 });

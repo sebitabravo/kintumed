@@ -84,7 +84,12 @@ const themeColor = "#0f69b4";
         class="flex flex-col gap-3 rounded-control border border-hairline bg-pending-background p-4 text-base
           text-ink sm:flex-row sm:items-center sm:justify-between"
       >
-        <p>Hay una versión nueva de Kintumed. Actualice para usarla.</p>
+        <div>
+          <p>Hay una versión nueva de Kintumed. Actualice para usarla.</p>
+          <p hidden data-error-actualizacion class="mt-1 text-label text-alert-accent">
+            No se pudo actualizar la aplicación. Vuelva a intentarlo.
+          </p>
+        </div>
         <button type="button" data-actualizar-pwa class={BOTON_SECUNDARIO}>Actualizar</button>
       </div>
     </div>
@@ -98,6 +103,7 @@ const themeColor = "#0f69b4";
     <script>
       import { registerSW } from "virtual:pwa-register";
       import { inView } from "motion";
+      import { crearFlujoActualizacion } from "@/lib/pwa/actualizacion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
       import {
         purgarPaginasPwa,
@@ -165,10 +171,19 @@ const themeColor = "#0f69b4";
         const objetivo = evento.target;
         if (!(objetivo instanceof Element) || !objetivo.closest("[data-actualizar-pwa]")) return;
         const boton = objetivo.closest<HTMLButtonElement>("[data-actualizar-pwa]");
-        if (boton) {
-          boton.disabled = true;
-        }
-        void actualizarPwa?.(true);
+        const errorAviso = document.querySelector<HTMLElement>("[data-error-actualizacion]");
+
+        const flujo = crearFlujoActualizacion({
+          obtenerBoton: () => boton,
+          mostrarError: () => {
+            if (errorAviso) errorAviso.hidden = false;
+          },
+          ocultarError: () => {
+            if (errorAviso) errorAviso.hidden = true;
+          },
+          actualizar: () => actualizarPwa?.(true),
+        });
+        void flujo.solicitar();
       });
       document.addEventListener("astro:page-load", mostrarAvisoActualizacion);
 

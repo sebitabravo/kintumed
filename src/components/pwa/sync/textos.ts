@@ -28,6 +28,9 @@ export function textoEstado(estado: EstadoIndicadorCola): string | null {
   if (estado.error === "sin_almacen") {
     return "No se pudo abrir la cola local; los eventos no se pueden guardar en este dispositivo.";
   }
+  if (estado.error === "error_almacen") {
+    return "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.";
+  }
   if (estado.error === "sesion_vencida") {
     return "La sesión venció. Vuelva a ingresar para sincronizar.";
   }
@@ -38,3 +41,16 @@ export function textoEstado(estado: EstadoIndicadorCola): string | null {
   }
   return null;
 }
+
+export function textoAvisoCierreSesion(total: number): string {
+  if (total <= 0) {
+    return "No hay eventos pendientes de sincronizar en este dispositivo.";
+  }
+  if (total === 1) {
+    return "Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.";
+  }
+  return `Este dispositivo tiene ${total} eventos sin sincronizar. Se guardarán aquí y se enviarán cuando vuelva a ingresar con esta cuenta.`;
+}
+
+export const TEXTO_ERROR_ACTUALIZACION = "No se pudo actualizar la aplicación. Vuelva a intentarlo.";
+

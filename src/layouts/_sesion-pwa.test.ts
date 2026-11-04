@@ -1,10 +1,21 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { describe, expect, it } from "vitest";
+import preactRenderer from "@astrojs/preact/server.js";
+import { beforeAll, describe, expect, it } from "vitest";
 import ConsolaLayout from "./ConsolaLayout.astro";
 
 describe("vencimiento de sesión en la PWA", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+    container.addServerRenderer({ renderer: preactRenderer });
+    container.addClientRenderer({
+      name: "@astrojs/preact",
+      entrypoint: "@astrojs/preact/client.js",
+    });
+  });
+
   it("lo transmite a html solo para las páginas PWA", async () => {
-    const container = await AstroContainer.create();
     const locals = { user: null, sesionExpiraEn: 1_900_000_000 } as App.Locals;
     const htmlPwa = await container.renderToString(ConsolaLayout, {
       props: { title: "PWA", pwa: true }, locals,

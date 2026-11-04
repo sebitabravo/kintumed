@@ -113,6 +113,9 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-98 | Límite aceptado por el dueño | Lighthouse CI con rendimiento ≥ 0,85 y LCP < 2,5 s (Informe 2) no se implementa en este PR: requiere un runtime de producción local (ver D-100). |
 | D-99 | Propuesta registrada | PWA: `autoUpdate` se conserva hasta KIN-017; se mantiene `@vite-pwa/astro`; el check "PWA instalable" de Lighthouse se reemplaza por checks de manifest, SW e íconos en E2E; el aviso de copia en caché no se implementa (opcional en la revisión). |
 | D-100 | Límite aceptado por el dueño | E2E contra build de producción no corre localmente: `astro preview` sirve solo `dist/` y sale antes de quedar listo; el SW parcheado vive en `.vercel/output/static/sw.js`; `vercel dev` es el dev server sin modo prebuilt. Cobertura en CI: E2E contra dev y contrato del artefacto de Vercel (`test:sw-build`). Residual: el E2E de producción y la medición de Lighthouse quedan pendientes hasta un preview de Vercel. |
+| D-101 | Propuesta pendiente de confirmación por el dueño | Cola offline multiusuario en base única `kintumed-sync` con índice `usuarioId`: las operaciones se aíslan por cuenta; los eventos de otras cuentas en el mismo dispositivo se mantienen en cuarentena sin purga destructiva. | KIN-017 / Revisión PR #117 (B1) |
+| D-102 | Propuesta pendiente de confirmación por el dueño | Encolado transaccional y Compare-And-Set (CAS) con `revision`: UUID repetido con contenido idéntico es replay idempotente; UUID repetido con contenido distinto entra a `en_revision` con divergencias registradas. | KIN-017 / Revisión PR #117 (B3) |
+| D-103 | Propuesta pendiente de confirmación por el dueño | Clasificación de fallos y contención de lotes: 408/429/5xx aplican backoff reintentable; 401 sesión vencida; 400/403/404/409/413/422 permanente con bisección de lote para aislar el evento culpable a `en_revision` y liquidar los restantes aceptados. | KIN-017 / Revisión PR #117 (B5) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -261,10 +264,28 @@ Alcance, motivos y evidencia de las decisiones:
   precacheado del artefacto de producción y E2E cubre lista y detalle cacheados.
   Ambas frases están en `DESIGN.md`; el aviso no bloquea la ficha.
   `injectRegister: null` evita el registro inline de la integración. La importación
-  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true` y
-  `onRegisterError`; `registerType` seguirá en
-  `autoUpdate` hasta KIN-017, que lo cambiará a un aviso con `onNeedRefresh`.
+  manual `registerSW` vive en `BaseLayout.astro` con `immediate: true`,
+  `onRegisterError` y `onNeedRefresh`. KIN-017 cambia `registerType` a
+  `prompt` y muestra el aviso con la acción explícita «Actualizar».
   `devOptions.enabled` se activa solo al definir `E2E_PUERTO`.
+
+- **D-101 (B1):** una sola base `kintumed-sync` (versión 2) con índice `usuarioId`
+  sobre el almacén `eventos`. Cada operación del motor y del store se filtra por
+  el usuario activo. Los eventos pendientes de otras cuentas no se borran al cerrar
+  sesión ni al abrir con otro usuario; quedan retenidos en cuarentena para ser
+  enviados cuando se vuelva a ingresar con su respectiva cuenta.
+- **D-102 (B3):** la operación `encolar` es transaccional y atómica en el adaptador.
+  Si el UUID ya existe con contenido idéntico, se trata como replay idempotente.
+  Si el UUID coincide pero los datos difieren, el evento se marca en `en_revision`
+  con sus divergencias registradas. `liquidar` y `marcarReintento` aplican
+  Compare-And-Set (CAS) con el campo `revision` para evitar que un proceso lento
+  sobrescriba escrituras concurrentes.
+- **D-103 (B5):** clasificación estricta de errores de sincronización:
+  408, 429 y 5xx son fallos temporales que reprograman backoff exponencial;
+  401 indica sesión vencida y retiene la cola sin reprogramar;
+  400, 403, 404, 409, 413 y 422 son rechazos permanentes. Ante estos últimos,
+  el sincronizador realiza bisección recursiva del lote para aislar el evento
+  específico culpable hacia `en_revision`, liquidando con éxito los restantes.
 
   El precache completo sin exclusiones midió 323186 bytes gzip, sobre el límite
   de 300000; se conserva la lista de exclusiones. El build con ella midió

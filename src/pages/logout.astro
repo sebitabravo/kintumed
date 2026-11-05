@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import AvisoCierreSesion from "@/components/pwa/sync/AvisoCierreSesion.tsx";
 import Icono from "@/components/ui/Icono.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
@@ -19,14 +20,11 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
         <h1 class="text-heading-large font-bold tracking-tight text-ink">Cerrar sesión</h1>
       </div>
 
-      <p
-        role="alert"
-        data-entrar
-        class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
-        data-testid="logout-aviso"
-      >
-        {AVISO_CIERRE_SESION}
-      </p>
+      <AvisoCierreSesion
+        client:load
+        usuarioId={usuario?.id}
+        avisoGenerico={AVISO_CIERRE_SESION}
+      />
 
       <div class="flex flex-col gap-3 sm:flex-row">
         <form action={rutaVolver} method="GET" data-astro-reload class="w-full">

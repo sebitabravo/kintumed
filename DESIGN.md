@@ -185,7 +185,30 @@ corresponde a KIN-017.
 
 ### Cola offline y sesión
 
-Cada estado de sincronización tiene texto: `pendiente de sincronizar` para un evento en la cola local del dispositivo; `sincronizado` solo cuando el servidor lo acepta; y `en revisión` cuando llega el mismo UUID con contenido distinto (KIN-018). Nunca descartar ese evento en silencio. El aviso de falta de conexión debe ser visible y no bloquear el registro local. Antes del cierre por expiración de sesión, avisar y ofrecer una recuperación explícita; contemplar además la pérdida del dispositivo y la revocación de sesión desde consola en un plazo máximo de una hora, según el requisito del Informe 2. El cierre de sesión conserva la confirmación de dos botones de D-27; no agregar un contador de eventos pendientes, que sigue pendiente de KIN-017.
+Cada estado de sincronización tiene texto: `pendiente de sincronizar` para un evento en la cola local del
+dispositivo; `sincronizado` solo cuando el servidor lo acepta; y `en revisión` cuando llega el mismo UUID
+con contenido distinto (KIN-018). Nunca descartar ese evento en silencio. El aviso de falta de conexión debe
+ser visible y no bloquear el registro local. Antes del cierre por expiración de sesión, avisar y ofrecer una
+recuperación explícita; contemplar además la pérdida del dispositivo y la revocación de sesión desde consola
+en un plazo máximo de una hora, según el requisito del Informe 2. El cierre de sesión conserva la confirmación de dos botones de D-27; si la cuenta tiene eventos pendientes de sincronizar en este dispositivo, la pantalla de confirmación informa la cantidad mediante un aviso informativo: con 0 pendientes, «No hay eventos pendientes de sincronizar en este dispositivo.»; con 1 pendiente, «Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.»; y con N pendientes, «Este dispositivo tiene N eventos sin sincronizar. Se guardarán aquí y se enviarán cuando vuelva a ingresar con esta cuenta.». Si el almacenamiento no responde, «No se pudo acceder a la cola local. Los eventos pendientes permanecen en este dispositivo y se enviarán cuando vuelva a responder; los eventos en revisión se conservan, pero no se envían automáticamente.».
+
+En KIN-017 el indicador de la cola usa exactamente estos textos: «Revisando eventos pendientes.» al abrir; «Sin
+eventos pendientes de sincronizar.» sin pendientes; «1 evento pendiente de sincronizar.» o «N eventos pendientes de
+sincronizar.» según la cantidad; «1 evento en revisión.» o «N eventos en revisión.» para los divergentes; y
+«2 eventos pendientes de sincronizar y 1 en revisión.» cuando hay ambos. Mientras envía muestra «Sincronizando eventos
+pendientes.»; sin red, «Sin conexión: se reintentará al recuperar la red.»; con la sesión vencida, «La sesión venció.
+Vuelva a ingresar para sincronizar.» y la acción «Volver a ingresar»; ante otro fallo, «No se pudieron sincronizar los
+eventos. Se reintentará automáticamente.»; si una operación de la cola falla, «No se pudo acceder a la cola local. Los eventos pendientes permanecen en este dispositivo y se enviarán cuando vuelva a responder; los eventos en revisión se conservan, pero no se envían automáticamente.»; y si la cola local no abre, «No se pudo abrir la cola local; los eventos no
+se pueden guardar en este dispositivo.»; si la actualización de la cola local queda bloqueada,
+muestra «Cierre las otras pestañas de Kintumed y recargue esta página para guardar eventos.»;
+si cambia la cuenta en otra pestaña, el indicador muestra:
+«La cuenta cambió en otra pestaña. Los eventos de la cuenta anterior
+siguen guardados en este dispositivo y no se envían.»
+La acción de reintento manual se llama «Reintentar ahora».
+
+Cuando el Service Worker detecta una versión nueva de la PWA, el aviso dice exactamente «Hay una versión nueva de
+Kintumed. Actualice para usarla.» con la acción «Actualizar». Si la actualización falla, el aviso muestra «No se pudo actualizar la aplicación. Vuelva a intentarlo.» y rehabilita el botón «Actualizar». El aviso no se cierra solo ni activa la versión nueva
+sin esa acción.
 
 ## Do's and Don'ts
 

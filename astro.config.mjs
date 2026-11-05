@@ -54,7 +54,7 @@ export default defineConfig({
   integrations: [
     preact(),
     AstroPWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       injectRegister: null,
       manifest: manifiestoPwa,
       includeManifestIcons: false,

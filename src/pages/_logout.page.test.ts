@@ -1,4 +1,5 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import LogoutPage from "./logout.astro";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
@@ -15,6 +16,8 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
 
   beforeAll(async () => {
     container = await AstroContainer.create();
+    container.addServerRenderer({ renderer: preactRenderer });
+    container.addClientRenderer({ name: "@astrojs/preact", entrypoint: "@astrojs/preact/client.js" });
   });
 
   it("muestra el aviso de registros sin sincronizar", async () => {

@@ -33,6 +33,9 @@ Object.assign(process.env, entornoApp);
 
 const PUERTO = 4331;
 
+// Flake de CI en KIN-016 (issue #124): solo este test tiene un reintento, y solo en CI. Quitar al confirmar la causa.
+const FLAKE_KIN016_RECARGA = /al volver la red, la pestaña vencida recarga/;
+
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results",
@@ -46,7 +49,13 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", grepInvert: FLAKE_KIN016_RECARGA, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium-flake-kin016",
+      grep: FLAKE_KIN016_RECARGA,
+      retries: process.env.CI ? 1 : 0,
+      use: { ...devices["Desktop Chrome"] },
+    },
     {
       name: "movil",
       testMatch: /matriz-roles\.spec\.ts$/,

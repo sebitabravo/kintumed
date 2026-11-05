@@ -59,7 +59,8 @@ El CI exige `typecheck`, `lint`, `test`, `build` e `integration` para mergear a 
 
 ## Stack
 
-TypeScript de extremo a extremo. Astro en modo servidor (adaptador Vercel) con islas Preact · Tailwind · PostgreSQL en Supabase · Realtime y Auth · Drizzle + Zod · PWA con IndexedDB · Vitest, Playwright, k6.
+TypeScript de extremo a extremo. Astro en modo servidor (adaptador Vercel) con islas Preact · Tailwind ·
+PostgreSQL en Supabase · Realtime y Auth · Drizzle + Zod · PWA con IndexedDB (`idb`) · Vitest, Playwright, k6.
 
 ## Trabajo
 

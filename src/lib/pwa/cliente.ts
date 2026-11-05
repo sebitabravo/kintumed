@@ -2,7 +2,7 @@ import { crearNombreCachePaginasPwa, PREFIJO_CACHE_PAGINAS_PWA } from "./cache-n
 
 declare const __PWA_BUILD_ID__: string;
 
-const CLAVE_USUARIO_PWA = "kintumed_pwa_uid";
+export const CLAVE_USUARIO_PWA = "kintumed_pwa_uid";
 
 export const NOMBRE_CACHE_PAGINAS_PWA = crearNombreCachePaginasPwa(
   typeof __PWA_BUILD_ID__ === "undefined" ? "desarrollo" : __PWA_BUILD_ID__,
@@ -57,10 +57,11 @@ export async function sincronizarUsuarioPwa(
   try {
     const storage = opciones.storage ?? globalThis.localStorage;
     const usuarioAnterior = storage.getItem(CLAVE_USUARIO_PWA);
-    if (usuarioAnterior && usuarioAnterior !== usuarioActual) {
+    const cambioUsuario = usuarioAnterior !== null && usuarioAnterior !== usuarioActual;
+    storage.setItem(CLAVE_USUARIO_PWA, usuarioActual);
+    if (cambioUsuario) {
       await purgarPaginasPwa(opcionesPurga);
     }
-    storage.setItem(CLAVE_USUARIO_PWA, usuarioActual);
   } catch {
     await purgarPaginasPwa(opcionesPurga);
   }

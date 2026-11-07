@@ -177,6 +177,14 @@ describe("middleware helpers", () => {
         expect(tienePermisoRuta("/api/auth/token", rol)).toBe(true);
       }
     });
+
+    it("permite /api/sync solo a tripulacion (KIN-018)", () => {
+      expect(obtenerRolesPermitidos("/api/sync")).toEqual(["tripulacion"]);
+      expect(tienePermisoRuta("/api/sync", "tripulacion")).toBe(true);
+      for (const rol of ["operadora", "gestor_cama", "jefatura", "admin", "auditor"] as const) {
+        expect(tienePermisoRuta("/api/sync", rol)).toBe(false);
+      }
+    });
   });
 });
 

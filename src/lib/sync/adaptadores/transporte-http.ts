@@ -1,6 +1,6 @@
-import { z } from "zod";
 import type { EventoCola } from "../cola";
-import { MAX_LOTE_SYNC, TIEMPO_MAXIMO_SYNC_MS } from "../constantes";
+import { TIEMPO_MAXIMO_SYNC_MS } from "../constantes";
+import { esquemaRespuestaSync } from "../protocolo";
 import {
   SesionVencidaError,
   ServidorError,
@@ -22,23 +22,9 @@ function esAborto(error: unknown): boolean {
   return false;
 }
 
-const esquemaRespuesta = z
-  .object({
-    resultados: z
-      .array(
-        z
-          .object({
-            id: z.uuid(),
-            estado: z.enum(["aceptado", "duplicado", "en_revision"]),
-          })
-          .strict(),
-      )
-      .max(MAX_LOTE_SYNC),
-  })
-  .strict();
-
 const cuerpoEvento = (evento: EventoCola) => ({
   id: evento.id,
+  usuarioId: evento.usuarioId,
   agregado: evento.agregado,
   agregadoId: evento.agregadoId,
   tipo: evento.tipo,
@@ -46,7 +32,6 @@ const cuerpoEvento = (evento: EventoCola) => ({
   datos: evento.datos,
 });
 
-// El servidor de /api/sync llega en KIN-018; aquí se fija solo el contrato que el cliente ya usa.
 export function crearTransporteHttp(
   opcionesOsolicitar?: typeof fetch | OpcionesTransporteHttp,
 ): TransporteSync {
@@ -112,7 +97,7 @@ export function crearTransporteHttp(
           throw new ServidorError("respuesta_invalida", respuesta.status);
         }
 
-        const validado = esquemaRespuesta.safeParse(cuerpo);
+        const validado = esquemaRespuestaSync.safeParse(cuerpo);
         if (!validado.success) throw new ServidorError("respuesta_invalida", respuesta.status);
         return validado.data.resultados;
       } finally {

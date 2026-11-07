@@ -1,0 +1,301 @@
+import type { APIContext } from "astro";
+import { describe, expect, it, vi } from "vitest";
+import { USER_ROLES, type UserRole } from "@/db/enums";
+import { crearEventoCola, type EventoCola } from "@/lib/sync/cola";
+import { crearTransporteHttp } from "@/lib/sync/adaptadores/transporte-http";
+import { clasificarReenvioEvento, type EventoSync } from "@/lib/sync/protocolo";
+import { crearSincronizador } from "@/lib/sync/sincronizador";
+import { crearAlmacenMemoria } from "../../../tests/support/almacen-memoria";
+import { POST } from "./sync";
+
+const USUARIO_ID = "550e8400-e29b-41d4-a716-446655440020";
+const OTRO_USUARIO_ID = "550e8400-e29b-41d4-a716-446655440099";
+const ATENCION_ID = "550e8400-e29b-41d4-a716-446655440010";
+const AHORA = Date.parse("2026-10-31T12:00:00.000Z");
+
+const uuid = (indice: number): string =>
+  `550e8400-e29b-41d4-a716-44665544${String(indice).padStart(4, "0")}`;
+
+const eventoSync = (indice = 1, cambios: Partial<EventoSync> = {}): EventoSync => ({
+  id: uuid(indice),
+  usuarioId: USUARIO_ID,
+  agregado: "atencion",
+  agregadoId: ATENCION_ID,
+  tipo: "hito_salida",
+  ocurridoEn: new Date(AHORA + indice * 1_000).toISOString(),
+  datos: { tipoHito: "salida" },
+  ...cambios,
+});
+
+const eventoCola = (indice = 1, cambios: Partial<EventoCola> = {}): EventoCola => ({
+  ...crearEventoCola(
+    {
+      agregado: "atencion",
+      agregadoId: ATENCION_ID,
+      tipo: "hito_salida",
+      datos: { tipoHito: "salida" },
+    },
+    {
+      usuarioId: USUARIO_ID,
+      ahoraMs: AHORA + indice * 1_000,
+      generarUuid: () => uuid(indice),
+    },
+  ),
+  ...cambios,
+});
+
+interface OpcionesLlamada {
+  rol?: UserRole | null;
+  usuarioId?: string;
+  origin?: string;
+  cuerpo?: unknown;
+  cuerpoCrudo?: string;
+  rpc?: ReturnType<typeof vi.fn>;
+}
+
+async function llamarSync(opciones: OpcionesLlamada = {}): Promise<{
+  respuesta: Response;
+  rpc: ReturnType<typeof vi.fn>;
+}> {
+  const rpc =
+    opciones.rpc ??
+    vi.fn().mockResolvedValue({
+      data: { resultados: [{ id: uuid(1), estado: "aceptado" }] },
+      error: null,
+    });
+  const rol = opciones.rol === undefined ? "tripulacion" : opciones.rol;
+  const url = new URL("http://localhost:4321/api/sync");
+  const request = new Request(url, {
+    method: "POST",
+    headers: {
+      Origin: opciones.origin ?? url.origin,
+      "Content-Type": "application/json",
+    },
+    body: opciones.cuerpoCrudo ?? JSON.stringify(opciones.cuerpo ?? { eventos: [eventoSync(1)] }),
+  });
+
+  const context = {
+    url,
+    request,
+    locals: {
+      user: rol
+        ? {
+            id: opciones.usuarioId ?? USUARIO_ID,
+            email: `${rol}@kintumed.test`,
+            rol,
+          }
+        : null,
+      supabase: { rpc },
+    },
+  } as unknown as APIContext;
+
+  const respuesta = (await POST(context)) as Response;
+  return { respuesta, rpc };
+}
+
+describe("POST /api/sync (KIN-018, CU-22)", () => {
+  it("rechaza origen inválido con 403 antes de tocar sesión o BD", async () => {
+    const { respuesta, rpc } = await llamarSync({
+      rol: null,
+      origin: "https://ajeno.invalid",
+    });
+    expect(respuesta.status).toBe(403);
+    expect(await respuesta.json()).toEqual({ error: "origen_invalido" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rechaza peticiones sin sesión con 401 sesion_requerida", async () => {
+    const { respuesta, rpc } = await llamarSync({ rol: null });
+    expect(respuesta.status).toBe(401);
+    expect(await respuesta.json()).toEqual({ error: "sesion_requerida" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rechaza todos los roles distintos de tripulacion con 403 rol_no_autorizado", async () => {
+    for (const rol of USER_ROLES.filter((r) => r !== "tripulacion")) {
+      const { respuesta, rpc } = await llamarSync({ rol });
+      expect(respuesta.status).toBe(403);
+      expect(await respuesta.json()).toEqual({ error: "rol_no_autorizado" });
+      expect(rpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it("rechaza JSON malformado, lote vacío y lote > 50 eventos con 400 sin efectos", async () => {
+    const malformado = await llamarSync({ cuerpoCrudo: "{" });
+    expect(malformado.respuesta.status).toBe(400);
+    expect(await malformado.respuesta.json()).toEqual({ error: "datos_invalidos" });
+    expect(malformado.rpc).not.toHaveBeenCalled();
+
+    const vacio = await llamarSync({ cuerpo: { eventos: [] } });
+    expect(vacio.respuesta.status).toBe(400);
+    expect(await vacio.respuesta.json()).toEqual({ error: "datos_invalidos" });
+    expect(vacio.rpc).not.toHaveBeenCalled();
+
+    const excedido = await llamarSync({
+      cuerpo: { eventos: Array.from({ length: 51 }, (_, i) => eventoSync(i + 1)) },
+    });
+    expect(excedido.respuesta.status).toBe(400);
+    expect(await excedido.respuesta.json()).toEqual({ error: "datos_invalidos" });
+    expect(excedido.rpc).not.toHaveBeenCalled();
+  });
+
+  it("rechaza el lote completo con 403 usuario_no_coincide si algún evento tiene otro usuarioId (N117-03)", async () => {
+    const { respuesta, rpc } = await llamarSync({
+      cuerpo: {
+        eventos: [
+          eventoSync(1),
+          eventoSync(2, { usuarioId: OTRO_USUARIO_ID }),
+        ],
+      },
+    });
+    expect(respuesta.status).toBe(403);
+    expect(await respuesta.json()).toEqual({ error: "usuario_no_coincide" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rechaza el lote completo con 422 dato_invalido si algún evento tiene carga inválida (0 efectos parciales)", async () => {
+    const { respuesta, rpc } = await llamarSync({
+      cuerpo: {
+        eventos: [
+          eventoSync(1),
+          eventoSync(2, { tipo: "hito_salida", datos: { tipoHito: "entrega" } }),
+        ],
+      },
+    });
+    expect(respuesta.status).toBe(422);
+    expect(await respuesta.json()).toEqual({ error: "dato_invalido" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("acepta un lote válido de hasta 50 eventos y delega a la RPC sincronizar_eventos", async () => {
+    const cincuenta = Array.from({ length: 50 }, (_, i) => eventoSync(i + 1));
+    const resultadosEsperados = cincuenta.map((e) => ({ id: e.id, estado: "aceptado" as const }));
+    const rpc = vi.fn().mockResolvedValue({
+      data: { resultados: resultadosEsperados },
+      error: null,
+    });
+
+    const { respuesta } = await llamarSync({
+      cuerpo: { eventos: cincuenta },
+      rpc,
+    });
+
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toEqual({ resultados: resultadosEsperados });
+    expect(rpc).toHaveBeenCalledWith("sincronizar_eventos", { p_eventos: cincuenta });
+  });
+
+  it("traduce errores de la RPC y falla con 500 si la RPC devuelve una forma inválida", async () => {
+    const conflicto = await llamarSync({
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: "P0001", message: "hito_fuera_de_orden" },
+      }),
+    });
+    expect(conflicto.respuesta.status).toBe(409);
+    expect(await conflicto.respuesta.json()).toEqual({ error: "hito_fuera_de_orden" });
+
+    const respuestaInvalida = await llamarSync({
+      rpc: vi.fn().mockResolvedValue({ data: { resultados: "invalido" }, error: null }),
+    });
+    expect(respuestaInvalida.respuesta.status).toBe(500);
+    expect(await respuestaInvalida.respuesta.json()).toEqual({ error: "error_interno" });
+  });
+
+  it("cubre desconexión, respuesta perdida (replay duplicado), UUID divergente (en_revision) y fuera de orden", async () => {
+    const persistidos = new Map<string, EventoSync>();
+    let sinRed = true;
+    let perderRespuesta = false;
+
+    const rpc = vi.fn(async (_nombre: string, { p_eventos }: { p_eventos: EventoSync[] }) => {
+      // Simula transacción atómica de sincronizar_eventos: si hay un hito fuera de orden, revierte todo el lote.
+      for (const e of p_eventos) {
+        if (!persistidos.has(e.id) && e.tipo === "hito_entrega") {
+          return { data: null, error: { code: "P0001", message: "hito_fuera_de_orden" } };
+        }
+      }
+      const resultados = p_eventos.map((e) => {
+        const previo = persistidos.get(e.id);
+        if (!previo) {
+          persistidos.set(e.id, e);
+          return { id: e.id, estado: "aceptado" as const };
+        }
+        return { id: e.id, estado: clasificarReenvioEvento(previo, e) };
+      });
+      return { data: { resultados }, error: null };
+    });
+
+    const solicitar = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (sinRed) throw new TypeError("Failed to fetch");
+      const { respuesta } = await llamarSync({
+        cuerpoCrudo: String(init?.body ?? ""),
+        rpc,
+      });
+      if (perderRespuesta) {
+        perderRespuesta = false;
+        throw new TypeError("Network connection lost after commit");
+      }
+      return respuesta;
+    }) as unknown as typeof fetch;
+
+    const e1 = eventoCola(1);
+    const almacen = crearAlmacenMemoria([e1]);
+    const transporte = crearTransporteHttp({ solicitar });
+    const sincronizador = crearSincronizador({
+      usuarioId: USUARIO_ID,
+      almacen,
+      transporte,
+      ahora: () => AHORA,
+    });
+
+    // 1. Desconexión: conserva el evento en la cola.
+    await sincronizador.intentar({ inmediato: true });
+    expect(await almacen.listar()).toHaveLength(1);
+    expect(persistidos.size).toBe(0);
+
+    // 2. Reconexión con respuesta perdida: el servidor persiste e1, pero la red cae antes del acuse.
+    sinRed = false;
+    perderRespuesta = true;
+    await sincronizador.intentar({ inmediato: true });
+    expect(persistidos.size).toBe(1);
+    expect(await almacen.listar()).toHaveLength(1);
+
+    // 3. Reintento tras respuesta perdida: envía el mismo UUID, recibe 'duplicado' y liquida sin duplicar en BD.
+    await sincronizador.intentar({ inmediato: true });
+    expect(persistidos.size).toBe(1);
+    expect(await almacen.listar()).toEqual([]);
+
+    // 4. Mismo UUID con contenido distinto + evento fuera de orden + evento válido en el mismo lote:
+    // El lote inicial falla con 409 por el evento fuera de orden (0 efectos parciales en ese intento),
+    // la bisección aísla el fuera de orden a en_revision, marca el UUID divergente en_revision y liquida el válido.
+    const divergente = eventoCola(1, { datos: { tipoHito: "salida", nota: "alterado" } });
+    const fueraDeOrden = eventoCola(2, {
+      tipo: "hito_entrega",
+      datos: { tipoHito: "entrega" },
+    });
+    const valido = eventoCola(3, {
+      tipo: "checklist_marcado",
+      datos: { tipo: "preparacion", itemId: 1 },
+    });
+    const almacenMixto = crearAlmacenMemoria([divergente, fueraDeOrden, valido]);
+    const sincMixto = crearSincronizador({
+      usuarioId: USUARIO_ID,
+      almacen: almacenMixto,
+      transporte,
+      ahora: () => AHORA,
+    });
+
+    await sincMixto.intentar({ inmediato: true });
+
+    // El original de uuid(1) no fue sobrescrito; uuid(3) fue aceptado; uuid(1) y uuid(2) quedaron en_revision.
+    expect(persistidos.get(uuid(1))?.datos).toEqual({ tipoHito: "salida" });
+    expect(persistidos.has(uuid(3))).toBe(true);
+    expect(persistidos.has(uuid(2))).toBe(false);
+
+    const restantes = await almacenMixto.listar();
+    expect(restantes.map((r) => ({ id: r.id, estado: r.estado }))).toEqual([
+      { id: uuid(1), estado: "en_revision" },
+      { id: uuid(2), estado: "en_revision" },
+    ]);
+  });
+});

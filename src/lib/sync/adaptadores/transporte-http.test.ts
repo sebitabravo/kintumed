@@ -53,6 +53,7 @@ describe("crearTransporteHttp", () => {
         eventos: [
           {
             id: UUID,
+            usuarioId: USUARIO_ID,
             agregado: "atencion",
             agregadoId: AGREGADO_ID,
             tipo: "hito_salida",
@@ -76,6 +77,7 @@ describe("crearTransporteHttp", () => {
     };
     expect(Object.keys(cuerpo.eventos[0] ?? {})).toEqual([
       "id",
+      "usuarioId",
       "agregado",
       "agregadoId",
       "tipo",

@@ -15,6 +15,7 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/pwa": ["tripulacion", "admin"],
   "/api/solicitudes": ["operadora"],
   "/api/atenciones": ["tripulacion"], // KIN-015 (#21), D-82: la RLS y los triggers revalidan la asignación.
+  "/api/sync": ["tripulacion"], // KIN-018 (#24): sincronización offline de la PWA; la RPC revalida rol y usuarioId.
   "/api/intentos-cama": ["gestor_cama"],
   "/api/suspensiones-cama": ["gestor_cama"],
   // KIN-011 (CU-08): lectura de la bandeja para los cinco roles de consola; la RLS revalida en BD.

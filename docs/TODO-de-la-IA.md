@@ -12,9 +12,9 @@ sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes 
 ## KIN-017 · Cola offline (revisión PR #117)
 
 - **Eventos v1 sin dueño**: Los eventos heredados que no tienen `usuarioId` se conservan en cuarentena; todavía no existe adopción automática.
-- KIN-018 debe verificar en /api/sync que el usuarioId del evento coincide con la sesión; sin eso la cola no está protegida frente a cookie compartida (N117-03).
+- **Resuelto en KIN-018 (N117-03)**: `POST /api/sync` y `public.sincronizar_eventos` verifican que el `usuarioId` de cada evento coincida con la sesión autenticada (`403 usuario_no_coincide`, sin efectos parciales).
 - **Acumulación de cuentas sintéticas en E2E**: `asegurarUsuarioSintetico` genera usuarios en cada corrida sin eliminarlos (debido a `evento.actor_id` append-only). Tras sucesivas corridas, `public.usuario` supera los 50 registros y afecta los tests que asumen la primera página de paginación (`listarCuentas`). Se propone que los tests busquen en todas las páginas o limpien usuarios huérfanos.
-- **Respuesta de `/api/sync` con `.strict()`**: Actualmente se valida con Zod de forma estricta. KIN-018 definirá el endpoint final de servidor y la compatibilidad de esquemas futuros.
+- **Resuelto en KIN-018**: `src/lib/sync/protocolo.ts` comparte `esquemaRespuestaSync` entre cliente y `POST /api/sync`.
 - **Persistencia de almacenamiento**: Al iniciar el indicador de cola se solicita `navigator.storage?.persist?.()` una vez. El resultado depende del navegador y no garantiza evitar el desalojo de IndexedDB bajo presión de almacenamiento.
 - **Ciclo de vida IDB**: `blocked`, `blocking` y `terminated` están manejados en `almacen-idb.ts`; falta prueba con dos conexiones reales (v1 retenida por una pestaña vieja, luego liberada).
 - **Prueba E2E de actualización real del Service Worker**: dos builds, `waiting` -> `activated`, con eventos pendientes. Hoy solo se prueba recarga y reinicio.

@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { USER_ROLES } from "@/db/enums";
 import {
-  clasificarReenvioEvento,
   esquemaLoteSync,
   evaluarEntradaSync,
-  evaluarHitoSync,
   puedeSincronizar,
   traducirErrorSync,
   validarPayloadEventoSync,
@@ -157,34 +155,6 @@ describe("protocolo de sincronización (KIN-018)", () => {
     expect(
       evaluarEntradaSync({ eventos: [evento] }, { id: USUARIO_ID, rol: "tripulacion" }),
     ).toEqual({ ok: true, eventos: [evento] });
-  });
-
-  it("clasifica un UUID existente como duplicado solo si el contenido completo coincide", () => {
-    const base = crearEvento(1, { datos: { a: 1, b: 2 } });
-    const mismoOrdenDistinto = crearEvento(1, { datos: { b: 2, a: 1 } });
-    const distintoDato = crearEvento(1, { datos: { a: 1, b: 3 } });
-    const distintoTipo = crearEvento(1, { tipo: "hito_recepcion", datos: { a: 1, b: 2 } });
-    const distintoUsuario = crearEvento(1, { usuarioId: OTRO_USUARIO_ID, datos: { a: 1, b: 2 } });
-
-    expect(clasificarReenvioEvento(base, mismoOrdenDistinto)).toBe("duplicado");
-    expect(clasificarReenvioEvento(base, distintoDato)).toBe("en_revision");
-    expect(clasificarReenvioEvento(base, distintoTipo)).toBe("en_revision");
-    expect(clasificarReenvioEvento(base, distintoUsuario)).toBe("en_revision");
-  });
-
-  it("reutiliza transicionarHito de estados.ts para validar orden y estado de hitos", () => {
-    const hitosPrevios = [{ codigo: "despacho", orden: 1 }];
-    expect(
-      evaluarHitoSync("despachada", hitosPrevios, { codigo: "salida", orden: 2 }),
-    ).toEqual({ ok: true, estadoNuevo: "en_curso", accionSolicitud: "hito_salida" });
-
-    expect(
-      evaluarHitoSync("despachada", hitosPrevios, { codigo: "entrega", orden: 6 }),
-    ).toEqual({ ok: false, razon: "hito_fuera_de_orden" });
-
-    expect(
-      evaluarHitoSync("cerrada", hitosPrevios, { codigo: "salida", orden: 2 }),
-    ).toEqual({ ok: false, razon: "estado_invalido" });
   });
 
   it("traduce errores de base de datos a códigos HTTP del contrato de sync", () => {

@@ -1,11 +1,5 @@
 import { z } from "zod";
-import type { CareState, UserRole } from "../../db/enums.ts";
-import {
-  transicionarHito,
-  type HitoOrdenado,
-  type ResultadoTransicionHito,
-} from "../estados.ts";
-import { mismoContenido, type EventoCola, type ResultadoEvento } from "./cola.ts";
+import type { UserRole } from "../../db/enums.ts";
 import { MAX_LOTE_SYNC } from "./constantes.ts";
 
 const CLAVES_DATOS_HITO = new Set(["tipoHito", "tipo_hito"]);
@@ -174,35 +168,6 @@ export function evaluarEntradaSync(
   }
 
   return { ok: true, eventos };
-}
-
-function comoEventoComparable(evento: EventoSync): EventoCola {
-  return {
-    ...evento,
-    estado: "pendiente",
-    intentos: 0,
-    proximoIntentoEn: 0,
-    creadoEn: 0,
-    revision: 0,
-  };
-}
-
-export function clasificarReenvioEvento(
-  existente: EventoSync,
-  entrante: EventoSync,
-): Extract<ResultadoEvento, "duplicado" | "en_revision"> {
-  return mismoContenido(comoEventoComparable(existente), comoEventoComparable(entrante))
-    ? "duplicado"
-    : "en_revision";
-}
-
-export function evaluarHitoSync(
-  estadoAtencion: CareState,
-  hitosRegistrados: readonly HitoOrdenado[],
-  hito: HitoOrdenado,
-  solicitudSuspendida = false,
-): ResultadoTransicionHito {
-  return transicionarHito(estadoAtencion, hitosRegistrados, hito, solicitudSuspendida);
 }
 
 const ERRORES_NO_ENCONTRADO = new Set([

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { USER_ROLES, type UserRole } from "@/db/enums";
 import { crearEventoCola, type EventoCola } from "@/lib/sync/cola";
 import { crearTransporteHttp } from "@/lib/sync/adaptadores/transporte-http";
-import { clasificarReenvioEvento, type EventoSync } from "@/lib/sync/protocolo";
+import type { EventoSync } from "@/lib/sync/protocolo";
 import { crearSincronizador } from "@/lib/sync/sincronizador";
 import { crearAlmacenMemoria } from "../../../tests/support/almacen-memoria";
 import { POST } from "./sync";
@@ -91,6 +91,20 @@ async function llamarSync(opciones: OpcionesLlamada = {}): Promise<{
 
   const respuesta = (await POST(context)) as Response;
   return { respuesta, rpc };
+}
+
+function clasificarReenvioSimulado(
+  previo: EventoSync,
+  entrante: EventoSync,
+): "duplicado" | "en_revision" {
+  return previo.usuarioId === entrante.usuarioId &&
+    previo.agregado === entrante.agregado &&
+    previo.agregadoId === entrante.agregadoId &&
+    previo.tipo === entrante.tipo &&
+    previo.ocurridoEn === entrante.ocurridoEn &&
+    JSON.stringify(previo.datos) === JSON.stringify(entrante.datos)
+    ? "duplicado"
+    : "en_revision";
 }
 
 describe("POST /api/sync (KIN-018, CU-22)", () => {
@@ -219,7 +233,6 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     let perderRespuesta = false;
 
     const rpc = vi.fn(async (_nombre: string, { p_eventos }: { p_eventos: EventoSync[] }) => {
-      // Simula transacción atómica de sincronizar_eventos: si hay un hito fuera de orden, revierte todo el lote.
       for (const e of p_eventos) {
         if (!persistidos.has(e.id) && e.tipo === "hito_entrega") {
           return { data: null, error: { code: "P0001", message: "hito_fuera_de_orden" } };
@@ -231,7 +244,7 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
           persistidos.set(e.id, e);
           return { id: e.id, estado: "aceptado" as const };
         }
-        return { id: e.id, estado: clasificarReenvioEvento(previo, e) };
+        return { id: e.id, estado: clasificarReenvioSimulado(previo, e) };
       });
       return { data: { resultados }, error: null };
     });
@@ -259,26 +272,20 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
       ahora: () => AHORA,
     });
 
-    // 1. Desconexión: conserva el evento en la cola.
     await sincronizador.intentar({ inmediato: true });
     expect(await almacen.listar()).toHaveLength(1);
     expect(persistidos.size).toBe(0);
 
-    // 2. Reconexión con respuesta perdida: el servidor persiste e1, pero la red cae antes del acuse.
     sinRed = false;
     perderRespuesta = true;
     await sincronizador.intentar({ inmediato: true });
     expect(persistidos.size).toBe(1);
     expect(await almacen.listar()).toHaveLength(1);
 
-    // 3. Reintento tras respuesta perdida: envía el mismo UUID, recibe 'duplicado' y liquida sin duplicar en BD.
     await sincronizador.intentar({ inmediato: true });
     expect(persistidos.size).toBe(1);
     expect(await almacen.listar()).toEqual([]);
 
-    // 4. Mismo UUID con contenido distinto + evento fuera de orden + evento válido en el mismo lote:
-    // El lote inicial falla con 409 por el evento fuera de orden (0 efectos parciales en ese intento),
-    // la bisección aísla el fuera de orden a en_revision, marca el UUID divergente en_revision y liquida el válido.
     const divergente = eventoCola(1, {
       ocurridoEn: new Date(AHORA + 9_000).toISOString(),
     });
@@ -300,7 +307,6 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
 
     await sincMixto.intentar({ inmediato: true });
 
-    // El original de uuid(1) no fue sobrescrito; uuid(3) fue aceptado; uuid(1) y uuid(2) quedaron en_revision.
     expect(persistidos.get(uuid(1))?.datos).toEqual({ tipoHito: "salida" });
     expect(persistidos.has(uuid(3))).toBe(true);
     expect(persistidos.has(uuid(2))).toBe(false);

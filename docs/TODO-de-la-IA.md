@@ -21,6 +21,10 @@ sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes 
 - **Reloj del dispositivo y jitter**: El backoff de reintento depende de `Date.now()`. Mitigar posible desfase de reloj local y agregar jitter aleatorio para prevenir thundering herd en reconexión masiva.
 - **Caché de páginas PWA por usuario**: Considerar aislar la caché de páginas precacheadas de la PWA por identificador de usuario para dispositivos compartidos.
 
+## KIN-018 · endpoint de sync (revisión PR #128)
+
+- **Contrato de `datos`**: solo se aceptan `tipoHito`/`tipo_hito` para hitos y `tipo` + `itemId`/`item_id` para checklist. Cualquier otra clave se rechaza con 400/422 y la bisección deja el evento en `en_revision`. Los productores de la cola (KIN-019/020) deben usar ese contrato; no se acepta texto libre.
+- **D-103**: la clasificación 403/404 como permanente se implementa en `src/lib/sync/sincronizador.ts`; la fila D-103 sigue como propuesta pendiente de confirmación del dueño.
 
 ## KIN-021 · suspensión y reprogramación (en revisión)
 
@@ -268,6 +272,7 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
     el dueño, 16-oct-2026. Evidencia: `docs/decisiones.md` D-32 y `supabase/migrations/00012_permisos_cu_solicitud.sql`.
 15. Cerrado (D-33): la exportación estadística de CU-12 es agregada, no por traslado. Decisión del dueño,
     16-oct-2026. Evidencia: `docs/decisiones.md` D-33; Informe 2, SP 3.2, RF-26 y CU-12.
+16. GitHub Actions: los 7 jobs del PR #128 fallan en 2-3 s por el límite de gasto/facturación de la cuenta. El dueño debe resolverlo antes de exigir el CI en verde (D-45). No es deuda de código.
 
 ## Brechas de pruebas contra el Informe 2 (17-oct-2026)
 

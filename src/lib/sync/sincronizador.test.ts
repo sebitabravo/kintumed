@@ -731,7 +731,42 @@ describe("crearSincronizador", () => {
       expect(llamadas).toBe(llamadasTrasClasificar);
     });
 
-    it.each([403, 404, 408, 429, 500])(
+    it.each([403, 404])(
+      "B5: error permanente %i aísla el evento culpable y liquida el resto",
+      async (status) => {
+        const malo = evento(0);
+        const bueno = evento(1);
+        const transporte = crearTransporte(async (lote) => {
+          if (lote.some((e) => e.id === malo.id)) {
+            throw new ServidorError("error_cliente", status);
+          }
+          return lote.map((e) => ({ id: e.id, estado: "aceptado" as const }));
+        });
+        const almacen = crearAlmacenMemoria([malo, bueno]);
+        const entorno = crearEntorno();
+        const sincronizador = crearSincronizador({
+          almacen,
+          transporte,
+          ahora: entorno.ahora,
+          programar: entorno.programar,
+          cancelar: entorno.cancelar,
+        });
+
+        await sincronizador.intentar();
+
+        const restantes = await almacen.listar();
+        expect(restantes).toHaveLength(1);
+        expect(restantes[0]).toMatchObject({ id: malo.id, estado: "en_revision" });
+        expect(transporte.enviar).toHaveBeenCalledTimes(3);
+
+        const llamadas = transporte.enviar.mock.calls.length;
+        entorno.avanzar(100_000);
+        await sincronizador.intentar();
+        expect(transporte.enviar).toHaveBeenCalledTimes(llamadas);
+      },
+    );
+
+    it.each([408, 429, 500])(
       "B5: error reintentable %i aplica backoff y no marca los eventos en revisión",
       async (status) => {
         const eventos = [evento(0), evento(1)];

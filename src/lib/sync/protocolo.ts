@@ -8,6 +8,9 @@ import {
 import { mismoContenido, type EventoCola, type ResultadoEvento } from "./cola.ts";
 import { MAX_LOTE_SYNC } from "./constantes.ts";
 
+const CLAVES_DATOS_HITO = new Set(["tipoHito", "tipo_hito"]);
+const CLAVES_DATOS_CHECKLIST = new Set(["tipo", "itemId", "item_id"]);
+
 export const esquemaEventoSync = z
   .object({
     id: z.uuid(),
@@ -18,7 +21,24 @@ export const esquemaEventoSync = z
     ocurridoEn: z.iso.datetime(),
     datos: z.record(z.string(), z.json()),
   })
-  .strict();
+  .strict()
+  .superRefine((evento, ctx) => {
+    const permitidas = evento.tipo.startsWith("hito_")
+      ? CLAVES_DATOS_HITO
+      : evento.tipo === "checklist_marcado" || evento.tipo === "checklist_desmarcado"
+        ? CLAVES_DATOS_CHECKLIST
+        : null;
+    if (!permitidas) return;
+    for (const clave of Object.keys(evento.datos)) {
+      if (!permitidas.has(clave)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["datos", clave],
+          message: "clave_no_permitida",
+        });
+      }
+    }
+  });
 
 export const esquemaLoteSync = z
   .object({

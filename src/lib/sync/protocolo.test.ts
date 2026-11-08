@@ -58,14 +58,29 @@ describe("protocolo de sincronización (KIN-018)", () => {
     ).toBe(false);
   });
 
+  it("rechaza claves no permitidas en datos según el tipo de evento", () => {
+    const lote = (evento: EventoSync) => esquemaLoteSync.safeParse({ eventos: [evento] });
+
+    expect(lote(crearEvento(1)).success).toBe(true);
+    expect(
+      lote(crearEvento(2, { tipo: "checklist_marcado", datos: { tipo: "preparacion", itemId: 1 } }))
+        .success,
+    ).toBe(true);
+    expect(
+      lote(crearEvento(3, { datos: { tipoHito: "salida", nota: "texto libre" } })).success,
+    ).toBe(false);
+    expect(
+      lote(
+        crearEvento(4, {
+          tipo: "checklist_marcado",
+          datos: { tipo: "preparacion", itemId: 1, nota: "texto libre" },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("valida la carga útil según el tipo de evento de atención", () => {
     expect(validarPayloadEventoSync(crearEvento(1))).toEqual({
-      ok: true,
-      operacion: { clase: "hito", codigoHito: "salida" },
-    });
-    expect(
-      validarPayloadEventoSync(crearEvento(1, { datos: { origen: "pwa" } })),
-    ).toEqual({
       ok: true,
       operacion: { clase: "hito", codigoHito: "salida" },
     });

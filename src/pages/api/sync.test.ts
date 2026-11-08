@@ -167,6 +167,17 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("rechaza datos con claves ajenas al evento con 400 datos_invalidos", async () => {
+    const { respuesta, rpc } = await llamarSync({
+      cuerpo: {
+        eventos: [eventoSync(1, { datos: { tipoHito: "salida", nota: "texto libre" } })],
+      },
+    });
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toEqual({ error: "datos_invalidos" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("acepta un lote válido de hasta 50 eventos y delega a la RPC sincronizar_eventos", async () => {
     const cincuenta = Array.from({ length: 50 }, (_, i) => eventoSync(i + 1));
     const resultadosEsperados = cincuenta.map((e) => ({ id: e.id, estado: "aceptado" as const }));
@@ -268,7 +279,9 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     // 4. Mismo UUID con contenido distinto + evento fuera de orden + evento válido en el mismo lote:
     // El lote inicial falla con 409 por el evento fuera de orden (0 efectos parciales en ese intento),
     // la bisección aísla el fuera de orden a en_revision, marca el UUID divergente en_revision y liquida el válido.
-    const divergente = eventoCola(1, { datos: { tipoHito: "salida", nota: "alterado" } });
+    const divergente = eventoCola(1, {
+      ocurridoEn: new Date(AHORA + 9_000).toISOString(),
+    });
     const fueraDeOrden = eventoCola(2, {
       tipo: "hito_entrega",
       datos: { tipoHito: "entrega" },

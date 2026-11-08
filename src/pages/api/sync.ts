@@ -3,7 +3,6 @@ import { validarOrigenPeticion } from "@/lib/origen";
 import {
   esquemaRespuestaSync,
   evaluarEntradaSync,
-  puedeSincronizar,
   traducirErrorSync,
 } from "@/lib/sync/protocolo";
 
@@ -18,7 +17,6 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
 
   const usuario = locals.user;
   if (!usuario) return json(401, { error: "sesion_requerida" });
-  if (!puedeSincronizar(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
   let entrada: unknown;
   try {

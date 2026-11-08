@@ -217,7 +217,7 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
         agregadoId: context.attention,
         tipo: "hito_salida",
         ocurridoEn: timestamp,
-        datos: { tipoHito: "salida", origen: "original" },
+        datos: { tipoHito: "salida" },
       };
 
       const alta = await callSync(context, [original]);
@@ -226,7 +226,7 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
 
       const divergente = {
         ...original,
-        datos: { tipoHito: "salida", origen: "alterado" },
+        ocurridoEn: new Date(Date.parse(timestamp) + 1_000).toISOString(),
       };
       const reenvio = await callSync(context, [divergente]);
       expect(reenvio.error).toBeUndefined();
@@ -239,7 +239,7 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
         "SELECT datos FROM public.evento WHERE id = $1",
         [uuid(10)],
       );
-      expect(rows[0]?.datos).toEqual({ tipoHito: "salida", origen: "original" });
+      expect(rows[0]?.datos).toEqual({ tipo_hito: "salida" });
 
       const reenvioAtencionAjena = await callSync(context, [
         { ...original, agregadoId: context.unassignedAttention },
@@ -303,7 +303,23 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
         resultados: [{ id: hitoDirectoId, estado: "duplicado" }],
       });
 
-      const reenvioDatosDistintos = await callSync(context, [
+      const reenvioDivergente = await callSync(context, [
+        {
+          id: hitoDirectoId,
+          usuarioId: fixtures.users.tripulacion,
+          agregado: "atencion",
+          agregadoId: context.attention,
+          tipo: "hito_salida",
+          ocurridoEn: new Date(Date.parse(timestamp) + 1_000).toISOString(),
+          datos: { tipo_hito: "salida" },
+        },
+      ]);
+      expect(reenvioDivergente.error).toBeUndefined();
+      expect(reenvioDivergente.rows[0]?.respuesta).toEqual({
+        resultados: [{ id: hitoDirectoId, estado: "en_revision" }],
+      });
+
+      const reenvioConClaveAjena = await callSync(context, [
         {
           id: hitoDirectoId,
           usuarioId: fixtures.users.tripulacion,
@@ -314,15 +330,31 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
           datos: { tipo_hito: "salida", extra: "alterado" },
         },
       ]);
-      expect(reenvioDatosDistintos.error).toBeUndefined();
-      expect(reenvioDatosDistintos.rows[0]?.respuesta).toEqual({
-        resultados: [{ id: hitoDirectoId, estado: "en_revision" }],
+      expect(reenvioConClaveAjena.error).toMatchObject({
+        code: "P0001",
+        message: "dato_invalido",
       });
+    }));
+
+  it("rechaza datos con claves ajenas al tipo de evento y no persiste nada", () =>
+    transaction(async (context) => {
+      const antes = await snapshot(context);
+      const conTextoLibre = {
+        id: uuid(700),
+        usuarioId: fixtures.users.tripulacion,
+        agregado: "atencion",
+        agregadoId: context.attention,
+        tipo: "hito_salida",
+        ocurridoEn: timestamp,
+        datos: { tipoHito: "salida", nota: "texto libre" },
+      };
+      const rechazo = await callSync(context, [conTextoLibre]);
+      expect(rechazo.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      expect(await snapshot(context)).toEqual(antes);
     }));
 
   it("acepta un lote de 50 eventos válidos en una sola transacción y rechaza 51 con 0 efectos", () =>
     transaction(async (context) => {
-      // 8 hitos restantes + 11 preparaciones + 16 documentos + 15 desmarcados/remarcados = 50 eventos
       const hitos = MILESTONE_TYPES.slice(1).map((codigo, idx) => ({
         id: uuid(100 + idx),
         usuarioId: fixtures.users.tripulacion,

@@ -223,3 +223,20 @@ test("POST /api/sync: non-existent attention gives 404 atencion_no_encontrada wi
   });
   await rejected(response, 404, "atencion_no_encontrada");
 });
+
+test("POST /api/sync: datos con claves ajenas al evento dan 400 datos_invalidos sin efectos", async () => {
+  await rejected(
+    await call({
+      body: {
+        eventos: [
+          validEvent({
+            id: "00000000-0018-4000-8000-000000000840",
+            datos: { tipoHito: "salida", nota: "texto libre" },
+          }),
+        ],
+      },
+    }),
+    400,
+    "datos_invalidos",
+  );
+});

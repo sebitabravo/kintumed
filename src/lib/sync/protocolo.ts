@@ -239,7 +239,11 @@ export function traducirErrorSync(error: {
     if (ERRORES_CONFLICTO.has(mensaje)) return { status: 409, codigo: mensaje };
     if (ERRORES_DATO.has(mensaje)) return { status: 422, codigo: mensaje };
   }
-  if (error.code === "23505") return { status: 409, codigo: "hito_duplicado" };
-  if (error.code === "23503") return { status: 404, codigo: "tipo_hito_no_encontrado" };
+  if (error.code === "23505" && mensaje === "hito_duplicado") {
+    return { status: 409, codigo: "hito_duplicado" };
+  }
+  if (error.code === "23503" && mensaje === "tipo_hito_no_encontrado") {
+    return { status: 404, codigo: "tipo_hito_no_encontrado" };
+  }
   return { status: 500, codigo: "error_interno" };
 }

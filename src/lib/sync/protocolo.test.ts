@@ -220,6 +220,22 @@ describe("protocolo de sincronización (KIN-018)", () => {
       status: 422,
       codigo: "dato_invalido",
     });
+    expect(traducirErrorSync({ code: "23505", message: "hito_duplicado" })).toEqual({
+      status: 409,
+      codigo: "hito_duplicado",
+    });
+    expect(traducirErrorSync({ code: "23503", message: "tipo_hito_no_encontrado" })).toEqual({
+      status: 404,
+      codigo: "tipo_hito_no_encontrado",
+    });
+    expect(traducirErrorSync({ code: "23505", message: "evento_pkey" })).toEqual({
+      status: 500,
+      codigo: "error_interno",
+    });
+    expect(traducirErrorSync({ code: "23503", message: "otra_fk" })).toEqual({
+      status: 500,
+      codigo: "error_interno",
+    });
     expect(traducirErrorSync({ code: "XX000", message: "boom" })).toEqual({
       status: 500,
       codigo: "error_interno",

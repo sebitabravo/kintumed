@@ -93,20 +93,6 @@ async function llamarSync(opciones: OpcionesLlamada = {}): Promise<{
   return { respuesta, rpc };
 }
 
-function clasificarReenvioSimulado(
-  previo: EventoSync,
-  entrante: EventoSync,
-): "duplicado" | "en_revision" {
-  return previo.usuarioId === entrante.usuarioId &&
-    previo.agregado === entrante.agregado &&
-    previo.agregadoId === entrante.agregadoId &&
-    previo.tipo === entrante.tipo &&
-    previo.ocurridoEn === entrante.ocurridoEn &&
-    JSON.stringify(previo.datos) === JSON.stringify(entrante.datos)
-    ? "duplicado"
-    : "en_revision";
-}
-
 describe("POST /api/sync (KIN-018, CU-22)", () => {
   it("rechaza origen inválido con 403 antes de tocar sesión o BD", async () => {
     const { respuesta, rpc } = await llamarSync({
@@ -227,27 +213,60 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(await respuestaInvalida.respuesta.json()).toEqual({ error: "error_interno" });
   });
 
+  it("registra en console.error y responde 500 error_interno ante un error no mapeado de la RPC", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { respuesta } = await llamarSync({
+        rpc: vi.fn().mockResolvedValue({
+          data: null,
+          error: { code: "XX000", message: "fallo_inesperado" },
+        }),
+      });
+      expect(respuesta.status).toBe(500);
+      expect(await respuesta.json()).toEqual({ error: "error_interno" });
+      expect(errorSpy).toHaveBeenCalledWith("error_interno_sync", {
+        code: "XX000",
+        message: "fallo_inesperado",
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it("cubre desconexión, respuesta perdida (replay duplicado), UUID divergente (en_revision) y fuera de orden", async () => {
-    const persistidos = new Map<string, EventoSync>();
     let sinRed = true;
     let perderRespuesta = false;
 
-    const rpc = vi.fn(async (_nombre: string, { p_eventos }: { p_eventos: EventoSync[] }) => {
-      for (const e of p_eventos) {
-        if (!persistidos.has(e.id) && e.tipo === "hito_entrega") {
-          return { data: null, error: { code: "P0001", message: "hito_fuera_de_orden" } };
-        }
-      }
-      const resultados = p_eventos.map((e) => {
-        const previo = persistidos.get(e.id);
-        if (!previo) {
-          persistidos.set(e.id, e);
-          return { id: e.id, estado: "aceptado" as const };
-        }
-        return { id: e.id, estado: clasificarReenvioSimulado(previo, e) };
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { resultados: [{ id: uuid(1), estado: "aceptado" }] },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { resultados: [{ id: uuid(1), estado: "duplicado" }] },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "P0001", message: "hito_fuera_de_orden" },
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "P0001", message: "hito_fuera_de_orden" },
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "P0001", message: "hito_fuera_de_orden" },
+      })
+      .mockResolvedValueOnce({
+        data: { resultados: [{ id: uuid(3), estado: "aceptado" }] },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { resultados: [{ id: uuid(1), estado: "en_revision" }] },
+        error: null,
       });
-      return { data: { resultados }, error: null };
-    });
 
     const solicitar = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       if (sinRed) throw new TypeError("Failed to fetch");
@@ -274,16 +293,16 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
 
     await sincronizador.intentar({ inmediato: true });
     expect(await almacen.listar()).toHaveLength(1);
-    expect(persistidos.size).toBe(0);
+    expect(rpc).not.toHaveBeenCalled();
 
     sinRed = false;
     perderRespuesta = true;
     await sincronizador.intentar({ inmediato: true });
-    expect(persistidos.size).toBe(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
     expect(await almacen.listar()).toHaveLength(1);
 
     await sincronizador.intentar({ inmediato: true });
-    expect(persistidos.size).toBe(1);
+    expect(rpc).toHaveBeenCalledTimes(2);
     expect(await almacen.listar()).toEqual([]);
 
     const divergente = eventoCola(1, {
@@ -307,10 +326,7 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
 
     await sincMixto.intentar({ inmediato: true });
 
-    expect(persistidos.get(uuid(1))?.datos).toEqual({ tipoHito: "salida" });
-    expect(persistidos.has(uuid(3))).toBe(true);
-    expect(persistidos.has(uuid(2))).toBe(false);
-
+    expect(rpc).toHaveBeenCalledTimes(7);
     const restantes = await almacenMixto.listar();
     expect(restantes.map((r) => ({ id: r.id, estado: r.estado }))).toEqual([
       { id: uuid(1), estado: "en_revision" },

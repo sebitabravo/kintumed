@@ -272,7 +272,6 @@ Timeout de hook en integración (10 s): resuelto. Las migraciones corrían en ca
     el dueño, 16-oct-2026. Evidencia: `docs/decisiones.md` D-32 y `supabase/migrations/00012_permisos_cu_solicitud.sql`.
 15. Cerrado (D-33): la exportación estadística de CU-12 es agregada, no por traslado. Decisión del dueño,
     16-oct-2026. Evidencia: `docs/decisiones.md` D-33; Informe 2, SP 3.2, RF-26 y CU-12.
-16. GitHub Actions: los 7 jobs del PR #128 fallan en 2-3 s por el límite de gasto/facturación de la cuenta. El dueño debe resolverlo antes de exigir el CI en verde (D-45). No es deuda de código.
 
 ## Brechas de pruebas contra el Informe 2 (17-oct-2026)
 

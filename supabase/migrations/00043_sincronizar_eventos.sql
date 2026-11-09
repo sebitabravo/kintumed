@@ -52,6 +52,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hito_duplicado';
   END IF;
+  -- El par atención/tipo tiene prioridad; otro tipo con el mismo UUID conserva el conflicto de PK.
   IF EXISTS (SELECT 1 FROM public.hito_atencion AS h WHERE h.id = NEW.id) THEN
     RAISE EXCEPTION USING ERRCODE = '23505', MESSAGE = 'hito_duplicado';
   END IF;
@@ -348,9 +349,16 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
     END IF;
 
-    IF v_tipo LIKE 'hito_%' THEN
+    IF left(v_tipo, 5) = 'hito_' THEN
       v_codigo_hito := substring(v_tipo from 6);
       IF v_codigo_hito !~ '^[a-z_]{1,15}$' THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
+      END IF;
+      IF EXISTS (
+        SELECT 1
+        FROM jsonb_object_keys(v_datos) AS clave
+        WHERE clave NOT IN ('tipoHito', 'tipo_hito')
+      ) THEN
         RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
       END IF;
       IF (v_datos ? 'tipoHito' AND (v_datos->>'tipoHito') IS DISTINCT FROM v_codigo_hito)
@@ -366,14 +374,24 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'tipo_hito_no_encontrado';
       END IF;
 
+      v_datos := jsonb_build_object('tipo_hito', v_codigo_hito);
+
     ELSIF v_tipo IN ('checklist_marcado', 'checklist_desmarcado') THEN
+      IF EXISTS (
+        SELECT 1
+        FROM jsonb_object_keys(v_datos) AS clave
+        WHERE clave NOT IN ('tipo', 'itemId', 'item_id')
+      ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
+      END IF;
       v_checklist_tipo := v_datos->>'tipo';
-      IF v_datos ? 'itemId' AND v_datos ? 'item_id' AND (v_datos->'itemId') IS DISTINCT FROM (v_datos->'item_id') THEN
+      IF v_datos ? 'itemId' AND v_datos ? 'item_id'
+         AND (v_datos->'itemId') IS DISTINCT FROM (v_datos->'item_id') THEN
         RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
       END IF;
       v_item_raw := coalesce(v_datos->'itemId', v_datos->'item_id');
 
-      IF v_checklist_tipo NOT IN ('preparacion', 'documento')
+      IF (v_checklist_tipo IS DISTINCT FROM 'preparacion' AND v_checklist_tipo IS DISTINCT FROM 'documento')
          OR v_item_raw IS NULL
          OR jsonb_typeof(v_item_raw) IS DISTINCT FROM 'number' THEN
         RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
@@ -399,6 +417,8 @@ BEGIN
           RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'item_no_encontrado';
         END IF;
       END IF;
+
+      v_datos := jsonb_build_object('tipo', v_checklist_tipo, 'item_id', v_item_id);
 
     ELSE
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'dato_invalido';
@@ -480,7 +500,7 @@ BEGIN
     PERFORM set_config('kin.sync_ocurrido_en', v_ocurrido_en::text, true);
     PERFORM set_config('kin.sync_datos', v_datos::text, true);
 
-    IF v_tipo LIKE 'hito_%' THEN
+    IF left(v_tipo, 5) = 'hito_' THEN
       INSERT INTO public.hito_atencion (
         id, atencion_id, tipo_hito_id, ocurrido_en, registrado_por, evento_id
       ) VALUES (

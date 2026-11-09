@@ -353,6 +353,43 @@ describe("public.sincronizar_eventos (KIN-018, CU-22, CP-09, N117-03)", () => {
       expect(await snapshot(context)).toEqual(antes);
     }));
 
+  it("rechaza checklist sin tipo en datos y no altera documento_atencion ni preparacion_atencion", () =>
+    transaction(async (context) => {
+      const antes = await snapshot(context);
+      const sinTipo = {
+        id: uuid(710),
+        usuarioId: fixtures.users.tripulacion,
+        agregado: "atencion",
+        agregadoId: context.attention,
+        tipo: "checklist_marcado",
+        ocurridoEn: timestamp,
+        datos: { itemId: 3 },
+      };
+      const rechazo = await callSync(context, [sinTipo]);
+      expect(rechazo.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      const despues = await snapshot(context);
+      expect(despues.preparaciones).toBe(antes.preparaciones);
+      expect(despues.documentos).toBe(antes.documentos);
+      expect(despues).toEqual(antes);
+    }));
+
+  it("rechaza tipo hito con prefijo invalido como hitoXsalida", () =>
+    transaction(async (context) => {
+      const antes = await snapshot(context);
+      const hitoInvalido = {
+        id: uuid(720),
+        usuarioId: fixtures.users.tripulacion,
+        agregado: "atencion",
+        agregadoId: context.attention,
+        tipo: "hitoXsalida",
+        ocurridoEn: timestamp,
+        datos: { tipoHito: "salida" },
+      };
+      const rechazo = await callSync(context, [hitoInvalido]);
+      expect(rechazo.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      expect(await snapshot(context)).toEqual(antes);
+    }));
+
   it("acepta un lote de 50 eventos válidos en una sola transacción y rechaza 51 con 0 efectos", () =>
     transaction(async (context) => {
       const hitos = MILESTONE_TYPES.slice(1).map((codigo, idx) => ({

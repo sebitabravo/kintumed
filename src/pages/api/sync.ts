@@ -33,11 +33,13 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   });
   if (error) {
     const traducido = traducirErrorSync(error);
+    if (traducido.status === 500) {
+      console.error("error_interno_sync", { code: error.code, message: error.message });
+    }
     return json(traducido.status, { error: traducido.codigo });
   }
 
-  const cuerpo = Array.isArray(data) ? data[0] : data;
-  const respuestaValidada = esquemaRespuestaSync.safeParse(cuerpo);
+  const respuestaValidada = esquemaRespuestaSync.safeParse(data);
   if (!respuestaValidada.success) return json(500, { error: "error_interno" });
 
   return json(200, respuestaValidada.data);

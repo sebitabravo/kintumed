@@ -1,9 +1,13 @@
 import { z } from "zod";
 import type { UserRole } from "../../db/enums.ts";
+import { esquemaControlSignos, type ControlSignos } from "../fat/signos.ts";
+import { esquemaIncidenteSync, type IncidenteSync } from "../fat/incidente.ts";
 import { MAX_LOTE_SYNC } from "./constantes.ts";
 
 const CLAVES_DATOS_HITO = new Set(["tipoHito", "tipo_hito"]);
 const CLAVES_DATOS_CHECKLIST = new Set(["tipo", "itemId", "item_id"]);
+const CLAVES_DATOS_CONTROL = new Set(Object.keys(esquemaControlSignos.shape));
+const CLAVES_DATOS_INCIDENTE = new Set(Object.keys(esquemaIncidenteSync.shape));
 
 export const esquemaEventoSync = z
   .object({
@@ -21,7 +25,11 @@ export const esquemaEventoSync = z
       ? CLAVES_DATOS_HITO
       : evento.tipo === "checklist_marcado" || evento.tipo === "checklist_desmarcado"
         ? CLAVES_DATOS_CHECKLIST
-        : null;
+        : evento.tipo === "control_signos"
+          ? CLAVES_DATOS_CONTROL
+          : evento.tipo === "incidente"
+            ? CLAVES_DATOS_INCIDENTE
+            : null;
     if (!permitidas) return;
     for (const clave of Object.keys(evento.datos)) {
       if (!permitidas.has(clave)) {
@@ -65,7 +73,9 @@ export type OperacionEventoSync =
       marcado: boolean;
       tipoChecklist: "preparacion" | "documento";
       itemId: number;
-    };
+    }
+  | { clase: "control"; datos: ControlSignos }
+  | { clase: "incidente"; datos: IncidenteSync };
 
 export type ResultadoValidacionPayload =
   | { ok: true; operacion: OperacionEventoSync }
@@ -139,6 +149,18 @@ export function validarPayloadEventoSync(evento: EventoSync): ResultadoValidacio
     };
   }
 
+  if (evento.tipo === "control_signos") {
+    const validado = esquemaControlSignos.safeParse(evento.datos);
+    if (!validado.success) return { ok: false, codigo: "dato_invalido" };
+    return { ok: true, operacion: { clase: "control", datos: validado.data } };
+  }
+
+  if (evento.tipo === "incidente") {
+    const validado = esquemaIncidenteSync.safeParse(evento.datos);
+    if (!validado.success) return { ok: false, codigo: "dato_invalido" };
+    return { ok: true, operacion: { clase: "incidente", datos: validado.data } };
+  }
+
   return { ok: false, codigo: "dato_invalido" };
 }
 
@@ -173,6 +195,7 @@ export function evaluarEntradaSync(
 const ERRORES_NO_ENCONTRADO = new Set([
   "atencion_no_encontrada",
   "tipo_hito_no_encontrado",
+  "tipo_incidente_no_encontrado",
   "item_no_encontrado",
 ]);
 

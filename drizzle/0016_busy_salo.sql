@@ -1,0 +1,1 @@
+ALTER TABLE "incidente" ALTER COLUMN "descripcion" DROP NOT NULL;

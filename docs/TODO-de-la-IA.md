@@ -421,6 +421,13 @@ Nota de alcance: CU-03 (comparar móvil con móviles disponibles) está registra
 
 Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
 
+## KIN-020 (#26) · conflicto de CU-23 (12-nov-2026)
+
+- `docs/requisitos.md` mapea CU-23 («Completar datos faltantes») a KIN-020. La issue #31 (KIN-025) cita «CU-21/23». KIN-020 implementa solo los criterios de su issue; CU-23 sigue sin dueño confirmado.
+- Pendiente humano: confirmar el dueño de CU-23 antes de cerrar #31.
+- Receptor en sync (D-105, P-1): el nombre pasa solo el filtro de RUN. Un nombre de persona sin marcador no se detecta (residual D-57, igual que `receptorCargo`).
+- Entrega directa a `entrega_paciente` (cliente, sin sync): RLS decide el rol y la asignación; el estado `entregada` se exige solo en la ruta de sync.
+
 ## KIN-011 (#17) · estado al 2026-10-23
 
 Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):

@@ -421,6 +421,19 @@ Nota de alcance: CU-03 (comparar móvil con móviles disponibles) está registra
 
 Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
 
+## Deuda de KIN-019 (#25) y KIN-020 (#26) al cierre de los issues (12-nov-2026)
+
+Los issues se cierran con esta deuda registrada aquí. Cada punto indica su dueño.
+
+- **CP-05 sin ejecutar** (`tests/e2e/fat.spec.ts`, «abre una FAT asignada sin escribir»). Necesita la cuenta Auth del usuario seed de tripulación y `E2E_TRIPULACION_CLAVE`; la provisión la hace el dueño (`docs/configuracion-supabase.md`, «Cuenta E2E de tripulación»). Se mergearon #130 y #132 sin CP-05 por decisión del dueño.
+- **Confirmación de decisiones** (`docs/decisiones.md`, D-104): P-1 (control e incidente solo con la atención en `despachada` o `en_curso`) y P-2 (claves camelCase sin alias snake_case) son propuestas del equipo. Esperan confirmación del dueño.
+- **Base legal de signos vitales**: punto 6 de «Pendientes humanos» (KIN-045). Los formularios de control existen; activarlos en el piloto requiere esa base.
+- **Incidente sin texto libre**: `incidente.descripcion` queda `NULL` por decisión del dueño (D-104, P-4). No hay captura de descripción en el sync.
+- **Receptor en sync** (D-105, P-1): el nombre pasa solo el filtro de RUN, por diseño de D-14. Un nombre de persona sin marcador no se detecta (residual D-57). El cargo pasa el filtro PII completo; la lista de cargos del dueño sigue pendiente (residual KIN-009).
+- **Gate de estado de entrega**: `entregada` se exige solo en la ruta de sync. El insert directo de la policy conserva su semántica (`00047`).
+- **Botón Entrega del hito**: deshabilitado, no quitado. El test protegido `FatHitos.test.ts` exige 8 botones. Quitarlo requiere aprobación explícita del dueño para cambiar ese test.
+- **Base local para integración**: los E2E que escriben `evento` o `hito_atencion` sobre filas sembradas rompen el chequeo de semilla del siguiente run de integración. Correr integración antes que E2E, o reconstruir la base local (`docs/configuracion-supabase.md`).
+
 ## KIN-020 (#26) · conflicto de CU-23 (12-nov-2026)
 
 - `docs/requisitos.md` mapea CU-23 («Completar datos faltantes») a KIN-020. La issue #31 (KIN-025) cita «CU-21/23». KIN-020 implementa solo los criterios de su issue; CU-23 sigue sin dueño confirmado.

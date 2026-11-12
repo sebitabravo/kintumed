@@ -403,6 +403,55 @@ describe("cierre de la atención (KIN-025, CU-21, Fig. 9)", () => {
       expect(await estadoActual(context)).toEqual(antes);
     }));
 
+  it("no deja reabrir una atención cerrada ni agregarle controles o incidentes por escritura directa", () =>
+    transaction(async (context) => {
+      await prepararHastaEnBase(context);
+      await sync(context, [disponible(context)]);
+      await sync(context, [cerrar(80, context)]);
+      const antes = await estadoActual(context);
+
+      const reabrir = await asUser(context.client, {
+        user: fixtures.users.tripulacion,
+        sql: "UPDATE public.atencion_traslado SET estado = 'en_curso' WHERE id = $1",
+        values: [context.attention],
+      });
+      expect(reabrir.error).toMatchObject({ message: "cierre_solo_por_sync" });
+
+      const control = await asUser(context.client, {
+        user: fixtures.users.tripulacion,
+        sql: `INSERT INTO public.control_signos (atencion_id, medido_en, glasgow, registrado_por)
+              VALUES ($1, $2, 15, $3)`,
+        values: [context.attention, timestamp, fixtures.users.tripulacion],
+      });
+      expect(control.error).toMatchObject({ code: "P0001", message: "estado_invalido" });
+      expect(await estadoActual(context)).toEqual(antes);
+    }));
+
+  it("no libera el móvil si otra atención sigue ocupándolo (la semilla lo permite, D-68)", () =>
+    transaction(async (context) => {
+      const types = await context.client.query<{ id: number }>(
+        "SELECT id FROM public.tipo_movil WHERE codigo = 'ATS'",
+      );
+      const otraSolicitud = "00000000-0025-4000-8000-000000000320";
+      await context.client.query(
+        `INSERT INTO public.solicitud_traslado
+         (id, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
+          paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, programada_para, creada_en)
+         VALUES ($1, $2, 30001, $3, 30001, 30001, $4, 30001, $5, 'despachada', $2, $2)`,
+        [otraSolicitud, timestamp, fixtures.users.operadora, fixtures.patientIds[1], types.rows[0].id],
+      );
+      await context.client.query(
+        `INSERT INTO public.atencion_traslado (solicitud_id, movil_id, despachador_id, estado)
+         VALUES ($1, $2, $3, 'despachada')`,
+        [otraSolicitud, movilId, fixtures.users.operadora],
+      );
+
+      await prepararHastaEnBase(context);
+      await sync(context, [disponible(context)]);
+      expect((await estadoActual(context)).movil).toBe("despachado");
+      expect(await tiposDeEvento(context, context.attention)).not.toContain("liberar_movil");
+    }));
+
   it("en la ruta suspendida disponible cierra la atención, libera el móvil y deja la solicitud suspendida", () =>
     transaction(async (context) => {
       await sync(context, [hito(70, context, "salida")]);

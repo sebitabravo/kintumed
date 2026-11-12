@@ -212,8 +212,16 @@ BEGIN
 
   IF v_tipo.codigo = 'disponible' THEN
     -- Fig. 9: Kintumed libera el móvil antes de validar el cierre. Un móvil fuera de `despachado` no se toca.
+    -- Si otra atención sigue ocupando el móvil (la semilla lo permite, D-68), no se libera.
     UPDATE public.movil SET estado = 'disponible'
-    WHERE id = v_atencion.movil_id AND estado = 'despachado';
+    WHERE id = v_atencion.movil_id AND estado = 'despachado'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.atencion_traslado AS otra
+        WHERE otra.movil_id = v_atencion.movil_id
+          AND otra.id <> NEW.atencion_id
+          AND public.atencion_ocupa_movil(otra.id)
+      );
 
     IF FOUND THEN
       INSERT INTO public.evento (
@@ -344,7 +352,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'rol_no_autorizado';
   END IF;
 
-  -- Orden fijo de bloqueos: solicitud y luego móvil. Dos despachos cruzados no pueden esperarse en círculo.
+  -- Orden de bloqueos del despacho: solicitud y luego móvil. Dos despachos cruzados no pueden esperarse en círculo.
   SELECT solicitud.* INTO v_solicitud
   FROM public.solicitud_traslado AS solicitud
   WHERE solicitud.id = p_solicitud_id
@@ -933,7 +941,8 @@ REVOKE ALL ON FUNCTION public.atencion_resumen_cierre(uuid) FROM PUBLIC, anon, a
 GRANT EXECUTE ON FUNCTION public.atencion_resumen_cierre(uuid) TO authenticated;
 
 -- D-106: `cerrada` y `cerrada_en` solo los escribe el sync o el hito `disponible` de la ruta suspendida. Las funciones
--- SECURITY DEFINER corren como su dueño y pasan; un UPDATE directo de un rol cliente no.
+-- SECURITY DEFINER corren como su dueño y pasan; un UPDATE directo de un rol cliente no. Lista de roles de
+-- confianza (no de roles cliente): un rol nuevo queda bloqueado por defecto. Una atención cerrada no se reabre.
 CREATE OR REPLACE FUNCTION public.exigir_cierre_atencion_por_sync()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -941,8 +950,9 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
-  IF current_user IN ('authenticated', 'anon')
+  IF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
      AND ((NEW.estado = 'cerrada' AND OLD.estado IS DISTINCT FROM 'cerrada')
+          OR (OLD.estado = 'cerrada' AND NEW.estado IS DISTINCT FROM 'cerrada')
           OR NEW.cerrada_en IS DISTINCT FROM OLD.cerrada_en) THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cierre_solo_por_sync';
   END IF;
@@ -963,7 +973,7 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
-  IF current_user IN ('authenticated', 'anon')
+  IF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
      AND OLD.estado = 'entregada' AND NEW.estado = 'cerrada' THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'cierre_solo_por_sync';
   END IF;
@@ -976,5 +986,35 @@ REVOKE ALL ON FUNCTION public.exigir_cierre_solicitud_por_sync() FROM PUBLIC, an
 CREATE TRIGGER solicitud_exigir_cierre_por_sync
   BEFORE UPDATE OF estado ON public.solicitud_traslado
   FOR EACH ROW EXECUTE FUNCTION public.exigir_cierre_solicitud_por_sync();
+
+-- Una atención cerrada no admite registros nuevos de la tripulación. El sync ya lo rechaza; esto cubre el INSERT directo.
+CREATE OR REPLACE FUNCTION public.exigir_atencion_abierta_hija()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
+     AND EXISTS (
+       SELECT 1
+       FROM public.atencion_traslado AS a
+       WHERE a.id = NEW.atencion_id AND a.estado = 'cerrada'
+     ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'estado_invalido';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.exigir_atencion_abierta_hija() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER control_signos_exigir_atencion_abierta
+  BEFORE INSERT ON public.control_signos
+  FOR EACH ROW EXECUTE FUNCTION public.exigir_atencion_abierta_hija();
+
+CREATE TRIGGER incidente_exigir_atencion_abierta
+  BEFORE INSERT ON public.incidente
+  FOR EACH ROW EXECUTE FUNCTION public.exigir_atencion_abierta_hija();
 
 COMMIT;

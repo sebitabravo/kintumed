@@ -491,3 +491,13 @@ Implementado en `feat/kin-011-bandeja` (PR #107 a `develop`):
 
 Pendiente:
 - Confirmación visual final del dueño de `/consola/solicitudes` en escritorio y 320 px.
+
+## Deuda de KIN-024 (#30) al cierre del issue (12-nov-2026)
+
+El video de demo (`docs/media/`) muestra la app real con datos sintéticos. No cubre:
+
+- **Estado final**: el recorrido termina en «Entregada». El issue pide «cerrar» y la UI no tiene transición a `cerrada` en ese recorrido.
+- **Despacho sin pantalla**: se ejecutó por `POST /api/solicitudes/despacho`. El video lo dice en pantalla.
+- **Rol ajeno, estado inválido y rollback**: en el video son gráficos, no captura en vivo. Solo el rechazo del RUN en el nombre del receptor es captura real. Rollback transaccional y evento inmutable no tienen prueba en vivo en el video.
+- **Sincronización**: 0,114 s en una sola corrida local (`PAC-2886`, FAT N.º 10451). No hay repetición de la medición.
+- **Fuentes del video**: el script de captura y el render no están en el repo ni versionados.

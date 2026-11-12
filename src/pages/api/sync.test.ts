@@ -213,6 +213,22 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(await respuestaInvalida.respuesta.json()).toEqual({ error: "error_interno" });
   });
 
+  it("registra la forma inválida de la RPC en console.error antes de responder 500", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { respuesta } = await llamarSync({
+        rpc: vi.fn().mockResolvedValue({ data: { resultados: "invalido" }, error: null }),
+      });
+      expect(respuesta.status).toBe(500);
+      expect(await respuesta.json()).toEqual({ error: "error_interno" });
+      expect(errorSpy).toHaveBeenCalledWith("respuesta_rpc_invalida", {
+        issues: [expect.objectContaining({ path: ["resultados"] })],
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it("registra en console.error y responde 500 error_interno ante un error no mapeado de la RPC", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

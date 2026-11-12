@@ -40,7 +40,12 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   }
 
   const respuestaValidada = esquemaRespuestaSync.safeParse(data);
-  if (!respuestaValidada.success) return json(500, { error: "error_interno" });
+  if (!respuestaValidada.success) {
+    console.error("respuesta_rpc_invalida", {
+      issues: respuestaValidada.error.issues.map(({ code, path }) => ({ code, path })),
+    });
+    return json(500, { error: "error_interno" });
+  }
 
   return json(200, respuestaValidada.data);
 };

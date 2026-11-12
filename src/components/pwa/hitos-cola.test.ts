@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { MILESTONE_TYPES } from "@/db/enums";
+import type { Fat } from "@/lib/supabase/fat";
+import { aplicarHitosEnCola, type EventoColaHito } from "./hitos-cola";
+
+const ATENCION = "00000000-0000-4000-8000-000000000201";
+
+const fatConRegistrados = (hasta: number, cambios: Partial<Fat> = {}): Fat => ({
+  id: ATENCION,
+  numero: 7072,
+  estado: "despachada",
+  solicitudEstado: "despachada",
+  motivoSuspension: null,
+  pacienteCodigo: "PAC-0001",
+  origen: "Origen sintético",
+  destino: "Destino sintético",
+  programadaPara: null,
+  tipoMovil: "Básico",
+  hitos: MILESTONE_TYPES.map((codigo, indice) => ({
+    id: codigo,
+    codigo,
+    orden: indice + 1,
+    registrado: indice < hasta ? { id: `h-${codigo}`, ocurridoEn: "2026-10-26T13:00:00.000Z" } : null,
+  })),
+  documentos: [],
+  preparaciones: [],
+  requerimientos: [],
+  ...cambios,
+});
+
+const evento = (codigo: string, creadoEn: number, cambios: Partial<EventoColaHito> = {}): EventoColaHito => ({
+  id: `e-${codigo}`,
+  agregadoId: ATENCION,
+  tipo: `hito_${codigo}`,
+  estado: "pendiente",
+  ocurridoEn: "2026-10-26T14:00:00.000Z",
+  creadoEn,
+  ...cambios,
+});
+
+describe("aplicarHitosEnCola (KIN-025, RF-38, CU-17)", () => {
+  it("devuelve la misma FAT sin hitos en cola", () => {
+    const fat = fatConRegistrados(1);
+    expect(aplicarHitosEnCola(fat, [])).toBe(fat);
+  });
+
+  it("marca como pendientes los hitos encolados y avanza el estado como el servidor", () => {
+    const fat = fatConRegistrados(1);
+    const resultado = aplicarHitosEnCola(fat, [evento("salida", 1)]);
+    expect(resultado.estado).toBe("en_curso");
+    expect(resultado.hitos[1]?.registrado).toEqual({
+      id: "e-salida",
+      ocurridoEn: "2026-10-26T14:00:00.000Z",
+      pendiente: true,
+    });
+  });
+
+  it("respeta el orden de encolado aunque la lista llegue desordenada", () => {
+    const fat = fatConRegistrados(1);
+    const resultado = aplicarHitosEnCola(fat, [evento("recepcion", 2), evento("salida", 1)]);
+    expect(resultado.hitos.slice(1, 3).every((hito) => hito.registrado?.pendiente)).toBe(true);
+  });
+
+  it("ignora un hito que la máquina no admite, como uno fuera de orden", () => {
+    const fat = fatConRegistrados(1);
+    const resultado = aplicarHitosEnCola(fat, [evento("transporte", 1)]);
+    expect(resultado.hitos[3]?.registrado).toBeNull();
+    expect(resultado.estado).toBe("despachada");
+  });
+
+  it("ignora eventos de otra atención, en revisión o que no son hitos", () => {
+    const fat = fatConRegistrados(1);
+    const resultado = aplicarHitosEnCola(fat, [
+      evento("salida", 1, { agregadoId: "otra" }),
+      evento("salida", 2, { estado: "en_revision" }),
+      evento("salida", 3, { tipo: "control_signos" }),
+    ]);
+    expect(resultado).toBe(fat);
+  });
+
+  it("lleva la atención a entregada con el hito de entrega en cola", () => {
+    const fat = fatConRegistrados(5, { estado: "en_curso", solicitudEstado: "en_curso" });
+    expect(aplicarHitosEnCola(fat, [evento("entrega", 1)]).estado).toBe("entregada");
+  });
+
+  it("en una solicitud suspendida solo admite la secuencia de regreso", () => {
+    const fat = fatConRegistrados(2, { solicitudEstado: "suspendida" });
+    const resultado = aplicarHitosEnCola(fat, [evento("regreso", 1), evento("en_base", 2)]);
+    expect(resultado.hitos[6]?.registrado?.pendiente).toBe(true);
+    expect(resultado.hitos[7]?.registrado?.pendiente).toBe(true);
+    expect(resultado.estado).toBe("despachada");
+  });
+});

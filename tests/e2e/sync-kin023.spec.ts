@@ -46,16 +46,16 @@ const estadoAtencion = async (): Promise<string | undefined> => {
   return rows[0]?.estado;
 };
 
-// Registra un hito online desde la ficha real y espera la respuesta del servidor.
+// KIN-025: el hito va a la cola local (RF-38); la espera termina con la respuesta de /api/sync.
 const registrarHito = async (page: Page, etiqueta: string): Promise<void> => {
   const boton = page.getByRole("button", { name: `Registrar ${etiqueta}` });
   await expect(boton).toBeEnabled();
   await Promise.all([
     page.waitForResponse(
       (respuesta) =>
-        respuesta.url().includes("/hitos") &&
+        respuesta.url().includes("/api/sync") &&
         respuesta.request().method() === "POST" &&
-        respuesta.status() === 201,
+        respuesta.status() === 200,
     ),
     boton.click(),
   ]);

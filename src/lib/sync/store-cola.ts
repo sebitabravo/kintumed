@@ -5,6 +5,7 @@ import {
   crearEventoCola,
   type EntradaEventoCola,
   type EstadoIndicadorCola,
+  type EventoCola,
   type ResultadoEncolar,
 } from "./cola";
 import { crearSincronizador, type Sincronizador } from "./sincronizador";
@@ -34,6 +35,8 @@ export interface StoreCola {
   manejarDisparador(tipo: "online" | "pageshow" | "visibility"): void;
   suscribirse(oyente: (estado: EstadoIndicadorCola) => void): () => void;
   leerEstado(): EstadoIndicadorCola;
+  // Eventos locales (pendientes y en revisión): la ficha los suma a lo que el servidor ya registró (KIN-025).
+  leerEventos(): Promise<EventoCola[]>;
 }
 
 let storeActivo: StoreCola | null = null;
@@ -261,6 +264,8 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
 
   const leerEstado = (): EstadoIndicadorCola => estadoActual;
 
+  const leerEventos = (): Promise<EventoCola[]> => opciones.almacen.listar();
+
   const instancia: StoreCola = {
     iniciar,
     detener,
@@ -269,6 +274,7 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     manejarDisparador,
     suscribirse,
     leerEstado,
+    leerEventos,
   };
 
   return instancia;

@@ -37,7 +37,7 @@ RNF-13, RNF-14 y RNF-15.
 | CU-20 | Registrar entrega y receptor | KIN-020 |
 | CU-21 | Cerrar atención de traslado | KIN-025 |
 | CU-22 | Sincronizar registros sin conexión | KIN-018 |
-| CU-23 | Completar datos faltantes | KIN-020 |
+| CU-23 | Completar datos faltantes | KIN-020, KIN-025 |
 
 ## Casos de prueba (CP)
 

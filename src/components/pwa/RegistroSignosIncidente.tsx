@@ -10,6 +10,7 @@ import {
 import {
   construirControlSignos,
   construirIncidente,
+  enControl,
   enRuta,
   type ErroresCampo,
 } from "@/lib/fat/registro-campo";
@@ -29,6 +30,8 @@ type Aviso = { tono: "exito" | "error"; texto: string };
 
 const MENSAJE_FUERA_DE_RUTA =
   "Los controles y los incidentes se registran mientras el móvil va en ruta.";
+const MENSAJE_SOLO_CONTROL =
+  "Los incidentes se registran mientras el móvil va en ruta. El control de signos se puede completar hasta el cierre.";
 const MENSAJE_SIN_COLA =
   "No se pudo abrir la cola local; los eventos no se pueden guardar en este dispositivo.";
 const MENSAJE_GUARDADO = "No se pudo guardar el registro en este dispositivo. Intente nuevamente.";
@@ -74,8 +77,10 @@ export default function RegistroSignosIncidente({
   const [enviandoIncidente, setEnviandoIncidente] = useState(false);
 
   const habilitado = enRuta(estadoAtencion);
+  const habilitadoControl = enControl(estadoAtencion);
   const sinCatalogo = tipos !== null && tipos.length === 0;
   const puedeEnviar = habilitado && store !== null;
+  const puedeEnviarControl = habilitadoControl && store !== null;
 
   useEffect(() => {
     let activo = true;
@@ -163,7 +168,11 @@ export default function RegistroSignosIncidente({
 
   return (
     <div class="space-y-6">
-      {!habilitado && <p role="status" class={claseAviso("exito")}>{MENSAJE_FUERA_DE_RUTA}</p>}
+      {!habilitado && (
+        <p role="status" class={claseAviso("exito")}>
+          {habilitadoControl ? MENSAJE_SOLO_CONTROL : MENSAJE_FUERA_DE_RUTA}
+        </p>
+      )}
       {colaFallida && (
         <p role="alert" class={claseAviso("error")}>
           {MENSAJE_SIN_COLA}
@@ -187,7 +196,7 @@ export default function RegistroSignosIncidente({
                 inputMode={modo}
                 autoComplete="off"
                 class={CAMPO}
-                disabled={!puedeEnviar || enviandoControl}
+                disabled={!puedeEnviarControl || enviandoControl}
                 value={valoresControl[campo] ?? ""}
                 onInput={(e) =>
                   setValoresControl({ ...valoresControl, [campo]: e.currentTarget.value })
@@ -210,12 +219,12 @@ export default function RegistroSignosIncidente({
           )}
 
           <div class="sm:col-span-2">
-            <button type="submit" class={BOTON_PRIMARIO} disabled={!puedeEnviar || enviandoControl}>
+            <button type="submit" class={BOTON_PRIMARIO} disabled={!puedeEnviarControl || enviandoControl}>
               {enviandoControl ? "Registrando control…" : "Registrar control"}
             </button>
           </div>
 
-          {!store && !colaFallida && habilitado && (
+          {!store && !colaFallida && habilitadoControl && (
             <p role="status" class="sm:col-span-2 text-base text-body">
               Abriendo cola local…
             </p>

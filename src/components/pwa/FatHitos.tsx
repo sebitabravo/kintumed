@@ -16,7 +16,14 @@ const ETIQUETAS_HITO: Record<MilestoneType, string> = {
   disponible: "Disponible",
 };
 
-type RespuestaHito = { id: string; tipoHito: string; ocurridoEn: string };
+type RespuestaHito = { id: string; tipoHito: string; ocurridoEn: string; pendiente?: boolean };
+
+// Registra el hito en la cola local (RF-38, CU-17). Sin él, la isla usa el endpoint en línea.
+export type RegistradorHito = (hito: {
+  codigo: MilestoneType;
+  id: string;
+  ocurridoEn: string;
+}) => Promise<RespuestaHito>;
 type TipoChecklist = "documento" | "preparacion";
 
 const errorHito = "No se pudo registrar el hito. Recargue la ficha para intentarlo nuevamente.";
@@ -79,9 +86,11 @@ function formatearHora(valor: string): string {
   }).format(fecha);
 }
 
-function textoHitoRegistrado(ocurridoEn: string): string {
+function textoHitoRegistrado(ocurridoEn: string, pendiente = false): string {
   const hora = formatearHora(ocurridoEn).replace(/\.$/, "");
-  return `Hito registrado el ${hora}.`;
+  return pendiente
+    ? `Hito registrado el ${hora}. Pendiente de sincronizar.`
+    : `Hito registrado el ${hora}.`;
 }
 
 const CHECKLIST_DISABLED =
@@ -149,7 +158,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
 
 type Mensaje = { tipo: "error" | "exito"; texto: string } | null;
 
-export default function FatHitos({ fat }: { fat: Fat }) {
+export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat; registrar?: RegistradorHito }) {
   const [estado, setEstado] = useState(fat.estado as CareState);
   const [hitos, setHitos] = useState(fat.hitos);
   const [documentos, setDocumentos] = useState(fat.documentos);
@@ -194,19 +203,29 @@ export default function FatHitos({ fat }: { fat: Fat }) {
     setOcupado(`hito-${codigo}`);
     setMensaje(null);
     try {
-      const respuesta = await registrarHito(
-        fetch,
-        fat.id,
-        codigo,
-        crypto.randomUUID(),
-        new Date().toISOString(),
-      );
+      const id = crypto.randomUUID();
+      const ocurridoEn = new Date().toISOString();
+      const respuesta = registrarEnCola
+        ? await registrarEnCola({ codigo, id, ocurridoEn })
+        : await registrarHito(fetch, fat.id, codigo, id, ocurridoEn);
       if (respuesta.tipoHito !== codigo) throw new Error(errorHito);
       setHitos((actuales) => actuales.map((item) => item.codigo === codigo
-        ? { ...item, registrado: { id: respuesta.id, ocurridoEn: respuesta.ocurridoEn } }
+        ? {
+            ...item,
+            registrado: {
+              id: respuesta.id,
+              ocurridoEn: respuesta.ocurridoEn,
+              ...(respuesta.pendiente ? { pendiente: true } : {}),
+            },
+          }
         : item));
       setEstado(transicion.estadoNuevo);
-      setMensaje({ tipo: "exito", texto: `Hito ${ETIQUETAS_HITO[codigo]} registrado.` });
+      setMensaje({
+        tipo: "exito",
+        texto: respuesta.pendiente
+          ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo: pendiente de sincronizar.`
+          : `Hito ${ETIQUETAS_HITO[codigo]} registrado.`,
+      });
     } catch {
       setMensaje({ tipo: "error", texto: errorHito });
     } finally {
@@ -247,7 +266,7 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 (anterior) => anterior.orden === ultimoOrden + 1,
               )?.codigo ?? "despacho";
               const razon = hito.registrado
-                ? textoHitoRegistrado(hito.registrado.ocurridoEn)
+                ? textoHitoRegistrado(hito.registrado.ocurridoEn, hito.registrado.pendiente)
                 : estado === "cerrada"
                   ? "La atención está cerrada."
                   : transicion.ok

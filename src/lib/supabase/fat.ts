@@ -18,7 +18,8 @@ export type HitoFat = {
   id: string;
   codigo: string;
   orden: number;
-  registrado: { id: string; ocurridoEn: string } | null;
+  // `pendiente`: el hito está en la cola local y el servidor aún no lo acepta (RF-38).
+  registrado: { id: string; ocurridoEn: string; pendiente?: boolean } | null;
 };
 export type DocumentoFat = { id: number; nombre: string; marcado: boolean };
 export type PreparacionFat = {

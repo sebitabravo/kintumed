@@ -8,6 +8,11 @@ export type ResultadoFormulario<T> = { ok: true; datos: T } | { ok: false; error
 // Mismo criterio que la base (propuesta P-1 de D-104): controles e incidentes solo en ruta.
 export const ESTADOS_EN_RUTA: readonly string[] = ["despachada", "en_curso"];
 
+// CU-23 (D-106): el control que falta se completa con la atención entregada, hasta el cierre.
+export function enControl(estadoAtencion: string): boolean {
+  return enRuta(estadoAtencion) || estadoAtencion === "entregada";
+}
+
 export function enRuta(estadoAtencion: string): boolean {
   return ESTADOS_EN_RUTA.includes(estadoAtencion);
 }

@@ -95,7 +95,7 @@ test("rechaza un RUT en el nombre del receptor y enfoca el campo (filtro PII, D-
 });
 
 test("el hito Entrega no admite registro online: su botón queda deshabilitado", async ({ page }) => {
-  await expect(page.getByRole("button", { name: "Registrar entrega" })).toBeDisabled();
+  await expect(page.locator('button[aria-label="Registrar entrega"]')).toBeDisabled();
 });
 
 test("registra la entrega en línea: hito y receptor llegan a la base (CU-20, HU-04)", async ({ page }) => {

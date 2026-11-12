@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type { UserRole } from "../../db/enums.ts";
+import { esquemaControlSignos, type ControlSignos } from "../fat/signos.ts";
 import { MAX_LOTE_SYNC } from "./constantes.ts";
 
 const CLAVES_DATOS_HITO = new Set(["tipoHito", "tipo_hito"]);
 const CLAVES_DATOS_CHECKLIST = new Set(["tipo", "itemId", "item_id"]);
+const CLAVES_DATOS_CONTROL = new Set(Object.keys(esquemaControlSignos.shape));
 
 export const esquemaEventoSync = z
   .object({
@@ -21,7 +23,9 @@ export const esquemaEventoSync = z
       ? CLAVES_DATOS_HITO
       : evento.tipo === "checklist_marcado" || evento.tipo === "checklist_desmarcado"
         ? CLAVES_DATOS_CHECKLIST
-        : null;
+        : evento.tipo === "control_signos"
+          ? CLAVES_DATOS_CONTROL
+          : null;
     if (!permitidas) return;
     for (const clave of Object.keys(evento.datos)) {
       if (!permitidas.has(clave)) {
@@ -65,7 +69,8 @@ export type OperacionEventoSync =
       marcado: boolean;
       tipoChecklist: "preparacion" | "documento";
       itemId: number;
-    };
+    }
+  | { clase: "control"; datos: ControlSignos };
 
 export type ResultadoValidacionPayload =
   | { ok: true; operacion: OperacionEventoSync }
@@ -137,6 +142,12 @@ export function validarPayloadEventoSync(evento: EventoSync): ResultadoValidacio
         itemId: itemBruto,
       },
     };
+  }
+
+  if (evento.tipo === "control_signos") {
+    const validado = esquemaControlSignos.safeParse(evento.datos);
+    if (!validado.success) return { ok: false, codigo: "dato_invalido" };
+    return { ok: true, operacion: { clase: "control", datos: validado.data } };
   }
 
   return { ok: false, codigo: "dato_invalido" };

@@ -537,7 +537,8 @@ export const incidente = pgTable(
       .notNull()
       .references(() => tipoIncidente.id),
     ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
-    descripcion: text("descripcion").notNull(),
+    // Opcional: el sync no acepta texto libre (contrato de KIN-018); la descripción entra por otra vía.
+    descripcion: text("descripcion"),
     impideContinuar: boolean("impide_continuar").notNull(),
   },
   (t) => [

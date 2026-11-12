@@ -180,6 +180,12 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     allowedRoles: ["tripulacion"],
   },
   {
+    route: "/api/sync",
+    method: "POST",
+    path: () => "/api/sync",
+    allowedRoles: ["tripulacion"],
+  },
+  {
     route: "/api/solicitudes/despacho",
     method: "POST",
     path: () => "/api/solicitudes/despacho",

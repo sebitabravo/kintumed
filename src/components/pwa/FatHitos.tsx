@@ -241,7 +241,8 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 codigo: hito.codigo,
                 orden: hito.orden,
               }, solicitudSuspendida);
-              const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null;
+              // La entrega se registra solo desde «Entrega y receptor» (D-105, P-3): aquí no hay botón.
+              const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null && codigo !== "entrega";
               const codigoSiguiente = hitosVisibles.find(
                 (anterior) => anterior.orden === ultimoOrden + 1,
               )?.codigo ?? "despacho";
@@ -250,7 +251,9 @@ export default function FatHitos({ fat }: { fat: Fat }) {
                 : estado === "cerrada"
                   ? "La atención está cerrada."
                   : transicion.ok
-                    ? "Siguiente hito disponible."
+                    ? codigo === "entrega"
+                      ? "Se registra en «Entrega y receptor»."
+                      : "Siguiente hito disponible."
                     : solicitudSuspendida
                       ? "Registro no disponible."
                       : transicion.razon === "hito_duplicado"

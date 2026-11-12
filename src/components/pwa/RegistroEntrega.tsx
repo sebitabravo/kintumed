@@ -1,0 +1,275 @@
+import { useEffect, useState } from "preact/hooks";
+import {
+  ANILLO_FOCO,
+  AVISO_BASE,
+  BOTON_PRIMARIO,
+  CAMPO,
+  ETIQUETA_CAMPO,
+  TARJETA,
+} from "@/components/ui/clases";
+import { construirEntrega, enEntrega, type ErroresCampo } from "@/lib/fat/registro-campo";
+import type { StoreCola } from "@/lib/sync/store-cola";
+import type { Recinto } from "@/lib/supabase/recintos";
+import { abrirStoreCola } from "./sync/abrirStoreCola";
+
+interface Props {
+  atencionId: string;
+  usuarioId: string;
+  versionManifiesto: string;
+  estadoAtencion: string;
+  hitoEntregaRegistrado: boolean;
+  recintos: Recinto[] | null;
+  destinoRecintoId: number | null;
+}
+
+type Tono = "exito" | "neutro" | "error";
+type Aviso = { tono: Tono; texto: string };
+
+const MENSAJE_FUERA_DE_ENTREGA =
+  "La entrega se registra con la atención en curso o entregada.";
+const MENSAJE_SIN_COLA =
+  "No se pudo abrir la cola local; los eventos no se pueden guardar en este dispositivo.";
+const MENSAJE_GUARDADO =
+  "No se pudo guardar la entrega en este dispositivo. Intente nuevamente.";
+const MENSAJE_CATALOGO_FALLIDO =
+  "No se pudo cargar el catálogo de recintos. Recargue la ficha para intentarlo nuevamente.";
+
+const claseAviso = (tono: Tono): string =>
+  `${AVISO_BASE} ${
+    tono === "exito" ? "bg-finished-background" : tono === "error" ? "bg-alert-background" : "bg-surface-soft"
+  }`;
+
+// Sin señal de éxito para una entrega sin conformidad (DESIGN.md, Entrega declarada y recepción confirmada).
+const textoExito = (conforme: boolean): Aviso =>
+  conforme
+    ? { tono: "exito", texto: "Recepción confirmada en este dispositivo: pendiente de sincronizar." }
+    : { tono: "neutro", texto: "Entrega declarada en este dispositivo: pendiente de sincronizar." };
+
+type Valores = { recintoId: string; receptorNombre: string; receptorCargo: string; conforme: boolean };
+
+export default function RegistroEntrega({
+  atencionId,
+  usuarioId,
+  versionManifiesto,
+  estadoAtencion,
+  hitoEntregaRegistrado,
+  recintos,
+  destinoRecintoId,
+}: Props) {
+  const [store, setStore] = useState<StoreCola | null>(null);
+  const [colaFallida, setColaFallida] = useState(false);
+  const [valores, setValores] = useState<Valores>({
+    recintoId: destinoRecintoId !== null ? String(destinoRecintoId) : "",
+    receptorNombre: "",
+    receptorCargo: "",
+    conforme: false,
+  });
+  const [errores, setErrores] = useState<ErroresCampo>({});
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  // Si el hito ya quedó en cola y el receptor falló, el reintento no vuelve a encolar el hito.
+  const [hitoEncolado, setHitoEncolado] = useState(false);
+  const [registrada, setRegistrada] = useState(false);
+
+  const habilitado = enEntrega(estadoAtencion);
+  const sinCatalogo = recintos !== null && recintos.length === 0;
+  const bloqueado =
+    !habilitado || enviando || registrada || store === null || recintos === null || sinCatalogo;
+
+  useEffect(() => {
+    let activo = true;
+    abrirStoreCola(usuarioId, versionManifiesto)
+      .then((nuevo) => {
+        if (activo) setStore(nuevo);
+      })
+      .catch(() => {
+        if (activo) setColaFallida(true);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [usuarioId, versionManifiesto]);
+
+  // Foco al primer error; el elemento ya existe cuando el efecto corre.
+  useEffect(() => {
+    const primero = Object.keys(errores)[0];
+    if (primero) document.getElementById(`entrega-${primero}`)?.focus();
+  }, [errores]);
+
+  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<void> {
+    if (!store) throw new Error("cola_no_disponible");
+    await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
+  }
+
+  async function registrarEntrega(evento: Event) {
+    evento.preventDefault();
+    const resultado = construirEntrega({
+      recintoId: valores.recintoId,
+      receptorNombre: valores.receptorNombre,
+      receptorCargo: valores.receptorCargo,
+      conforme: valores.conforme,
+    });
+    if (!resultado.ok) {
+      setAviso(null);
+      setErrores(resultado.errores);
+      return;
+    }
+    setErrores({});
+    setAviso(null);
+    setEnviando(true);
+    try {
+      // Orden FIFO: el hito de entrega va antes que el receptor, para que el piso de la base vea `entregada`.
+      if (!hitoEntregaRegistrado && !hitoEncolado) {
+        await encolar("hito_entrega", { tipoHito: "entrega" });
+        setHitoEncolado(true);
+      }
+      await encolar("entrega", resultado.datos);
+      setRegistrada(true);
+      setAviso(textoExito(resultado.datos.conforme));
+    } catch {
+      setAviso({ tono: "error", texto: MENSAJE_GUARDADO });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="entrega-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+      <h2 id="entrega-titulo" class="text-heading-small font-semibold text-ink">
+        Entrega y receptor
+      </h2>
+
+      {!habilitado && (
+        <p role="status" class={`mt-3 ${claseAviso("neutro")}`}>
+          {MENSAJE_FUERA_DE_ENTREGA}
+        </p>
+      )}
+      {colaFallida && (
+        <p role="alert" class={`mt-3 ${claseAviso("error")}`}>
+          {MENSAJE_SIN_COLA}
+        </p>
+      )}
+      {recintos === null && (
+        <p role="alert" class={`mt-3 ${claseAviso("error")}`}>
+          {MENSAJE_CATALOGO_FALLIDO}
+        </p>
+      )}
+      {sinCatalogo && (
+        <p role="status" class="mt-3 text-base text-body">
+          No hay recintos vigentes en el catálogo. Consulte con la operadora.
+        </p>
+      )}
+
+      <form class="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={registrarEntrega} noValidate>
+        <div class="min-w-0 space-y-1 sm:col-span-2">
+          <label for="entrega-recintoId" class={ETIQUETA_CAMPO}>
+            Recinto de entrega
+          </label>
+          <select
+            id="entrega-recintoId"
+            name="recintoId"
+            class={CAMPO}
+            disabled={bloqueado}
+            value={valores.recintoId}
+            onChange={(e) => setValores({ ...valores, recintoId: e.currentTarget.value })}
+            aria-invalid={errores.recintoId ? "true" : undefined}
+            aria-describedby={errores.recintoId ? "error-entrega-recintoId" : undefined}
+          >
+            <option value="">Seleccione un recinto</option>
+            {(recintos ?? []).map((recinto) => (
+              <option value={String(recinto.id)} key={recinto.id}>
+                {recinto.nombre}
+              </option>
+            ))}
+          </select>
+          {errores.recintoId && (
+            <p id="error-entrega-recintoId" role="alert" class="text-base font-medium text-ink">
+              {errores.recintoId}
+            </p>
+          )}
+        </div>
+
+        <div class="min-w-0 space-y-1">
+          <label for="entrega-receptorNombre" class={ETIQUETA_CAMPO}>
+            Nombre del receptor
+          </label>
+          <input
+            id="entrega-receptorNombre"
+            name="receptorNombre"
+            type="text"
+            maxLength={80}
+            autoComplete="off"
+            class={CAMPO}
+            disabled={bloqueado}
+            value={valores.receptorNombre}
+            onInput={(e) => setValores({ ...valores, receptorNombre: e.currentTarget.value })}
+            aria-invalid={errores.receptorNombre ? "true" : undefined}
+            aria-describedby={errores.receptorNombre ? "error-entrega-receptorNombre" : undefined}
+          />
+          {errores.receptorNombre && (
+            <p id="error-entrega-receptorNombre" role="alert" class="text-base font-medium text-ink">
+              {errores.receptorNombre}
+            </p>
+          )}
+        </div>
+
+        <div class="min-w-0 space-y-1">
+          <label for="entrega-receptorCargo" class={ETIQUETA_CAMPO}>
+            Cargo del receptor
+          </label>
+          <input
+            id="entrega-receptorCargo"
+            name="receptorCargo"
+            type="text"
+            maxLength={60}
+            autoComplete="off"
+            class={CAMPO}
+            disabled={bloqueado}
+            value={valores.receptorCargo}
+            onInput={(e) => setValores({ ...valores, receptorCargo: e.currentTarget.value })}
+            aria-invalid={errores.receptorCargo ? "true" : undefined}
+            aria-describedby={errores.receptorCargo ? "error-entrega-receptorCargo" : undefined}
+          />
+          {errores.receptorCargo && (
+            <p id="error-entrega-receptorCargo" role="alert" class="text-base font-medium text-ink">
+              {errores.receptorCargo}
+            </p>
+          )}
+        </div>
+
+        <label class="sm:col-span-2 flex min-h-11 items-center gap-3 text-base text-ink">
+          <input
+            id="entrega-conforme"
+            name="conforme"
+            type="checkbox"
+            class={`h-5 w-5 ${ANILLO_FOCO}`}
+            disabled={bloqueado}
+            checked={valores.conforme}
+            onChange={(e) => setValores({ ...valores, conforme: e.currentTarget.checked })}
+          />
+          El receptor conforma la entrega
+        </label>
+
+        <div class="sm:col-span-2">
+          <button type="submit" class={BOTON_PRIMARIO} disabled={bloqueado}>
+            {enviando ? "Registrando entrega…" : "Registrar entrega"}
+          </button>
+        </div>
+
+        {!store && !colaFallida && habilitado && (
+          <p role="status" class="sm:col-span-2 text-base text-body">
+            Abriendo cola local…
+          </p>
+        )}
+        {aviso && (
+          <p
+            role={aviso.tono === "error" ? "alert" : "status"}
+            class={`sm:col-span-2 ${claseAviso(aviso.tono)}`}
+          >
+            {aviso.texto}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+}

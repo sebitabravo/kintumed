@@ -1,5 +1,6 @@
 import { esquemaControlSignos, type ControlSignos } from "./signos";
 import { esquemaIncidenteSync, type IncidenteSync } from "./incidente";
+import { esquemaEntregaSync, type EntregaSync } from "./entrega";
 
 export type ErroresCampo = Record<string, string>;
 export type ResultadoFormulario<T> = { ok: true; datos: T } | { ok: false; errores: ErroresCampo };
@@ -9,6 +10,11 @@ export const ESTADOS_EN_RUTA: readonly string[] = ["despachada", "en_curso"];
 
 export function enRuta(estadoAtencion: string): boolean {
   return ESTADOS_EN_RUTA.includes(estadoAtencion);
+}
+
+// La entrega va con la atención en curso (registra el hito) o entregada (solo completa el receptor).
+export function enEntrega(estadoAtencion: string): boolean {
+  return estadoAtencion === "en_curso" || estadoAtencion === "entregada";
 }
 
 const CAMPOS_CONTROL = [
@@ -67,6 +73,26 @@ export function construirIncidente(valores: {
   const validado = esquemaIncidenteSync.safeParse({
     tipoIncidenteId: tipo,
     impideContinuar: valores.impideContinuar,
+  });
+  if (!validado.success) return { ok: false, errores: primerErrorPorCampo(validado.error.issues) };
+  return { ok: true, datos: validado.data };
+}
+
+export function construirEntrega(valores: {
+  recintoId: string;
+  receptorNombre: string;
+  receptorCargo: string;
+  conforme: boolean;
+}): ResultadoFormulario<EntregaSync> {
+  const recinto = leerNumeroCampo(valores.recintoId);
+  if (recinto === undefined) {
+    return { ok: false, errores: { recintoId: "Seleccione el recinto de entrega." } };
+  }
+  const validado = esquemaEntregaSync.safeParse({
+    recintoId: recinto,
+    receptorNombre: valores.receptorNombre,
+    receptorCargo: valores.receptorCargo,
+    conforme: valores.conforme,
   });
   if (!validado.success) return { ok: false, errores: primerErrorPorCampo(validado.error.issues) };
   return { ok: true, datos: validado.data };

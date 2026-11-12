@@ -1,6 +1,7 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
 import FatHitos from "@/components/pwa/FatHitos";
+import RegistroEntrega from "@/components/pwa/RegistroEntrega";
 import RegistroSignosIncidente from "@/components/pwa/RegistroSignosIncidente";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
@@ -10,6 +11,8 @@ import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { VERSION_MANIFIESTO_PWA } from "@/lib/sync/constantes";
 import { cargarFat } from "@/lib/supabase/fat";
 import { cargarTiposIncidente } from "@/lib/supabase/incidentes";
+import { cargarRecintosVigentes } from "@/lib/supabase/recintos";
+import { cargarDestinoRecinto } from "@/lib/supabase/destino-entrega";
 import { z } from "zod";
 
 interface Props {
@@ -29,6 +32,11 @@ const fat = resultado?.ok ? resultado.fat : null;
 // Catálogo embebido en el HTML: el formulario sin conexión no depende de una consulta posterior.
 const catalogoIncidentes = fat ? await cargarTiposIncidente(Astro.locals.supabase) : null;
 const tiposIncidente = catalogoIncidentes?.ok ? catalogoIncidentes.tipos : null;
+// Recintos vigentes y destino solicitado para prellenar la entrega (D-105, P-2).
+const catalogoRecintos = fat ? await cargarRecintosVigentes(Astro.locals.supabase) : null;
+const recintosEntrega = catalogoRecintos?.ok ? catalogoRecintos.recintos : null;
+const destinoRecintoId = fat ? await cargarDestinoRecinto(Astro.locals.supabase, fat.id) : null;
+const hitoEntregaRegistrado = Boolean(fat?.hitos.find((hito) => hito.codigo === "entrega")?.registrado);
 const fechaHora = (valor: string | null): string => {
   if (!valor) return "Sin programación";
   const fecha = new Date(valor);
@@ -141,6 +149,19 @@ else if (noEncontrada) Astro.response.status = 404;
         versionManifiesto={VERSION_MANIFIESTO_PWA}
         estadoAtencion={fat.estado}
         tipos={tiposIncidente}
+      />
+    )}
+
+    {fat && (
+      <RegistroEntrega
+        client:load
+        atencionId={fat.id}
+        usuarioId={usuario?.id ?? ""}
+        versionManifiesto={VERSION_MANIFIESTO_PWA}
+        estadoAtencion={fat.estado}
+        hitoEntregaRegistrado={hitoEntregaRegistrado}
+        recintos={recintosEntrega}
+        destinoRecintoId={destinoRecintoId}
       />
     )}
   </div>

@@ -421,6 +421,14 @@ Nota de alcance: CU-03 (comparar móvil con móviles disponibles) está registra
 
 Cuentas E2E: `acceso-admin`, `admin-kin028`, `bandeja`, `gestion-cama` y `zoom` inician sesión con el correo único devuelto por `asegurarUsuarioSintetico`; el helper agrega un sufijo UUID y nunca reconfigura una identidad existente. `animacion-svg` no usa ese helper. Las cuentas que actúan no se borran porque `evento.actor_id` referencia `usuario` y `evento` es append-only. La cuenta creada por el formulario de KIN-028 también usa correo único y se conserva.
 
+## KIN-023 (#29) · alcance de CP-06, CP-07 y CP-08 (12-nov-2026)
+
+- Lectura de alcance (decidida en la PR, la issue pedía aclararla): CP-08 es de KIN-023. CP-06 («entrega antes de llegada», máquina de estados) es de KIN-015 y ya tiene prueba en `src/lib/estados.test.ts`. CP-07 (Glasgow 18 y SAT 120) es de KIN-019 y ya tiene prueba en `src/lib/fat/signos.test.ts` y `tests/integration/control-signos-sync.test.ts`.
+- CP-08 con hitos: el texto dice «3 hitos», pero la entrega exige `transporte`, `llegada` y `entrega` en orden. Las pruebas usan los 5 hitos de salida a entrega, más 2 controles y el receptor.
+- Las pruebas de KIN-023 corren contra Postgres real con el handler `/api/sync` y el sincronizador reales; el reloj y los temporizadores son inyectados. Los E2E de KIN-017 que interceptan `/api/sync` se conservan.
+- `tests/e2e/sync-kin023.spec.ts` consume una atención en curso del seed (la de número más bajo). El E2E de entrega consume la de número más alto. Cada corrida deja esas atenciones cambiadas: reconstruir la base local antes de correr integración otra vez.
+- CI: las pruebas viven en los jobs `integration` y `e2e` de CI, pero no pudieron correr allí porque GitHub Actions está bloqueado por billing. La verificación es local.
+
 ## Deuda de KIN-019 (#25) y KIN-020 (#26) al cierre de los issues (12-nov-2026)
 
 Los issues se cierran con esta deuda registrada aquí. Cada punto indica su dueño.

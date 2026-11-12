@@ -11,6 +11,15 @@ Proyecto de Título (TIHI84), INACAP Temuco. Equipo: Sebastián Bravo (@sebitabr
 > datos reales requiere autorización escrita del hospital (gate G0) y base de licitud bajo la
 > Ley N.º 21.719 (ver [`docs/despliegue.md`](docs/despliegue.md)).
 
+## Demo
+
+[![Demo de Kintumed: crear, despachar, sincronizar y cerrar un traslado con datos sintéticos](docs/media/kin-024-v3-poster.jpg)](docs/media/kin-024-v3-final.mp4)
+
+Video de 80 s con la app real y datos sintéticos (KIN-024, [#30](https://github.com/sebitabravo/kintumed/issues/30)).
+La operadora crea y despacha un traslado; la tripulación registra hitos y controles sin conexión, y la base
+sincroniza al volver la red. El despacho se ejecuta por API: todavía no tiene pantalla. Clic en la imagen para
+abrir el MP4.
+
 ## Restricciones del proyecto
 
 - Solo datos sintéticos: no se almacena, muestra ni pide nombre, RUT ni otro dato real de pacientes.

@@ -15,7 +15,7 @@ type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 // migración `00020`, igual que el resto de los catálogos base.
 // Actualizada en KIN-014 (#20): `tipo_movil` gana la columna `nivel` (D-69, drizzle/0014). Verificado: solo esa
 // tabla cambia en el volcado normalizado, y sus filas ATS, BAS y AVA llevan nivel 1, 2 y 3.
-const HASH_BASELINE = "c8fb704a7bed615e60f79893ef07cb8fd9480abf0c029f8a7d3e1a6561b0a201";
+const HASH_BASELINE = "2a30fc32e1b0f5f187341b6ede2abf707a3a4504bfddd3de839f9659a689607d";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 3,

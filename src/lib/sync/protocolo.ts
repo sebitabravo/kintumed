@@ -10,6 +10,8 @@ const CLAVES_DATOS_CHECKLIST = new Set(["tipo", "itemId", "item_id"]);
 const CLAVES_DATOS_CONTROL = new Set(Object.keys(esquemaControlSignos.shape));
 const CLAVES_DATOS_INCIDENTE = new Set(Object.keys(esquemaIncidenteSync.shape));
 const CLAVES_DATOS_ENTREGA = new Set(Object.keys(esquemaEntregaSync.shape));
+// El cierre no lleva datos: la base calcula la completitud (KIN-025, D-106).
+const CLAVES_DATOS_CIERRE = new Set<string>();
 
 export const esquemaEventoSync = z
   .object({
@@ -33,7 +35,9 @@ export const esquemaEventoSync = z
             ? CLAVES_DATOS_INCIDENTE
             : evento.tipo === "entrega"
               ? CLAVES_DATOS_ENTREGA
-              : null;
+              : evento.tipo === "cerrar_atencion"
+                ? CLAVES_DATOS_CIERRE
+                : null;
     if (!permitidas) return;
     for (const clave of Object.keys(evento.datos)) {
       if (!permitidas.has(clave)) {
@@ -80,7 +84,8 @@ export type OperacionEventoSync =
     }
   | { clase: "control"; datos: ControlSignos }
   | { clase: "incidente"; datos: IncidenteSync }
-  | { clase: "entrega"; datos: EntregaSync };
+  | { clase: "entrega"; datos: EntregaSync }
+  | { clase: "cerrar_atencion" };
 
 export type ResultadoValidacionPayload =
   | { ok: true; operacion: OperacionEventoSync }
@@ -172,6 +177,11 @@ export function validarPayloadEventoSync(evento: EventoSync): ResultadoValidacio
     return { ok: true, operacion: { clase: "entrega", datos: validado.data } };
   }
 
+  if (evento.tipo === "cerrar_atencion") {
+    if (Object.keys(evento.datos).length > 0) return { ok: false, codigo: "dato_invalido" };
+    return { ok: true, operacion: { clase: "cerrar_atencion" } };
+  }
+
   return { ok: false, codigo: "dato_invalido" };
 }
 
@@ -217,6 +227,7 @@ const ERRORES_CONFLICTO = new Set([
   "hito_fuera_de_orden",
   "checklist_sin_cambio",
   "entrega_duplicada",
+  "cierre_incompleto",
 ]);
 
 const ERRORES_DATO = new Set(["item_no_vigente", "catalogo_inactivo", "dato_invalido", "lote_invalido"]);

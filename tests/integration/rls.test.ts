@@ -785,9 +785,9 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     await asRole("tripulacion", async (db) => {
       const updated = await db.query(
         `UPDATE public.atencion_traslado
-         SET estado = 'en_curso', observaciones_traslado = 'Observación sintética', cerrada_en = $2
+         SET estado = 'en_curso', observaciones_traslado = 'Observación sintética'
          WHERE id = $1`,
-        [fixtures.attentionIds[0], timestamp],
+        [fixtures.attentionIds[0]],
       );
       expect(updated.rowCount).toBe(1);
     });

@@ -142,7 +142,9 @@ test("crew records the eight remaining hitos with server events and the device t
         ocurrido_en: new Date(timestamp), recibido_en: expect.any(Date),
       });
       const expected = milestone.orden < 6 ? "en_curso" : "entregada";
-      expect(await snapshot(context)).toMatchObject({ atencion: expected, solicitud: expected, movil: "despachado" });
+      // Fig. 9: `disponible` libera el móvil antes del cierre (D-106).
+      const movil = milestone.codigo === "disponible" ? "disponible" : "despachado";
+      expect(await snapshot(context)).toMatchObject({ atencion: expected, solicitud: expected, movil });
     }
     const changes = await context.client.query(
       `SELECT tipo, estado_anterior, estado_nuevo FROM public.evento

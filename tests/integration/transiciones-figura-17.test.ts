@@ -169,12 +169,17 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
         await client.query("SELECT set_config('kin.despacho', 'on', true)");
       }
       await client.query("SAVEPOINT update_attempt");
+      // D-106: `cerrar` solo lo escribe el sync (SECURITY DEFINER). El UPDATE directo de un rol cliente se rechaza
+      // en cierre-atencion.test.ts; aquí se valida la máquina y su evento con el dueño de la tabla.
+      const comoDueno = pair === "entregada->cerrada";
+      if (comoDueno) await client.query("RESET ROLE");
       let error: TransitionError | undefined;
       try {
         await client.query("UPDATE public.solicitud_traslado SET estado = $1 WHERE id = $2", [to, requestId]);
       } catch (caught) {
         error = caught as TransitionError;
       }
+      if (comoDueno && !error) await client.query("SET LOCAL ROLE authenticated");
 
       const expected = allowedByPair.get(pair);
       if (from === to) {

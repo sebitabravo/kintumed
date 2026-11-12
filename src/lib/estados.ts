@@ -1,4 +1,5 @@
 import { REQUEST_STATES, type CareState } from "../db/enums.ts";
+import { puedeCerrarAtencion, type DatosCierre } from "./fat/cierre.ts";
 
 export type EstadoSolicitud = (typeof REQUEST_STATES)[number];
 
@@ -22,6 +23,7 @@ export type ContextoTransicion = {
   claveRequiereCama?: boolean;
   motivo?: string;
   completa?: boolean;
+  cierre?: DatosCierre;
   solicitudOrigenId?: string;
   camaAceptada?: boolean;
 };
@@ -115,7 +117,8 @@ const reglasTransicion = new Map<EstadoSolicitud | null, readonly ReglaTransicio
       {
         accion: "cerrar",
         estadoNuevo: "cerrada",
-        permite: (contexto) => contexto?.completa === true,
+        permite: (contexto) =>
+          contexto?.cierre ? puedeCerrarAtencion(contexto.cierre) : contexto?.completa === true,
       },
     ],
   ],

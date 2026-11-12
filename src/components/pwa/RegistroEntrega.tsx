@@ -251,7 +251,7 @@ export default function RegistroEntrega({
         </label>
 
         <div class="sm:col-span-2">
-          <button type="submit" class={BOTON_PRIMARIO} disabled={bloqueado}>
+          <button id="entrega-enviar" type="submit" class={BOTON_PRIMARIO} disabled={bloqueado}>
             {enviando ? "Registrando entrega…" : "Registrar entrega"}
           </button>
         </div>

@@ -68,16 +68,15 @@ const transicionesDe = (agregadoId: string) =>
   CASOS.eventos.filter((evento) => evento.agregadoId === agregadoId && evento.tipo !== "intento_cama");
 
 describe("generarCasos", () => {
-  it("uses active destination keys for requests and result keys for closed outcomes", () => {
+  it("uses active destination keys and closes completed transfers with the request key", () => {
     const keys = new Map(CASOS.catalogos.claveTraslado.map((key) => [key.id, key]));
     for (const request of CASOS.solicitudes) {
       const key = keys.get(request.claveId)!;
       expect(key.vigente).toBe(true);
       expect(key.tipo).toBe("destino");
       if (request.estado === "cerrada") {
-        const finalKey = keys.get(request.claveFinalId!)!;
-        expect(finalKey.vigente).toBe(true);
-        expect(finalKey.tipo).toBe("resultado");
+        // D-106: un traslado completado cierra con la misma clave de la solicitud.
+        expect(request.claveFinalId).toBe(request.claveId);
       } else {
         expect(request.claveFinalId).toBeNull();
       }

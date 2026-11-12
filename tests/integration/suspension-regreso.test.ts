@@ -112,16 +112,19 @@ test.each([
     const regreso = await comoTripulacion(client, "regreso", "00000000-0021-4000-8000-000000000702");
     expect(regreso.error).toBeUndefined();
     expect(regreso.rows).toHaveLength(1);
+    const regresoDuplicado = await comoTripulacion(
+      client, "regreso", "00000000-0021-4000-8000-000000000707",
+    );
+    expect(regresoDuplicado.error).toMatchObject({ code: "P0001", message: "hito_duplicado" });
     const enBase = await comoTripulacion(client, "en_base", "00000000-0021-4000-8000-000000000705");
     expect(enBase.error).toBeUndefined();
     expect(enBase.rows).toHaveLength(1);
     const disponible = await comoTripulacion(client, "disponible", "00000000-0021-4000-8000-000000000706");
     expect(disponible.error).toBeUndefined();
     expect(disponible.rows).toHaveLength(1);
-    const regresoDuplicado = await comoTripulacion(
-      client, "regreso", "00000000-0021-4000-8000-000000000707",
-    );
-    expect(regresoDuplicado.error).toMatchObject({ code: "P0001", message: "hito_duplicado" });
+    // D-106: en la ruta suspendida `disponible` cierra la atención; después no se acepta ningún hito.
+    const trasCierre = await comoTripulacion(client, "regreso", "00000000-0021-4000-8000-000000000708");
+    expect(trasCierre.error).toMatchObject({ code: "P0001", message: "estado_invalido" });
   } finally {
     await client.query("ROLLBACK");
     client.release();

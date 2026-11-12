@@ -69,7 +69,7 @@ const PROPIETARIO_POR_ESTADO: Record<EstadoSolicitud, PropietarioBandeja | null>
   programada: "operadora",
   despachada: "tripulacion",
   en_curso: "tripulacion",
-  entregada: "operadora",
+  entregada: "tripulacion",
   suspendida: "operadora",
   cerrada: null,
   rechazada: null,
@@ -130,7 +130,8 @@ export function proximaAccionBandeja(
     case "en_curso":
       return { accion: "registrar_entrega", etiqueta: "Registrar entrega" };
     case "entregada":
-      return { accion: "cerrar", etiqueta: "Cerrar atención" };
+      // CU-21: el actor del cierre es la tripulación; la consola solo lo muestra.
+      return { accion: "cerrar", etiqueta: "Cierre por la tripulación" };
     case "suspendida":
       return { accion: "reprogramar", etiqueta: "Reprogramar traslado" };
     case "cerrada":

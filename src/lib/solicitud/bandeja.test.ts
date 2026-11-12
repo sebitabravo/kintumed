@@ -58,7 +58,7 @@ describe("propietarioActual", () => {
     ["programada", "operadora"],
     ["despachada", "tripulacion"],
     ["en_curso", "tripulacion"],
-    ["entregada", "operadora"],
+    ["entregada", "tripulacion"],
     ["suspendida", "operadora"],
     ["cerrada", null],
     ["rechazada", null],
@@ -92,7 +92,7 @@ describe("proximaAccionBandeja", () => {
     ["programada", false, "asignar_movil", "Asignar móvil"],
     ["despachada", false, "hito_salida", "Registrar salida"],
     ["en_curso", false, "registrar_entrega", "Registrar entrega"],
-    ["entregada", false, "cerrar", "Cerrar atención"],
+    ["entregada", false, "cerrar", "Cierre por la tripulación"],
     ["suspendida", false, "reprogramar", "Reprogramar traslado"],
   ] as const)("%s/%s -> %s", (estado, requiereCama, accion, etiqueta) => {
     expect(proximaAccionBandeja(estado, requiereCama)).toEqual({ accion, etiqueta });

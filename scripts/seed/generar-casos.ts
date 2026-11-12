@@ -400,9 +400,9 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       programadaPara,
       tipoMovilReqId: elegir(rng, catalogos.tipoMovil).id,
       estado,
-      claveFinalId: estado === "cerrada"
-        ? elegir(rng, catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "resultado")).id
-        : null,
+      // D-106: un traslado completado cierra con la misma clave de la solicitud; la clave 16 es solo de suspendidas.
+      // El sorteo se conserva para no desplazar el resto de la semilla (ids, eventos, intentos de cama).
+      claveFinalId: estado === "cerrada" ? (elegir(rng, catalogos.claveTraslado), claveId) : null,
       motivoSuspensionId: estado === "suspendida" ? elegir(rng, catalogos.motivoSuspension).id : null,
       solicitudOrigenId: null,
       observaciones: elegir(rng, OBSERVACIONES),

@@ -112,11 +112,24 @@ UUID de servidor e inserta `hito_<codigo>`, agregado `atencion`, actor `auth.uid
 y origen `pwa`. `ocurrido_en` viene del dispositivo y `recibido_en` del servidor.
 
 `salida` cambia atención y solicitud de `despachada` a `en_curso`; `entrega`, de
-`en_curso` a `entregada`. Los demás hitos no cambian estado; `disponible` no libera
-el móvil (D-68, KIN-025). El trigger existente `validar_transicion_solicitud`
+`en_curso` a `entregada`. Los demás hitos no cambian estado; `disponible` libera el
+móvil (`movil.estado = 'disponible'`, evento `liberar_movil`) y, si la solicitud está
+suspendida, cierra la atención (D-93, D-106). El trigger existente `validar_transicion_solicitud`
 (`00026`) es el único escritor del evento de la solicitud, con origen `web` y
 horas de servidor: `00039` no duplica ese evento. Cualquier error revierte el hito,
 sus eventos y los cambios de estado juntos (D-74/D-75/D-76/D-83).
+
+### Cierre de la atención (KIN-025, CU-21, CU-23)
+
+El cierre es un evento de sync `cerrar_atencion` (sin datos) que la tripulación encola desde la PWA (RF-38).
+`sincronizar_eventos` lo acepta solo con la atención `entregada` y el hito `disponible` ya registrado. La completitud la
+calcula `atencion_faltantes_cierre` (D-106): los 9 hitos, `entrega_paciente` y al menos un `control_signos`. Si falta algo,
+responde `cierre_incompleto` (HTTP 409) con la lista en `DETAIL`, sin efectos. Si está completo, la atención pasa a
+`cerrada` con `cerrada_en`, y la solicitud a `cerrada` con `clave_final_id = clave_id`; el trigger
+`validar_transicion_solicitud` emite `cerrar`. `atencion_resumen_cierre` entrega a la tripulación asignada la lista de
+faltantes, porque no tiene `SELECT` sobre `control_signos` ni `entrega_paciente`. Los triggers
+`atencion_exigir_cierre_por_sync` y `solicitud_exigir_cierre_por_sync` rechazan el `UPDATE` directo de un rol cliente
+sobre `cerrada` y `cerrada_en`.
 
 ### Función de los triggers de checklist: `registrar_checklist_evento`
 

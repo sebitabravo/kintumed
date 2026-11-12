@@ -442,10 +442,8 @@ Los issues se cierran con esta deuda registrada aquí. Cada punto indica su due�
 - **Botón Entrega del hito**: deshabilitado, no quitado. El test protegido `FatHitos.test.ts` exige 8 botones. Quitarlo requiere aprobación explícita del dueño para cambiar ese test.
 - **Base local para integración**: los E2E que escriben `evento` o `hito_atencion` sobre filas sembradas rompen el chequeo de semilla del siguiente run de integración. Correr integración antes que E2E, o reconstruir la base local (`docs/configuracion-supabase.md`).
 
-## KIN-020 (#26) · conflicto de CU-23 (12-nov-2026)
+## KIN-020 (#26) · receptor en sync (12-nov-2026)
 
-- `docs/requisitos.md` mapea CU-23 («Completar datos faltantes») a KIN-020. La issue #31 (KIN-025) cita «CU-21/23». KIN-020 implementa solo los criterios de su issue; CU-23 sigue sin dueño confirmado.
-- Pendiente humano: confirmar el dueño de CU-23 antes de cerrar #31.
 - Receptor en sync (D-105, P-1): el nombre pasa solo el filtro de RUN. Un nombre de persona sin marcador no se detecta (residual D-57, igual que `receptorCargo`).
 - Entrega directa a `entrega_paciente` (cliente, sin sync): RLS decide el rol y la asignación; el estado `entregada` se exige solo en la ruta de sync.
 
@@ -496,8 +494,19 @@ Pendiente:
 
 El video de demo (`docs/media/`) muestra la app real con datos sintéticos. No cubre:
 
-- **Estado final**: el recorrido termina en «Entregada». El issue pide «cerrar» y la UI no tiene transición a `cerrada` en ese recorrido.
+- **Estado final**: el video termina en «Entregada». KIN-025 ya implementa el cierre (E2E `tests/e2e/cierre.spec.ts`); regrabar el video hasta «Cerrada» es trabajo de medios fuera del repo.
 - **Despacho sin pantalla**: se ejecutó por `POST /api/solicitudes/despacho`. El video lo dice en pantalla.
 - **Rol ajeno, estado inválido y rollback**: en el video son gráficos, no captura en vivo. Solo el rechazo del RUN en el nombre del receptor es captura real. Rollback transaccional y evento inmutable no tienen prueba en vivo en el video.
 - **Sincronización**: 0,114 s en una sola corrida local (`PAC-2886`, FAT N.º 10451). No hay repetición de la medición.
 - **Fuentes del video**: el script de captura y el render no están en el repo ni versionados.
+
+## Deuda de KIN-025 (#31) al cierre del issue (12-nov-2026)
+
+- **Cierre rechazado queda «en revisión»**: si el servidor responde `cierre_incompleto`, el evento `cerrar_atencion` pasa a `en_revision` y no hay forma de descartarlo desde la PWA. La tripulación completa lo que falta y encola un cierre nuevo; el evento viejo sigue contando en el indicador de la cola. Depende de un mecanismo de descarte que ningún issue pide hoy.
+- **Un cierre por ficha**: la ficha lee lo que falta al abrirse y cuando la cola termina de sincronizar. Si otro dispositivo registra un hito, la ficha abierta no se entera hasta recargar.
+- **Control de signos con la atención entregada** (D-106, amplía D-104 P-1): lo decidió el plan de KIN-025 para que CU-23 tenga salida. Espera confirmación escrita del dueño en `docs/decisiones.md`.
+- **Orden de la cola con retroceso (FIFO)**: `seleccionarLote` (`src/lib/sync/cola.ts`) filtra por vencimiento cada evento. Un hito en espera de reintento deja pasar al siguiente, que el servidor rechaza con `hito_fuera_de_orden` y queda en revisión. Ya existía, pero KIN-025 mete los hitos en la cola. Arreglarlo (cortar el lote en el primer pendiente aún no vencido) cambia el test protegido `cola.test.ts` («respeta el orden de ocurrencia»): requiere autorización del dueño.
+- **Textos de hito tras sincronizar**: `FatHitos` no escucha la cola. Un hito aceptado sigue diciendo «Pendiente de sincronizar» hasta recargar, y uno rechazado a revisión sigue diciendo «Hito registrado». `CierreAtencion` sí lo corrige.
+- **Cierre sin cola local**: los hitos tienen respaldo en línea si IndexedDB no abre; el cierre no (RF-38 lo define como evento de cola).
+- **Espera de los E2E de hitos**: `entrega.spec.ts` y `sync-kin023.spec.ts` esperan `/api/sync` 200, que no prueba por sí solo que el hito fue aceptado; las pruebas siguientes lo comprueban en la base.
+- **CI sin cuota**: #31 se verificó solo en local (GitHub Actions bloqueado por billing). El job `windows` no se reprodujo; se corrió `pnpm exec vitest run --project unit`.

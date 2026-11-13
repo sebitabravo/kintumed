@@ -785,7 +785,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     await asRole("tripulacion", async (db) => {
       const updated = await db.query(
         `UPDATE public.atencion_traslado
-         SET estado = 'en_curso', observaciones_traslado = 'Observación sintética'
+         SET observaciones_traslado = 'Observación sintética'
          WHERE id = $1`,
         [fixtures.attentionIds[0]],
       );
@@ -1017,10 +1017,10 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     });
   });
 
-  test("assigned tripulacion can update its attention", async () => {
+  test("assigned tripulacion can update the observations of its attention (estado: 00049, escrituras-directas.test.ts)", async () => {
     await asRole("tripulacion", async (db) => {
       const updated = await db.query(
-        "UPDATE public.atencion_traslado SET estado = 'en_curso' WHERE id = $1",
+        "UPDATE public.atencion_traslado SET observaciones_traslado = 'Observación sintética' WHERE id = $1",
         [fixtures.attentionIds[0]],
       );
       expect(updated.rowCount).toBe(1);

@@ -265,8 +265,10 @@ describe("seleccionarLote", () => {
       ocurridoEn: "2026-10-31T12:01:00.000Z",
       creadoEn: AHORA + 1,
     });
+    // Otra atención: una en espera frena a las posteriores de la misma (cola-orden.test.ts).
     const futuro = evento({
       id: "550e8400-e29b-41d4-a716-446655440002",
+      agregadoId: "550e8400-e29b-41d4-a716-446655440099",
       proximoIntentoEn: AHORA + 10_000,
     });
     const revision = evento({

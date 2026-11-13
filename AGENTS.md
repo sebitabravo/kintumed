@@ -4,9 +4,9 @@ Instrucciones para agentes de IA que trabajan en este repositorio. Las personas 
 
 Kintumed es el desarrollo final de software del Proyecto de Título (TIHI84, INACAP Temuco): coordinación y
 trazabilidad de solicitudes de traslado de pacientes. La primera puesta en marcha es un piloto con datos sintéticos,
-sin uso clínico y sin conexión al hospital (gate G0 pendiente). Hoy existen el scaffold (KIN-001),
-el esquema (KIN-002), la auth (KIN-003), RLS por roles (KIN-004) y `evento` append-only (KIN-005); el resto sale de
-los demás issues.
+sin uso clínico y sin conexión al hospital (gate G0 pendiente). Están hechos los issues KIN-000 a KIN-025, KIN-028 y KIN-039
+(fundación, solicitud, cama, bandeja, despacho, FAT, PWA con cola y sync, entrega, cierre, administración y
+trazabilidad); el resto sale de los demás issues.
 
 ## Restricciones inquebrantables
 

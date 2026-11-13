@@ -68,3 +68,13 @@ describe("historial del cierre (KIN-025, CU-10)", () => {
     expect(reconstruirEstado(eventos)).toBe("cerrada");
   });
 });
+
+describe("estado reconstruido con eventos de la atención (D-93)", () => {
+  it("no toma el estado de los hitos de regreso de una solicitud suspendida", () => {
+    const eventos = [
+      evento("s", "suspender", { agregado: "solicitud_traslado", estadoNuevo: "suspendida", origen: "web" }),
+      evento("r", "hito_regreso", { estadoAnterior: "en_curso", estadoNuevo: "en_curso" }),
+    ];
+    expect(reconstruirEstado(eventos)).toBe("suspendida");
+  });
+});

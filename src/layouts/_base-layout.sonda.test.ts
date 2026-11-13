@@ -18,6 +18,13 @@ describe("recarga de la sesión vencida al volver la red (#124)", () => {
 
   it("solo recarga cuando la sonda responde", () => {
     expect(bloqueOnline).not.toMatch(/classList\.contains\([^)]*\)\)\s*location\.reload\(\)/);
-    expect(bloqueOnline).toMatch(/\.then\(\(responde\) => responde && location\.reload\(\)\)/);
+    expect(bloqueOnline).toMatch(/if \(responde\) location\.reload\(\)/);
+  });
+});
+
+describe("sonda de reconexión", () => {
+  it("corta cada intento a los 3 s y no lanza sondeos en paralelo", () => {
+    expect(layout).toContain("AbortSignal.timeout(3000)");
+    expect(layout).toContain("if (sondeando ||");
   });
 });

@@ -76,3 +76,9 @@ describe("proximoDespertar", () => {
     expect(proximoDespertar([a, b])).toBe(AHORA + 3_000);
   });
 });
+
+describe("seleccionarLote con máximo no positivo", () => {
+  it("devuelve un lote vacío", () => {
+    expect(seleccionarLote([evento(1)], AHORA, { max: 0 })).toEqual([]);
+  });
+});

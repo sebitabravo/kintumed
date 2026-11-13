@@ -302,8 +302,8 @@ export function seleccionarLote(
       bloqueadas.add(clave);
       continue;
     }
+    if (lote.length >= max) break;
     lote.push(evento);
-    if (lote.length === max) break;
   }
   return lote;
 }

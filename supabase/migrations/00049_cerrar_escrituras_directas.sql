@@ -2,6 +2,7 @@
 --  1. La tripulación ya no escribe `atencion_traslado.estado` ni `cerrada_en`: el estado lo mueven los hitos y el
 --     sync, con evento (D-32, D-50, D-83).
 --  2. Control de signos e incidente directos respetan la misma ventana de estados que el sync (D-104 P-1, D-106).
+--     `entrega_paciente` queda fuera a propósito: su gate de estado vive solo en el sync (D-105, 00047).
 --  3. `incidente.descripcion` pasa el filtro PII también fuera del sync (Tabla 56 del Informe 2).
 --  4. `registrar_intento_cama` revisa el cargo del receptor, que queda en un evento inmutable.
 --  5. RLS forzado también en `bloqueo_login`, `preparacion_tipo` y `preparacion_atencion`, como el resto de las tablas.

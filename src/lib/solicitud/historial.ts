@@ -202,8 +202,9 @@ export function reconstruirEstado(
 ): EstadoSolicitud | null {
   let estado: EstadoSolicitud | null = null;
   for (const evento of ordenarEventos(eventos)) {
-    // El cierre de la atención no cambia la solicitud en la ruta suspendida (D-23): el que manda es `cerrar`.
-    if (evento.tipo === "cerrar_atencion") continue;
+    // Solo los eventos de la solicitud dicen su estado: los de la atención (hitos de regreso, cierre) guardan el
+    // de la atención, que en la ruta suspendida no es el de la solicitud (D-23, D-93).
+    if (evento.agregado !== "solicitud_traslado") continue;
     if (evento.estadoNuevo && esEstadoSolicitud(evento.estadoNuevo)) {
       estado = evento.estadoNuevo;
     }

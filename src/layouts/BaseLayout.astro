@@ -55,8 +55,24 @@ const themeColor = "#0f69b4";
         window.addEventListener("offline", comprobarSinRed);
         document.addEventListener("visibilitychange", comprobarSinRed);
         // Con la sesión vencida y red de vuelta, recargar deja que el servidor decida (redirige a /login o renderiza).
+        // `online` solo dice que hay interfaz de red: se sondea antes de recargar y, si no responde, se queda como
+        // está hasta el próximo evento (issue 124). /login es público y no está en el caché, así que va a la red.
+        const sondear = async () => {
+          for (const espera of [0, 500, 1000, 2000]) {
+            if (espera) await new Promise((resolver) => setTimeout(resolver, espera));
+            try {
+              await fetch("/login", { method: "HEAD", mode: "no-cors", cache: "no-store", redirect: "manual" });
+              return true;
+            } catch {
+              // Sin respuesta todavía: se reintenta con la espera siguiente.
+            }
+          }
+          return false;
+        };
         window.addEventListener("online", () => {
-          if (document.documentElement.classList.contains("sesion-pwa-vencida")) location.reload();
+          if (document.documentElement.classList.contains("sesion-pwa-vencida")) {
+            sondear().then((responde) => responde && location.reload());
+          }
         });
         const valorCarga = document.documentElement.dataset.sesionExpira;
         if (valorCarga !== undefined) {

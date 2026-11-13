@@ -31,5 +31,30 @@ const themeColor = "#0f69b4";
         Reintentar
       </a>
     </main>
+    <script is:inline>
+      // Issue 125: al volver la red regresa a la ficha de origen. El fallback conserva la URL pedida, así que recargar
+      // basta; si se abrió directo, va a la lista. Repite la sonda del head del layout de sesión: esta página no la importa.
+      (() => {
+        const sondear = async () => {
+          for (const espera of [0, 500, 1000, 2000]) {
+            if (espera) await new Promise((resolver) => setTimeout(resolver, espera));
+            try {
+              await fetch("/login", { method: "HEAD", mode: "no-cors", cache: "no-store", redirect: "manual" });
+              return true;
+            } catch {
+              // Sin respuesta todavía.
+            }
+          }
+          return false;
+        };
+        window.addEventListener("online", () => {
+          sondear().then((responde) => {
+            if (!responde) return;
+            if (location.pathname === "/pwa/sin-conexion") location.replace("/pwa/atenciones");
+            else location.reload();
+          });
+        });
+      })();
+    </script>
   </body>
 </html>

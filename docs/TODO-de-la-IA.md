@@ -24,7 +24,7 @@ sigue abierto aparece en «Deuda técnica» (la IA la cierra) o en «Pendientes 
 ## KIN-018 · endpoint de sync (revisión PR #128)
 
 - **Contrato de `datos`**: solo se aceptan `tipoHito`/`tipo_hito` para hitos y `tipo` + `itemId`/`item_id` para checklist. Cualquier otra clave se rechaza con 400/422 y la bisección deja el evento en `en_revision`. Los productores de la cola (KIN-019/020) deben usar ese contrato; no se acepta texto libre.
-- **D-103**: la clasificación 403/404 como permanente se implementa en `src/lib/sync/sincronizador.ts`; la fila D-103 sigue como propuesta pendiente de confirmación del dueño.
+- **D-103**: la clasificación 403/404 como permanente se implementa en `src/lib/sync/sincronizador.ts`; la fila D-103 está confirmada por el dueño (12-nov-2026).
 
 ## KIN-021 · suspensión y reprogramación (en revisión)
 
@@ -44,7 +44,7 @@ propósito: sus PR le piden review a Sebastián automáticamente.
 
 ## Licencia (pendiente humano)
 
-KIN-000 (#6) cerrada el 20-oct-2026. La validación del académico guía la confirmó el dueño del proyecto; no hay evidencia escrita en el repo. Quedan pendientes humanos que no se cierran con código:
+KIN-000 (#6) cerrada el 20-oct-2026 (registrada el 15-oct-2026, D-16). La validación del académico guía la confirmó el dueño del proyecto; no hay evidencia escrita en el repo. Quedan pendientes humanos que no se cierran con código:
 
 1. Conformidad escrita de Luis como coautor, Ley 17.336, art. 23. Hoy consta por WhatsApp (D-16).
 2. Comunicación a la Dirección de Transferencia Tecnológica de INACAP antes del 7-dic-2026 (Política de PI, §5.4).
@@ -510,3 +510,40 @@ El video de demo (`docs/media/`) muestra la app real con datos sintéticos. No c
 - **Cierre sin cola local**: los hitos tienen respaldo en línea si IndexedDB no abre; el cierre no (RF-38 lo define como evento de cola).
 - **Espera de los E2E de hitos**: `entrega.spec.ts` y `sync-kin023.spec.ts` esperan `/api/sync` 200, que no prueba por sí solo que el hito fue aceptado; las pruebas siguientes lo comprueban en la base.
 - **CI sin cuota**: #31 se verificó solo en local (GitHub Actions bloqueado por billing). El job `windows` no se reprodujo; se corrió `pnpm exec vitest run --project unit`.
+
+## Auditoría de deuda (13-nov-2026)
+
+Auditoría de KIN-000 a KIN-025, KIN-028, KIN-039, #124 y #125 contra los Informes 1 y 2, `docs/` y el código. Se corrigió en el PR de auditoría: filtro de propietario de la bandeja (`entregada` es de la tripulación), `atencion_traslado.estado` y `cerrada_en` ya no se escriben desde el cliente, control e incidente directos respetan la ventana de estados del sync, `incidente.descripcion` pasa el filtro PII, `registrar_intento_cama` revisa el cargo del receptor, RLS forzado en las 33 tablas (con prueba), historial con etiquetas para los eventos nuevos y orden causal, la cola ya no adelanta un hito mientras el anterior espera su reintento, y el reintento al volver la red en #124 y #125. Quedan las brechas siguientes.
+
+**Decisión del dueño (no se inventa una resolución):**
+- Clave 4 llega a `programada` sin fecha (RF-25): hay que decidir dónde se captura (`registrar_intento_cama` o un paso posterior). Cambia la Figura 17.
+- Rangos de PA, FR, HGT y temperatura sin fuente en el Informe 2 (D-104 P-3); observación obligatoria cuando la entrega no es conforme (CU-20 3a) frente a la regla de «sin texto libre»; descripción del incidente (RF-37).
+- Backoff de la cola: el Informe 2 define otra curva que la implementada (2 s a 60 s).
+- `ON DELETE`: las 45 claves foráneas usan `NO ACTION`, que en una restricción no diferida se comporta como `RESTRICT`. Cambiarlas a `RESTRICT` literal queda a criterio del dueño.
+- PK, UK y FK adicionales de `restricciones-informe.test.ts` (D-50 y siguientes) sin confirmar.
+- Abrir la bandeja a `admin` y `auditor` (CU-08 solo nombra operadora y gestor de cama).
+- Videos de KIN-024 (≈50 MB) versionados en git: sacarlos del repo.
+
+**Brechas de producto sin issue (anotadas; el repo pide no crear issues sin autorización):**
+- Pantalla de despacho en la consola (CU-07): hoy solo existe la API.
+- Captura de requerimientos y datos del solicitante en el alta (CU-02 paso 3).
+- Escritura de `dispositivo` y `evento.dispositivo_id` desde la PWA.
+- Descarte de eventos `en_revision` en la cola (hoy un cierre rechazado queda contado).
+- `FatHitos` no se suscribe a la cola (un hito aceptado sigue diciendo «Pendiente de sincronizar»).
+- Insert directo de `entrega_paciente` sin gate de estado (D-105, 00047): la app solo escribe por sync.
+- Registros IndexedDB v1 sin `usuarioId` quedan fuera de toda lectura.
+
+**Pruebas por reforzar:**
+- CP-17 (`seed.test.ts`) calcula el orden esperado con la misma función que prueba.
+- IndexedDB con dos conexiones reales y actualización real del Service Worker con eventos pendientes.
+- Fallback `/pwa/sin-conexion` sin red en E2E (el SW de desarrollo no lo precachea).
+- `tests/integration/admin-usuarios.test.ts` asume el fixture en la página 1 (falla con cuentas acumuladas).
+- `evento.origen` sin CHECK de valores (`web`, `pwa`, `sistema`): los fixtures usan otros valores.
+- Retirar el reintento de CI del flake de #124 solo tras varias corridas verdes.
+
+**Bloqueos externos (no son deuda técnica):**
+- CI de GitHub Actions sin cuota (titular de la cuenta GitHub). Hasta entonces la verificación es local.
+- Comunicación a la Dirección de Transferencia Tecnológica de INACAP, plazo 7-dic-2026 (dueño del proyecto) y evidencia escrita de la conformidad del coautor.
+- Gate G0 (KIN-043), claves 8 y 11 (KIN-042), RFC-001 (KIN-041), Excel de la unidad y cualquier dato real.
+- Cuenta E2E de tripulación para CP-05 (`E2E_TRIPULACION_CLAVE`, dueño).
+- Base legal de signos vitales (KIN-045) y confirmación de D-104 P-1/P-2 y de la ampliación de D-106 (control con la atención entregada).

@@ -60,18 +60,18 @@ test("crew cannot reassign an attention to an unassigned request", async () => {
     expect(errorCode).toBe("42501");
 
     const careUpdate = await client.query(
-      "UPDATE public.atencion_traslado SET estado = 'en_curso' WHERE id = $1",
+      "UPDATE public.atencion_traslado SET observaciones_traslado = 'Observación sintética' WHERE id = $1",
       [fixtures.attentionIds[0]],
     );
     expect(careUpdate.rowCount).toBe(1);
     await client.query("RESET ROLE");
     const persisted = await client.query(
-      "SELECT solicitud_id, estado FROM public.atencion_traslado WHERE id = $1",
+      "SELECT solicitud_id, observaciones_traslado FROM public.atencion_traslado WHERE id = $1",
       [fixtures.attentionIds[0]],
     );
     expect(persisted.rows[0]).toEqual({
       solicitud_id: fixtures.requestIds[0],
-      estado: "en_curso",
+      observaciones_traslado: "Observación sintética",
     });
   } finally {
     await client.query("ROLLBACK");

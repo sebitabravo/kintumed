@@ -385,14 +385,15 @@ describe("cierre de la atención (KIN-025, CU-21, Fig. 9)", () => {
         sql: "UPDATE public.atencion_traslado SET estado = 'cerrada', cerrada_en = now() WHERE id = $1",
         values: [context.attention],
       });
-      expect(tripulacion.error).toMatchObject({ message: "cierre_solo_por_sync" });
+      // 00049 quita el privilegio de columna: la tripulación ni siquiera llega al trigger de cierre.
+      expect(tripulacion.error).toMatchObject({ code: "42501" });
 
       const soloFecha = await asUser(context.client, {
         user: fixtures.users.tripulacion,
         sql: "UPDATE public.atencion_traslado SET cerrada_en = now() WHERE id = $1",
         values: [context.attention],
       });
-      expect(soloFecha.error).toMatchObject({ message: "cierre_solo_por_sync" });
+      expect(soloFecha.error).toMatchObject({ code: "42501" });
 
       const operadora = await asUser(context.client, {
         user: fixtures.users.operadora,
@@ -415,7 +416,7 @@ describe("cierre de la atención (KIN-025, CU-21, Fig. 9)", () => {
         sql: "UPDATE public.atencion_traslado SET estado = 'en_curso' WHERE id = $1",
         values: [context.attention],
       });
-      expect(reabrir.error).toMatchObject({ message: "cierre_solo_por_sync" });
+      expect(reabrir.error).toMatchObject({ code: "42501" });
 
       const control = await asUser(context.client, {
         user: fixtures.users.tripulacion,

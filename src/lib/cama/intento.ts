@@ -56,6 +56,7 @@ const CODIGOS_P0001 = new Set([
   "servicio_requerido",
   "servicio_no_aplica",
   "sin_intentos",
+  "posible_pii",
 ]);
 
 export function traducirErrorCama(error: {

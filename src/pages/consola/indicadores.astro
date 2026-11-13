@@ -1,0 +1,262 @@
+---
+// Vista agregada de los 12 KPI (KIN-026, RF-18, RNF-12, CU-11, HU-07). Solo Jefatura.
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import {
+  puedeVerIndicadores,
+  validarConsultaIndicadores,
+  type ErrorFiltroIndicadores,
+  type FiltrosIndicadores,
+} from "@/lib/kpi/filtros";
+import { calcularKpis, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
+import { cargarDatosKpi } from "@/lib/supabase/kpi";
+
+const { supabase, user } = Astro.locals;
+const autorizado = user ? puedeVerIndicadores(user.rol) : false;
+
+const parametros = Object.fromEntries(
+  [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
+);
+const validacion = autorizado ? validarConsultaIndicadores(parametros) : null;
+const filtros: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validacion.errores : [];
+
+let resumen: ResumenIndicadores | null = null;
+let clavesDisponibles: { id: number; codigo: string; descripcion: string }[] = [];
+let errorCarga = false;
+
+if (!autorizado) {
+  Astro.response.status = 403;
+} else if (validacion && !validacion.ok) {
+  Astro.response.status = 400;
+} else if (filtros) {
+  const carga = await cargarDatosKpi(supabase, filtros);
+  if (!carga.ok) {
+    Astro.response.status = 500;
+    errorCarga = true;
+  } else {
+    clavesDisponibles = [...carga.datos.claves];
+    resumen = calcularKpis(carga.datos, filtros);
+  }
+}
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
+  errores.find((e) => e.campo === campo)?.mensaje;
+
+const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
+  if (kpi.estado === "suprimido_rnf12") {
+    return { clase: "bg-pending-background text-ink", texto: "Suprimido (RNF-12)" };
+  }
+  if (kpi.estado === "fuente_externa") {
+    return { clase: "bg-brand-soft text-ink", texto: "Fuente externa" };
+  }
+  if (kpi.estado === "sin_datos" || kpi.cumpleMeta === null) {
+    return { clase: "bg-surface-soft text-ink", texto: "Sin medición" };
+  }
+  return kpi.cumpleMeta
+    ? { clase: "bg-finished-background text-ink", texto: "Cumple meta" }
+    : { clase: "bg-alert-background text-ink", texto: "Bajo meta" };
+};
+
+const grupos: { titulo: string; lista: IndicadorKpi[] }[] = resumen
+  ? [
+      { titulo: "Indicadores de proceso (KPI-P1 a KPI-P6)", lista: resumen.kpis.filter((k) => k.grupo === "proceso") },
+      {
+        titulo: "Indicadores de servicio y calidad (KPI-S1 a KPI-S6)",
+        lista: resumen.kpis.filter((k) => k.grupo === "servicio"),
+      },
+    ]
+  : [];
+
+const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+---
+
+<ConsolaLayout title="Indicadores de gestión">
+  <div data-entrar class="space-y-6">
+    <EncabezadoPagina
+      titulo="Indicadores de gestión (KPI)"
+      descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
+    />
+
+    {!autorizado ? (
+      <Aviso tono="error">
+        <p class="font-semibold">Solo el rol de Jefatura puede consultar estos indicadores.</p>
+        <p>Solicite autorización a la administración si su perfil requiere supervisión de KPI.</p>
+      </Aviso>
+    ) : (
+      <>
+        <form
+          method="get"
+          action="/consola/indicadores"
+          aria-label="Filtros de indicadores"
+          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-3`}
+        >
+          <div class="space-y-1">
+            <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Desde</label>
+            <input
+              id="filtro-desde"
+              name="desde"
+              type="date"
+              value={filtros?.desde ?? parametros.desde ?? ""}
+              aria-invalid={errorDe("desde") ? "true" : undefined}
+              aria-describedby={errorDe("desde") ? "error-desde" : undefined}
+              class={CAMPO}
+            />
+            {errorDe("desde") && <p id="error-desde" role="alert" class="text-label text-ink">{errorDe("desde")}</p>}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Hasta</label>
+            <input
+              id="filtro-hasta"
+              name="hasta"
+              type="date"
+              value={filtros?.hasta ?? parametros.hasta ?? ""}
+              aria-invalid={errorDe("hasta") ? "true" : undefined}
+              aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
+              class={CAMPO}
+            />
+            {errorDe("hasta") && <p id="error-hasta" role="alert" class="text-label text-ink">{errorDe("hasta")}</p>}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-claveId" class={`block ${ETIQUETA_CAMPO}`}>Clave (KPI-P5)</label>
+            <select
+              id="filtro-claveId"
+              name="claveId"
+              aria-invalid={errorDe("claveId") ? "true" : undefined}
+              aria-describedby={errorDe("claveId") ? "error-claveId" : undefined}
+              class={CAMPO}
+            >
+              <option value="">Todas las claves</option>
+              {clavesDisponibles.map((clave) => (
+                <option value={clave.id} selected={filtros?.claveId === clave.id}>
+                  {clave.codigo} · {clave.descripcion}
+                </option>
+              ))}
+            </select>
+            {errorDe("claveId") && (
+              <p id="error-claveId" role="alert" class="text-label text-ink">{errorDe("claveId")}</p>
+            )}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 md:col-span-3">
+            <button type="submit" class={BOTON_PRIMARIO}>Aplicar filtros</button>
+            <a href="/consola/indicadores" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
+          </div>
+        </form>
+
+        {errorCarga && (
+          <Aviso tono="error">
+            <p class="font-semibold">No fue posible calcular los indicadores.</p>
+            <p>Recargue la página para reintentar la lectura.</p>
+          </Aviso>
+        )}
+
+        {resumen && (
+          <>
+            <Aviso tono="info">
+              <p>
+                Privacidad RNF-12: los desgloses con menos de {resumen.umbralRnf12} registros se muestran como
+                «Suprimido (RNF-12)».
+              </p>
+            </Aviso>
+
+            {grupos.map((grupo) => (
+              <section class={`${TARJETA} overflow-hidden`}>
+                <h2 class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
+                  {grupo.titulo}
+                </h2>
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-left text-base">
+                    <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                      <tr>
+                        <th scope="col" class="px-4 py-3">KPI</th>
+                        <th scope="col" class="px-4 py-3">Valor</th>
+                        <th scope="col" class="px-4 py-3">Meta</th>
+                        <th scope="col" class="px-4 py-3">Estado</th>
+                        <th scope="col" class="px-4 py-3">Detalle</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-hairline">
+                      {grupo.lista.map((kpi) => {
+                        const badge = insigniaMeta(kpi);
+                        return (
+                          <tr>
+                            <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
+                              <div>{kpi.codigo}</div>
+                              <div class="font-normal text-body">{kpi.nombre}</div>
+                            </th>
+                            <td class="px-4 py-3 align-top font-semibold tabular-nums text-ink">{kpi.valorTexto}</td>
+                            <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
+                            <td class="px-4 py-3 align-top">
+                              <span
+                                class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                  font-medium ${badge.clase}`}
+                              >
+                                {badge.texto}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
+
+            <section class={`${TARJETA} overflow-hidden`}>
+              <h2 class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
+                Desglose KPI-P5 por clave de traslado
+              </h2>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-left text-base">
+                  <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                    <tr>
+                      <th scope="col" class="px-4 py-3">Clave</th>
+                      <th scope="col" class="px-4 py-3">Solicitudes despachadas</th>
+                      <th scope="col" class="px-4 py-3">P50 (min)</th>
+                      <th scope="col" class="px-4 py-3">P90 (min)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-hairline">
+                    {resumen.desgloseDespachoPorClave.map((fila) => (
+                      <tr>
+                        <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
+                        <td class="px-4 py-3 tabular-nums text-body">
+                          {fila.estado === "suprimido_rnf12"
+                            ? "Suprimido (RNF-12)"
+                            : String(fila.conteo ?? 0)}
+                        </td>
+                        <td class="px-4 py-3 tabular-nums text-ink">
+                          {fila.estado === "suprimido_rnf12"
+                            ? "Suprimido (RNF-12)"
+                            : fila.p50Min === null
+                              ? "Sin dato"
+                              : formatoDecimal.format(fila.p50Min)}
+                        </td>
+                        <td class="px-4 py-3 tabular-nums text-ink">
+                          {fila.estado === "suprimido_rnf12"
+                            ? "Suprimido (RNF-12)"
+                            : fila.p90Min === null
+                              ? "Sin dato"
+                              : formatoDecimal.format(fila.p90Min)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+      </>
+    )}
+  </div>
+</ConsolaLayout>

@@ -154,11 +154,13 @@ export const GRUPO_ESTADO: Record<EstadoSolicitud, GrupoEstado> = {
   rechazada: "alerta",
 };
 
-const ESTADOS_POR_PROPIETARIO: Record<PropietarioBandeja, readonly EstadoSolicitud[]> = {
-  operadora: ["registrada", "programada", "entregada", "suspendida"],
-  gestor_cama: ["en_gestion_cama"],
-  tripulacion: ["despachada", "en_curso"],
-};
+// Se deriva de PROPIETARIO_POR_ESTADO: el filtro y la etiqueta de propietario no pueden divergir (KIN-025, CU-21).
+const ESTADOS_POR_PROPIETARIO = Object.groupBy(
+  (Object.keys(PROPIETARIO_POR_ESTADO) as EstadoSolicitud[]).filter(
+    (estado) => PROPIETARIO_POR_ESTADO[estado] !== null,
+  ),
+  (estado) => PROPIETARIO_POR_ESTADO[estado]!,
+) as Record<PropietarioBandeja, readonly EstadoSolicitud[]>;
 
 export function estadosDePropietario(
   propietario: FiltroPropietario,

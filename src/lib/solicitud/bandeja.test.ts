@@ -350,14 +350,9 @@ describe("propietarios y grupos", () => {
   });
 
   it("filtra los estados por propietario", () => {
-    expect(estadosDePropietario("operadora")).toEqual([
-      "registrada",
-      "programada",
-      "entregada",
-      "suspendida",
-    ]);
+    expect(estadosDePropietario("operadora")).toEqual(["registrada", "programada", "suspendida"]);
     expect(estadosDePropietario("gestor_cama")).toEqual(["en_gestion_cama"]);
-    expect(estadosDePropietario("tripulacion")).toEqual(["despachada", "en_curso"]);
+    expect(estadosDePropietario("tripulacion")).toEqual(["despachada", "en_curso", "entregada"]);
     expect(estadosDePropietario("todas")).toBeUndefined();
   });
 

@@ -157,7 +157,7 @@ describe("cargarBandeja", () => {
     expect(
       llamada(llamadas, "solicitud_traslado", "in", [
         "estado",
-        ["registrada", "programada", "entregada", "suspendida"],
+        ["registrada", "programada", "suspendida"],
       ]),
     ).toBe(true);
     expect(llamada(llamadas, "solicitud_traslado", "order", ["recibida_en", { ascending: true }])).toBe(

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { calcularKpis, type DatosKpiEntrada } from "./indicadores";
+import {
+  calcularKpis,
+  type AtencionKpi,
+  type EventoKpi,
+  type SolicitudKpi,
+} from "./indicadores";
 
 const HITOS_9 = [
   "hito_despacho",
@@ -13,10 +18,10 @@ const HITOS_9 = [
   "hito_disponible",
 ] as const;
 
-function construirFixtureBase(): DatosKpiEntrada {
-  const solicitudes: DatosKpiEntrada["solicitudes"] = [];
-  const atenciones: DatosKpiEntrada["atenciones"] = [];
-  const eventos: DatosKpiEntrada["eventos"] = [];
+function construirFixtureBase() {
+  const solicitudes: SolicitudKpi[] = [];
+  const atenciones: AtencionKpi[] = [];
+  const eventos: EventoKpi[] = [];
 
   for (let i = 1; i <= 6; i++) {
     const sId = `00000000-0000-4000-8000-00000000010${i}`;

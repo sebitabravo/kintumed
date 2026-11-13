@@ -1,12 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { BOTON_SECUNDARIO, ENLACE, TARJETA } from "@/components/ui/clases";
 import { ErrorAlmacen, type ErrorAlmacenCodigo } from "@/lib/sync/almacen";
-import { crearAlmacenIdb } from "@/lib/sync/adaptadores/almacen-idb";
 import { solicitarPersistencia } from "@/lib/sync/adaptadores/persistencia";
-import { crearTransporteHttp } from "@/lib/sync/adaptadores/transporte-http";
-import { escucharCambioUsuarioPwa, leerUsuarioPwa } from "@/lib/sync/adaptadores/usuario-navegador";
 import type { EstadoIndicadorCola } from "@/lib/sync/cola";
-import { obtenerStoreCola, type StoreCola } from "@/lib/sync/store-cola";
+import type { StoreCola } from "@/lib/sync/store-cola";
+import { abrirStoreCola } from "./abrirStoreCola";
 import { textoContador, textoEstado } from "./textos";
 
 interface Props {
@@ -20,6 +18,18 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
   const [estado, setEstado] = useState<EstadoIndicadorCola | null>(null);
   const [store, setStore] = useState<StoreCola | null>(null);
   const [falloAlmacen, setFalloAlmacen] = useState<ErrorAlmacenCodigo | null>(null);
+  const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
+  const [errorDescarte, setErrorDescarte] = useState(false);
+
+  const descartar = async (): Promise<void> => {
+    setErrorDescarte(false);
+    try {
+      await store?.descartarEnRevision();
+      setConfirmandoDescarte(false);
+    } catch {
+      setErrorDescarte(true);
+    }
+  };
 
   useEffect(() => {
     let activo = true;
@@ -37,15 +47,7 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
 
     void (async () => {
       try {
-        const almacen = await crearAlmacenIdb({ usuarioId, versionManifiesto });
-        const nuevoStore = await obtenerStoreCola({
-          usuarioId,
-          versionManifiesto,
-          almacen,
-          transporte: crearTransporteHttp(),
-          usuarioVigente: leerUsuarioPwa,
-          alCambiarUsuario: escucharCambioUsuarioPwa,
-        });
+        const nuevoStore = await abrirStoreCola(usuarioId, versionManifiesto);
 
         if (!activo) return;
         setStore(nuevoStore);
@@ -103,6 +105,39 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
             <a href="/login" class={ENLACE}>
               Volver a ingresar
             </a>
+          )}
+        </div>
+      )}
+      {vista && vista.enRevision > 0 && (
+        <div class="mt-3 space-y-3">
+          {!confirmandoDescarte ? (
+            <button
+              type="button"
+              data-descartar-revision
+              onClick={() => setConfirmandoDescarte(true)}
+              class={BOTON_SECUNDARIO}
+            >
+              Descartar eventos en revisión
+            </button>
+          ) : (
+            <div role="group" aria-label="Confirmar descarte" class="space-y-3">
+              <p class="text-base text-ink">
+                Se eliminarán de este dispositivo los eventos que el servidor no aceptó. No se pueden recuperar.
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <button type="button" data-confirmar-descarte onClick={() => void descartar()} class={BOTON_SECUNDARIO}>
+                  Confirmar descarte
+                </button>
+                <button type="button" onClick={() => setConfirmandoDescarte(false)} class={BOTON_SECUNDARIO}>
+                  Volver
+                </button>
+              </div>
+            </div>
+          )}
+          {errorDescarte && (
+            <p role="alert" class="text-base font-medium text-ink">
+              No se pudo descartar. Intente nuevamente.
+            </p>
           )}
         </div>
       )}

@@ -9,24 +9,28 @@ const rangoEntero = (etiqueta: string, min: number, max: number, sufijo = "") =>
     .min(min, { error: `${etiqueta} debe estar entre ${min} y ${max}${sufijo}.` })
     .max(max, { error: `${etiqueta} debe estar entre ${min} y ${max}${sufijo}.` });
 
-// Sin rango clínico inventado: solo el tope de smallint de la columna.
-const enteroSmallint = (etiqueta: string) => rangoEntero(etiqueta, 0, 32767);
-
 export const esquemaControlSignos = z
   .object({
     fc: rangoEntero("La frecuencia cardíaca", 20, 250, " lpm").optional(),
     sat: rangoEntero("La saturación SAT", 50, 100, " %").optional(),
     glasgow: rangoEntero("El puntaje Glasgow", 3, 15).optional(),
-    paSistolica: enteroSmallint("La presión sistólica").optional(),
-    paDiastolica: enteroSmallint("La presión diastólica").optional(),
-    fr: enteroSmallint("La frecuencia respiratoria").optional(),
-    hgt: enteroSmallint("El valor de HGT").optional(),
+    // Rangos de plausibilidad, no umbrales clínicos: el rango de medición de monitores multiparamétricos
+    // (presión 30–270 mmHg, FR 0–150/min) y de glucómetros (20–600 mg/dL). Fuera de ahí es error de captura.
+    paSistolica: rangoEntero("La presión sistólica", 30, 270, " mmHg").optional(),
+    paDiastolica: rangoEntero("La presión diastólica", 10, 245, " mmHg").optional(),
+    fr: rangoEntero("La frecuencia respiratoria", 0, 150, " por minuto").optional(),
+    hgt: rangoEntero("El valor de HGT", 20, 600, " mg/dL").optional(),
     temperatura: z
       .number({ error: "La temperatura debe ser un número." })
-      .min(0, { error: "La temperatura debe estar entre 0 y 99,9 °C." })
-      .max(99.9, { error: "La temperatura debe estar entre 0 y 99,9 °C." })
+      .min(25, { error: "La temperatura debe estar entre 25 y 45 °C." })
+      .max(45, { error: "La temperatura debe estar entre 25 y 45 °C." })
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ paSistolica, paDiastolica }) =>
+      paSistolica === undefined || paDiastolica === undefined || paDiastolica <= paSistolica,
+    { error: "La presión diastólica no puede superar la sistólica.", path: ["paDiastolica"] },
+  );
 
 export type ControlSignos = z.infer<typeof esquemaControlSignos>;

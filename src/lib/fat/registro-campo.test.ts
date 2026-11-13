@@ -59,17 +59,32 @@ describe("construirControlSignos (KIN-019, CP-07)", () => {
 
 describe("construirIncidente (KIN-019, CU-19)", () => {
   it("exige seleccionar el tipo de incidente", () => {
-    const resultado = construirIncidente({ tipoIncidenteId: "", impideContinuar: false });
+    const resultado = construirIncidente({ tipoIncidenteId: "", impideContinuar: false, descripcion: "" });
     expect(resultado).toEqual({
       ok: false,
       errores: { tipoIncidenteId: "Seleccione el tipo de incidente." },
     });
   });
 
-  it("entrega tipo de catálogo e impideContinuar sin texto libre", () => {
-    expect(construirIncidente({ tipoIncidenteId: "3", impideContinuar: true })).toEqual({
+  it("entrega tipo de catálogo, impideContinuar y descripción sintética (RF-37)", () => {
+    expect(
+      construirIncidente({ tipoIncidenteId: "3", impideContinuar: true, descripcion: " Vía cortada sintética " }),
+    ).toEqual({
       ok: true,
-      datos: { tipoIncidenteId: 3, impideContinuar: true },
+      datos: { tipoIncidenteId: 3, impideContinuar: true, descripcion: "Vía cortada sintética" },
     });
+  });
+
+  it("exige la descripción y rechaza un RUN en ella", () => {
+    expect(construirIncidente({ tipoIncidenteId: "3", impideContinuar: false, descripcion: "  " })).toEqual({
+      ok: false,
+      errores: { descripcion: "Describa el incidente." },
+    });
+    const conRun = construirIncidente({
+      tipoIncidenteId: "3",
+      impideContinuar: false,
+      descripcion: "Paciente 12.345.678-5 con fiebre",
+    });
+    expect(conRun.ok).toBe(false);
   });
 });

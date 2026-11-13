@@ -2,7 +2,7 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Aviso from "@/components/ui/Aviso.astro";
-import FormularioAltaSolicitud, { type Opcion } from "@/components/consola/FormularioAltaSolicitud";
+import FormularioAltaSolicitud, { type Opcion, type OpcionRequerimiento } from "@/components/consola/FormularioAltaSolicitud";
 import { TARJETA } from "@/components/ui/clases";
 import { puedeRegistrarSolicitud } from "@/lib/solicitud/alta";
 
@@ -22,14 +22,16 @@ let vias: Opcion[] = [];
 let servicios: Opcion[] = [];
 let destinos: Opcion[] = [];
 let tiposMovil: Opcion[] = [];
+let requerimientos: OpcionRequerimiento[] = [];
 
 if (puedeRegistrar) {
-  const [clavesResp, viasResp, serviciosResp, recintosResp, tiposResp] = await Promise.all([
+  const [clavesResp, viasResp, serviciosResp, recintosResp, tiposResp, requerimientosResp] = await Promise.all([
     supabase.from("clave_traslado").select("id, descripcion").eq("vigente", true).order("id"),
     supabase.from("via_ingreso").select("id, nombre").order("id"),
     supabase.from("servicio").select("id, nombre").order("id"),
     supabase.from("recinto").select("id, nombre").eq("vigente", true).order("id"),
     supabase.from("tipo_movil").select("id, nombre").order("id"),
+    supabase.from("requerimiento").select("id, nombre, categoria").eq("vigente", true).order("id"),
   ]);
 
   claves = aOpciones(clavesResp.data, "descripcion");
@@ -37,6 +39,10 @@ if (puedeRegistrar) {
   servicios = aOpciones(serviciosResp.data, "nombre");
   destinos = aOpciones(recintosResp.data, "nombre");
   tiposMovil = aOpciones(tiposResp.data, "nombre");
+  requerimientos = (Array.isArray(requerimientosResp.data) ? requerimientosResp.data : []).map((fila) => {
+    const registro = fila as Record<string, unknown>;
+    return { id: Number(registro.id), etiqueta: String(registro.nombre), categoria: String(registro.categoria) };
+  });
 }
 ---
 
@@ -56,6 +62,7 @@ if (puedeRegistrar) {
           servicios={servicios}
           destinos={destinos}
           tiposMovil={tiposMovil}
+          requerimientos={requerimientos}
         />
       </section>
     ) : (

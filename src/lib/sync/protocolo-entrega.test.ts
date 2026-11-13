@@ -46,7 +46,7 @@ describe("sync de entrega (KIN-020, CU-20)", () => {
             receptorNombre: "Ana",
             receptorCargo: "Enfermera",
             conforme: true,
-            observacion: "texto libre",
+            notas: "texto libre",
           },
         }),
       ],

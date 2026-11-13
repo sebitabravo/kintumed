@@ -39,8 +39,8 @@ test("preparacion_atencion has a composite primary key and indexed foreign keys"
   );
   expect(rows.map(({ definition }) => definition)).toEqual(expect.arrayContaining([
     "PRIMARY KEY (atencion_id, preparacion_tipo_id)",
-    "FOREIGN KEY (atencion_id) REFERENCES atencion_traslado(id)",
-    "FOREIGN KEY (preparacion_tipo_id) REFERENCES preparacion_tipo(id)",
+    "FOREIGN KEY (atencion_id) REFERENCES atencion_traslado(id) ON DELETE RESTRICT",
+    "FOREIGN KEY (preparacion_tipo_id) REFERENCES preparacion_tipo(id) ON DELETE RESTRICT",
   ]));
   const indexes = await pool.query<{ indexdef: string }>(
     "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'preparacion_atencion'",

@@ -38,3 +38,27 @@ export function aplicarHitosEnCola(fat: Fat, eventos: readonly EventoColaHito[])
 
   return { ...fat, estado, hitos };
 }
+
+// Tras sincronizar, la ficha deja de decir «Pendiente»: un hito que ya no está en la cola quedó aceptado y uno
+// que pasó a revisión el servidor no lo aceptó, así que vuelve a mostrarse sin registrar (RF-38, CU-17).
+export function reconciliarHitosConCola(
+  fat: Fat,
+  eventos: readonly EventoColaHito[],
+): { fat: Fat; rechazados: string[] } {
+  const delaAtencion = eventos.filter((evento) => evento.agregadoId === fat.id && evento.tipo.startsWith("hito_"));
+  const rechazados: string[] = [];
+  let cambio = false;
+  const hitos = fat.hitos.map((hito) => {
+    if (!hito.registrado?.pendiente) return hito;
+    // Se empareja por el id del evento: uno viejo en revisión no tapa a uno nuevo pendiente del mismo hito.
+    const evento = delaAtencion.find((item) => item.id === hito.registrado?.id);
+    if (evento?.estado === "pendiente") return hito;
+    cambio = true;
+    if (evento?.estado === "en_revision") {
+      rechazados.push(hito.codigo);
+      return { ...hito, registrado: null };
+    }
+    return { ...hito, registrado: { id: hito.registrado.id, ocurridoEn: hito.registrado.ocurridoEn } };
+  });
+  return { fat: cambio ? { ...fat, hitos } : fat, rechazados };
+}

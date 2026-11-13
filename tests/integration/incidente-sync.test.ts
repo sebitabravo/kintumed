@@ -16,6 +16,8 @@ const timestamp = "2026-01-01T12:30:00.000Z";
 const requestId = "00000000-0019-4000-8000-000000000200";
 const driverId = "00000000-0019-4000-8000-000000000201";
 const tipoIncidenteId = 30193;
+// RF-37 y Tabla 56 (Informe 2): el incidente lleva descripción sintética, sin RUN ni nombres.
+const descripcion = "Vía cortada sintética";
 
 const uuid = (indice: number): string =>
   `00000000-0019-4000-8000-${String(indice).padStart(12, "0")}`;
@@ -150,16 +152,16 @@ function callSync(context: Context, eventos: unknown) {
 }
 
 describe("sincronización de incidente en ruta (KIN-019, CU-19)", () => {
-  it("registra el incidente sin descripción, con su evento y el UUID del dispositivo", () =>
+  it("registra el incidente con su descripción, su evento y el UUID del dispositivo", () =>
     transaction(async (context) => {
       const respuesta = await callSync(context, [
-        evento(1, context, { tipoIncidenteId, impideContinuar: true }),
+        evento(1, context, { tipoIncidenteId, impideContinuar: true, descripcion }),
       ]);
       expect(respuesta.error).toBeUndefined();
       expect(respuesta.rows[0]?.respuesta).toEqual({
         resultados: [{ id: uuid(1), estado: "aceptado" }],
       });
-      expect(await contarIncidentes(context)).toEqual({ filas: 1, descripcion: null });
+      expect(await contarIncidentes(context)).toEqual({ filas: 1, descripcion });
 
       const { rows } = await context.client.query(
         "SELECT id, tipo FROM public.evento WHERE id = $1",
@@ -170,28 +172,33 @@ describe("sincronización de incidente en ruta (KIN-019, CU-19)", () => {
 
   it("responde duplicado al reenviar el mismo incidente sin filas nuevas", () =>
     transaction(async (context) => {
-      const lote = [evento(2, context, { tipoIncidenteId, impideContinuar: false })];
+      const lote = [evento(2, context, { tipoIncidenteId, impideContinuar: false, descripcion })];
       await callSync(context, lote);
       const segundo = await callSync(context, lote);
       expect(segundo.rows[0]?.respuesta).toEqual({
         resultados: [{ id: uuid(2), estado: "duplicado" }],
       });
-      expect(await contarIncidentes(context)).toEqual({ filas: 1, descripcion: null });
+      expect(await contarIncidentes(context)).toEqual({ filas: 1, descripcion });
     }));
 
-  it("rechaza texto libre en datos con dato_invalido y no deja fila", () =>
+  it("rechaza una descripción con RUN, sin descripción y claves desconocidas, sin dejar fila", () =>
     transaction(async (context) => {
-      const respuesta = await callSync(context, [
-        evento(3, context, { tipoIncidenteId, impideContinuar: true, descripcion: "texto libre" }),
-      ]);
-      expect(respuesta.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      for (const [indice, datos] of [
+        [3, { tipoIncidenteId, impideContinuar: true, descripcion: "Paciente 12.345.678-5 con fiebre" }],
+        [30, { tipoIncidenteId, impideContinuar: true }],
+        [31, { tipoIncidenteId, impideContinuar: true, descripcion: "   " }],
+        [32, { tipoIncidenteId, impideContinuar: true, descripcion, notas: "texto libre" }],
+      ] as const) {
+        const respuesta = await callSync(context, [evento(indice, context, datos)]);
+        expect(respuesta.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      }
       expect(await contarIncidentes(context)).toEqual({ filas: 0, descripcion: null });
     }));
 
   it("rechaza un tipo de incidente que no existe en el catálogo", () =>
     transaction(async (context) => {
       const respuesta = await callSync(context, [
-        evento(4, context, { tipoIncidenteId: 32000, impideContinuar: false }),
+        evento(4, context, { tipoIncidenteId: 32000, impideContinuar: false, descripcion }),
       ]);
       expect(respuesta.error).toMatchObject({ code: "P0002", message: "tipo_incidente_no_encontrado" });
       expect(await contarIncidentes(context)).toEqual({ filas: 0, descripcion: null });
@@ -200,7 +207,7 @@ describe("sincronización de incidente en ruta (KIN-019, CU-19)", () => {
   it("rechaza impideContinuar que no es booleano", () =>
     transaction(async (context) => {
       const respuesta = await callSync(context, [
-        evento(5, context, { tipoIncidenteId, impideContinuar: "si" }),
+        evento(5, context, { tipoIncidenteId, impideContinuar: "si", descripcion }),
       ]);
       expect(respuesta.error).toMatchObject({ code: "P0001", message: "dato_invalido" });
       expect(await contarIncidentes(context)).toEqual({ filas: 0, descripcion: null });
@@ -213,7 +220,7 @@ describe("sincronización de incidente en ruta (KIN-019, CU-19)", () => {
         sql: "SELECT public.sincronizar_eventos($1::jsonb) AS respuesta",
         values: [
           JSON.stringify([
-            evento(6, context, { tipoIncidenteId, impideContinuar: false }, {
+            evento(6, context, { tipoIncidenteId, impideContinuar: false, descripcion }, {
               agregadoId: context.unassignedAttention,
             }),
           ]),

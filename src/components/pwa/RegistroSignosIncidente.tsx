@@ -43,10 +43,10 @@ const CAMPOS_CONTROL = [
   { campo: "fc", etiqueta: "Frecuencia cardíaca (lpm)", modo: "numeric" },
   { campo: "sat", etiqueta: "Saturación SAT (%)", modo: "numeric" },
   { campo: "glasgow", etiqueta: "Glasgow (3 a 15)", modo: "numeric" },
-  { campo: "paSistolica", etiqueta: "Presión sistólica", modo: "numeric" },
-  { campo: "paDiastolica", etiqueta: "Presión diastólica", modo: "numeric" },
-  { campo: "fr", etiqueta: "Frecuencia respiratoria", modo: "numeric" },
-  { campo: "hgt", etiqueta: "HGT", modo: "numeric" },
+  { campo: "paSistolica", etiqueta: "Presión sistólica (mmHg)", modo: "numeric" },
+  { campo: "paDiastolica", etiqueta: "Presión diastólica (mmHg)", modo: "numeric" },
+  { campo: "fr", etiqueta: "Frecuencia respiratoria (por minuto)", modo: "numeric" },
+  { campo: "hgt", etiqueta: "HGT (mg/dL)", modo: "numeric" },
   { campo: "temperatura", etiqueta: "Temperatura (°C)", modo: "decimal" },
 ] as const;
 
@@ -72,6 +72,7 @@ export default function RegistroSignosIncidente({
 
   const [tipoIncidente, setTipoIncidente] = useState("");
   const [impideContinuar, setImpideContinuar] = useState(false);
+  const [descripcionIncidente, setDescripcionIncidente] = useState("");
   const [erroresIncidente, setErroresIncidente] = useState<ErroresCampo>({});
   const [avisoIncidente, setAvisoIncidente] = useState<Aviso | null>(null);
   const [enviandoIncidente, setEnviandoIncidente] = useState(false);
@@ -142,6 +143,7 @@ export default function RegistroSignosIncidente({
     const resultado = construirIncidente({
       tipoIncidenteId: tipoIncidente,
       impideContinuar,
+      descripcion: descripcionIncidente,
     });
     if (!resultado.ok) {
       setAvisoIncidente(null);
@@ -155,6 +157,7 @@ export default function RegistroSignosIncidente({
       await encolar("incidente", resultado.datos);
       setTipoIncidente("");
       setImpideContinuar(false);
+      setDescripcionIncidente("");
       setAvisoIncidente({
         tono: "exito",
         texto: "Incidente registrado en este dispositivo: pendiente de sincronizar.",
@@ -278,6 +281,35 @@ export default function RegistroSignosIncidente({
             {erroresIncidente.tipoIncidenteId && (
               <p id="error-incidente-tipoIncidenteId" role="alert" class="text-base font-medium text-ink">
                 {erroresIncidente.tipoIncidenteId}
+              </p>
+            )}
+          </div>
+
+          <div class="min-w-0 space-y-1 sm:col-span-2">
+            <label for="incidente-descripcion" class={ETIQUETA_CAMPO}>
+              Descripción del incidente
+            </label>
+            <textarea
+              id="incidente-descripcion"
+              name="descripcion"
+              rows={3}
+              maxLength={200}
+              autoComplete="off"
+              class={`${CAMPO} py-2`}
+              disabled={!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo}
+              value={descripcionIncidente}
+              onInput={(e) => setDescripcionIncidente(e.currentTarget.value)}
+              aria-invalid={erroresIncidente.descripcion ? "true" : undefined}
+              aria-describedby={
+                erroresIncidente.descripcion ? "error-incidente-descripcion" : "ayuda-incidente-descripcion"
+              }
+            />
+            <p id="ayuda-incidente-descripcion" class="text-label text-body">
+              Use solo datos sintéticos: sin RUN ni nombres de personas.
+            </p>
+            {erroresIncidente.descripcion && (
+              <p id="error-incidente-descripcion" role="alert" class="text-base font-medium text-ink">
+                {erroresIncidente.descripcion}
               </p>
             )}
           </div>

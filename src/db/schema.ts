@@ -159,7 +159,7 @@ export const servicio = pgTable("servicio", {
   id: smallint("id").primaryKey(),
   recintoId: smallint("recinto_id")
     .notNull()
-    .references(() => recinto.id),
+    .references(() => recinto.id, { onDelete: "restrict" }),
   nombre: text("nombre").notNull(),
   anexo: text("anexo"),
 }, (t) => [
@@ -175,10 +175,10 @@ export const movil = pgTable(
     numero: text("numero").notNull().unique(),
     tipoMovilId: smallint("tipo_movil_id")
       .notNull()
-      .references(() => tipoMovil.id),
+      .references(() => tipoMovil.id, { onDelete: "restrict" }),
     baseId: smallint("base_id")
       .notNull()
-      .references(() => base.id),
+      .references(() => base.id, { onDelete: "restrict" }),
     estado: text("estado").notNull(),
     // KIN-028 · CU-14: ver `recinto.vigente`.
     vigente: boolean("vigente").notNull().default(true),
@@ -215,10 +215,10 @@ export const usuario = pgTable("usuario", {
   id: uuid("id").primaryKey(),
   rolId: smallint("rol_id")
     .notNull()
-    .references(() => rol.id),
+    .references(() => rol.id, { onDelete: "restrict" }),
   nombreVisible: text("nombre_visible").notNull(),
   cargo: text("cargo"),
-  baseId: smallint("base_id").references(() => base.id),
+  baseId: smallint("base_id").references(() => base.id, { onDelete: "restrict" }),
   activo: boolean("activo").notNull(),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull(),
 }, (t) => [
@@ -232,7 +232,7 @@ export const dispositivo = pgTable("dispositivo", {
   id: uuid("id").primaryKey().defaultRandom(),
   usuarioId: uuid("usuario_id")
     .notNull()
-    .references(() => usuario.id),
+    .references(() => usuario.id, { onDelete: "restrict" }),
   etiqueta: text("etiqueta"),
   ultimoSyncEn: timestamp("ultimo_sync_en", { withTimezone: true }),
 }, (t) => [
@@ -250,37 +250,37 @@ export const solicitudTraslado = pgTable(
     recibidaEn: timestamp("recibida_en", { withTimezone: true }).notNull(),
     viaIngresoId: smallint("via_ingreso_id")
       .notNull()
-      .references(() => viaIngreso.id),
+      .references(() => viaIngreso.id, { onDelete: "restrict" }),
     operadoraId: uuid("operadora_id")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
     claveId: smallint("clave_id")
       .notNull()
-      .references(() => claveTraslado.id),
+      .references(() => claveTraslado.id, { onDelete: "restrict" }),
     servicioOrigenId: smallint("servicio_origen_id")
       .notNull()
-      .references(() => servicio.id),
+      .references(() => servicio.id, { onDelete: "restrict" }),
     salaCamaOrigen: text("sala_cama_origen"),
     solicitanteCargo: text("solicitante_cargo"),
     solicitanteTelefono: text("solicitante_telefono"),
     pacienteId: uuid("paciente_id")
       .notNull()
-      .references(() => paciente.id),
+      .references(() => paciente.id, { onDelete: "restrict" }),
     destinoSolicitadoId: smallint("destino_solicitado_id")
       .notNull()
-      .references(() => recinto.id),
-    destinoFinalId: smallint("destino_final_id").references(() => recinto.id),
+      .references(() => recinto.id, { onDelete: "restrict" }),
+    destinoFinalId: smallint("destino_final_id").references(() => recinto.id, { onDelete: "restrict" }),
     servicioSalaCamaDestino: text("servicio_sala_cama_destino"),
     diasEspera: smallint("dias_espera"),
     programadaPara: timestamp("programada_para", { withTimezone: true }),
     tipoMovilReqId: smallint("tipo_movil_req_id")
       .notNull()
-      .references(() => tipoMovil.id),
+      .references(() => tipoMovil.id, { onDelete: "restrict" }),
     estado: text("estado").notNull(),
-    claveFinalId: smallint("clave_final_id").references(() => claveTraslado.id),
-    motivoSuspensionId: smallint("motivo_suspension_id").references(() => motivoSuspension.id),
+    claveFinalId: smallint("clave_final_id").references(() => claveTraslado.id, { onDelete: "restrict" }),
+    motivoSuspensionId: smallint("motivo_suspension_id").references(() => motivoSuspension.id, { onDelete: "restrict" }),
     // Return type breaks the circular inference of the self reference.
-    solicitudOrigenId: uuid("solicitud_origen_id").references((): AnyPgColumn => solicitudTraslado.id),
+    solicitudOrigenId: uuid("solicitud_origen_id").references((): AnyPgColumn => solicitudTraslado.id, { onDelete: "restrict" }),
     observaciones: text("observaciones"),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
   },
@@ -318,10 +318,10 @@ export const solicitudRequerimiento = pgTable(
   {
     solicitudId: uuid("solicitud_id")
       .notNull()
-      .references(() => solicitudTraslado.id),
+      .references(() => solicitudTraslado.id, { onDelete: "restrict" }),
     requerimientoId: smallint("requerimiento_id")
       .notNull()
-      .references(() => requerimiento.id),
+      .references(() => requerimiento.id, { onDelete: "restrict" }),
     detalle: text("detalle"),
   },
   (t) => [
@@ -337,16 +337,16 @@ export const intentoCama = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     solicitudId: uuid("solicitud_id")
       .notNull()
-      .references(() => solicitudTraslado.id),
+      .references(() => solicitudTraslado.id, { onDelete: "restrict" }),
     recintoId: smallint("recinto_id")
       .notNull()
-      .references(() => recinto.id),
+      .references(() => recinto.id, { onDelete: "restrict" }),
     consultadoEn: timestamp("consultado_en", { withTimezone: true }).notNull(),
     receptorCargo: text("receptor_cargo"),
     resultado: text("resultado").notNull(),
     gestorId: uuid("gestor_id")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
   },
   (t) => [
     index("intento_cama_solicitud_id_idx").on(t.solicitudId),
@@ -368,14 +368,14 @@ export const atencionTraslado = pgTable(
     solicitudId: uuid("solicitud_id")
       .notNull()
       .unique()
-      .references(() => solicitudTraslado.id),
+      .references(() => solicitudTraslado.id, { onDelete: "restrict" }),
     numeroFat: integer("numero_fat").notNull().unique().generatedByDefaultAsIdentity({ startWith: 10001 }),
     movilId: smallint("movil_id")
       .notNull()
-      .references(() => movil.id),
+      .references(() => movil.id, { onDelete: "restrict" }),
     despachadorId: uuid("despachador_id")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
     estado: text("estado").notNull(),
     observacionesTraslado: text("observaciones_traslado"),
     cerradaEn: timestamp("cerrada_en", { withTimezone: true }),
@@ -393,10 +393,10 @@ export const tripulanteAtencion = pgTable(
   {
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     usuarioId: uuid("usuario_id")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
     funcion: text("funcion").notNull(),
   },
   (t) => [
@@ -412,10 +412,10 @@ export const preparacionAtencion = pgTable(
   {
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     preparacionTipoId: smallint("preparacion_tipo_id")
       .notNull()
-      .references(() => preparacionTipo.id),
+      .references(() => preparacionTipo.id, { onDelete: "restrict" }),
   },
   (t) => [
     primaryKey({ columns: [t.atencionId, t.preparacionTipoId] }),
@@ -428,10 +428,10 @@ export const documentoAtencion = pgTable(
   {
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     documentoTipoId: smallint("documento_tipo_id")
       .notNull()
-      .references(() => documentoTipo.id),
+      .references(() => documentoTipo.id, { onDelete: "restrict" }),
   },
   (t) => [
     primaryKey({ columns: [t.atencionId, t.documentoTipoId] }),
@@ -451,8 +451,8 @@ export const evento = pgTable("evento", {
   datos: jsonb("datos"),
   actorId: uuid("actor_id")
     .notNull()
-    .references(() => usuario.id),
-  dispositivoId: uuid("dispositivo_id").references(() => dispositivo.id),
+    .references(() => usuario.id, { onDelete: "restrict" }),
+  dispositivoId: uuid("dispositivo_id").references(() => dispositivo.id, { onDelete: "restrict" }),
   origen: text("origen").notNull(),
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
   recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull(),
@@ -468,6 +468,8 @@ export const evento = pgTable("evento", {
   check("evento_estado_anterior_largo", sql`char_length(estado_anterior) <= 20`),
   check("evento_estado_nuevo_largo", sql`char_length(estado_nuevo) <= 20`),
   check("evento_origen_largo", sql`char_length(origen) <= 10`),
+  // Informe 2, Tabla 20: el origen del evento es web, pwa o sistema.
+  check("evento_origen_valores", sql`origen IN ('web', 'pwa', 'sistema')`),
   check("evento_tipo_largo", sql`char_length(tipo) <= 40`),
 ]);
 
@@ -477,17 +479,17 @@ export const hitoAtencion = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     tipoHitoId: smallint("tipo_hito_id")
       .notNull()
-      .references(() => tipoHito.id),
+      .references(() => tipoHito.id, { onDelete: "restrict" }),
     ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
     registradoPor: uuid("registrado_por")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
     eventoId: uuid("evento_id")
       .notNull()
-      .references(() => evento.id),
+      .references(() => evento.id, { onDelete: "restrict" }),
   },
   (t) => [
     unique("hito_atencion_atencion_tipo_uk").on(t.atencionId, t.tipoHitoId),
@@ -503,7 +505,7 @@ export const controlSignos = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     medidoEn: timestamp("medido_en", { withTimezone: true }).notNull(),
     fc: smallint("fc"),
     sat: smallint("sat"),
@@ -515,7 +517,7 @@ export const controlSignos = pgTable(
     glasgow: smallint("glasgow"),
     registradoPor: uuid("registrado_por")
       .notNull()
-      .references(() => usuario.id),
+      .references(() => usuario.id, { onDelete: "restrict" }),
   },
   (t) => [
     index("control_signos_atencion_id_medido_en_idx").on(t.atencionId, t.medidoEn),
@@ -523,6 +525,14 @@ export const controlSignos = pgTable(
     check("control_signos_glasgow", sql`glasgow BETWEEN 3 AND 15`),
     check("control_signos_sat", sql`sat BETWEEN 50 AND 100`),
     check("control_signos_fc", sql`fc BETWEEN 20 AND 250`),
+    // Rangos de plausibilidad (no clínicos) del Informe 2, Tabla 56 sin cifras: rango de medición de monitores
+    // multiparamétricos y glucómetros. Un valor fuera de rango es un error de captura y se vuelve a medir.
+    check("control_signos_pa_sistolica", sql`pa_sistolica BETWEEN 30 AND 270`),
+    check("control_signos_pa_diastolica", sql`pa_diastolica BETWEEN 10 AND 245`),
+    check("control_signos_fr", sql`fr BETWEEN 0 AND 150`),
+    check("control_signos_hgt", sql`hgt BETWEEN 20 AND 600`),
+    check("control_signos_pa_orden", sql`pa_diastolica <= pa_sistolica`),
+    check("control_signos_temperatura", sql`temperatura BETWEEN 25.0 AND 45.0`),
   ],
 );
 
@@ -532,18 +542,19 @@ export const incidente = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     atencionId: uuid("atencion_id")
       .notNull()
-      .references(() => atencionTraslado.id),
+      .references(() => atencionTraslado.id, { onDelete: "restrict" }),
     tipoIncidenteId: smallint("tipo_incidente_id")
       .notNull()
-      .references(() => tipoIncidente.id),
+      .references(() => tipoIncidente.id, { onDelete: "restrict" }),
     ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
-    // Opcional: el sync no acepta texto libre (contrato de KIN-018); la descripción entra por otra vía.
+    // RF-37: descripción del incidente, con filtro anti-RUT y anti-nombre (Tabla 56). Nulable solo para filas previas.
     descripcion: text("descripcion"),
     impideContinuar: boolean("impide_continuar").notNull(),
   },
   (t) => [
     index("incidente_atencion_id_idx").on(t.atencionId),
     index("incidente_tipo_incidente_id_idx").on(t.tipoIncidenteId),
+    check("incidente_descripcion_largo", sql`descripcion IS NULL OR char_length(descripcion) <= 200`),
   ],
 );
 
@@ -552,23 +563,30 @@ export const entregaPaciente = pgTable("entrega_paciente", {
   atencionId: uuid("atencion_id")
     .notNull()
     .unique()
-    .references(() => atencionTraslado.id),
+    .references(() => atencionTraslado.id, { onDelete: "restrict" }),
   recintoId: smallint("recinto_id")
     .notNull()
-    .references(() => recinto.id),
+    .references(() => recinto.id, { onDelete: "restrict" }),
   receptorNombre: text("receptor_nombre").notNull(),
   receptorCargo: text("receptor_cargo").notNull(),
   entregadoEn: timestamp("entregado_en", { withTimezone: true }).notNull(),
   conforme: boolean("conforme").notNull(),
+  // CU-20 3a: si el receptor no firma conformidad, la observación es obligatoria.
+  observacion: text("observacion"),
 }, (t) => [
   index("entrega_paciente_recinto_id_idx").on(t.recintoId),
   check("entrega_paciente_receptor_nombre_largo", sql`char_length(receptor_nombre) <= 80`),
   check("entrega_paciente_receptor_cargo_largo", sql`char_length(receptor_cargo) <= 60`),
+  check("entrega_paciente_observacion_largo", sql`observacion IS NULL OR char_length(observacion) <= 200`),
+  check(
+    "entrega_paciente_no_conforme_observacion",
+    sql`conforme OR (observacion IS NOT NULL AND btrim(observacion) <> '')`,
+  ),
 ]);
 
 export const auditoriaAcceso = pgTable("auditoria_acceso", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  usuarioId: uuid("usuario_id").references(() => usuario.id),
+  usuarioId: uuid("usuario_id").references(() => usuario.id, { onDelete: "restrict" }),
   accion: text("accion").notNull(),
   recurso: text("recurso"),
   resultado: text("resultado").notNull(),
@@ -590,7 +608,7 @@ export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   hashSha256: text("hash_sha256").notNull(),
   generadoPor: uuid("generado_por")
     .notNull()
-    .references(() => usuario.id),
+    .references(() => usuario.id, { onDelete: "restrict" }),
   generadoEn: timestamp("generado_en", { withTimezone: true }).notNull(),
 }, (t) => [
   index("exportacion_estadistica_generado_por_idx").on(t.generadoPor),

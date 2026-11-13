@@ -49,9 +49,12 @@ describe("construirEntrega (KIN-020, CU-20)", () => {
   });
 
   it("mantiene conforme=false como dato válido, sin convertirlo en éxito", () => {
-    expect(construirEntrega({ ...VALORES, conforme: false })).toMatchObject({
+    // CU-20 3a: «no conforme» lleva observación obligatoria.
+    expect(
+      construirEntrega({ ...VALORES, conforme: false, observacion: "Receptor no firma conformidad" }),
+    ).toMatchObject({
       ok: true,
-      datos: { conforme: false },
+      datos: { conforme: false, observacion: "Receptor no firma conformidad" },
     });
   });
 });

@@ -70,6 +70,7 @@ export function construirControlSignos(
 export function construirIncidente(valores: {
   tipoIncidenteId: string;
   impideContinuar: boolean;
+  descripcion: string;
 }): ResultadoFormulario<IncidenteSync> {
   const tipo = leerNumeroCampo(valores.tipoIncidenteId);
   if (tipo === undefined) {
@@ -78,6 +79,7 @@ export function construirIncidente(valores: {
   const validado = esquemaIncidenteSync.safeParse({
     tipoIncidenteId: tipo,
     impideContinuar: valores.impideContinuar,
+    descripcion: valores.descripcion,
   });
   if (!validado.success) return { ok: false, errores: primerErrorPorCampo(validado.error.issues) };
   return { ok: true, datos: validado.data };
@@ -88,6 +90,7 @@ export function construirEntrega(valores: {
   receptorNombre: string;
   receptorCargo: string;
   conforme: boolean;
+  observacion?: string;
 }): ResultadoFormulario<EntregaSync> {
   const recinto = leerNumeroCampo(valores.recintoId);
   if (recinto === undefined) {
@@ -98,6 +101,7 @@ export function construirEntrega(valores: {
     receptorNombre: valores.receptorNombre,
     receptorCargo: valores.receptorCargo,
     conforme: valores.conforme,
+    ...(valores.observacion?.trim() ? { observacion: valores.observacion } : {}),
   });
   if (!validado.success) return { ok: false, errores: primerErrorPorCampo(validado.error.issues) };
   return { ok: true, datos: validado.data };

@@ -14,6 +14,7 @@ import {
 import { esquemaResumenCierre } from "@/lib/supabase/cierre";
 import type { EventoCola } from "@/lib/sync/cola";
 import type { StoreCola } from "@/lib/sync/store-cola";
+import { obtenerDispositivoId } from "@/lib/sync/adaptadores/dispositivo-navegador";
 import { abrirStoreCola } from "./sync/abrirStoreCola";
 
 interface Props {
@@ -30,7 +31,11 @@ type Tono = "exito" | "neutro" | "error";
 type Aviso = { tono: Tono; texto: string };
 
 const MENSAJE_SIN_COLA =
-  "No se pudo abrir la cola local; el cierre no se puede guardar en este dispositivo.";
+  "No se pudo abrir la cola local. El cierre se enviará directamente al servidor y necesita señal.";
+const MENSAJE_ENVIO_DIRECTO =
+  "No se pudo enviar el cierre. Verifique la señal e intente nuevamente.";
+const MENSAJE_CIERRE_YA_RESUELTO =
+  "La atención ya no admite el cierre. Recargue la ficha para ver su estado actual.";
 const MENSAJE_GUARDADO = "No se pudo guardar el cierre en este dispositivo. Intente nuevamente.";
 const MENSAJE_SIN_DATOS =
   "No se pudo cargar lo que falta para el cierre. Recargue la ficha para intentarlo nuevamente.";
@@ -70,6 +75,8 @@ export default function CierreAtencion({
   const [encolado, setEncolado] = useState(false);
   const [refrescoFallido, setRefrescoFallido] = useState(false);
   const [foco, setFoco] = useState<"confirmar" | "razon" | null>(null);
+  // Un solo UUID por intento de cierre directo: si la respuesta se pierde, el reintento responde «duplicado».
+  const [directo] = useState<{ id: string | null }>({ id: null });
 
   useEffect(() => {
     let activo = true;
@@ -139,7 +146,7 @@ export default function CierreAtencion({
   const faltantesLocales =
     faltantesServidor === null ? null : faltantesTrasCola(faltantesServidor, eventos, atencionId);
   const puedeCerrar =
-    store !== null &&
+    (store !== null || colaFallida) &&
     !enviando &&
     !cerrada &&
     !suspendida &&
@@ -163,18 +170,57 @@ export default function CierreAtencion({
           ? "El cierre ya está guardado y se enviará con señal."
           : "Todo está guardado. Puede cerrar la atención.";
 
+  // Sin cola local (almacenamiento bloqueado) el cierre viaja directo por el mismo endpoint de sync.
+  async function enviarDirecto(): Promise<void> {
+    directo.id ??= crypto.randomUUID();
+    const dispositivoId = obtenerDispositivoId(usuarioId);
+    const respuesta = await fetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        eventos: [
+          {
+            id: directo.id,
+            ...(dispositivoId ? { dispositivoId } : {}),
+            usuarioId,
+            agregado: "atencion",
+            agregadoId: atencionId,
+            tipo: "cerrar_atencion",
+            ocurridoEn: new Date().toISOString(),
+            datos: {},
+          },
+        ],
+      }),
+    });
+    const cuerpo = (await respuesta.json().catch(() => null)) as { resultados?: { estado?: string }[] } | null;
+    const estado = cuerpo?.resultados?.[0]?.estado;
+    if (respuesta.status === 409) throw new Error(MENSAJE_CIERRE_YA_RESUELTO);
+    if (!respuesta.ok || (estado !== "aceptado" && estado !== "duplicado")) throw new Error(MENSAJE_ENVIO_DIRECTO);
+    window.location.reload();
+  }
+
   async function cerrarAtencion(): Promise<void> {
-    if (!store) return;
+    if (!store && !colaFallida) return;
     setEnviando(true);
     setAviso(null);
     try {
+      if (!store) {
+        await enviarDirecto();
+        return;
+      }
       await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo: "cerrar_atencion", datos: {} });
       setEncolado(true);
       setConfirmando(false);
       setFoco("razon");
       setAviso({ tono: "neutro", texto: "Cierre guardado en este dispositivo: pendiente de sincronizar." });
-    } catch {
-      setAviso({ tono: "error", texto: MENSAJE_GUARDADO });
+    } catch (error) {
+      const texto = !store
+        ? error instanceof Error && error.message === MENSAJE_CIERRE_YA_RESUELTO
+          ? MENSAJE_CIERRE_YA_RESUELTO
+          : MENSAJE_ENVIO_DIRECTO
+        : MENSAJE_GUARDADO;
+      setAviso({ tono: "error", texto });
     } finally {
       setEnviando(false);
     }

@@ -102,6 +102,8 @@ test("registra un incidente sin conexión y lo sincroniza al volver la red (CU-1
   await context.setOffline(true);
   await page.locator("#incidente-tipoIncidenteId").selectOption({ index: 1 });
   await page.locator("#incidente-impideContinuar").check();
+  // RF-37: el incidente lleva descripción sintética.
+  await page.locator("#incidente-descripcion").fill("Vía cortada sintética");
   await page.getByRole("button", { name: "Registrar incidente" }).click();
 
   await expect(

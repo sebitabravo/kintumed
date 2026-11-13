@@ -45,7 +45,13 @@ const textoExito = (conforme: boolean): Aviso =>
     ? { tono: "exito", texto: "Recepción confirmada en este dispositivo: pendiente de sincronizar." }
     : { tono: "neutro", texto: "Entrega declarada en este dispositivo: pendiente de sincronizar." };
 
-type Valores = { recintoId: string; receptorNombre: string; receptorCargo: string; conforme: boolean };
+type Valores = {
+  recintoId: string;
+  receptorNombre: string;
+  receptorCargo: string;
+  conforme: boolean;
+  observacion: string;
+};
 
 export default function RegistroEntrega({
   atencionId,
@@ -63,6 +69,7 @@ export default function RegistroEntrega({
     receptorNombre: "",
     receptorCargo: "",
     conforme: false,
+    observacion: "",
   });
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -108,6 +115,7 @@ export default function RegistroEntrega({
       receptorNombre: valores.receptorNombre,
       receptorCargo: valores.receptorCargo,
       conforme: valores.conforme,
+      observacion: valores.observacion,
     });
     if (!resultado.ok) {
       setAviso(null);
@@ -249,6 +257,32 @@ export default function RegistroEntrega({
           />
           El receptor conforma la entrega
         </label>
+
+        {!valores.conforme && (
+          <div class="min-w-0 space-y-1 sm:col-span-2">
+            <label for="entrega-observacion" class={ETIQUETA_CAMPO}>
+              Observación (obligatoria si el receptor no conforma)
+            </label>
+            <textarea
+              id="entrega-observacion"
+              name="observacion"
+              rows={3}
+              maxLength={200}
+              autoComplete="off"
+              class={`${CAMPO} py-2`}
+              disabled={bloqueado}
+              value={valores.observacion}
+              onInput={(e) => setValores({ ...valores, observacion: e.currentTarget.value })}
+              aria-invalid={errores.observacion ? "true" : undefined}
+              aria-describedby={errores.observacion ? "error-entrega-observacion" : undefined}
+            />
+            {errores.observacion && (
+              <p id="error-entrega-observacion" role="alert" class="text-base font-medium text-ink">
+                {errores.observacion}
+              </p>
+            )}
+          </div>
+        )}
 
         <div class="sm:col-span-2">
           <button id="entrega-enviar" type="submit" class={BOTON_PRIMARIO} disabled={bloqueado}>

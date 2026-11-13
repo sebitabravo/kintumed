@@ -55,6 +55,7 @@ const CARGOS = ["Enfermería", "Médico tratante", "Jefatura de turno", "Coordin
 const OBSERVACIONES = ["Traslado sin observaciones", "Oxígeno sintético en ruta", "Sin incidencias"] as const;
 const PREVISIONES = ["Sintética A", "Sintética B", "Sintética C"] as const;
 const DESCRIPCIONES_INCIDENTE = ["Vía cortada sintética", "Móvil con falla sintética"] as const;
+const OBSERVACION_NO_CONFORME = "Receptor sintético sin conformidad";
 const TEXTO_REPROGRAMACION = "Reprogramación de caso sintético";
 const TEXTO_DETALLE = "Detalle sintético";
 const TEXTO_PERSONAL = "Personal sintético";
@@ -66,6 +67,7 @@ export const TEXTOS_NEGOCIO: ReadonlySet<string> = new Set<string>([
   ...OBSERVACIONES,
   ...PREVISIONES,
   ...DESCRIPCIONES_INCIDENTE,
+  OBSERVACION_NO_CONFORME,
   TEXTO_REPROGRAMACION,
   TEXTO_DETALLE,
   TEXTO_PERSONAL,
@@ -189,6 +191,7 @@ export type EntregaSeed = {
   receptorCargo: string;
   entregadoEn: string;
   conforme: boolean;
+  observacion: string | null;
 };
 export type RequerimientoSeed = { solicitudId: string; requerimientoId: number; detalle: string | null };
 export type TripulanteSeed = { atencionId: string; usuarioId: string; funcion: "tango" | "charly" };
@@ -647,6 +650,8 @@ function generarEntregas(
         Date.parse(solicitud.programadaPara) + MINUTO_POR_HITO.entrega * 60000,
       ).toISOString(),
       conforme: indice % 7 !== 0,
+      // CU-20 3a: «no conforme» lleva observación obligatoria.
+      observacion: indice % 7 !== 0 ? null : OBSERVACION_NO_CONFORME,
     };
   });
 }

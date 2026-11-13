@@ -131,6 +131,21 @@ faltantes, porque no tiene `SELECT` sobre `control_signos` ni `entrega_paciente`
 `atencion_exigir_cierre_por_sync` y `solicitud_exigir_cierre_por_sync` rechazan el `UPDATE` directo de un rol cliente
 sobre `cerrada` y `cerrada_en`.
 
+### Programación, despacho y dispositivo (D-107)
+
+- `fijar_programacion` (`00051`) fija `programada_para` en una solicitud `programada` que llegó sin fecha (clave con
+  cama) y escribe el evento `fijar_programacion`. El trigger `solicitud_exigir_programacion_para_despachar` impide
+  `programada → despachada` sin fecha.
+- `listar_tripulantes_despacho` (`00050`) entrega a la operadora nombre y cargo de las cuentas activas de tripulación;
+  `usuario` solo se ve a sí misma por RLS. La consola arma la tripulación (Tango, Charly y otros) con esa lista y la
+  dotación mínima la verifica `despachar_solicitud` (D-69).
+- `registrar_solicitud` (`00053`) recibe `p_requerimientos smallint[]` (opcional) y los guarda en
+  `solicitud_requerimiento` en la misma transacción del alta.
+- `sincronizar_eventos` (`00054`) acepta `dispositivoId` por evento, registra la fila de `dispositivo` (un dispositivo es
+  de una sola cuenta) y el trigger `evento_anotar_dispositivo` lo copia a `evento.dispositivo_id` durante el sync.
+- `entrega_paciente.observacion` (obligatoria si `conforme` es falso) e `incidente.descripcion` (RF-37) pasan el filtro
+  PII de la base; los validadores están en `00052`.
+
 ### Función de los triggers de checklist: `registrar_checklist_evento`
 
 La función `SECURITY DEFINER`, con `search_path = ''`, es compartida por

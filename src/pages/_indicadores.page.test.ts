@@ -89,4 +89,39 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(resp.status).toBe(500);
     expect(html).toContain("No fue posible calcular los indicadores.");
   });
+
+  it("muestra estado vacío en desglose KPI-P5, grilla intermedia y cifras alineadas a la derecha", async () => {
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    expect(html).toContain("md:grid-cols-2 lg:grid-cols-3");
+    expect(html).toContain("text-right");
+    expect(html).toContain("focus-visible:-outline-offset-2");
+
+    adaptador.cargarDatosKpi.mockResolvedValue({
+      ok: true,
+      datos: { claves: [], solicitudes: [], atenciones: [], eventos: [], exportaciones: [] },
+    });
+    const respVacia = await render("jefatura");
+    const htmlVacio = await respVacia.text();
+    expect(respVacia.status).toBe(200);
+    expect(htmlVacio).toContain("Sin despachos por clave en el período");
+    expect(htmlVacio.split("desglose-kpi-p5")[1]).not.toContain("<tbody");
+
+    adaptador.cargarDatosKpi.mockResolvedValue({
+      ok: true,
+      datos: {
+        claves: [{ id: 4, codigo: "4", descripcion: "Traslado a otro centro" }],
+        solicitudes: [],
+        atenciones: [],
+        eventos: [],
+        exportaciones: [],
+      },
+    });
+    const respCatalogoSinDespachos = await render("jefatura");
+    const htmlSinDespachos = await respCatalogoSinDespachos.text();
+    expect(respCatalogoSinDespachos.status).toBe(200);
+    expect(htmlSinDespachos).toContain("Sin despachos por clave en el período");
+    expect(htmlSinDespachos.split("desglose-kpi-p5")[1]).not.toContain("<tbody");
+  });
 });
+

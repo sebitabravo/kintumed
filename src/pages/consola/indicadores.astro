@@ -1,8 +1,8 @@
 ---
-// Vista agregada de los 12 KPI (KIN-026, RF-18, RNF-12, CU-11, HU-07). Solo Jefatura.
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
@@ -78,6 +78,10 @@ const grupos: { id: string; titulo: string; lista: IndicadorKpi[] }[] = resumen
     ]
   : [];
 
+const sinDespachosPorClave = resumen
+  ? resumen.desgloseDespachoPorClave.every((fila) => fila.estado === "sin_datos")
+  : false;
+
 const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 ---
 
@@ -99,7 +103,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
           method="get"
           action="/consola/indicadores"
           aria-label="Filtros de indicadores"
-          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-3`}
+          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
         >
           <div class="space-y-1">
             <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Desde</label>
@@ -150,7 +154,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
             )}
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 md:col-span-3">
+          <div class="flex flex-wrap items-center gap-2 md:col-span-2 lg:col-span-3">
             <button type="submit" class={BOTON_PRIMARIO}>Aplicar filtros</button>
             <a href="/consola/indicadores" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
           </div>
@@ -183,7 +187,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     tabindex="0"
                     role="region"
                     aria-labelledby={grupo.id}
-                    class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px]
+                    class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
                       focus-visible:outline-focus"
                   >
                     <table aria-labelledby={grupo.id} class="w-full border-collapse text-left text-base">
@@ -268,90 +272,101 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               >
                 Desglose KPI-P5 por clave de traslado
               </h2>
-              <VistaAdaptable>
-                <div
-                  slot="escritorio"
-                  tabindex="0"
-                  role="region"
-                  aria-labelledby="desglose-kpi-p5"
-                  class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px]
-                    focus-visible:outline-focus"
-                >
-                  <table aria-labelledby="desglose-kpi-p5" class="w-full border-collapse text-left text-base">
-                    <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
-                      <tr>
-                        <th scope="col" class="px-4 py-3">Clave</th>
-                        <th scope="col" class="px-4 py-3">Solicitudes despachadas</th>
-                        <th scope="col" class="px-4 py-3">P50 (min)</th>
-                        <th scope="col" class="px-4 py-3">P90 (min)</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-hairline">
-                      {resumen.desgloseDespachoPorClave.map((fila) => (
-                        <tr>
-                          <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
-                          <td class="px-4 py-3 tabular-nums text-body">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : String(fila.conteo ?? 0)}
-                          </td>
-                          <td class="px-4 py-3 tabular-nums text-ink">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : fila.p50Min === null
-                                ? "Sin dato"
-                                : formatoDecimal.format(fila.p50Min)}
-                          </td>
-                          <td class="px-4 py-3 tabular-nums text-ink">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : fila.p90Min === null
-                                ? "Sin dato"
-                                : formatoDecimal.format(fila.p90Min)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {sinDespachosPorClave ? (
+                <div class="p-4">
+                  <Vacio
+                    titulo="Sin despachos por clave en el período"
+                    descripcion={
+                      "Amplíe el rango de fechas o seleccione «Todas las claves» para consultar el desglose."
+                    }
+                  />
                 </div>
-                <ul slot="movil" aria-labelledby="desglose-kpi-p5" class="divide-y divide-hairline">
-                  {resumen.desgloseDespachoPorClave.map((fila) => (
-                    <li class="space-y-2 p-4">
-                      <p class="font-medium text-ink">{fila.etiquetaClave}</p>
-                      <dl class="grid grid-cols-2 gap-2 text-base">
-                        <div class="col-span-2">
-                          <dt class="text-label font-semibold text-body">Solicitudes despachadas</dt>
-                          <dd class="tabular-nums text-body">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : String(fila.conteo ?? 0)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt class="text-label font-semibold text-body">P50 (min)</dt>
-                          <dd class="tabular-nums text-ink">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : fila.p50Min === null
-                                ? "Sin dato"
-                                : formatoDecimal.format(fila.p50Min)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt class="text-label font-semibold text-body">P90 (min)</dt>
-                          <dd class="tabular-nums text-ink">
-                            {fila.estado === "suprimido_rnf12"
-                              ? "Suprimido (RNF-12)"
-                              : fila.p90Min === null
-                                ? "Sin dato"
-                                : formatoDecimal.format(fila.p90Min)}
-                          </dd>
-                        </div>
-                      </dl>
-                    </li>
-                  ))}
-                </ul>
-              </VistaAdaptable>
+              ) : (
+                <VistaAdaptable>
+                  <div
+                    slot="escritorio"
+                    tabindex="0"
+                    role="region"
+                    aria-labelledby="desglose-kpi-p5"
+                    class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
+                      focus-visible:outline-focus"
+                  >
+                    <table aria-labelledby="desglose-kpi-p5" class="w-full border-collapse text-left text-base">
+                      <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                        <tr>
+                          <th scope="col" class="px-4 py-3">Clave</th>
+                          <th scope="col" class="px-4 py-3 text-right">Solicitudes despachadas</th>
+                          <th scope="col" class="px-4 py-3 text-right">P50 (min)</th>
+                          <th scope="col" class="px-4 py-3 text-right">P90 (min)</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-hairline">
+                        {resumen.desgloseDespachoPorClave.map((fila) => (
+                          <tr>
+                            <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
+                            <td class="px-4 py-3 text-right tabular-nums text-body">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : String(fila.conteo ?? 0)}
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p50Min === null
+                                  ? "Sin dato"
+                                  : formatoDecimal.format(fila.p50Min)}
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p90Min === null
+                                  ? "Sin dato"
+                                  : formatoDecimal.format(fila.p90Min)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul slot="movil" aria-labelledby="desglose-kpi-p5" class="divide-y divide-hairline">
+                    {resumen.desgloseDespachoPorClave.map((fila) => (
+                      <li class="space-y-2 p-4">
+                        <p class="font-medium text-ink">{fila.etiquetaClave}</p>
+                        <dl class="grid grid-cols-2 gap-2 text-base">
+                          <div class="col-span-2">
+                            <dt class="text-label font-semibold text-body">Solicitudes despachadas</dt>
+                            <dd class="tabular-nums text-body">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : String(fila.conteo ?? 0)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-label font-semibold text-body">P50 (min)</dt>
+                            <dd class="tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p50Min === null
+                                  ? "Sin dato"
+                                  : formatoDecimal.format(fila.p50Min)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-label font-semibold text-body">P90 (min)</dt>
+                            <dd class="tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p90Min === null
+                                  ? "Sin dato"
+                                  : formatoDecimal.format(fila.p90Min)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
+                </VistaAdaptable>
+              )}
             </section>
           </>
         )}

@@ -76,6 +76,18 @@ test("jefatura filtra indicadores, valida rango invertido y limpia filtros", asy
   await iniciarSesion(page, correoJefatura, claveJefatura);
   await expect(page).toHaveURL(/\/consola\/indicadores$/);
 
+  const cursores = await page.evaluate(() => {
+    const boton = document.querySelector<HTMLElement>(
+      "form[aria-label='Filtros de indicadores'] button[type='submit']",
+    );
+    const select = document.querySelector<HTMLElement>("#filtro-claveId");
+    return {
+      boton: boton ? getComputedStyle(boton).cursor : null,
+      select: select ? getComputedStyle(select).cursor : null,
+    };
+  });
+  expect(cursores).toEqual({ boton: "pointer", select: "pointer" });
+
   await page.locator("#filtro-desde").fill("2026-01-01");
   await page.locator("#filtro-hasta").fill("2026-12-31");
   await page.locator("#filtro-claveId").selectOption({ index: 1 });
@@ -83,6 +95,9 @@ test("jefatura filtra indicadores, valida rango invertido y limpia filtros", asy
   await expect(page).toHaveURL(/\/consola\/indicadores\?desde=2026-01-01&hasta=2026-12-31&claveId=\d+/);
   await expect(page.getByRole("heading", { name: /Indicadores de gestión/i })).toBeVisible();
   expect(erroresConsola).toEqual([]);
+
+  await page.goto("/consola/indicadores?desde=2099-01-01&hasta=2099-01-31");
+  await expect(page.getByText("Sin despachos por clave en el período")).toBeVisible();
 
   await page.locator("#filtro-desde").fill("2026-11-10");
   await page.locator("#filtro-hasta").fill("2026-10-01");

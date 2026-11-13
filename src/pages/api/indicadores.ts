@@ -1,4 +1,3 @@
-// Consulta agregada de los 12 KPI desde evento (KIN-026, RF-18, CU-11, RNF-12). Solo Jefatura.
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { puedeVerIndicadores, validarConsultaIndicadores } from "@/lib/kpi/filtros";

@@ -55,7 +55,7 @@ async function insertarEvento(client: import("pg").PoolClient): Promise<void> {
       (id, agregado, agregado_id, tipo, estado_anterior, estado_nuevo, actor_id, origen,
        ocurrido_en, recibido_en)
      VALUES ($1, 'solicitud_traslado', $2, 'estado_cambiado', 'registrada', 'despachada',
-       $3, 'online', $4, $4)`,
+       $3, 'web', $4, $4)`,
     [eventoId, agregadoId, fixtures.users.operadora, ocurridoEn],
   );
 }
@@ -126,7 +126,7 @@ test("INSERT remains allowed for a new event", async () => {
     const result = await client.query(
       `INSERT INTO public.evento
         (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-       VALUES ($1, 'solicitud_traslado', $2, 'creado', $3, 'online', $4, $4)`,
+       VALUES ($1, 'solicitud_traslado', $2, 'creado', $3, 'web', $4, $4)`,
       [eventoId, agregadoId, fixtures.users.operadora, ocurridoEn],
     );
     expect(result.rowCount).toBe(1);

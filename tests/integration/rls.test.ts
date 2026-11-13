@@ -278,7 +278,7 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
     await db.query(
       `INSERT INTO public.evento
         (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-       VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'prueba', $4, $4)`,
+       VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'sistema', $4, $4)`,
       [ids.events[index], fixtures.requestIds[0], fixtures.users[role], timestamp],
     );
     await db.query(
@@ -290,7 +290,7 @@ async function seedPolicyFixtures(db: PoolClient): Promise<void> {
   await db.query(
     `INSERT INTO public.evento
       (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-     VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'prueba', $4, $4)`,
+     VALUES ($1, 'solicitud_traslado', $2, 'fixture', $3, 'sistema', $4, $4)`,
     [ids.otherCrewEvent, fixtures.requestIds[0], ids.otherCrew, timestamp],
   );
   await db.query(
@@ -1034,7 +1034,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
           db,
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-           VALUES ($1, 'atencion', $2, 'prueba', $3, 'prueba', $4, $4)`,
+           VALUES ($1, 'atencion', $2, 'prueba', $3, 'sistema', $4, $4)`,
           ["00000000-0000-4000-8000-000000000961", fixtures.attentionIds[0], fixtures.users[role], timestamp],
           `${role} cannot insert evento directly`,
         );
@@ -1047,7 +1047,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     await activeClient().query(
       `INSERT INTO public.evento
         (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-       VALUES ($1, 'atencion', $2, 'prueba', $3, 'prueba', $4, $4)`,
+       VALUES ($1, 'atencion', $2, 'prueba', $3, 'sistema', $4, $4)`,
       [eventId, fixtures.attentionIds[0], fixtures.users.tripulacion, timestamp],
     );
     await asRole("tripulacion", async (db) => {
@@ -1069,13 +1069,30 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
          VALUES ('00000000-0000-4000-8000-000000000966', $1, 30001, $2, 'Incidente sintético', FALSE)`,
         [fixtures.attentionIds[0], timestamp],
       )).rowCount).toBe(1);
-      expect((await db.query(
+    });
+  });
+
+  // D-105 (00052): la entrega directa también exige la atención entregada, como el sync.
+  test("tripulacion registra la entrega solo con la atención entregada", async () => {
+    const insertar = (db: PoolClient) =>
+      db.query(
         `INSERT INTO public.entrega_paciente
           (id, atencion_id, recinto_id, receptor_nombre, receptor_cargo, entregado_en, conforme)
          VALUES ('00000000-0000-4000-8000-000000000967', $1, 30001,
            'Receptor sintético', 'Cargo sintético', $2, TRUE)`,
         [fixtures.attentionIds[0], timestamp],
-      )).rowCount).toBe(1);
+      );
+    await asRole("tripulacion", async (db) => {
+      await db.query("SAVEPOINT entrega_fuera_de_estado");
+      await expect(insertar(db)).rejects.toMatchObject({ code: "P0001", message: "estado_invalido" });
+      await db.query("ROLLBACK TO SAVEPOINT entrega_fuera_de_estado");
+    });
+    await activeClient().query("RESET ROLE");
+    await activeClient().query("UPDATE public.atencion_traslado SET estado = 'entregada' WHERE id = $1", [
+      fixtures.attentionIds[0],
+    ]);
+    await asRole("tripulacion", async (db) => {
+      expect((await insertar(db)).rowCount).toBe(1);
     });
   });
 
@@ -1095,7 +1112,7 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
            VALUES ('00000000-0000-4000-8000-000000000993', 'solicitud_traslado', $1,
-             'prueba', $2, 'prueba', $3, $3)`,
+             'prueba', $2, 'sistema', $3, $3)`,
           [fixtures.requestIds[0], ids.otherCrew, timestamp],
           `${role} cannot forge evento.actor_id`,
         );
@@ -1499,7 +1516,7 @@ describe("RLS denied matrix: forbidden cells and row scopes", () => {
           authenticated,
           `INSERT INTO public.evento
             (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-           VALUES ('00000000-0000-4000-8000-000000000988', 'solicitud_traslado', $1, 'prueba', $2, 'prueba', $3, $3)`,
+           VALUES ('00000000-0000-4000-8000-000000000988', 'solicitud_traslado', $1, 'prueba', $2, 'sistema', $3, $3)`,
           [fixtures.requestIds[0], fixtures.users[role], timestamp],
           `${role} INSERT evento`,
         );

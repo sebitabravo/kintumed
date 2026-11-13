@@ -194,11 +194,17 @@ it("revoca sesiones de una cuenta existente y devuelve ok", async () => {
 });
 
 it("lista las cuentas con su rol y estado, paginadas", async () => {
-  const res = await listarCuentas(puerto, fixtures.users.admin, 1);
-
-  expect(res.ok).toBe(true);
-  if (!res.ok) return;
-  const operadora = res.valor.filas.find((cuenta) => cuenta.id === fixtures.users.operadora);
-  expect(operadora).toMatchObject({ rol: "operadora", activo: true });
-  expect(res.valor.tamanoPagina).toBe(50);
+  // Determinista aunque la base acumule cuentas (E2E): se recorren las páginas hasta hallar la cuenta del fixture.
+  let encontrada: { rol?: string; activo?: boolean } | undefined;
+  let tamanoPagina = 0;
+  for (let pagina = 1; pagina <= 100 && !encontrada; pagina += 1) {
+    const res = await listarCuentas(puerto, fixtures.users.admin, pagina);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    tamanoPagina = res.valor.tamanoPagina;
+    encontrada = res.valor.filas.find((cuenta) => cuenta.id === fixtures.users.operadora);
+    if (res.valor.filas.length < tamanoPagina) break;
+  }
+  expect(encontrada).toMatchObject({ rol: "operadora", activo: true });
+  expect(tamanoPagina).toBe(50);
 });

@@ -80,7 +80,7 @@ async function transaction(action: (context: Context) => Promise<void>, coherent
       );
       await client.query(
         `INSERT INTO public.evento (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-         VALUES ($1, 'atencion', $2, 'fixture', $3, 'prueba', $4, $4)`,
+         VALUES ($1, 'atencion', $2, 'fixture', $3, 'sistema', $4, $4)`,
         [secondId, attention, fixtures.users.tripulacion, timestamp],
       );
       const prior = await asUser(client, {

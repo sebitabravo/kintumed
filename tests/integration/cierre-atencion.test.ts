@@ -356,7 +356,7 @@ describe("cierre de la atención (KIN-025, CU-21, Fig. 9)", () => {
          VALUES (30253, 'Incidente sintético KIN-025', false)`,
       );
       const incidente = await callSync(context, [
-        evento(64, context, "incidente", { tipoIncidenteId: 30253, impideContinuar: false }),
+        evento(64, context, "incidente", { tipoIncidenteId: 30253, impideContinuar: false, descripcion: "Vía cortada sintética" }),
       ]);
       expect(incidente.error).toMatchObject({ code: "P0001", message: "estado_invalido" });
 

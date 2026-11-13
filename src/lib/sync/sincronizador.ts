@@ -1,6 +1,7 @@
 import { ErrorAlmacen, type AlmacenCola } from "./almacen";
 import {
   contarCola,
+  proximoDespertar,
   seleccionarLote,
   type EstadoIndicadorCola,
   type EventoCola,
@@ -91,13 +92,8 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     }
     if (detenido) return;
 
-    const pendientes = eventos.filter((evento) => evento.estado === "pendiente");
-    if (!pendientes.length) return;
-
-    const proximo = pendientes.reduce(
-      (min, evento) => (evento.proximoIntentoEn < min ? evento.proximoIntentoEn : min),
-      pendientes[0].proximoIntentoEn,
-    );
+    const proximo = proximoDespertar(eventos);
+    if (proximo === null) return;
     temporizador = programar(() => {
       temporizador = null;
       void intentar();

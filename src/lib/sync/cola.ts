@@ -276,25 +276,47 @@ export interface OpcionesSeleccion {
   inmediato?: boolean;
 }
 
+const claveAgregado = (evento: EventoCola): string => `${evento.agregado}/${evento.agregadoId}`;
+
+function ordenDeOcurrencia(a: EventoCola, b: EventoCola): number {
+  return (
+    Date.parse(a.ocurridoEn) - Date.parse(b.ocurridoEn) || a.creadoEn - b.creadoEn || a.id.localeCompare(b.id)
+  );
+}
+
+// Un evento que espera su reintento frena a los posteriores de la misma atención: el servidor exige los hitos en
+// orden (D-74) y adelantar uno lo mandaría a revisión sin salida. Las demás atenciones siguen (CU-22, D-103).
 export function seleccionarLote(
   eventos: readonly EventoCola[],
   ahoraMs: number,
   opciones: OpcionesSeleccion = {},
 ): EventoCola[] {
   const max = opciones.max ?? MAX_LOTE_SYNC;
-  return eventos
-    .filter(
-      (evento) =>
-        evento.estado === "pendiente" &&
-        (opciones.inmediato === true || evento.proximoIntentoEn <= ahoraMs),
-    )
-    .sort(
-      (a, b) =>
-        Date.parse(a.ocurridoEn) - Date.parse(b.ocurridoEn) ||
-        a.creadoEn - b.creadoEn ||
-        a.id.localeCompare(b.id),
-    )
-    .slice(0, max);
+  const bloqueadas = new Set<string>();
+  const lote: EventoCola[] = [];
+
+  for (const evento of eventos.filter((item) => item.estado === "pendiente").sort(ordenDeOcurrencia)) {
+    const clave = claveAgregado(evento);
+    if (bloqueadas.has(clave)) continue;
+    if (opciones.inmediato !== true && evento.proximoIntentoEn > ahoraMs) {
+      bloqueadas.add(clave);
+      continue;
+    }
+    lote.push(evento);
+    if (lote.length === max) break;
+  }
+  return lote;
+}
+
+// Próximo instante en que algo puede salir: el de la cabeza de cada atención. Un evento vencido que está detrás de
+// otro en espera no cuenta, o el temporizador giraría en vacío.
+export function proximoDespertar(eventos: readonly EventoCola[]): number | null {
+  const cabezas = new Map<string, number>();
+  for (const evento of eventos.filter((item) => item.estado === "pendiente").sort(ordenDeOcurrencia)) {
+    const clave = claveAgregado(evento);
+    if (!cabezas.has(clave)) cabezas.set(clave, evento.proximoIntentoEn);
+  }
+  return cabezas.size === 0 ? null : Math.min(...cabezas.values());
 }
 
 export interface ResultadoAplicado {

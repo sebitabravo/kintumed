@@ -3,6 +3,7 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
   puedeVerIndicadores,
@@ -62,10 +63,15 @@ const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
     : { clase: "bg-alert-background text-ink", texto: "Bajo meta" };
 };
 
-const grupos: { titulo: string; lista: IndicadorKpi[] }[] = resumen
+const grupos: { id: string; titulo: string; lista: IndicadorKpi[] }[] = resumen
   ? [
-      { titulo: "Indicadores de proceso (KPI-P1 a KPI-P6)", lista: resumen.kpis.filter((k) => k.grupo === "proceso") },
       {
+        id: "grupo-kpi-proceso",
+        titulo: "Indicadores de proceso (KPI-P1 a KPI-P6)",
+        lista: resumen.kpis.filter((k) => k.grupo === "proceso"),
+      },
+      {
+        id: "grupo-kpi-servicio",
         titulo: "Indicadores de servicio y calidad (KPI-S1 a KPI-S6)",
         lista: resumen.kpis.filter((k) => k.grupo === "servicio"),
       },
@@ -167,92 +173,185 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
             </Aviso>
 
             {grupos.map((grupo) => (
-              <section class={`${TARJETA} overflow-hidden`}>
-                <h2 class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
+              <section aria-labelledby={grupo.id} class={`${TARJETA} overflow-hidden`}>
+                <h2 id={grupo.id} class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
                   {grupo.titulo}
                 </h2>
-                <div class="overflow-x-auto">
-                  <table class="w-full border-collapse text-left text-base">
-                    <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
-                      <tr>
-                        <th scope="col" class="px-4 py-3">KPI</th>
-                        <th scope="col" class="px-4 py-3">Valor</th>
-                        <th scope="col" class="px-4 py-3">Meta</th>
-                        <th scope="col" class="px-4 py-3">Estado</th>
-                        <th scope="col" class="px-4 py-3">Detalle</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-hairline">
-                      {grupo.lista.map((kpi) => {
-                        const badge = insigniaMeta(kpi);
-                        return (
-                          <tr>
-                            <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
-                              <div>{kpi.codigo}</div>
-                              <div class="font-normal text-body">{kpi.nombre}</div>
-                            </th>
-                            <td class="px-4 py-3 align-top font-semibold tabular-nums text-ink">{kpi.valorTexto}</td>
-                            <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
-                            <td class="px-4 py-3 align-top">
-                              <span
-                                class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
-                                  font-medium ${badge.clase}`}
-                              >
-                                {badge.texto}
-                              </span>
-                            </td>
-                            <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <VistaAdaptable>
+                  <div
+                    slot="escritorio"
+                    tabindex="0"
+                    role="region"
+                    aria-labelledby={grupo.id}
+                    class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px]
+                      focus-visible:outline-focus"
+                  >
+                    <table aria-labelledby={grupo.id} class="w-full border-collapse text-left text-base">
+                      <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                        <tr>
+                          <th scope="col" class="px-4 py-3">KPI</th>
+                          <th scope="col" class="px-4 py-3">Valor</th>
+                          <th scope="col" class="px-4 py-3">Meta</th>
+                          <th scope="col" class="px-4 py-3">Estado</th>
+                          <th scope="col" class="px-4 py-3">Detalle</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-hairline">
+                        {grupo.lista.map((kpi) => {
+                          const badge = insigniaMeta(kpi);
+                          return (
+                            <tr>
+                              <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
+                                <div>{kpi.codigo}</div>
+                                <div class="font-normal text-body">{kpi.nombre}</div>
+                              </th>
+                              <td class="px-4 py-3 align-top font-semibold tabular-nums text-ink">{kpi.valorTexto}</td>
+                              <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
+                              <td class="px-4 py-3 align-top">
+                                <span
+                                  class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                    font-medium ${badge.clase}`}
+                                >
+                                  {badge.texto}
+                                </span>
+                              </td>
+                              <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul slot="movil" aria-labelledby={grupo.id} class="divide-y divide-hairline">
+                    {grupo.lista.map((kpi) => {
+                      const badge = insigniaMeta(kpi);
+                      return (
+                        <li class="space-y-3 p-4">
+                          <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p class="font-semibold text-ink">{kpi.codigo}</p>
+                              <p class="text-base text-body">{kpi.nombre}</p>
+                            </div>
+                            <span
+                              class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                font-medium ${badge.clase}`}
+                            >
+                              {badge.texto}
+                            </span>
+                          </div>
+                          <dl class="grid gap-2 text-base">
+                            <div>
+                              <dt class="text-label font-semibold text-body">Valor</dt>
+                              <dd class="font-semibold tabular-nums text-ink">{kpi.valorTexto}</dd>
+                            </div>
+                            <div>
+                              <dt class="text-label font-semibold text-body">Meta</dt>
+                              <dd class="text-body">{kpi.meta}</dd>
+                            </div>
+                            <div>
+                              <dt class="text-label font-semibold text-body">Detalle</dt>
+                              <dd class="text-label text-body">{kpi.detalle}</dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </VistaAdaptable>
               </section>
             ))}
 
-            <section class={`${TARJETA} overflow-hidden`}>
-              <h2 class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
+            <section aria-labelledby="desglose-kpi-p5" class={`${TARJETA} overflow-hidden`}>
+              <h2
+                id="desglose-kpi-p5"
+                class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink"
+              >
                 Desglose KPI-P5 por clave de traslado
               </h2>
-              <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left text-base">
-                  <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
-                    <tr>
-                      <th scope="col" class="px-4 py-3">Clave</th>
-                      <th scope="col" class="px-4 py-3">Solicitudes despachadas</th>
-                      <th scope="col" class="px-4 py-3">P50 (min)</th>
-                      <th scope="col" class="px-4 py-3">P90 (min)</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-hairline">
-                    {resumen.desgloseDespachoPorClave.map((fila) => (
+              <VistaAdaptable>
+                <div
+                  slot="escritorio"
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="desglose-kpi-p5"
+                  class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px]
+                    focus-visible:outline-focus"
+                >
+                  <table aria-labelledby="desglose-kpi-p5" class="w-full border-collapse text-left text-base">
+                    <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
                       <tr>
-                        <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
-                        <td class="px-4 py-3 tabular-nums text-body">
-                          {fila.estado === "suprimido_rnf12"
-                            ? "Suprimido (RNF-12)"
-                            : String(fila.conteo ?? 0)}
-                        </td>
-                        <td class="px-4 py-3 tabular-nums text-ink">
-                          {fila.estado === "suprimido_rnf12"
-                            ? "Suprimido (RNF-12)"
-                            : fila.p50Min === null
-                              ? "Sin dato"
-                              : formatoDecimal.format(fila.p50Min)}
-                        </td>
-                        <td class="px-4 py-3 tabular-nums text-ink">
-                          {fila.estado === "suprimido_rnf12"
-                            ? "Suprimido (RNF-12)"
-                            : fila.p90Min === null
-                              ? "Sin dato"
-                              : formatoDecimal.format(fila.p90Min)}
-                        </td>
+                        <th scope="col" class="px-4 py-3">Clave</th>
+                        <th scope="col" class="px-4 py-3">Solicitudes despachadas</th>
+                        <th scope="col" class="px-4 py-3">P50 (min)</th>
+                        <th scope="col" class="px-4 py-3">P90 (min)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody class="divide-y divide-hairline">
+                      {resumen.desgloseDespachoPorClave.map((fila) => (
+                        <tr>
+                          <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
+                          <td class="px-4 py-3 tabular-nums text-body">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : String(fila.conteo ?? 0)}
+                          </td>
+                          <td class="px-4 py-3 tabular-nums text-ink">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : fila.p50Min === null
+                                ? "Sin dato"
+                                : formatoDecimal.format(fila.p50Min)}
+                          </td>
+                          <td class="px-4 py-3 tabular-nums text-ink">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : fila.p90Min === null
+                                ? "Sin dato"
+                                : formatoDecimal.format(fila.p90Min)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul slot="movil" aria-labelledby="desglose-kpi-p5" class="divide-y divide-hairline">
+                  {resumen.desgloseDespachoPorClave.map((fila) => (
+                    <li class="space-y-2 p-4">
+                      <p class="font-medium text-ink">{fila.etiquetaClave}</p>
+                      <dl class="grid grid-cols-2 gap-2 text-base">
+                        <div class="col-span-2">
+                          <dt class="text-label font-semibold text-body">Solicitudes despachadas</dt>
+                          <dd class="tabular-nums text-body">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : String(fila.conteo ?? 0)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt class="text-label font-semibold text-body">P50 (min)</dt>
+                          <dd class="tabular-nums text-ink">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : fila.p50Min === null
+                                ? "Sin dato"
+                                : formatoDecimal.format(fila.p50Min)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt class="text-label font-semibold text-body">P90 (min)</dt>
+                          <dd class="tabular-nums text-ink">
+                            {fila.estado === "suprimido_rnf12"
+                              ? "Suprimido (RNF-12)"
+                              : fila.p90Min === null
+                                ? "Sin dato"
+                                : formatoDecimal.format(fila.p90Min)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+              </VistaAdaptable>
             </section>
           </>
         )}

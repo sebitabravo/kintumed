@@ -185,6 +185,15 @@ describe("middleware helpers", () => {
         expect(tienePermisoRuta("/api/sync", rol)).toBe(false);
       }
     });
+
+    it("restringe /consola/indicadores y /api/indicadores solo a jefatura", () => {
+      expect(obtenerRolesPermitidos("/consola/indicadores")).toEqual(["jefatura"]);
+      expect(obtenerRolesPermitidos("/api/indicadores")).toEqual(["jefatura"]);
+      expect(tienePermisoRuta("/consola/indicadores", "jefatura")).toBe(true);
+      expect(tienePermisoRuta("/consola/indicadores", "auditor")).toBe(false);
+      expect(tienePermisoRuta("/consola/indicadores", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/api/indicadores", "admin")).toBe(false);
+    });
   });
 });
 

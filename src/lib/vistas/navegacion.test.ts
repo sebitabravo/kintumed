@@ -36,13 +36,16 @@ describe("enlacesDeNavegacion", () => {
     });
   });
 
-  it("agrega la bandeja a jefatura y auditoría", () => {
-    for (const rol of ["jefatura", "auditor"] as const) {
-      expect(enlacesDeNavegacion(rol).map((enlace) => enlace.href)).toEqual([
-        "/consola",
-        "/consola/solicitudes",
-        "/logout",
-      ]);
-    }
+  it("muestra Indicadores a jefatura y mantiene la vista pendiente para auditoría", () => {
+    expect(enlacesDeNavegacion("jefatura").map((enlace) => enlace.href)).toEqual([
+      "/consola/indicadores",
+      "/consola/solicitudes",
+      "/logout",
+    ]);
+    expect(enlacesDeNavegacion("auditor").map((enlace) => enlace.href)).toEqual([
+      "/consola",
+      "/consola/solicitudes",
+      "/logout",
+    ]);
   });
 });

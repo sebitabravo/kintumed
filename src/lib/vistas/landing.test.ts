@@ -20,10 +20,8 @@ describe("vistaInicial", () => {
     expect(vistaInicial("admin")).toEqual({ tipo: "ruta", ruta: "/admin" });
   });
 
-  it("ya no anuncia la bandeja como pendiente para jefatura", () => {
-    expect(issuesDe(vistaInicial("jefatura"))).not.toContain("KIN-011 · #17 bandeja");
-    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-012 · #18 historial");
-    expect(issuesDe(vistaInicial("jefatura"))).toContain("KIN-026 · #32 indicadores");
+  it("dirige a jefatura a la vista de indicadores", () => {
+    expect(vistaInicial("jefatura")).toEqual({ tipo: "ruta", ruta: "/consola/indicadores" });
   });
 
   it("nombra la auditoría pendiente y dirige la tripulación a sus atenciones", () => {

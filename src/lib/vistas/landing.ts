@@ -16,8 +16,7 @@ export function vistaInicial(rol: UserRole): VistaInicial {
     case "admin":
       return { tipo: "ruta", ruta: "/admin" };
     case "jefatura":
-      // La bandeja ya existe (KIN-011); la vista de jefatura sigue pendiente de historial e indicadores.
-      return { tipo: "pendiente", issues: ["KIN-012 · #18 historial", "KIN-026 · #32 indicadores"] };
+      return { tipo: "ruta", ruta: "/consola/indicadores" };
     case "auditor":
       return { tipo: "pendiente", issues: ["KIN-029 · #35 auditoría", "KIN-012 · #18 historial"] };
     case "tripulacion":

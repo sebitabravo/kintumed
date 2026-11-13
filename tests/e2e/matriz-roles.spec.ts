@@ -263,6 +263,12 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     path: () => `/api/atenciones/${atencionId}/checklist`,
     allowedRoles: ["tripulacion"],
   },
+  {
+    route: "/api/indicadores",
+    method: "GET",
+    path: () => "/api/indicadores",
+    allowedRoles: ["jefatura"],
+  },
 ];
 
 const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void => {
@@ -720,8 +726,8 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
   const eventosAntes = await snapshotEventosFixture();
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
 
-  await expect(page).toHaveURL(/\/consola$/);
-  await expect(page.getByRole("heading", { name: "Coordinación de traslados" })).toBeVisible();
+  await expect(page).toHaveURL(/\/consola\/indicadores$/);
+  await expect(page.getByRole("heading", { name: /Indicadores de gestión/i })).toBeVisible();
   await expectSinViolacionesAxe(page);
   await page.screenshot({
     path: join(CAPTURAS, `kin022-jefatura-${testInfo.project.name}.png`),
@@ -754,13 +760,13 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
     page,
     usuarioId: cuenta.id,
     rutaProhibida: "/admin",
-    patronDestino: /\/consola$/,
+    patronDestino: /\/consola\/indicadores$/,
   });
   await verificarRedireccionDenegada({
     page,
     usuarioId: cuenta.id,
     rutaProhibida: "/pwa/atenciones",
-    patronDestino: /\/consola$/,
+    patronDestino: /\/consola\/indicadores$/,
   });
 
   await verificarEventosSinCambios(eventosAntes);
@@ -874,7 +880,7 @@ const LANDING_PATH_BY_ROLE: Record<Role, string> = {
   operadora: "/consola/solicitudes",
   gestor_cama: "/consola/cama",
   tripulacion: "/pwa/atenciones",
-  jefatura: "/consola",
+  jefatura: "/consola/indicadores",
   auditor: "/consola",
   admin: "/admin",
 };
@@ -906,6 +912,11 @@ const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
   { route: "/admin/usuarios", path: () => "/admin/usuarios", denegaciones: soloRedireccion(NO_ADMIN) },
   { route: "/admin/catalogos", path: () => "/admin/catalogos", denegaciones: soloRedireccion(NO_ADMIN) },
   { route: "/consola", path: () => "/consola", denegaciones: soloRedireccion(["tripulacion"]) },
+  {
+    route: "/consola/indicadores",
+    path: () => "/consola/indicadores",
+    denegaciones: soloRedireccion(["operadora", "gestor_cama", "tripulacion", "auditor", "admin"]),
+  },
   { route: "/consola/solicitudes", path: () => "/consola/solicitudes", denegaciones: soloRedireccion(["tripulacion"]) },
   {
     route: "/consola/solicitudes/nueva",

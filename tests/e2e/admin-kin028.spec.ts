@@ -53,13 +53,12 @@ test("landing por rol: operadora llega a la bandeja de solicitudes", async ({ pa
   await expect(page).toHaveURL(/\/consola\/solicitudes$/);
 });
 
-test("landing por rol: jefatura ve el placeholder con sus issues, no un 404", async ({ page }) => {
+test("landing por rol: jefatura aterriza en su vista de indicadores", async ({ page }) => {
   await iniciarSesion(page, cuentas.jefatura!.correo, cuentas.jefatura!.clave);
 
-  await expect(page.getByRole("heading", { name: "Esta vista aún no está disponible" })).toBeVisible();
-  await expect(page.getByText("KIN-012 · #18 historial")).toBeVisible();
-  await expect(page.getByText("KIN-011 · #17 bandeja")).toHaveCount(0);
-  await page.screenshot({ path: `${CAPTURAS}/jefatura-placeholder.png`, fullPage: true });
+  await expect(page).toHaveURL(/\/consola\/indicadores$/);
+  await expect(page.getByRole("heading", { name: /Indicadores de gestión/i })).toBeVisible();
+  await page.screenshot({ path: `${CAPTURAS}/jefatura-indicadores.png`, fullPage: true });
 });
 
 test("landing por rol: tripulación aterriza en sus atenciones asignadas", async ({ page }) => {
@@ -302,7 +301,7 @@ test("la navegación persistente desliza el indicador y anima una sola entrada d
   expect(await cantidadEntradasAnimadas.jsonValue()).toBe(1);
 });
 
-test("axe: placeholder de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {
+test("axe: vista de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {
   await iniciarSesion(page, cuentas.jefatura!.correo, cuentas.jefatura!.clave);
   await expectSinViolacionesAxe(page);
 });

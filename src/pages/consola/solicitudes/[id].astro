@@ -1,4 +1,6 @@
 ---
+import DespachoSolicitud from "@/components/consola/solicitud/DespachoSolicitud";
+import FijarProgramacion from "@/components/consola/solicitud/FijarProgramacion";
 import EvaluacionSolicitud from "@/components/consola/solicitud/EvaluacionSolicitud";
 import ReprogramarSolicitud from "@/components/consola/solicitud/ReprogramarSolicitud";
 import SuspensionSolicitud from "@/components/consola/solicitud/SuspensionSolicitud";
@@ -225,6 +227,29 @@ const acciones = accionesDisponibles(
 
           <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
+
+        {!errorCarga && estado === "programada" && !solicitud.programada_para && (
+          <section aria-labelledby="fijar-programacion" class={`${TARJETA} p-4 sm:p-6`}>
+            <h2 id="fijar-programacion" class="text-heading-medium font-semibold text-ink">
+              Fijar la fecha de programación
+            </h2>
+            <p class="mt-1 max-w-2xl text-base text-body">
+              La cama quedó confirmada, pero el traslado aún no tiene fecha. Regístrela para poder asignar móvil.
+            </p>
+            <div class="mt-5"><FijarProgramacion client:load solicitudId={id} /></div>
+          </section>
+        )}
+
+        {!errorCarga && estado === "programada" && solicitud.programada_para && (
+          <section aria-labelledby="despachar" class={`${TARJETA} p-4 sm:p-6`}>
+            <h2 id="despachar" class="text-heading-medium font-semibold text-ink">Asignar móvil y tripulación</h2>
+            <p class="mt-1 max-w-2xl text-base text-body">
+              Elija un móvil disponible del tipo requerido y su tripulación. Al confirmar se crea la FAT y la
+              solicitud pasa a despachada.
+            </p>
+            <div class="mt-5"><DespachoSolicitud client:load solicitudId={id} /></div>
+          </section>
+        )}
 
         {!errorCarga && puedeReprogramarSolicitud(estado as Parameters<typeof puedeReprogramarSolicitud>[0]) && (
           <section aria-labelledby="reprogramar" class={`${TARJETA} p-4 sm:p-6`}>

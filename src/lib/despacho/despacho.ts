@@ -37,6 +37,7 @@ export function puedeDespachar(rol: UserRole): boolean {
 const ERRORES_P0002 = new Set(["solicitud_no_encontrada", "movil_no_encontrado"]);
 const ERRORES_CONFLICTO = new Set(["estado_invalido", "movil_no_disponible"]);
 const ERRORES_DATO = new Set([
+  "programacion_requerida",
   "movil_no_vigente",
   "base_no_vigente",
   "tipo_movil_insuficiente",

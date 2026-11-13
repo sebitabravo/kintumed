@@ -16,6 +16,7 @@ import {
 } from "./validacion-alta";
 
 export type Opcion = { id: number; etiqueta: string };
+export type OpcionRequerimiento = Opcion & { categoria: string };
 
 interface Props {
   claves: Opcion[];
@@ -23,6 +24,8 @@ interface Props {
   servicios: Opcion[];
   destinos: Opcion[];
   tiposMovil: Opcion[];
+  // SP 1.1: requerimientos y condiciones del paciente, del catálogo vigente.
+  requerimientos?: OpcionRequerimiento[];
 }
 
 const FORMULARIO_VACIO = {
@@ -46,7 +49,7 @@ const CAMPOS_CATALOGO: CampoAlta[] = [
   "tipoMovilReqId",
 ];
 
-const prepararDatos = (valores: ValoresFormulario) => ({
+const prepararDatos = (valores: ValoresFormulario, requerimientoIds: number[]) => ({
   claveId: Number(valores.claveId),
   viaIngresoId: Number(valores.viaIngresoId),
   servicioOrigenId: Number(valores.servicioOrigenId),
@@ -55,6 +58,7 @@ const prepararDatos = (valores: ValoresFormulario) => ({
   pacienteCodigo: valores.pacienteCodigo,
   salaCamaOrigen: valores.salaCamaOrigen,
   observaciones: valores.observaciones,
+  requerimientoIds,
 });
 
 function mensajeValidacion(
@@ -87,8 +91,16 @@ function obtenerErrores(
   return errores;
 }
 
-export default function FormularioAltaSolicitud({ claves, vias, servicios, destinos, tiposMovil }: Props) {
+export default function FormularioAltaSolicitud({
+  claves,
+  vias,
+  servicios,
+  destinos,
+  tiposMovil,
+  requerimientos = [],
+}: Props) {
   const [valores, setValores] = useState(FORMULARIO_VACIO);
+  const [seleccion, setSeleccion] = useState<number[]>([]);
   const [errores, setErrores] = useState<ErroresAlta>({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +121,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
     };
 
   const validarCampo = (campo: CampoAlta) => {
-    const resultado = esquemaAltaSolicitud.safeParse(prepararDatos(valores));
+    const resultado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion));
     const issue = resultado.success
       ? undefined
       : resultado.error.issues.find((item) => item.path[0] === campo);
@@ -128,7 +140,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
     setError(null);
     setHallazgos(null);
 
-    const validado = esquemaAltaSolicitud.safeParse(prepararDatos(valores));
+    const validado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion));
     if (!validado.success) {
       const siguientes = obtenerErrores(validado.error.issues);
       const resumen = crearResumenErroresAlta(siguientes);
@@ -192,6 +204,7 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
               setFolio(null);
               setErrores({});
               setValores(FORMULARIO_VACIO);
+              setSeleccion([]);
             }}
           >
             Registrar otra solicitud
@@ -406,6 +419,40 @@ export default function FormularioAltaSolicitud({ claves, vias, servicios, desti
           </div>
         </div>
       </fieldset>
+
+      {requerimientos.length > 0 && (
+        <fieldset class="space-y-3 border-t border-hairline pt-5">
+          <legend class="text-heading-small font-semibold text-ink">Requerimientos y condiciones (opcional)</legend>
+          {[...new Set(requerimientos.map((item) => item.categoria))].map((categoria) => (
+            <div key={categoria} class="space-y-1">
+              <p class="text-label font-medium text-body">{categoria}</p>
+              <ul class="grid gap-1 sm:grid-cols-2">
+                {requerimientos
+                  .filter((item) => item.categoria === categoria)
+                  .map((item) => (
+                    <li key={item.id}>
+                      <label class="flex min-h-11 items-center gap-3 text-base text-ink">
+                        <input
+                          type="checkbox"
+                          class="h-5 w-5"
+                          checked={seleccion.includes(item.id)}
+                          onChange={(evento) =>
+                            setSeleccion((actual) =>
+                              evento.currentTarget.checked
+                                ? [...actual, item.id]
+                                : actual.filter((id) => id !== item.id),
+                            )
+                          }
+                        />
+                        {item.etiqueta}
+                      </label>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+        </fieldset>
+      )}
 
       <div class="grid gap-1 border-t border-hairline pt-5">
         <label for="observaciones" class={ETIQUETA_CAMPO}>Observaciones (opcional)</label>

@@ -32,7 +32,8 @@ const MENSAJES: Record<string, string> = {
   movil_requerido: "Elija un móvil para continuar.",
   tripulacion_requerida: "Elija al menos un funcionario de la tripulación.",
   tripulante_duplicado: "Un mismo funcionario no puede repetirse en la tripulación.",
-  dotacion_insuficiente: "La tripulación no cumple la dotación mínima: se necesita al menos un Tango y un Charly.",
+  dotacion_insuficiente:
+    "La tripulación no cumple la dotación mínima del tipo de móvil: agregue funcionarios hasta completarla, con al menos un Tango y un Charly.",
   tripulante_invalido: "Uno de los funcionarios elegidos no está activo en tripulación. Elija otro.",
   movil_no_disponible: "Otro usuario despachó ese móvil hace un momento. Elija otro móvil.",
   movil_no_vigente: "Ese móvil ya no está vigente. Elija otro móvil.",

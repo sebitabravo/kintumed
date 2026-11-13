@@ -531,6 +531,7 @@ export const controlSignos = pgTable(
     check("control_signos_pa_diastolica", sql`pa_diastolica BETWEEN 10 AND 245`),
     check("control_signos_fr", sql`fr BETWEEN 0 AND 150`),
     check("control_signos_hgt", sql`hgt BETWEEN 20 AND 600`),
+    check("control_signos_pa_orden", sql`pa_diastolica <= pa_sistolica`),
     check("control_signos_temperatura", sql`temperatura BETWEEN 25.0 AND 45.0`),
   ],
 );

@@ -20,6 +20,8 @@ BEGIN
   IF p_programada_para IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_requerido';
   END IF;
+  -- Igual que `programar` (00026): se acepta cualquier instante finito, incluida una fecha pasada, porque la operadora
+  -- puede registrar un traslado ya acordado.
   IF NOT isfinite(p_programada_para) THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'programada_para_invalida';
   END IF;

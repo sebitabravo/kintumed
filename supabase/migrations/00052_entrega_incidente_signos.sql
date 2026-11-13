@@ -27,6 +27,11 @@ AS $$
          OR (c.clave = 'fr' AND (c.valor #>> '{}')::numeric NOT BETWEEN 0 AND 150)
          OR (c.clave = 'hgt' AND (c.valor #>> '{}')::numeric NOT BETWEEN 20 AND 600)
          OR (c.clave = 'temperatura' AND (c.valor #>> '{}')::numeric NOT BETWEEN 25.0 AND 45.0)
+    )
+    -- La diastólica no supera a la sistólica (mismo CHECK que la tabla).
+    AND NOT (
+      p_datos ? 'paSistolica' AND p_datos ? 'paDiastolica'
+      AND (p_datos ->> 'paDiastolica')::numeric > (p_datos ->> 'paSistolica')::numeric
     );
 $$;
 
@@ -83,9 +88,11 @@ AS $$
       FROM jsonb_object_keys(p_datos) AS clave
       WHERE clave NOT IN ('recintoId', 'receptorNombre', 'receptorCargo', 'conforme', 'observacion')
     )
-    AND jsonb_typeof(p_datos -> 'recintoId') = 'number'
-    AND (p_datos ->> 'recintoId')::numeric = trunc((p_datos ->> 'recintoId')::numeric)
-    AND (p_datos ->> 'recintoId')::numeric BETWEEN 1 AND 32767
+    -- CASE: Postgres no garantiza el orden de los AND; un texto en vez de número devolvería 22P02 y no false.
+    AND CASE WHEN jsonb_typeof(p_datos -> 'recintoId') = 'number'
+         THEN (p_datos ->> 'recintoId')::numeric = trunc((p_datos ->> 'recintoId')::numeric)
+              AND (p_datos ->> 'recintoId')::numeric BETWEEN 1 AND 32767
+         ELSE false END
     AND jsonb_typeof(p_datos -> 'conforme') = 'boolean'
     AND jsonb_typeof(p_datos -> 'receptorNombre') = 'string'
     AND char_length(btrim(p_datos ->> 'receptorNombre')) BETWEEN 1 AND 80
@@ -102,7 +109,9 @@ AS $$
         AND NOT public.detectar_pii_motivo(btrim(p_datos ->> 'observacion'), true)
       )
     )
-    AND ((p_datos ->> 'conforme')::boolean OR p_datos ? 'observacion'),
+    AND CASE WHEN jsonb_typeof(p_datos -> 'conforme') = 'boolean'
+         THEN (p_datos ->> 'conforme')::boolean OR p_datos ? 'observacion'
+         ELSE false END,
     false
   );
 $$;

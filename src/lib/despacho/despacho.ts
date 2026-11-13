@@ -26,6 +26,25 @@ export const esquemaDespacho = z
 
 export type EntradaDespacho = z.infer<typeof esquemaDespacho>;
 
+// Respuestas de lectura que consume la consola: se validan en el borde, no se castean.
+export const esquemaRespuestaMoviles = z.object({
+  moviles: z.array(
+    z.object({
+      movilId: z.number().int(),
+      numero: z.string(),
+      tipoCodigo: z.string(),
+      baseCodigo: z.string(),
+      baseNombre: z.string(),
+    }),
+  ),
+});
+
+export const esquemaRespuestaTripulantes = z.object({
+  tripulantes: z.array(
+    z.object({ usuarioId: z.uuid(), nombre: z.string(), cargo: z.string().nullable() }),
+  ),
+});
+
 // CU-07 paso 2: el listado de móviles compatibles se pide por solicitud, desde la query string.
 export const esquemaListadoMoviles = z.object({ solicitudId: z.uuid() }).strict();
 

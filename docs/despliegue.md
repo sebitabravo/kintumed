@@ -75,3 +75,10 @@ No se requiere reescribir la plataforma. Si la operación institucional se autor
 necesarios cambios aprobados de esquema y configuración para incorporar datos identificables; el
 adaptador de Astro también puede cambiarse si el hospital exige alojar el sistema en sus servidores.
 La portabilidad se apoya en PostgreSQL estándar y en que Drizzle genera SQL convencional.
+
+## Orden de despliegue de las migraciones `00052` a `00054`
+
+`00052` endurece los validadores del sync: el incidente exige descripción y la entrega «no conforme» exige observación.
+Un evento que la PWA anterior dejó en la cola del dispositivo con el formato viejo se rechaza y queda en revisión.
+Antes de desplegar, pida a la tripulación que sincronice los pendientes (la cola vacía) o descarte los eventos en
+revisión desde el indicador de cola. Las migraciones de Drizzle (`drizzle/`) se aplican antes que las de `supabase/`.

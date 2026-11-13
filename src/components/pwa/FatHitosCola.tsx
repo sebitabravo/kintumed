@@ -17,6 +17,9 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
   const [efectiva, setEfectiva] = useState<Fat>(fat);
   const [version, setVersion] = useState(0);
   const [aviso, setAviso] = useState<string | null>(null);
+  // Última FAT que la isla de hitos conoce: incluye lo registrado en esta sesión, para que una reconciliación o un
+  // montaje nuevo no lo pierda (un segundo toque generaría hito_duplicado).
+  const [memoria] = useState<{ actual: Fat }>({ actual: fat });
 
   useEffect(() => {
     let activo = true;
@@ -37,47 +40,50 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
 
     let desuscribir = (): void => undefined;
     let lecturaVigente = 0;
-    let actual = fat;
 
     abrirStoreCola(usuarioId, versionManifiesto)
       .then(async (store) => {
         const eventos = await store.leerEventos();
         if (!activo) return;
+        if (await hayDesfase()) {
+          if (activo) window.location.reload();
+          return;
+        }
+        const aplicada = aplicarHitosEnCola(memoria.actual, eventos);
+        if (aplicada !== memoria.actual) {
+          memoria.actual = aplicada;
+          setEfectiva(aplicada);
+          setVersion((v) => v + 1);
+        }
         // Cada cambio de la cola actualiza el texto de los hitos: aceptado deja de ser «pendiente» y uno que el
-        // servidor no aceptó vuelve a mostrarse sin registrar, con un aviso.
+        // servidor no aceptó vuelve a mostrarse sin registrar, con un aviso. Se suscribe después de aplicar la
+        // lectura inicial, para que ninguna reconciliación corra contra una FAT vieja.
         desuscribir = store.suscribirse(() => {
           const lectura = ++lecturaVigente;
           void store
             .leerEventos()
             .then((lista) => {
               if (!activo || lectura !== lecturaVigente) return;
-              const { fat: reconciliada, rechazados } = reconciliarHitosConCola(actual, lista);
+              const { fat: reconciliada, rechazados } = reconciliarHitosConCola(memoria.actual, lista);
               if (rechazados.length > 0) {
-                setAviso("El servidor no aceptó un hito. Revise los eventos en revisión y vuelva a registrarlo.");
+                setAviso(
+                  "El servidor no aceptó un hito. Revise los eventos en revisión y recargue la ficha para ver su estado actual.",
+                );
               }
-              if (reconciliada === actual) return;
-              actual = reconciliada;
+              if (reconciliada === memoria.actual) return;
+              memoria.actual = reconciliada;
               setEfectiva(reconciliada);
               setVersion((v) => v + 1);
             })
             .catch(() => undefined);
         });
-        if (await hayDesfase()) {
-          if (activo) window.location.reload();
-          return;
-        }
-        const aplicada = aplicarHitosEnCola(fat, eventos);
-        if (aplicada === fat) return;
-        actual = aplicada;
-        setEfectiva(aplicada);
-        setVersion((actual) => actual + 1);
       })
       .catch(() => undefined);
     return () => {
       activo = false;
       desuscribir();
     };
-  }, [fat, usuarioId, versionManifiesto]);
+  }, [fat, usuarioId, versionManifiesto, memoria]);
 
   const registrar: RegistradorHito = async ({ codigo, id, ocurridoEn }) => {
     let store;
@@ -93,6 +99,14 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
       tipo: `hito_${codigo}`,
       datos: { tipoHito: codigo },
     });
+    memoria.actual = {
+      ...memoria.actual,
+      hitos: memoria.actual.hitos.map((hito) =>
+        hito.codigo === codigo
+          ? { ...hito, registrado: { id: evento.id, ocurridoEn: evento.ocurridoEn, pendiente: true } }
+          : hito,
+      ),
+    };
     return { id: evento.id, tipoHito: codigo, ocurridoEn: evento.ocurridoEn, pendiente: true };
   };
 

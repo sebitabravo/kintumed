@@ -50,7 +50,8 @@ export function reconciliarHitosConCola(
   let cambio = false;
   const hitos = fat.hitos.map((hito) => {
     if (!hito.registrado?.pendiente) return hito;
-    const evento = delaAtencion.find((item) => item.tipo === `hito_${hito.codigo}`);
+    // Se empareja por el id del evento: uno viejo en revisión no tapa a uno nuevo pendiente del mismo hito.
+    const evento = delaAtencion.find((item) => item.id === hito.registrado?.id);
     if (evento?.estado === "pendiente") return hito;
     cambio = true;
     if (evento?.estado === "en_revision") {

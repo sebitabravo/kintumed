@@ -1,6 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
+import type { z } from "zod";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
-import { FUNCIONES_TRIPULACION } from "@/lib/despacho/despacho";
+import {
+  esquemaRespuestaMoviles,
+  esquemaRespuestaTripulantes,
+  FUNCIONES_TRIPULACION,
+} from "@/lib/despacho/despacho";
 import {
   armarTripulacion,
   ETIQUETA_FUNCION,
@@ -12,8 +17,8 @@ interface Props {
   solicitudId: string;
 }
 
-type Movil = { movilId: number; numero: string; tipoCodigo: string; baseCodigo: string; baseNombre: string };
-type Tripulante = { usuarioId: string; nombre: string; cargo: string | null };
+type Movil = z.infer<typeof esquemaRespuestaMoviles>["moviles"][number];
+type Tripulante = z.infer<typeof esquemaRespuestaTripulantes>["tripulantes"][number];
 type Fila = { usuarioId: string; funcion: FuncionTripulacion };
 
 const FILAS_INICIALES: Fila[] = [
@@ -46,8 +51,8 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
         ]);
         if (!respMoviles.ok) throw new Error(await leerCodigo(respMoviles));
         if (!respTripulantes.ok) throw new Error(await leerCodigo(respTripulantes));
-        const datosMoviles = (await respMoviles.json()) as { moviles: Movil[] };
-        const datosTripulantes = (await respTripulantes.json()) as { tripulantes: Tripulante[] };
+        const datosMoviles = esquemaRespuestaMoviles.parse(await respMoviles.json());
+        const datosTripulantes = esquemaRespuestaTripulantes.parse(await respTripulantes.json());
         if (!activo) return;
         setMoviles(datosMoviles.moviles);
         setTripulantes(datosTripulantes.tripulantes);
@@ -188,7 +193,11 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
                 type="button"
                 class={BOTON_SECUNDARIO}
                 disabled={enviando}
-                onClick={() => setFilas((actuales) => actuales.filter((_, i) => i !== indice))}
+                onClick={() => {
+                  setFilas((actuales) => actuales.filter((_, i) => i !== indice));
+                  // El botón desaparece con la fila: el foco pasa a «Agregar funcionario» (WCAG 2.4.3).
+                  document.getElementById("despacho-agregar")?.focus();
+                }}
               >
                 Quitar funcionario {indice + 1}
               </button>
@@ -196,6 +205,7 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
           </div>
         ))}
         <button
+          id="despacho-agregar"
           type="button"
           class={BOTON_SECUNDARIO}
           disabled={enviando}

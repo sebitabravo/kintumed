@@ -125,3 +125,16 @@ describe("reconciliarHitosConCola (RF-38, CU-17)", () => {
     expect(resultado.fat.hitos[1]?.registrado?.pendiente).toBeUndefined();
   });
 });
+
+describe("reconciliarHitosConCola: emparejado por id del evento", () => {
+  it("un evento viejo en revisión del mismo hito no tapa al nuevo pendiente", () => {
+    const fat = fatConRegistrados(1);
+    fat.hitos[1]!.registrado = { id: "nuevo", ocurridoEn: "2026-10-26T14:00:00.000Z", pendiente: true };
+    const resultado = reconciliarHitosConCola(fat, [
+      evento("salida", 1, { id: "viejo", estado: "en_revision" }),
+      evento("salida", 2, { id: "nuevo" }),
+    ]);
+    expect(resultado.fat).toBe(fat);
+    expect(resultado.rechazados).toEqual([]);
+  });
+});

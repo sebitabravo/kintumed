@@ -204,6 +204,18 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     allowedRoles: ["operadora"],
   },
   {
+    route: "/api/solicitudes/despacho/tripulantes",
+    method: "GET",
+    path: () => "/api/solicitudes/despacho/tripulantes",
+    allowedRoles: ["operadora"],
+  },
+  {
+    route: "/api/solicitudes/programacion",
+    method: "POST",
+    path: () => "/api/solicitudes/programacion",
+    allowedRoles: ["operadora"],
+  },
+  {
     route: "/api/solicitudes/evaluacion",
     method: "POST",
     path: () => "/api/solicitudes/evaluacion",

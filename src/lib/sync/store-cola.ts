@@ -37,6 +37,8 @@ export interface StoreCola {
   leerEstado(): EstadoIndicadorCola;
   // Eventos locales (pendientes y en revisión): la ficha los suma a lo que el servidor ya registró (KIN-025).
   leerEventos(): Promise<EventoCola[]>;
+  // Elimina de este dispositivo los eventos que el servidor no aceptó (en revisión). Devuelve cuántos quitó.
+  descartarEnRevision(): Promise<number>;
 }
 
 let storeActivo: StoreCola | null = null;
@@ -266,6 +268,20 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
 
   const leerEventos = (): Promise<EventoCola[]> => opciones.almacen.listar();
 
+  const descartarEnRevision = async (): Promise<number> => {
+    const eliminar = opciones.almacen.eliminar?.bind(opciones.almacen);
+    if (!eliminar) return 0;
+    try {
+      const enRevision = (await opciones.almacen.listar()).filter((evento) => evento.estado === "en_revision");
+      for (const evento of enRevision) await eliminar(evento.id);
+      await refrescarConteo();
+      return enRevision.length;
+    } catch (error) {
+      notificar({ ...estadoActual, error: "error_almacen" });
+      throw error;
+    }
+  };
+
   const instancia: StoreCola = {
     iniciar,
     detener,
@@ -275,6 +291,7 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     suscribirse,
     leerEstado,
     leerEventos,
+    descartarEnRevision,
   };
 
   return instancia;

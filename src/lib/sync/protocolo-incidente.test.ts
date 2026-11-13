@@ -12,7 +12,7 @@ const crearEvento = (indice: number, cambios: Partial<EventoSync> = {}): EventoS
   agregadoId: ATENCION_ID,
   tipo: "incidente",
   ocurridoEn: FECHA,
-  datos: { tipoIncidenteId: 3, impideContinuar: false },
+  datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion: "Vía cortada sintética" },
   ...cambios,
 });
 
@@ -23,17 +23,25 @@ describe("sync de incidente (KIN-019, CU-19)", () => {
     if (resultado.ok) expect(resultado.operacion.clase).toBe("incidente");
   });
 
-  it("rechaza texto libre en descripcion con dato_invalido", () => {
-    const resultado = validarPayloadEventoSync(
-      crearEvento(2, { datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion: "x" } }),
+  it("rechaza una descripción con RUN o sin descripción con dato_invalido", () => {
+    const conRun = validarPayloadEventoSync(
+      crearEvento(2, {
+        datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion: "Paciente 12.345.678-5" },
+      }),
     );
-    expect(resultado).toEqual({ ok: false, codigo: "dato_invalido" });
+    expect(conRun).toEqual({ ok: false, codigo: "dato_invalido" });
+    const sinDescripcion = validarPayloadEventoSync(
+      crearEvento(4, { datos: { tipoIncidenteId: 3, impideContinuar: false } }),
+    );
+    expect(sinDescripcion).toEqual({ ok: false, codigo: "dato_invalido" });
   });
 
-  it("rechaza el lote con 400 si descripcion aparece en datos", () => {
+  it("rechaza el lote con 400 si aparece una clave desconocida en datos", () => {
     const entrada = {
       eventos: [
-        crearEvento(3, { datos: { tipoIncidenteId: 3, impideContinuar: true, descripcion: "x" } }),
+        crearEvento(3, {
+          datos: { tipoIncidenteId: 3, impideContinuar: true, descripcion: "Vía cortada", notas: "x" },
+        }),
       ],
     };
     expect(evaluarEntradaSync(entrada, { id: USUARIO_ID, rol: "tripulacion" }).ok).toBe(false);

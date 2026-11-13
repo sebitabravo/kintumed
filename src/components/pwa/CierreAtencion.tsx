@@ -30,7 +30,9 @@ type Tono = "exito" | "neutro" | "error";
 type Aviso = { tono: Tono; texto: string };
 
 const MENSAJE_SIN_COLA =
-  "No se pudo abrir la cola local; el cierre no se puede guardar en este dispositivo.";
+  "No se pudo abrir la cola local. El cierre se enviará directamente al servidor y necesita señal.";
+const MENSAJE_ENVIO_DIRECTO =
+  "No se pudo enviar el cierre. Verifique la señal e intente nuevamente.";
 const MENSAJE_GUARDADO = "No se pudo guardar el cierre en este dispositivo. Intente nuevamente.";
 const MENSAJE_SIN_DATOS =
   "No se pudo cargar lo que falta para el cierre. Recargue la ficha para intentarlo nuevamente.";
@@ -139,7 +141,7 @@ export default function CierreAtencion({
   const faltantesLocales =
     faltantesServidor === null ? null : faltantesTrasCola(faltantesServidor, eventos, atencionId);
   const puedeCerrar =
-    store !== null &&
+    (store !== null || colaFallida) &&
     !enviando &&
     !cerrada &&
     !suspendida &&
@@ -163,18 +165,47 @@ export default function CierreAtencion({
           ? "El cierre ya está guardado y se enviará con señal."
           : "Todo está guardado. Puede cerrar la atención.";
 
+  // Sin cola local (almacenamiento bloqueado) el cierre viaja directo por el mismo endpoint de sync.
+  async function enviarDirecto(): Promise<void> {
+    const respuesta = await fetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventos: [
+          {
+            id: crypto.randomUUID(),
+            usuarioId,
+            agregado: "atencion",
+            agregadoId: atencionId,
+            tipo: "cerrar_atencion",
+            ocurridoEn: new Date().toISOString(),
+            datos: {},
+          },
+        ],
+      }),
+    });
+    const cuerpo = (await respuesta.json().catch(() => null)) as { resultados?: { estado?: string }[] } | null;
+    const estado = cuerpo?.resultados?.[0]?.estado;
+    if (!respuesta.ok || (estado !== "aceptado" && estado !== "duplicado")) throw new Error(MENSAJE_ENVIO_DIRECTO);
+    window.location.reload();
+  }
+
   async function cerrarAtencion(): Promise<void> {
-    if (!store) return;
+    if (!store && !colaFallida) return;
     setEnviando(true);
     setAviso(null);
     try {
+      if (!store) {
+        await enviarDirecto();
+        return;
+      }
       await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo: "cerrar_atencion", datos: {} });
       setEncolado(true);
       setConfirmando(false);
       setFoco("razon");
       setAviso({ tono: "neutro", texto: "Cierre guardado en este dispositivo: pendiente de sincronizar." });
     } catch {
-      setAviso({ tono: "error", texto: MENSAJE_GUARDADO });
+      setAviso({ tono: "error", texto: store ? MENSAJE_GUARDADO : MENSAJE_ENVIO_DIRECTO });
     } finally {
       setEnviando(false);
     }

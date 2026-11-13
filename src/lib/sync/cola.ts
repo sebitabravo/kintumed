@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { MAX_LOTE_SYNC } from "./constantes";
 
-export const ESPERA_BASE_MS = 2_000;
-export const ESPERA_MAXIMA_MS = 60_000;
+// CU-22, flujo alternativo 2a (Informe 2): espera exponencial de 5 s, 15 s, 45 s… hasta 5 min.
+export const ESPERA_BASE_MS = 5_000;
+export const FACTOR_ESPERA = 3;
+export const ESPERA_MAXIMA_MS = 300_000;
 
 export type EstadoEventoCola = "pendiente" | "en_revision";
 export type ResultadoEvento = "aceptado" | "duplicado" | "en_revision";
@@ -195,7 +197,7 @@ export function resolverEncolado(
 }
 
 export function esperaReintentoMs(intentos: number): number {
-  const factor = 2 ** Math.max(0, intentos - 1);
+  const factor = FACTOR_ESPERA ** Math.max(0, intentos - 1);
   return Math.min(ESPERA_BASE_MS * factor, ESPERA_MAXIMA_MS);
 }
 

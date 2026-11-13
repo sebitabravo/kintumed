@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Fat } from "@/lib/supabase/fat";
 import { esquemaResumenCierre } from "@/lib/supabase/cierre";
 import FatHitos, { registrarHito, type RegistradorHito } from "./FatHitos";
-import { aplicarHitosEnCola } from "./hitos-cola";
+import { aplicarHitosEnCola, reconciliarHitosConCola } from "./hitos-cola";
 import { abrirStoreCola } from "./sync/abrirStoreCola";
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Props) {
   const [efectiva, setEfectiva] = useState<Fat>(fat);
   const [version, setVersion] = useState(0);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -34,22 +35,47 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
       }
     };
 
+    let desuscribir = (): void => undefined;
+    let lecturaVigente = 0;
+    let actual = fat;
+
     abrirStoreCola(usuarioId, versionManifiesto)
       .then(async (store) => {
         const eventos = await store.leerEventos();
         if (!activo) return;
+        // Cada cambio de la cola actualiza el texto de los hitos: aceptado deja de ser «pendiente» y uno que el
+        // servidor no aceptó vuelve a mostrarse sin registrar, con un aviso.
+        desuscribir = store.suscribirse(() => {
+          const lectura = ++lecturaVigente;
+          void store
+            .leerEventos()
+            .then((lista) => {
+              if (!activo || lectura !== lecturaVigente) return;
+              const { fat: reconciliada, rechazados } = reconciliarHitosConCola(actual, lista);
+              if (rechazados.length > 0) {
+                setAviso("El servidor no aceptó un hito. Revise los eventos en revisión y vuelva a registrarlo.");
+              }
+              if (reconciliada === actual) return;
+              actual = reconciliada;
+              setEfectiva(reconciliada);
+              setVersion((v) => v + 1);
+            })
+            .catch(() => undefined);
+        });
         if (await hayDesfase()) {
           if (activo) window.location.reload();
           return;
         }
         const aplicada = aplicarHitosEnCola(fat, eventos);
         if (aplicada === fat) return;
+        actual = aplicada;
         setEfectiva(aplicada);
         setVersion((actual) => actual + 1);
       })
       .catch(() => undefined);
     return () => {
       activo = false;
+      desuscribir();
     };
   }, [fat, usuarioId, versionManifiesto]);
 
@@ -70,5 +96,14 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
     return { id: evento.id, tipoHito: codigo, ocurridoEn: evento.ocurridoEn, pendiente: true };
   };
 
-  return <FatHitos key={version} fat={efectiva} registrar={registrar} />;
+  return (
+    <>
+      {aviso && (
+        <p role="alert" class="mb-4 text-base font-medium text-ink">
+          {aviso}
+        </p>
+      )}
+      <FatHitos key={version} fat={efectiva} registrar={registrar} />
+    </>
+  );
 }

@@ -17,6 +17,7 @@ export const esquemaEventoSync = z
   .object({
     id: z.uuid(),
     usuarioId: z.uuid(),
+    dispositivoId: z.uuid().optional(),
     agregado: z.string().regex(/^[a-z_]{1,20}$/),
     agregadoId: z.uuid(),
     tipo: z.string().regex(/^[a-z_]{1,40}$/),

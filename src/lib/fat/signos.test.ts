@@ -33,10 +33,26 @@ describe("esquemaControlSignos (KIN-019, CU-18)", () => {
     expect(esquemaControlSignos.safeParse({ fc: 251 }).success).toBe(false);
   });
 
-  it("rechaza decimales en enteros y temperatura fuera de 0–99,9", () => {
+  it("rechaza decimales en enteros y temperatura fuera de 25–45 °C", () => {
     expect(esquemaControlSignos.safeParse({ fc: 80.5 }).success).toBe(false);
-    expect(esquemaControlSignos.safeParse({ temperatura: 99.9 }).success).toBe(true);
-    expect(esquemaControlSignos.safeParse({ temperatura: 100 }).success).toBe(false);
+    for (const [temperatura, valida] of [[24.9, false], [25, true], [36.6, true], [45, true], [45.1, false]] as const) {
+      expect(esquemaControlSignos.safeParse({ temperatura }).success, `temperatura ${temperatura}`).toBe(valida);
+    }
+  });
+
+  // Rangos de plausibilidad (rango de medición de monitores y glucómetros), no umbrales clínicos.
+  it.each([
+    ["paSistolica", 29, false], ["paSistolica", 30, true], ["paSistolica", 270, true], ["paSistolica", 271, false],
+    ["paDiastolica", 9, false], ["paDiastolica", 10, true], ["paDiastolica", 245, true], ["paDiastolica", 246, false],
+    ["fr", -1, false], ["fr", 0, true], ["fr", 150, true], ["fr", 151, false],
+    ["hgt", 19, false], ["hgt", 20, true], ["hgt", 600, true], ["hgt", 601, false],
+  ] as const)("%s = %i es válido: %s", (campo, valor, valido) => {
+    expect(esquemaControlSignos.safeParse({ [campo]: valor }).success).toBe(valido);
+  });
+
+  it("rechaza una presión diastólica mayor que la sistólica", () => {
+    expect(esquemaControlSignos.safeParse({ paSistolica: 80, paDiastolica: 120 }).success).toBe(false);
+    expect(esquemaControlSignos.safeParse({ paSistolica: 120, paDiastolica: 120 }).success).toBe(true);
   });
 
   it("rechaza claves desconocidas y alias snake_case", () => {

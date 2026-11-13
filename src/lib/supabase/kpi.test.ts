@@ -24,7 +24,7 @@ function crearMockSupabase(respuestas: Record<string, { data: unknown; error: un
 describe("cargarDatosKpi (KIN-026)", () => {
   it("normaliza filas de claves, solicitudes, atenciones, eventos y exportaciones", async () => {
     const supabase = crearMockSupabase({
-      clave_traslado: { data: [{ id: 6, codigo: "6", descripcion: "Domicilio" }], error: null },
+      clave_traslado: { data: [{ id: 6, descripcion: "Domicilio" }], error: null },
       solicitud_traslado: {
         data: [{ id: "s1", clave_id: 6, recibida_en: "2026-10-10T10:00:00.000Z" }],
         error: null,

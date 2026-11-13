@@ -39,19 +39,14 @@ export async function cargarDatosKpi(
 ): Promise<ResultadoCargaKpi> {
   const clavesResp = await supabase
     .from("clave_traslado")
-    .select("id, codigo, descripcion")
+    .select("id, descripcion")
     .order("id", { ascending: true });
   if (clavesResp.error || !Array.isArray(clavesResp.data)) return { ok: false };
 
   const claves: ClaveKpi[] = clavesResp.data
     .map(comoRegistro)
-    .filter(
-      (r) =>
-        Number.isInteger(Number(r.id)) &&
-        typeof r.codigo === "string" &&
-        typeof r.descripcion === "string",
-    )
-    .map((r) => ({ id: Number(r.id), codigo: String(r.codigo), descripcion: String(r.descripcion) }));
+    .filter((r) => Number.isInteger(Number(r.id)) && typeof r.descripcion === "string")
+    .map((r) => ({ id: Number(r.id), codigo: String(r.id), descripcion: String(r.descripcion) }));
 
   const solicitudesRaw = await leerPaginado((desde, hasta) => {
     let q = supabase

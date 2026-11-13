@@ -71,7 +71,25 @@ const ETIQUETA_HITO: Record<string, string> = {
   hito_regreso: "Regreso a la base",
   hito_en_base: "Móvil en base",
   hito_disponible: "Móvil disponible",
+  control_signos: "Control de signos",
+  incidente: "Incidente en ruta",
+  entrega: "Entrega y receptor",
+  liberar_movil: "Liberación del móvil",
+  cerrar_atencion: "Cierre de la atención",
 };
+
+// Resultado propio de los eventos de la atención: su `estado_nuevo` no es el de la solicitud (D-23, D-106).
+const RESULTADO_EVENTO_ATENCION: Record<string, string> = {
+  control_signos: "Registrado",
+  incidente: "Registrado",
+  entrega: "Registrada",
+  liberar_movil: "Móvil liberado",
+  cerrar_atencion: "Atención cerrada",
+};
+
+// Eventos de una misma transacción comparten ambas marcas: el hito va antes que la liberación del móvil y el cierre.
+const ORDEN_CAUSAL: Record<string, number> = { liberar_movil: 1, cerrar_atencion: 2 };
+const ordenCausal = (tipo: string): number => ORDEN_CAUSAL[tipo] ?? 0;
 
 const RESULTADOS_INTENTO: Record<string, string> = {
   aceptada: "Aceptada",
@@ -110,18 +128,21 @@ function compararInstantes(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-// Triple criterio: `ocurrido_en`, luego `recibido_en` y por último `id` para que el orden sea
-// determinista aunque dos eventos compartan ambas marcas.
+// Criterios: `ocurrido_en`, `recibido_en`, el orden causal de los eventos de una misma transacción y por último
+// `id`, para que el orden sea determinista aunque dos eventos compartan ambas marcas.
 export function ordenarEventos(eventos: readonly EventoHistorial[]): EventoHistorial[] {
   return [...eventos].sort(
     (a, b) =>
       compararInstantes(a.ocurridoEn, b.ocurridoEn) ||
       compararInstantes(a.recibidoEn, b.recibidoEn) ||
+      ordenCausal(a.tipo) - ordenCausal(b.tipo) ||
       a.id.localeCompare(b.id),
   );
 }
 
 function resultadoDe(evento: EventoHistorial): string {
+  const propio = RESULTADO_EVENTO_ATENCION[evento.tipo];
+  if (propio) return propio;
   if (evento.estadoNuevo && esEstadoSolicitud(evento.estadoNuevo)) {
     return ETIQUETA_ESTADO_SOLICITUD[evento.estadoNuevo];
   }
@@ -181,6 +202,8 @@ export function reconstruirEstado(
 ): EstadoSolicitud | null {
   let estado: EstadoSolicitud | null = null;
   for (const evento of ordenarEventos(eventos)) {
+    // El cierre de la atención no cambia la solicitud en la ruta suspendida (D-23): el que manda es `cerrar`.
+    if (evento.tipo === "cerrar_atencion") continue;
     if (evento.estadoNuevo && esEstadoSolicitud(evento.estadoNuevo)) {
       estado = evento.estadoNuevo;
     }

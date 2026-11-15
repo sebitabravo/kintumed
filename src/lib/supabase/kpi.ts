@@ -15,10 +15,19 @@ import type {
 export type ResultadoCargaKpi = { ok: true; datos: DatosKpiEntrada } | { ok: false };
 
 const TAMANO_LOTE = 1000;
+const TAMANO_LOTE_IN = 150;
 type Registro = Record<string, unknown>;
 
 const comoRegistro = (fila: unknown): Registro =>
   fila !== null && typeof fila === "object" ? (fila as Registro) : {};
+
+function enLotes<T>(items: readonly T[], tamano = TAMANO_LOTE_IN): T[][] {
+  const lotes: T[][] = [];
+  for (let i = 0; i < items.length; i += tamano) {
+    lotes.push(items.slice(i, i + tamano));
+  }
+  return lotes;
+}
 
 async function leerPaginado(
   construir: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>,
@@ -33,20 +42,89 @@ async function leerPaginado(
   return acumulado;
 }
 
+async function leerPorLotes(
+  construir: (lote: string[], desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>,
+  ids: readonly string[],
+): Promise<Registro[] | null> {
+  const acumulado: Registro[] = [];
+  for (const lote of enLotes(ids)) {
+    const filas = await leerPaginado((desde, hasta) => construir(lote, desde, hasta));
+    if (filas === null) return null;
+    acumulado.push(...filas);
+  }
+  return acumulado;
+}
+
+async function leerEventosDeLote(
+  supabase: SupabaseClient,
+  loteIds?: readonly string[],
+): Promise<Registro[] | null> {
+  const acumulado: Registro[] = [];
+  let ultimoOc: string | null = null;
+  let ultimoId: string | null = null;
+
+  for (;;) {
+    let q = supabase
+      .from("evento")
+      .select("id, agregado, agregado_id, tipo, datos, origen, ocurrido_en, recibido_en")
+      .order("ocurrido_en", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(TAMANO_LOTE);
+    if (loteIds) q = q.in("agregado_id", [...loteIds]);
+    if (ultimoOc && ultimoId) {
+      // Comillas dobles evitan que PostgREST rompa el filtro `.or()` con los `:` de ISO-8601.
+      q = q.or(`ocurrido_en.gt."${ultimoOc}",and(ocurrido_en.eq."${ultimoOc}",id.gt.${ultimoId})`);
+    }
+    const { data, error } = await q;
+    if (error || !Array.isArray(data)) return null;
+    for (const fila of data) acumulado.push(comoRegistro(fila));
+    if (data.length < TAMANO_LOTE) break;
+    const ultima = comoRegistro(data[data.length - 1]);
+    if (typeof ultima.ocurrido_en !== "string" || typeof ultima.id !== "string") break;
+    ultimoOc = ultima.ocurrido_en;
+    ultimoId = ultima.id;
+  }
+  return acumulado;
+}
+
+async function leerEventosPaginado(
+  supabase: SupabaseClient,
+  agregadoIds?: readonly string[],
+): Promise<Registro[] | null> {
+  if (!agregadoIds) return leerEventosDeLote(supabase);
+  const acumulado: Registro[] = [];
+  for (const lote of enLotes(agregadoIds)) {
+    const filas = await leerEventosDeLote(supabase, lote);
+    if (filas === null) return null;
+    acumulado.push(...filas);
+  }
+  return acumulado;
+}
+
+export async function cargarClavesKpi(supabase: SupabaseClient): Promise<ClaveKpi[] | null> {
+  const { data, error } = await supabase
+    .from("clave_traslado")
+    .select("id, descripcion, vigente")
+    .order("id", { ascending: true });
+  if (error || !Array.isArray(data)) return null;
+
+  return data
+    .map(comoRegistro)
+    .filter((r) => Number.isInteger(Number(r.id)) && typeof r.descripcion === "string")
+    .map((r) => ({
+      id: Number(r.id),
+      codigo: String(r.id),
+      descripcion: String(r.descripcion),
+      vigente: r.vigente !== false,
+    }));
+}
+
 export async function cargarDatosKpi(
   supabase: SupabaseClient,
   filtros: FiltrosIndicadores,
 ): Promise<ResultadoCargaKpi> {
-  const clavesResp = await supabase
-    .from("clave_traslado")
-    .select("id, descripcion")
-    .order("id", { ascending: true });
-  if (clavesResp.error || !Array.isArray(clavesResp.data)) return { ok: false };
-
-  const claves: ClaveKpi[] = clavesResp.data
-    .map(comoRegistro)
-    .filter((r) => Number.isInteger(Number(r.id)) && typeof r.descripcion === "string")
-    .map((r) => ({ id: Number(r.id), codigo: String(r.id), descripcion: String(r.descripcion) }));
+  const claves = await cargarClavesKpi(supabase);
+  if (claves === null) return { ok: false };
 
   const solicitudesRaw = await leerPaginado((desde, hasta) => {
     let q = supabase
@@ -61,36 +139,6 @@ export async function cargarDatosKpi(
   });
   if (solicitudesRaw === null) return { ok: false };
 
-  const atencionesRaw = await leerPaginado((desde, hasta) =>
-    supabase
-      .from("atencion_traslado")
-      .select("id, solicitud_id")
-      .order("id", { ascending: true })
-      .range(desde, hasta),
-  );
-  if (atencionesRaw === null) return { ok: false };
-
-  const eventosRaw = await leerPaginado((desde, hasta) => {
-    let q = supabase
-      .from("evento")
-      .select("id, agregado, agregado_id, tipo, datos, origen, ocurrido_en, recibido_en")
-      .order("ocurrido_en", { ascending: true })
-      .order("id", { ascending: true });
-    if (filtros.desde) q = q.gte("ocurrido_en", inicioDiaChile(filtros.desde));
-    if (filtros.hasta) q = q.lt("ocurrido_en", finDiaChile(filtros.hasta));
-    return q.range(desde, hasta);
-  });
-  if (eventosRaw === null) return { ok: false };
-
-  const exportacionesRaw = await leerPaginado((desde, hasta) =>
-    supabase
-      .from("exportacion_estadistica")
-      .select("hasta, generado_en")
-      .order("generado_en", { ascending: true })
-      .range(desde, hasta),
-  );
-  if (exportacionesRaw === null) return { ok: false };
-
   const solicitudes: SolicitudKpi[] = solicitudesRaw
     .filter(
       (r) =>
@@ -99,6 +147,84 @@ export async function cargarDatosKpi(
         typeof r.recibida_en === "string",
     )
     .map((r) => ({ id: String(r.id), claveId: Number(r.clave_id), recibidaEn: String(r.recibida_en) }));
+
+  const hayFiltroSolicitud = Boolean(filtros.desde || filtros.hasta || filtros.claveId);
+  const solicitudIds = solicitudes.map((s) => s.id);
+
+  let atencionesRaw: Registro[] | null = [];
+  let eventosRaw: Registro[] | null = [];
+  let entregasRaw: Registro[] | null = [];
+
+  if (hayFiltroSolicitud) {
+    if (solicitudIds.length > 0) {
+      atencionesRaw = await leerPorLotes(
+        (lote, desde, hasta) =>
+          supabase
+            .from("atencion_traslado")
+            .select("id, solicitud_id")
+            .in("solicitud_id", lote)
+            .order("id", { ascending: true })
+            .range(desde, hasta),
+        solicitudIds,
+      );
+      if (atencionesRaw === null) return { ok: false };
+
+      const atencionIds = atencionesRaw
+        .filter((r) => typeof r.id === "string" && typeof r.solicitud_id === "string")
+        .map((r) => String(r.id));
+
+      eventosRaw = await leerEventosPaginado(supabase, [...solicitudIds, ...atencionIds]);
+      if (eventosRaw === null) return { ok: false };
+
+      entregasRaw =
+        atencionIds.length > 0
+          ? await leerPorLotes(
+              (lote, desde, hasta) =>
+                supabase
+                  .from("entrega_paciente")
+                  .select("atencion_id")
+                  .in("atencion_id", lote)
+                  .order("id", { ascending: true })
+                  .range(desde, hasta),
+              atencionIds,
+            )
+          : [];
+      if (entregasRaw === null) return { ok: false };
+    }
+  } else {
+    atencionesRaw = await leerPaginado((desde, hasta) =>
+      supabase
+        .from("atencion_traslado")
+        .select("id, solicitud_id")
+        .order("id", { ascending: true })
+        .range(desde, hasta),
+    );
+    if (atencionesRaw === null) return { ok: false };
+
+    eventosRaw = await leerEventosPaginado(supabase);
+    if (eventosRaw === null) return { ok: false };
+
+    entregasRaw = await leerPaginado((desde, hasta) =>
+      supabase
+        .from("entrega_paciente")
+        .select("atencion_id")
+        .order("id", { ascending: true })
+        .range(desde, hasta),
+    );
+    if (entregasRaw === null) return { ok: false };
+  }
+
+  const exportacionesRaw = await leerPaginado((desde, hasta) => {
+    let q = supabase
+      .from("exportacion_estadistica")
+      .select("hasta, generado_en")
+      .order("generado_en", { ascending: true })
+      .order("id", { ascending: true });
+    if (filtros.desde) q = q.gte("hasta", filtros.desde);
+    if (filtros.hasta) q = q.lte("hasta", filtros.hasta);
+    return q.range(desde, hasta);
+  });
+  if (exportacionesRaw === null) return { ok: false };
 
   const atenciones: AtencionKpi[] = atencionesRaw
     .filter((r) => typeof r.id === "string" && typeof r.solicitud_id === "string")
@@ -133,8 +259,12 @@ export async function cargarDatosKpi(
     .filter((r) => typeof r.hasta === "string" && typeof r.generado_en === "string")
     .map((r) => ({ hasta: String(r.hasta), generadoEn: String(r.generado_en) }));
 
+  const entregasAtencionIds: string[] = entregasRaw
+    .filter((r) => typeof r.atencion_id === "string")
+    .map((r) => String(r.atencion_id));
+
   return {
     ok: true,
-    datos: { claves, solicitudes, atenciones, eventos, exportaciones },
+    datos: { claves, solicitudes, atenciones, eventos, exportaciones, entregasAtencionIds },
   };
 }

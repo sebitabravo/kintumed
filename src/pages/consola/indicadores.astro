@@ -40,7 +40,7 @@ if (!autorizado) {
   }
 
   if (validacion && !validacion.ok) {
-    Astro.response.status = 400;
+    if (!errorCarga) Astro.response.status = 400;
   } else if (filtros && !errorCarga) {
     const carga = await cargarDatosKpi(supabase, filtros);
     if (!carga.ok) {
@@ -183,12 +183,13 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
         {errores.length > 0 && (
           <Aviso tono="error">
             <p class="font-semibold">Revise los filtros:</p>
-            <ul class="mt-2 list-disc space-y-1 pl-5">
+            <ul class="mt-2 list-disc space-y-2 pl-5">
               {errores.map((error) => (
                 <li>
                   <a
                     href={`#filtro-${error.campo}`}
-                    class="inline-flex min-h-11 items-center underline underline-offset-4"
+                    class="inline-flex min-h-11 items-center rounded-control underline underline-offset-4
+                      focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
                   >
                     {error.mensaje}
                   </a>

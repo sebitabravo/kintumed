@@ -243,9 +243,9 @@ describe("mismoContenido", () => {
 });
 
 describe("esperaReintentoMs", () => {
-  it("duplica la espera y la topa en 60 s", () => {
+  it("triplica la espera y la topa en 5 min (CU-22 2a)", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map((intentos) => esperaReintentoMs(intentos))).toEqual([
-      2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000,
+      5_000, 15_000, 45_000, 135_000, 300_000, 300_000, 300_000,
     ]);
   });
 
@@ -253,7 +253,7 @@ describe("esperaReintentoMs", () => {
     const fallido = programarFallo(evento(), AHORA + 1_000);
 
     expect(fallido.intentos).toBe(1);
-    expect(fallido.proximoIntentoEn).toBe(AHORA + 3_000);
+    expect(fallido.proximoIntentoEn).toBe(AHORA + 6_000);
   });
 });
 
@@ -402,7 +402,7 @@ describe("resolverLiquidacion y resolverReintento (compare-and-set)", () => {
     if (accion.accion === "guardar") {
       expect(accion.evento.intentos).toBe(1);
       expect(accion.evento.revision).toBe(1);
-      expect(accion.evento.proximoIntentoEn).toBe(AHORA + 2_000);
+      expect(accion.evento.proximoIntentoEn).toBe(AHORA + 5_000);
     }
   });
 

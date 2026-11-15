@@ -103,6 +103,7 @@ describe("POST /api/solicitudes", () => {
       p_paciente_codigo: "PAC-0001",
       p_sala_cama_origen: null,
       p_observaciones: null,
+      p_requerimientos: [],
     });
   });
 

@@ -134,3 +134,15 @@ describe("CierreAtencion (KIN-025, CU-21, CU-23)", () => {
     expect(textoNodo(arbol).toLowerCase()).not.toContain("recepción confirmada");
   });
 });
+
+describe("CierreAtencion sin cola local (RF-38, respaldo)", () => {
+  it("permite cerrar enviando directo cuando la cola no abre", () => {
+    const arbol = mostrar({}, { 1: true });
+    expect(botonCerrar(arbol)?.props?.disabled).toBe(false);
+    expect(textoNodo(arbol)).toContain("se enviará directamente al servidor");
+  });
+
+  it("sigue bloqueando el cierre mientras la cola abre y no ha fallado", () => {
+    expect(botonCerrar(mostrar({}))?.props?.disabled).toBe(true);
+  });
+});

@@ -30,6 +30,12 @@ export const esquemaAltaSolicitud = z.object({
     .max(2000)
     .nullish()
     .transform((valor) => valor || null),
+  // SP 1.1: requerimientos y condiciones del catálogo (18 ítems). Sin repetidos; la base verifica vigencia.
+  requerimientoIds: z
+    .array(idCatalogo)
+    .max(18)
+    .refine((ids) => new Set(ids).size === ids.length, "Requerimientos repetidos")
+    .default([]),
 });
 
 export type AltaSolicitud = z.infer<typeof esquemaAltaSolicitud>;

@@ -29,7 +29,27 @@ export const esquemaEntregaSync = z
       }
     }),
     conforme: z.boolean({ error: "Indique si el receptor conforma la entrega." }),
+    // CU-20 3a: «no conforme» exige observación; con conformidad es opcional. Mismo límite que el CHECK (200).
+    observacion: z
+      .string({ error: "La observación debe ser texto." })
+      .trim()
+      .max(200, { error: "La observación no puede superar 200 caracteres." })
+      .superRefine((valor, ctx) => {
+        if (valor !== "" && detectarPii({ observacion: valor }, { nombresSinMarcadorEn: ["observacion"] }).length > 0) {
+          ctx.addIssue({ code: "custom", message: "La observación no debe incluir nombres de personas ni RUN." });
+        }
+      })
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((entrega, ctx) => {
+    if (!entrega.conforme && !entrega.observacion) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["observacion"],
+        message: "Indique por qué el receptor no conforma la entrega.",
+      });
+    }
+  });
 
 export type EntregaSync = z.infer<typeof esquemaEntregaSync>;

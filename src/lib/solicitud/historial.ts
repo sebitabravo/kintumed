@@ -76,6 +76,7 @@ const ETIQUETA_HITO: Record<string, string> = {
   entrega: "Entrega y receptor",
   liberar_movil: "Liberación del móvil",
   cerrar_atencion: "Cierre de la atención",
+  fijar_programacion: "Fecha de programación fijada",
 };
 
 // Resultado propio de los eventos de la atención: su `estado_nuevo` no es el de la solicitud (D-23, D-106).

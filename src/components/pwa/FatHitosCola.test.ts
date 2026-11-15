@@ -49,9 +49,16 @@ const vaciar = () => new Promise((resolver) => setTimeout(resolver, 0));
 const recarga = vi.fn();
 
 function registradorDe(): RegistradorHito {
-  const arbol = FatHitosCola(props) as unknown as { props: { registrar: RegistradorHito } };
-  return arbol.props.registrar;
+  // El árbol es un fragmento: aviso (opcional) y la isla de hitos, que recibe `registrar`.
+  const arbol = FatHitosCola(props) as unknown as { props: { children: unknown } };
+  const hijos = ([] as unknown[]).concat(arbol.props.children).flat();
+  const isla = hijos.find(
+    (hijo) => typeof hijo === "object" && hijo !== null && "props" in hijo && (hijo as { props: { registrar?: unknown } }).props.registrar,
+  ) as { props: { registrar: RegistradorHito } };
+  return isla.props.registrar;
 }
+
+const suscribirse = () => () => undefined;
 
 beforeEach(() => {
   entorno.efectos = [];
@@ -103,7 +110,7 @@ describe("FatHitosCola (KIN-025, RF-38, CU-17)", () => {
   });
 
   it("recarga la ficha si el servidor ya tiene hitos que el HTML no muestra", async () => {
-    entorno.abrir = async () => ({ leerEventos: async () => [] });
+    entorno.abrir = async () => ({ leerEventos: async () => [], suscribirse });
     const faltantes = CODIGOS.slice(2).map((codigo) => `hito_${codigo}`);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ estado: "en_curso", faltantes }))));
 
@@ -115,7 +122,7 @@ describe("FatHitosCola (KIN-025, RF-38, CU-17)", () => {
   });
 
   it("no recarga cuando el HTML coincide con el servidor", async () => {
-    entorno.abrir = async () => ({ leerEventos: async () => [] });
+    entorno.abrir = async () => ({ leerEventos: async () => [], suscribirse });
     const faltantes = CODIGOS.slice(1).map((codigo) => `hito_${codigo}`);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ estado: "despachada", faltantes }))));
 

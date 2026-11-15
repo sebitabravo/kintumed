@@ -2,30 +2,44 @@ import { describe, expect, it } from "vitest";
 import { esquemaIncidenteSync } from "./incidente";
 
 describe("esquemaIncidenteSync (KIN-019, CU-19)", () => {
-  it("acepta tipo de incidente del catálogo e impideContinuar booleano", () => {
-    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: true }).success).toBe(
-      true,
-    );
+  const descripcion = "Vía cortada sintética";
+
+  it("acepta tipo de incidente, impideContinuar booleano y descripción sintética (RF-37)", () => {
+    expect(
+      esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: true, descripcion }).success,
+    ).toBe(true);
   });
 
-  it("exige impideContinuar", () => {
-    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3 }).success).toBe(false);
+  it("exige impideContinuar y descripción", () => {
+    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, descripcion }).success).toBe(false);
+    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: true }).success).toBe(false);
+    expect(
+      esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: true, descripcion: "  " }).success,
+    ).toBe(false);
   });
 
-  it("rechaza texto libre en descripcion: el sync no lo acepta (contrato KIN-018)", () => {
-    const resultado = esquemaIncidenteSync.safeParse({
-      tipoIncidenteId: 3,
-      impideContinuar: false,
-      descripcion: "texto libre",
-    });
-    expect(resultado.success).toBe(false);
+  it("rechaza un RUN o un nombre de persona en la descripción (Tabla 56)", () => {
+    for (const texto of ["Paciente 12.345.678-5 con fiebre", "Se avisó a Juan Perez del servicio"]) {
+      const resultado = esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: false, descripcion: texto });
+      expect(resultado.success, texto).toBe(false);
+    }
+  });
+
+  it("rechaza más de 200 caracteres y claves desconocidas", () => {
+    expect(
+      esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: false, descripcion: "a".repeat(201) })
+        .success,
+    ).toBe(false);
+    expect(
+      esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: false, descripcion, notas: "x" }).success,
+    ).toBe(false);
   });
 
   it("rechaza tipoIncidenteId no entero o fuera de smallint positivo", () => {
-    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 0, impideContinuar: false }).success).toBe(
+    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 0, impideContinuar: false, descripcion }).success).toBe(
       false,
     );
-    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 2.5, impideContinuar: false }).success).toBe(
+    expect(esquemaIncidenteSync.safeParse({ tipoIncidenteId: 2.5, impideContinuar: false, descripcion }).success).toBe(
       false,
     );
   });

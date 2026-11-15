@@ -130,7 +130,8 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
           from,
           9001,
           pair === "en_gestion_cama->programada" ? 9001 : null,
-          pair === "registrada->programada" ? FIXTURE_TIMESTAMP : null,
+          // RF-25 (00051): el despacho exige la fecha de programación, igual que `programar`.
+          pair === "registrada->programada" || pair === "programada->despachada" ? FIXTURE_TIMESTAMP : null,
         ],
       );
 

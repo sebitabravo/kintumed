@@ -208,12 +208,42 @@ describe("sincronización de entrega y receptor (KIN-020, CU-20, D-14)", () => {
       await llegarAEntregada(context);
       await callSync(context, [entrega(12, context, DATOS_VALIDOS)]);
       const divergente = await callSync(context, [
-        entrega(12, context, { ...DATOS_VALIDOS, conforme: false }),
+        entrega(12, context, { ...DATOS_VALIDOS, conforme: false, observacion: "Receptor no firma conformidad" }),
       ]);
       expect(divergente.rows[0]?.respuesta).toEqual({
         resultados: [{ id: uuid(12), estado: "en_revision" }],
       });
       expect(await contarEntregas(context)).toBe(1);
+    }));
+
+  it("registra «no conforme» con su observación (CU-20 3a)", () =>
+    transaction(async (context) => {
+      await llegarAEntregada(context);
+      const respuesta = await callSync(context, [
+        entrega(40, context, { ...DATOS_VALIDOS, conforme: false, observacion: "  Receptor no firma conformidad  " }),
+      ]);
+      expect(respuesta.error).toBeUndefined();
+      const { rows } = await context.client.query(
+        "SELECT conforme, observacion FROM public.entrega_paciente WHERE atencion_id = $1",
+        [context.attention],
+      );
+      expect(rows).toEqual([{ conforme: false, observacion: "Receptor no firma conformidad" }]);
+    }));
+
+  it("rechaza «no conforme» sin observación y observaciones con RUN o nombre de persona", () =>
+    transaction(async (context) => {
+      await llegarAEntregada(context);
+      for (const [indice, datos] of [
+        [41, { ...DATOS_VALIDOS, conforme: false }],
+        [42, { ...DATOS_VALIDOS, conforme: false, observacion: "   " }],
+        [43, { ...DATOS_VALIDOS, conforme: false, observacion: "Habló con 12.345.678-5" }],
+        [44, { ...DATOS_VALIDOS, conforme: false, observacion: "Lo recibió Juan Perez" }],
+        [45, { ...DATOS_VALIDOS, conforme: true, observacion: "a".repeat(201) }],
+      ] as const) {
+        const respuesta = await callSync(context, [entrega(indice, context, datos)]);
+        expect(respuesta.error, `caso ${indice}`).toMatchObject({ code: "P0001", message: "dato_invalido" });
+      }
+      expect(await contarEntregas(context)).toBe(0);
     }));
 
   it("rechaza la entrega antes del hito entrega con estado_invalido y no deja fila", () =>

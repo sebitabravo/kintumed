@@ -159,14 +159,14 @@ describe("crearSincronizador", () => {
 
     const [guardado] = await almacen.listar();
     expect(guardado?.intentos).toBe(1);
-    expect(guardado?.proximoIntentoEn).toBe(AHORA + 2_000);
-    expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual([2_000]);
+    expect(guardado?.proximoIntentoEn).toBe(AHORA + 5_000);
+    expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual([5_000]);
 
-    entorno.avanzar(2_000);
+    entorno.avanzar(5_000);
     await sincronizador.intentar();
     const [segundo] = await almacen.listar();
     expect(segundo?.intentos).toBe(2);
-    expect(segundo?.proximoIntentoEn).toBe(AHORA + 6_000);
+    expect(segundo?.proximoIntentoEn).toBe(AHORA + 20_000);
   });
 
   it("no envía antes de la espera, salvo cuando el reintento es inmediato", async () => {
@@ -336,8 +336,8 @@ describe("crearSincronizador", () => {
     const restantes = await almacen.listar();
     expect(restantes).toHaveLength(1);
     expect(restantes[0]?.intentos).toBe(1);
-    expect(restantes[0]?.proximoIntentoEn).toBe(AHORA + 2_000);
-    expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual([2_000]);
+    expect(restantes[0]?.proximoIntentoEn).toBe(AHORA + 5_000);
+    expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual([5_000]);
   });
 
   it("detener cancela el reintento programado", async () => {

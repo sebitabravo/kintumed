@@ -59,6 +59,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     p_paciente_codigo: datos.pacienteCodigo,
     p_sala_cama_origen: datos.salaCamaOrigen ?? null,
     p_observaciones: datos.observaciones ?? null,
+    p_requerimientos: datos.requerimientoIds,
   });
 
   if (error) {

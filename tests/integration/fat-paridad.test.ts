@@ -44,7 +44,7 @@ async function fixture(client: PoolClient, state: string, prefix: number) {
     const eventId = `00000000-0015-4000-8000-${String(510 + milestone.orden).padStart(12, "0")}`;
     await client.query(
       `INSERT INTO public.evento (id, agregado, agregado_id, tipo, actor_id, origen, ocurrido_en, recibido_en)
-       VALUES ($1, 'atencion', $2, 'fixture', $3, 'prueba', $4, $4)`,
+       VALUES ($1, 'atencion', $2, 'fixture', $3, 'sistema', $4, $4)`,
       [eventId, attentionId, fixtures.users.tripulacion, timestamp],
     );
     await client.query(

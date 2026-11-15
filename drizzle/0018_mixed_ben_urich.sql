@@ -1,0 +1,1 @@
+ALTER TABLE "control_signos" ADD CONSTRAINT "control_signos_pa_orden" CHECK (pa_diastolica <= pa_sistolica);

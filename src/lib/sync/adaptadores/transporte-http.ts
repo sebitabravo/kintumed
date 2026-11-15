@@ -13,6 +13,8 @@ export interface OpcionesTransporteHttp {
   timeoutMs?: number;
   programar?: (fn: () => void, ms: number) => number;
   cancelar?: (id: number) => void;
+  // UUID de la instalación de la PWA (Anexo A, `dispositivo`); opcional.
+  dispositivoId?: () => string | null;
 }
 
 function esAborto(error: unknown): boolean {
@@ -22,7 +24,8 @@ function esAborto(error: unknown): boolean {
   return false;
 }
 
-const cuerpoEvento = (evento: EventoCola) => ({
+const cuerpoEvento = (evento: EventoCola, dispositivoId: string | null) => ({
+  ...(dispositivoId ? { dispositivoId } : {}),
   id: evento.id,
   usuarioId: evento.usuarioId,
   agregado: evento.agregado,
@@ -60,7 +63,7 @@ export function crearTransporteHttp(
           respuesta = await solicitar("/api/sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ eventos: eventos.map(cuerpoEvento) }),
+            body: JSON.stringify({ eventos: eventos.map((evento) => cuerpoEvento(evento, opciones.dispositivoId?.() ?? null)) }),
             signal: control.signal,
           });
         } catch (error) {

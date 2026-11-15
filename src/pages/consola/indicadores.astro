@@ -11,8 +11,8 @@ import {
   type ErrorFiltroIndicadores,
   type FiltrosIndicadores,
 } from "@/lib/kpi/filtros";
-import { calcularKpis, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
-import { cargarDatosKpi } from "@/lib/supabase/kpi";
+import { calcularKpis, type ClaveKpi, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
+import { cargarClavesKpi, cargarDatosKpi } from "@/lib/supabase/kpi";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user ? puedeVerIndicadores(user.rol) : false;
@@ -25,25 +25,39 @@ const filtros: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros :
 const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validacion.errores : [];
 
 let resumen: ResumenIndicadores | null = null;
-let clavesDisponibles: { id: number; codigo: string; descripcion: string }[] = [];
+let clavesDisponibles: ClaveKpi[] = [];
 let errorCarga = false;
 
 if (!autorizado) {
   Astro.response.status = 403;
-} else if (validacion && !validacion.ok) {
-  Astro.response.status = 400;
-} else if (filtros) {
-  const carga = await cargarDatosKpi(supabase, filtros);
-  if (!carga.ok) {
+} else {
+  const clavesCargadas = await cargarClavesKpi(supabase);
+  if (clavesCargadas === null) {
     Astro.response.status = 500;
     errorCarga = true;
   } else {
-    clavesDisponibles = [...carga.datos.claves];
-    resumen = calcularKpis(carga.datos, filtros);
+    clavesDisponibles = clavesCargadas;
+  }
+
+  if (validacion && !validacion.ok) {
+    Astro.response.status = 400;
+  } else if (filtros && !errorCarga) {
+    const carga = await cargarDatosKpi(supabase, filtros);
+    if (!carga.ok) {
+      Astro.response.status = 500;
+      errorCarga = true;
+    } else {
+      resumen = calcularKpis(carga.datos, filtros);
+    }
   }
 }
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const clavesVigentes = clavesDisponibles.filter((clave) => clave.vigente !== false);
+const primerError = errores[0]?.campo;
+const claveSeleccionada = filtros?.claveId !== undefined ? String(filtros.claveId) : parametros.claveId;
+const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
 
 const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
   errores.find((e) => e.campo === campo)?.mensaje;
@@ -55,8 +69,11 @@ const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
   if (kpi.estado === "fuente_externa") {
     return { clase: "bg-brand-soft text-ink", texto: "Fuente externa" };
   }
-  if (kpi.estado === "sin_datos" || kpi.cumpleMeta === null) {
+  if (kpi.estado === "sin_datos") {
     return { clase: "bg-surface-soft text-ink", texto: "Sin medición" };
+  }
+  if (kpi.cumpleMeta === null) {
+    return { clase: "bg-surface-soft text-ink", texto: "Sin línea base" };
   }
   return kpi.cumpleMeta
     ? { clase: "bg-finished-background text-ink", texto: "Cumple meta" }
@@ -112,9 +129,10 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               name="desde"
               type="date"
               value={filtros?.desde ?? parametros.desde ?? ""}
+              autofocus={primerError === "desde"}
               aria-invalid={errorDe("desde") ? "true" : undefined}
               aria-describedby={errorDe("desde") ? "error-desde" : undefined}
-              class={CAMPO}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             />
             {errorDe("desde") && <p id="error-desde" role="alert" class="text-label text-ink">{errorDe("desde")}</p>}
           </div>
@@ -126,9 +144,10 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               name="hasta"
               type="date"
               value={filtros?.hasta ?? parametros.hasta ?? ""}
+              autofocus={primerError === "hasta"}
               aria-invalid={errorDe("hasta") ? "true" : undefined}
               aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
-              class={CAMPO}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             />
             {errorDe("hasta") && <p id="error-hasta" role="alert" class="text-label text-ink">{errorDe("hasta")}</p>}
           </div>
@@ -138,13 +157,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
             <select
               id="filtro-claveId"
               name="claveId"
+              autofocus={primerError === "claveId"}
               aria-invalid={errorDe("claveId") ? "true" : undefined}
               aria-describedby={errorDe("claveId") ? "error-claveId" : undefined}
-              class={CAMPO}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             >
               <option value="">Todas las claves</option>
-              {clavesDisponibles.map((clave) => (
-                <option value={clave.id} selected={filtros?.claveId === clave.id}>
+              {clavesVigentes.map((clave) => (
+                <option value={clave.id} selected={String(clave.id) === claveSeleccionada}>
                   {clave.codigo} · {clave.descripcion}
                 </option>
               ))}
@@ -160,10 +180,29 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
           </div>
         </form>
 
+        {errores.length > 0 && (
+          <Aviso tono="error">
+            <p class="font-semibold">Revise los filtros:</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+              {errores.map((error) => (
+                <li>
+                  <a
+                    href={`#filtro-${error.campo}`}
+                    class="inline-flex min-h-11 items-center underline underline-offset-4"
+                  >
+                    {error.mensaje}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Aviso>
+        )}
+
         {errorCarga && (
           <Aviso tono="error">
             <p class="font-semibold">No fue posible calcular los indicadores.</p>
             <p>Recargue la página para reintentar la lectura.</p>
+            <a href={reintentar} class={`${BOTON_SECUNDARIO} mt-2`}>Reintentar</a>
           </Aviso>
         )}
 
@@ -171,8 +210,8 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
           <>
             <Aviso tono="info">
               <p>
-                Privacidad RNF-12: los desgloses con menos de {resumen.umbralRnf12} registros se muestran como
-                «Suprimido (RNF-12)».
+                Privacidad RNF-12: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
+                muestran como «Suprimido (RNF-12)».
               </p>
             </Aviso>
 
@@ -186,11 +225,12 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     slot="escritorio"
                     tabindex="0"
                     role="region"
-                    aria-labelledby={grupo.id}
+                    aria-label={grupo.titulo}
                     class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
                       focus-visible:outline-focus"
                   >
-                    <table aria-labelledby={grupo.id} class="w-full border-collapse text-left text-base">
+                    <table class="w-full border-collapse text-left text-base">
+                      <caption class="sr-only">{grupo.titulo}</caption>
                       <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
                         <tr>
                           <th scope="col" class="px-4 py-3">KPI</th>
@@ -226,7 +266,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                       </tbody>
                     </table>
                   </div>
-                  <ul slot="movil" aria-labelledby={grupo.id} class="divide-y divide-hairline">
+                  <ul slot="movil" aria-label={grupo.titulo} class="divide-y divide-hairline">
                     {grupo.lista.map((kpi) => {
                       const badge = insigniaMeta(kpi);
                       return (
@@ -287,11 +327,12 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     slot="escritorio"
                     tabindex="0"
                     role="region"
-                    aria-labelledby="desglose-kpi-p5"
+                    aria-label="Desglose KPI-P5 por clave de traslado"
                     class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
                       focus-visible:outline-focus"
                   >
-                    <table aria-labelledby="desglose-kpi-p5" class="w-full border-collapse text-left text-base">
+                    <table class="w-full border-collapse text-left text-base">
+                      <caption class="sr-only">Desglose KPI-P5 por clave de traslado</caption>
                       <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
                         <tr>
                           <th scope="col" class="px-4 py-3">Clave</th>
@@ -313,14 +354,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p50Min === null
-                                  ? "Sin dato"
+                                  ? "Sin datos"
                                   : formatoDecimal.format(fila.p50Min)}
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p90Min === null
-                                  ? "Sin dato"
+                                  ? "Sin datos"
                                   : formatoDecimal.format(fila.p90Min)}
                             </td>
                           </tr>
@@ -328,7 +369,11 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                       </tbody>
                     </table>
                   </div>
-                  <ul slot="movil" aria-labelledby="desglose-kpi-p5" class="divide-y divide-hairline">
+                  <ul
+                    slot="movil"
+                    aria-label="Desglose KPI-P5 por clave de traslado"
+                    class="divide-y divide-hairline"
+                  >
                     {resumen.desgloseDespachoPorClave.map((fila) => (
                       <li class="space-y-2 p-4">
                         <p class="font-medium text-ink">{fila.etiquetaClave}</p>
@@ -347,7 +392,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p50Min === null
-                                  ? "Sin dato"
+                                  ? "Sin datos"
                                   : formatoDecimal.format(fila.p50Min)}
                             </dd>
                           </div>
@@ -357,7 +402,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p90Min === null
-                                  ? "Sin dato"
+                                  ? "Sin datos"
                                   : formatoDecimal.format(fila.p90Min)}
                             </dd>
                           </div>

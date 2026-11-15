@@ -3,13 +3,14 @@ import {
   UMBRAL_CELDA_BAJA,
   calcularPercentil,
   contarDiasHabiles,
+  mesChileDeIso,
   puedeVerIndicadores,
   suprimirCeldaBaja,
   validarConsultaIndicadores,
 } from "./filtros";
 
 describe("kpi/filtros (KIN-026)", () => {
-  it("autoriza únicamente al rol jefatura", () => {
+  it("autoriza únicamente al rol jefatura y excluye auditor (D-108)", () => {
     expect(puedeVerIndicadores("jefatura")).toBe(true);
     expect(puedeVerIndicadores("auditor")).toBe(false);
     expect(puedeVerIndicadores("operadora")).toBe(false);
@@ -54,9 +55,15 @@ describe("kpi/filtros (KIN-026)", () => {
     expect(calcularPercentil([], 90)).toBeNull();
   });
 
-  it("cuenta días hábiles entre cierre de período y generación", () => {
+  it("cuenta días hábiles y agrupa meses en calendario America/Santiago", () => {
     // Viernes 2026-10-30 a lunes 2026-11-02 = 1 día hábil.
     expect(contarDiasHabiles("2026-10-30", "2026-11-02T14:00:00.000Z")).toBe(1);
     expect(contarDiasHabiles("2026-10-30", "2026-10-30T18:00:00.000Z")).toBe(0);
+    // 2026-11-01T22:30 CLST es domingo en Chile (2026-11-02T01:30Z es lunes en UTC).
+    expect(contarDiasHabiles("2026-10-30", "2026-11-02T01:30:00.000Z")).toBe(0);
+    // 2026-11-02T22:30 CLST es lunes en Chile (2026-11-03T01:30Z es martes en UTC).
+    expect(contarDiasHabiles("2026-10-30", "2026-11-03T01:30:00.000Z")).toBe(1);
+    // 2026-10-31T22:30 CLST cae en octubre en Chile aunque sea 2026-11-01 en UTC.
+    expect(mesChileDeIso("2026-11-01T01:30:00.000Z")).toBe("2026-10");
   });
 });

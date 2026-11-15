@@ -118,13 +118,37 @@ export function calcularPercentil(valores: readonly number[], percentil: number)
   return ordenados[inferior]! + (ordenados[superior]! - ordenados[inferior]!) * fraccion;
 }
 
+const FORMATO_FECHA_CHILE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Santiago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function partesFechaChile(iso: string): { anio: number; mes: number; dia: number } | null {
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return null;
+  const partes = FORMATO_FECHA_CHILE.formatToParts(fecha);
+  const valor = (tipo: string): number => Number(partes.find((p) => p.type === tipo)?.value ?? 0);
+  const anio = valor("year");
+  const mes = valor("month");
+  const dia = valor("day");
+  return anio > 0 && mes > 0 && dia > 0 ? { anio, mes, dia } : null;
+}
+
+export function mesChileDeIso(iso: string): string | null {
+  const partes = partesFechaChile(iso);
+  if (!partes) return null;
+  return `${partes.anio}-${String(partes.mes).padStart(2, "0")}`;
+}
+
 export function contarDiasHabiles(finPeriodoIso: string, generadoEnIso: string): number {
   const [anio, mes, dia] = finPeriodoIso.split("-").map(Number);
   const finMs = Date.UTC(anio!, mes! - 1, dia!);
-  const genDate = new Date(generadoEnIso);
-  if (Number.isNaN(finMs) || Number.isNaN(genDate.getTime())) return 0;
+  const gen = partesFechaChile(generadoEnIso);
+  if (Number.isNaN(finMs) || !gen) return 0;
 
-  const genMs = Date.UTC(genDate.getUTCFullYear(), genDate.getUTCMonth(), genDate.getUTCDate());
+  const genMs = Date.UTC(gen.anio, gen.mes - 1, gen.dia);
   if (genMs <= finMs) return 0;
 
   let habiles = 0;

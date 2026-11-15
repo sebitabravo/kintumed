@@ -4,6 +4,7 @@ import {
   UMBRAL_CELDA_BAJA,
   calcularPercentil,
   contarDiasHabiles,
+  mesChileDeIso,
   suprimirCeldaBaja,
   type FiltrosIndicadores,
 } from "./filtros";
@@ -51,6 +52,7 @@ export type ClaveKpi = {
   id: number;
   codigo: string;
   descripcion: string;
+  vigente?: boolean;
 };
 
 export type ExportacionKpi = {
@@ -64,6 +66,7 @@ export type DatosKpiEntrada = {
   atenciones: readonly AtencionKpi[];
   eventos: readonly EventoKpi[];
   exportaciones: readonly ExportacionKpi[];
+  entregasAtencionIds?: readonly string[];
 };
 
 export type IndicadorKpi = {
@@ -118,8 +121,44 @@ function extraerMotivo(evento: EventoKpi): boolean {
   return false;
 }
 
+type MetaDescriptorKpi = {
+  codigo: CodigoKpi;
+  grupo: GrupoKpi;
+  nombre: string;
+  meta: string;
+  formula: string;
+};
+
+function kpiSuprimidoRnf12(desc: MetaDescriptorKpi): IndicadorKpi {
+  return {
+    ...desc,
+    estado: "suprimido_rnf12",
+    valorTexto: "Suprimido (RNF-12)",
+    detalle: `Muestra inferior al umbral de privacidad (${UMBRAL_CELDA_BAJA}).`,
+    muestra: null,
+    cumpleMeta: null,
+  };
+}
+
+const META_P1: MetaDescriptorKpi = {
+  codigo: "KPI-P1",
+  grupo: "proceso",
+  nombre: "Trazabilidad completa",
+  meta: "≥ 95 % de los escenarios de evaluación",
+  formula: "Atenciones cerradas con 9 hitos y receptor ÷ atenciones cerradas × 100",
+};
+
+const META_P4: MetaDescriptorKpi = {
+  codigo: "KPI-P4",
+  grupo: "proceso",
+  nombre: "Suspensiones explicadas",
+  meta: "100 % con motivo",
+  formula: "Solicitudes rechazadas/suspendidas con motivo ÷ total × 100",
+};
+
 function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
   const atencionPorSolicitud = new Map(entrada.atenciones.map((a) => [a.solicitudId, a.id]));
+  const entregasRegistradas = new Set(entrada.entregasAtencionIds ?? []);
   const hitosPorAtencion = new Map<string, Set<string>>();
   const entregaPorAtencion = new Set<string>();
   const cerradas = new Set<string>();
@@ -132,7 +171,9 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
         hitosPorAtencion.set(ev.agregadoId, set);
       }
       if (ev.tipo === "entrega") entregaPorAtencion.add(ev.agregadoId);
-      if (ev.tipo === "cerrar_atencion") cerradas.add(ev.agregadoId);
+      if (ev.tipo === "cerrar_atencion" && ev.datos?.ruta !== "suspension") {
+        cerradas.add(ev.agregadoId);
+      }
     } else if (ev.agregado === "solicitud_traslado" && ev.tipo === "cerrar") {
       // Semilla histórica registra `cerrar` en solicitud_traslado; el flujo vivo emite `cerrar_atencion`.
       const aId = atencionPorSolicitud.get(ev.agregadoId);
@@ -143,11 +184,7 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
   const total = cerradas.size;
   if (total === 0) {
     return {
-      codigo: "KPI-P1",
-      grupo: "proceso",
-      nombre: "Trazabilidad completa",
-      meta: "≥ 95 % de los escenarios de evaluación",
-      formula: "Atenciones cerradas con 9 hitos y receptor ÷ atenciones cerradas × 100",
+      ...META_P1,
       estado: "sin_datos",
       valorTexto: "Sin datos",
       detalle: "No hay atenciones cerradas en el período consultado.",
@@ -160,37 +197,23 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
   for (const aId of cerradas) {
     const hitos = hitosPorAtencion.get(aId);
     const tieneNueveHitos = Boolean(hitos && HITOS_COMPLETOS.every((h) => hitos.has(h)));
-    if (tieneNueveHitos && entregaPorAtencion.has(aId)) completas += 1;
+    if (tieneNueveHitos && (entregaPorAtencion.has(aId) || entregasRegistradas.has(aId))) {
+      completas += 1;
+    }
   }
 
   const porcentaje = (completas / total) * 100;
   const celda = suprimirCeldaBaja(total, porcentaje);
-  if (celda.estado === "suprimido_rnf12") {
-    return {
-      codigo: "KPI-P1",
-      grupo: "proceso",
-      nombre: "Trazabilidad completa",
-      meta: "≥ 95 % de los escenarios de evaluación",
-      formula: "Atenciones cerradas con 9 hitos y receptor ÷ atenciones cerradas × 100",
-      estado: "suprimido_rnf12",
-      valorTexto: "Suprimido (RNF-12)",
-      detalle: `Muestra inferior al umbral de privacidad (${UMBRAL_CELDA_BAJA}).`,
-      muestra: null,
-      cumpleMeta: null,
-    };
-  }
+  if (celda.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_P1);
 
+  const porcentajeRedondeado = Math.round(porcentaje * 10) / 10;
   return {
-    codigo: "KPI-P1",
-    grupo: "proceso",
-    nombre: "Trazabilidad completa",
-    meta: "≥ 95 % de los escenarios de evaluación",
-    formula: "Atenciones cerradas con 9 hitos y receptor ÷ atenciones cerradas × 100",
+    ...META_P1,
     estado: "medido",
-    valorTexto: formatearPorcentaje(porcentaje),
+    valorTexto: formatearPorcentaje(porcentajeRedondeado),
     detalle: `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`,
     muestra: total,
-    cumpleMeta: porcentaje >= 95,
+    cumpleMeta: porcentajeRedondeado >= 95,
   };
 }
 
@@ -199,11 +222,7 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
   const total = excepciones.length;
   if (total === 0) {
     return {
-      codigo: "KPI-P4",
-      grupo: "proceso",
-      nombre: "Suspensiones explicadas",
-      meta: "100 % con motivo",
-      formula: "Solicitudes rechazadas/suspendidas con motivo ÷ total × 100",
+      ...META_P4,
       estado: "sin_datos",
       valorTexto: "Sin datos",
       detalle: "Sin rechazos ni suspensiones registrados en el período.",
@@ -214,12 +233,11 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
 
   const conMotivo = excepciones.filter(extraerMotivo).length;
   const porcentaje = (conMotivo / total) * 100;
+  const celda = suprimirCeldaBaja(total, porcentaje);
+  if (celda.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_P4);
+
   return {
-    codigo: "KPI-P4",
-    grupo: "proceso",
-    nombre: "Suspensiones explicadas",
-    meta: "100 % con motivo",
-    formula: "Solicitudes rechazadas/suspendidas con motivo ÷ total × 100",
+    ...META_P4,
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentaje),
     detalle: `${conMotivo} de ${total} eventos con motivo registrado.`,
@@ -234,28 +252,30 @@ function calcularKpiP5(
 ): { indicador: IndicadorKpi; desglose: DesgloseDespachoClave[] } {
   const solicitudPorId = new Map(entrada.solicitudes.map((s) => [s.id, s]));
   const solicitudPorAtencion = new Map(entrada.atenciones.map((a) => [a.id, a.solicitudId]));
-  const despachoPorSolicitud = new Map<string, string>();
+  const despachoPorSolicitud = new Map<string, { iso: string; ms: number }>();
 
   for (const ev of entrada.eventos) {
     if (ev.agregado === "atencion" && ev.tipo === "hito_despacho") {
       const sId = solicitudPorAtencion.get(ev.agregadoId);
-      if (sId && !despachoPorSolicitud.has(sId)) despachoPorSolicitud.set(sId, ev.ocurridoEn);
+      const ms = Date.parse(ev.ocurridoEn);
+      if (!sId || !Number.isFinite(ms)) continue;
+      const previo = despachoPorSolicitud.get(sId);
+      if (!previo || ms < previo.ms) despachoPorSolicitud.set(sId, { iso: ev.ocurridoEn, ms });
     }
   }
 
   type MuestraDespacho = { claveId: number; minutos: number; mes: string };
   const muestras: MuestraDespacho[] = [];
-  for (const [sId, despachoIso] of despachoPorSolicitud.entries()) {
+  for (const [sId, despacho] of despachoPorSolicitud.entries()) {
     const sol = solicitudPorId.get(sId);
     if (!sol) continue;
     if (filtros.claveId && sol.claveId !== filtros.claveId) continue;
     const recibidaMs = Date.parse(sol.recibidaEn);
-    const despachoMs = Date.parse(despachoIso);
-    if (!Number.isFinite(recibidaMs) || !Number.isFinite(despachoMs) || despachoMs < recibidaMs) continue;
+    if (!Number.isFinite(recibidaMs) || despacho.ms < recibidaMs) continue;
     muestras.push({
       claveId: sol.claveId,
-      minutos: (despachoMs - recibidaMs) / 60_000,
-      mes: sol.recibidaEn.slice(0, 7),
+      minutos: (despacho.ms - recibidaMs) / 60_000,
+      mes: mesChileDeIso(sol.recibidaEn) ?? sol.recibidaEn.slice(0, 7),
     });
   }
 
@@ -342,21 +362,23 @@ function calcularKpiP5(
   if (meses.length >= 2) {
     const primerMes = meses[0]!;
     const ultimoMes = meses[meses.length - 1]!;
-    const p90Base = calcularPercentil(
-      muestras.filter((m) => m.mes === primerMes).map((m) => m.minutos),
-      90,
-    )!;
-    const p90Actual = calcularPercentil(
-      muestras.filter((m) => m.mes === ultimoMes).map((m) => m.minutos),
-      90,
-    )!;
-    const reduccionPct = p90Base > 0 ? ((p90Base - p90Actual) / p90Base) * 100 : 0;
-    cumpleMeta = reduccionPct >= 15;
-    detalleBase =
-      `Base ${primerMes} P90 ${formatearNumero(p90Base)} min; ` +
-      `último ${ultimoMes} P90 ${formatearNumero(p90Actual)} min (${formatearPorcentaje(reduccionPct)} reducción).`;
+    const valoresBase = muestras.filter((m) => m.mes === primerMes).map((m) => m.minutos);
+    const valoresActual = muestras.filter((m) => m.mes === ultimoMes).map((m) => m.minutos);
+    if (valoresBase.length < UMBRAL_CELDA_BAJA || valoresActual.length < UMBRAL_CELDA_BAJA) {
+      detalleBase = "Línea base mensual insuficiente (< 5 muestras).";
+    } else {
+      const p90Base = calcularPercentil(valoresBase, 90)!;
+      const p90Actual = calcularPercentil(valoresActual, 90)!;
+      const reduccionPct = p90Base > 0 ? ((p90Base - p90Actual) / p90Base) * 100 : 0;
+      cumpleMeta = reduccionPct >= 15;
+      detalleBase =
+        `Base ${primerMes} P90 ${formatearNumero(p90Base)} min; ` +
+        `último ${ultimoMes} P90 ${formatearNumero(p90Actual)} min ` +
+        `(${formatearPorcentaje(reduccionPct)} reducción).`;
+    }
   }
 
+  const hayCeldaSuprimida = desglose.some((fila) => fila.estado === "suprimido_rnf12");
   return {
     indicador: {
       codigo: "KPI-P5",
@@ -366,22 +388,39 @@ function calcularKpiP5(
       formula: "P50 y P90 de (hito despacho − recibida_en) por clave",
       estado: "medido",
       valorTexto: `P50 ${formatearNumero(p50)} min · P90 ${formatearNumero(p90)} min`,
-      detalle: `${muestras.length} despachos medidos. ${detalleBase}`,
-      muestra: muestras.length,
+      detalle: hayCeldaSuprimida
+        ? `Conteo total omitido por privacidad (RNF-12). ${detalleBase}`
+        : `${muestras.length} despachos medidos. ${detalleBase}`,
+      muestra: hayCeldaSuprimida ? null : muestras.length,
       cumpleMeta,
     },
     desglose,
   };
 }
 
-function calcularKpiP6(entrada: DatosKpiEntrada): IndicadorKpi {
-  if (entrada.exportaciones.length === 0) {
+const META_P6: MetaDescriptorKpi = {
+  codigo: "KPI-P6",
+  grupo: "proceso",
+  nombre: "Entrega del registro estadístico",
+  meta: "≤ 1 día hábil desde el cierre del período",
+  formula: "Días hábiles entre fin de período y exportacion_estadistica.generado_en",
+};
+
+const META_S4: MetaDescriptorKpi = {
+  codigo: "KPI-S4",
+  grupo: "servicio",
+  nombre: "Sincronización sin pérdida",
+  meta: "100 % sincronizados, 0 duplicados, ≤ 60 s tras reconectar",
+  formula: "Eventos sincronizados ÷ generados; p95 (recibido_en − ocurrido_en)",
+};
+
+function calcularKpiP6(entrada: DatosKpiEntrada, filtros: FiltrosIndicadores): IndicadorKpi {
+  const filtradas = entrada.exportaciones.filter(
+    (ex) => (!filtros.desde || ex.hasta >= filtros.desde) && (!filtros.hasta || ex.hasta <= filtros.hasta),
+  );
+  if (filtradas.length === 0) {
     return {
-      codigo: "KPI-P6",
-      grupo: "proceso",
-      nombre: "Entrega del registro estadístico",
-      meta: "≤ 1 día hábil desde el cierre del período",
-      formula: "Días hábiles entre fin de período y exportacion_estadistica.generado_en",
+      ...META_P6,
       estado: "sin_datos",
       valorTexto: "Sin datos",
       detalle: "Sin exportaciones registradas (depende de KIN-027).",
@@ -390,14 +429,13 @@ function calcularKpiP6(entrada: DatosKpiEntrada): IndicadorKpi {
     };
   }
 
-  const dias = entrada.exportaciones.map((ex) => contarDiasHabiles(ex.hasta, ex.generadoEn));
+  const dias = filtradas.map((ex) => contarDiasHabiles(ex.hasta, ex.generadoEn));
   const maxDias = Math.max(...dias);
+  const celda = suprimirCeldaBaja(dias.length, maxDias);
+  if (celda.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_P6);
+
   return {
-    codigo: "KPI-P6",
-    grupo: "proceso",
-    nombre: "Entrega del registro estadístico",
-    meta: "≤ 1 día hábil desde el cierre del período",
-    formula: "Días hábiles entre fin de período y exportacion_estadistica.generado_en",
+    ...META_P6,
     estado: "medido",
     valorTexto: maxDias === 1 ? "1 día hábil" : `${maxDias} días hábiles`,
     detalle: `Máximo medido en ${dias.length} exportación(es) registrada(s).`,
@@ -410,11 +448,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   const pwa = entrada.eventos.filter((e) => e.origen === "pwa");
   if (pwa.length === 0) {
     return {
-      codigo: "KPI-S4",
-      grupo: "servicio",
-      nombre: "Sincronización sin pérdida",
-      meta: "100 % sincronizados, 0 duplicados, ≤ 60 s tras reconectar",
-      formula: "Eventos sincronizados ÷ generados; p95 (recibido_en − ocurrido_en)",
+      ...META_S4,
       estado: "sin_datos",
       valorTexto: "Sin datos",
       detalle: "No hay eventos PWA registrados en el período.",
@@ -423,15 +457,22 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
     };
   }
 
+  // Verificar umbral de eventos PWA antes de computar métricas o conteos de descarte.
+  const celdaPwa = suprimirCeldaBaja(pwa.length, pwa);
+  if (celdaPwa.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_S4);
+
   const latenciasSeg: number[] = [];
   const clavesUnicasHito = new Set<string>();
   let duplicados = 0;
+  let descartadasReloj = 0;
 
   for (const ev of pwa) {
     const oc = Date.parse(ev.ocurridoEn);
     const rec = Date.parse(ev.recibidoEn);
     if (Number.isFinite(oc) && Number.isFinite(rec) && rec >= oc) {
       latenciasSeg.push((rec - oc) / 1000);
+    } else {
+      descartadasReloj += 1;
     }
     if (ev.tipo.startsWith("hito_") || ev.tipo === "cerrar_atencion" || ev.tipo === "entrega") {
       const clave = `${ev.agregado}:${ev.agregadoId}:${ev.tipo}`;
@@ -440,16 +481,35 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
     }
   }
 
-  const p95Seg = calcularPercentil(latenciasSeg, 95) ?? 0;
+  if (latenciasSeg.length === 0) {
+    return {
+      ...META_S4,
+      estado: "sin_datos",
+      valorTexto: "Sin datos",
+      detalle:
+        `Sin latencias válidas: ${descartadasReloj} evento(s) descartado(s) ` +
+        "por reloj adelantado o fecha inválida.",
+      muestra: null,
+      cumpleMeta: null,
+    };
+  }
+
+  if (latenciasSeg.length < UMBRAL_CELDA_BAJA) return kpiSuprimidoRnf12(META_S4);
+
+  const p95Seg = calcularPercentil(latenciasSeg, 95)!;
+  const notaDescartes =
+    descartadasReloj >= UMBRAL_CELDA_BAJA
+      ? ` (${descartadasReloj} descartadas por reloj adelantado)`
+      : descartadasReloj > 0
+        ? " (con descartes por reloj adelantado)"
+        : "";
   return {
-    codigo: "KPI-S4",
-    grupo: "servicio",
-    nombre: "Sincronización sin pérdida",
-    meta: "100 % sincronizados, 0 duplicados, ≤ 60 s tras reconectar",
-    formula: "Eventos sincronizados ÷ generados; p95 (recibido_en − ocurrido_en)",
+    ...META_S4,
     estado: "medido",
     valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${duplicados} dup.`,
-    detalle: `${pwa.length} eventos PWA persistidos en servidor.`,
+    detalle:
+      `${pwa.length} eventos PWA persistidos; p95 mide captura-a-servidor ` +
+      `(recibido_en - ocurrido_en)${notaDescartes}.`,
     muestra: pwa.length,
     cumpleMeta: duplicados === 0 && p95Seg <= 60,
   };
@@ -472,11 +532,25 @@ function kpiExterno(params: {
   };
 }
 
+function filtrarEntradaPorClave(entrada: DatosKpiEntrada, claveId?: number): DatosKpiEntrada {
+  if (!claveId) return entrada;
+  const solicitudes = entrada.solicitudes.filter((s) => s.claveId === claveId);
+  const solicitudIds = new Set(solicitudes.map((s) => s.id));
+  const atenciones = entrada.atenciones.filter((a) => solicitudIds.has(a.solicitudId));
+  const atencionIds = new Set(atenciones.map((a) => a.id));
+  const eventos = entrada.eventos.filter((e) =>
+    e.agregado === "atencion" ? atencionIds.has(e.agregadoId) : solicitudIds.has(e.agregadoId),
+  );
+  const entregasAtencionIds = entrada.entregasAtencionIds?.filter((id) => atencionIds.has(id));
+  return { ...entrada, solicitudes, atenciones, eventos, entregasAtencionIds };
+}
+
 export function calcularKpis(
   entrada: DatosKpiEntrada,
   filtros: FiltrosIndicadores,
 ): ResumenIndicadores {
-  const p1 = calcularKpiP1(entrada);
+  const filtrada = filtrarEntradaPorClave(entrada, filtros.claveId);
+  const p1 = calcularKpiP1(filtrada);
   const p2 = kpiExterno({
     codigo: "KPI-P2",
     grupo: "proceso",
@@ -493,9 +567,9 @@ export function calcularKpis(
     formula: "Campos compartidos no autocompletados entre solicitud, FAT y exportación",
     detalle: "Invariante de autocompletado entre solicitud y FAT (KIN-015) y exportación (KIN-027).",
   });
-  const p4 = calcularKpiP4(entrada);
-  const p5 = calcularKpiP5(entrada, filtros);
-  const p6 = calcularKpiP6(entrada);
+  const p4 = calcularKpiP4(filtrada);
+  const p5 = calcularKpiP5(filtrada, filtros);
+  const p6 = calcularKpiP6(filtrada, filtros);
   const s1 = kpiExterno({
     codigo: "KPI-S1",
     grupo: "servicio",
@@ -520,7 +594,7 @@ export function calcularKpis(
     formula: "p95 de (visualización − recibido_en)",
     detalle: "La visualización en cliente de Realtime no persiste eventos en BD (KIN-011).",
   });
-  const s4 = calcularKpiS4(entrada);
+  const s4 = calcularKpiS4(filtrada);
   const s5 = kpiExterno({
     codigo: "KPI-S5",
     grupo: "servicio",

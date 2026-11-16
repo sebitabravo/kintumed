@@ -103,6 +103,11 @@ const FORMATO_DECIMAL = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 
 const formatearPorcentaje = (valor: number): string => `${FORMATO_DECIMAL.format(valor)} %`;
 const formatearNumero = (valor: number): string => FORMATO_DECIMAL.format(valor);
 
+// Un par "X de N" con X o N-X entre 1 y 4 revela una celda bajo el umbral (RNF-12) por diferencia.
+function puedeMostrarPar(parte: number, total: number): boolean {
+  return [parte, total - parte].every((c) => c === 0 || c >= UMBRAL_CELDA_BAJA);
+}
+
 function extraerMotivo(evento: EventoKpi): boolean {
   const datos = evento.datos;
   if (!datos) return false;
@@ -211,7 +216,9 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
     ...META_P1,
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentajeRedondeado),
-    detalle: `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`,
+    detalle: puedeMostrarPar(completas, total)
+      ? `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`
+      : `${total} atenciones cerradas; el desglose con 9 hitos y receptor se omite por RNF-12.`,
     muestra: total,
     cumpleMeta: porcentajeRedondeado >= 95,
   };
@@ -240,7 +247,9 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
     ...META_P4,
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentaje),
-    detalle: `${conMotivo} de ${total} eventos con motivo registrado.`,
+    detalle: puedeMostrarPar(conMotivo, total)
+      ? `${conMotivo} de ${total} eventos con motivo registrado.`
+      : `${total} rechazos o suspensiones; el desglose por motivo se omite por RNF-12.`,
     muestra: total,
     cumpleMeta: porcentaje === 100,
   };
@@ -497,6 +506,8 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   if (latenciasSeg.length < UMBRAL_CELDA_BAJA) return kpiSuprimidoRnf12(META_S4);
 
   const p95Seg = calcularPercentil(latenciasSeg, 95)!;
+  const textoDuplicados =
+    duplicados > 0 && duplicados < UMBRAL_CELDA_BAJA ? `< ${UMBRAL_CELDA_BAJA} dup.` : `${duplicados} dup.`;
   const notaDescartes =
     descartadasReloj >= UMBRAL_CELDA_BAJA
       ? ` (${descartadasReloj} descartadas por reloj adelantado)`
@@ -506,7 +517,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   return {
     ...META_S4,
     estado: "medido",
-    valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${duplicados} dup.`,
+    valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${textoDuplicados}`,
     detalle:
       `${pwa.length} eventos PWA persistidos; p95 mide captura-a-servidor ` +
       `(recibido_en - ocurrido_en)${notaDescartes}.`,

@@ -509,4 +509,120 @@ describe("kpi/indicadores (KIN-026)", () => {
     expect(s4Medido?.detalle).toContain("con descartes por reloj adelantado");
     expect(s4Medido?.detalle).not.toContain("3 descartadas");
   });
+
+  describe("RNF-12 en conteos auxiliares", () => {
+    function sinHitoSalida(base: ReturnType<typeof construirFixtureBase>, indices: number[]) {
+      const ids = new Set(indices.map((i) => base.atenciones[i]!.id));
+      base.eventos = base.eventos.filter((e) => !(e.tipo === "hito_salida" && ids.has(e.agregadoId)));
+    }
+
+    it("KPI-P1 muestra 'X de N' cuando numerador y complemento son 0 o >= 5", () => {
+      const p1 = calcularKpis(construirFixtureBase(), {}).kpis.find((k) => k.codigo === "KPI-P1");
+      expect(p1?.detalle).toContain("10 de 10");
+
+      const mitad = construirFixtureBase();
+      sinHitoSalida(mitad, [5, 6, 7, 8, 9]);
+      const p1Mitad = calcularKpis(mitad, {}).kpis.find((k) => k.codigo === "KPI-P1");
+      expect(p1Mitad).toMatchObject({ estado: "medido", valorTexto: "50,0 %" });
+      expect(p1Mitad?.detalle).toContain("5 de 10");
+    });
+
+    it("KPI-P1 omite 'X de N' cuando el complemento está entre 1 y 4", () => {
+      const base = construirFixtureBase();
+      sinHitoSalida(base, [7, 8, 9]);
+      const p1 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-P1");
+      expect(p1).toMatchObject({ estado: "medido", muestra: 10 });
+      expect(p1?.detalle).toMatch(/^10 atenciones cerradas/);
+      expect(p1?.detalle).not.toMatch(/\d+ de 10/);
+    });
+
+    it("KPI-P1 omite 'X de N' cuando el numerador está entre 1 y 4", () => {
+      const base = construirFixtureBase();
+      sinHitoSalida(base, [2, 3, 4, 5, 6, 7, 8, 9]);
+      const p1 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-P1");
+      expect(p1?.detalle).toMatch(/^10 atenciones cerradas/);
+      expect(p1?.detalle).not.toMatch(/\d+ de 10/);
+    });
+
+    function agregarExcepciones(
+      base: ReturnType<typeof construirFixtureBase>,
+      { conMotivo, sinMotivo }: { conMotivo: number; sinMotivo: number },
+    ) {
+      base.eventos = base.eventos.filter((e) => e.tipo !== "rechazar" && e.tipo !== "suspender");
+      const crear = (n: number, datos: Record<string, unknown>, prefijo: string) => {
+        for (let i = 0; i < n; i++) {
+          base.eventos.push({
+            id: `e-${prefijo}-${i}`,
+            agregado: "solicitud_traslado",
+            agregadoId: base.solicitudes[i % base.solicitudes.length]!.id,
+            tipo: "rechazar",
+            datos,
+            origen: "web",
+            ocurridoEn: "2026-11-01T09:00:00.000Z",
+            recibidoEn: "2026-11-01T09:00:00.000Z",
+          });
+        }
+      };
+      crear(conMotivo, { motivo_rechazo_id: 1 }, "cm");
+      crear(sinMotivo, {}, "sm");
+    }
+
+    it("KPI-P4 muestra 'X de N' cuando el par es publicable y lo omite si el complemento es 1-4", () => {
+      const visible = construirFixtureBase();
+      agregarExcepciones(visible, { conMotivo: 5, sinMotivo: 5 });
+      const p4Visible = calcularKpis(visible, {}).kpis.find((k) => k.codigo === "KPI-P4");
+      expect(p4Visible).toMatchObject({ estado: "medido", valorTexto: "50,0 %" });
+      expect(p4Visible?.detalle).toContain("5 de 10");
+
+      const complemento = construirFixtureBase();
+      agregarExcepciones(complemento, { conMotivo: 6, sinMotivo: 3 });
+      const p4 = calcularKpis(complemento, {}).kpis.find((k) => k.codigo === "KPI-P4");
+      expect(p4).toMatchObject({ estado: "medido", muestra: 9, cumpleMeta: false });
+      expect(p4?.detalle).toMatch(/^9 rechazos o suspensiones/);
+      expect(p4?.detalle).not.toMatch(/\d+ de 9/);
+    });
+
+    it("KPI-P4 omite 'X de N' cuando el numerador está entre 1 y 4", () => {
+      const base = construirFixtureBase();
+      agregarExcepciones(base, { conMotivo: 2, sinMotivo: 6 });
+      const p4 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-P4");
+      expect(p4?.detalle).toMatch(/^8 rechazos o suspensiones/);
+      expect(p4?.detalle).not.toMatch(/\d+ de 8/);
+    });
+
+    function duplicarHitosPwa(base: ReturnType<typeof construirFixtureBase>, cantidad: number) {
+      for (let i = 0; i < cantidad; i++) {
+        base.eventos.push({
+          id: `e-dup-${i}`,
+          agregado: "atencion",
+          agregadoId: base.atenciones[i]!.id,
+          tipo: "hito_salida",
+          datos: { hito: "hito_salida" },
+          origen: "pwa",
+          ocurridoEn: "2026-11-02T12:00:00.000Z",
+          recibidoEn: "2026-11-02T12:00:10.000Z",
+        });
+      }
+    }
+
+    it("KPI-S4 muestra '< 5 dup.' cuando los duplicados están entre 1 y 4", () => {
+      for (const cantidad of [1, 4]) {
+        const base = construirFixtureBase();
+        duplicarHitosPwa(base, cantidad);
+        const s4 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
+        expect(s4?.valorTexto).toContain("< 5 dup.");
+        expect(s4?.valorTexto).not.toMatch(/\b[1-4] dup\./);
+      }
+    });
+
+    it("KPI-S4 muestra el número exacto de duplicados cuando es 0 o >= 5", () => {
+      const sin = calcularKpis(construirFixtureBase(), {}).kpis.find((k) => k.codigo === "KPI-S4");
+      expect(sin?.valorTexto).toContain("0 dup.");
+
+      const base = construirFixtureBase();
+      duplicarHitosPwa(base, 5);
+      const con = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
+      expect(con?.valorTexto).toContain("5 dup.");
+    });
+  });
 });

@@ -179,9 +179,10 @@ describe("kpi/indicadores (KIN-026)", () => {
       muestra: 5,
     });
     expect(porCodigo.get("KPI-S4")).toMatchObject({
-      estado: "medido",
-      cumpleMeta: true,
+      estado: "informativo",
+      cumpleMeta: null,
     });
+    expect(porCodigo.get("KPI-S4")?.detalle).toContain("CP-08");
     expect(porCodigo.get("KPI-S5")).toMatchObject({
       estado: "fuente_externa",
       cumpleMeta: null,
@@ -504,7 +505,7 @@ describe("kpi/indicadores (KIN-026)", () => {
       });
     }
     const s4Medido = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
-    expect(s4Medido?.estado).toBe("medido");
+    expect(s4Medido?.estado).toBe("informativo");
     expect(s4Medido?.detalle).toContain("captura-a-servidor");
     expect(s4Medido?.detalle).toContain("con descartes por reloj adelantado");
     expect(s4Medido?.detalle).not.toContain("3 descartadas");

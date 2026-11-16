@@ -24,7 +24,7 @@ export type CodigoKpi =
   | "KPI-S6";
 
 export type GrupoKpi = "proceso" | "servicio";
-export type EstadoMedicionKpi = "medido" | "suprimido_rnf12" | "sin_datos" | "fuente_externa";
+export type EstadoMedicionKpi = "medido" | "informativo" | "suprimido_rnf12" | "sin_datos" | "fuente_externa";
 
 export type EventoKpi = {
   id: string;
@@ -514,15 +514,17 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
       : descartadasReloj > 0
         ? " (con descartes por reloj adelantado)"
         : "";
+  // D-108: el veredicto de los ≤ 60 s tras reconectar es de CP-08 (KIN-023); aquí solo se informa la medición.
   return {
     ...META_S4,
-    estado: "medido",
+    estado: "informativo",
     valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${textoDuplicados}`,
     detalle:
       `${pwa.length} eventos PWA persistidos; p95 mide captura-a-servidor ` +
-      `(recibido_en - ocurrido_en)${notaDescartes}.`,
+      `(recibido_en - ocurrido_en)${notaDescartes}. ` +
+      "Informativo: el veredicto de ≤ 60 s tras reconectar es de CP-08 (KIN-023).",
     muestra: pwa.length,
-    cumpleMeta: duplicados === 0 && p95Seg <= 60,
+    cumpleMeta: null,
   };
 }
 

@@ -162,6 +162,43 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(filaP5![0]).not.toContain("Sin medición");
   });
 
+  it("muestra insignia 'Informativo' en KPI-S4 medido, sin veredicto de meta", async () => {
+    const solicitudes = [
+      { id: "00000000-0000-4000-8000-000000000001", claveId: 4, recibidaEn: "2026-10-10T10:00:00.000Z" },
+    ];
+    const atenciones = [{ id: "00000000-0000-4000-8000-000000000011", solicitudId: solicitudes[0]!.id }];
+    const eventos = Array.from({ length: 6 }, (_, i) => ({
+      id: `pwa${i + 1}`,
+      agregado: "atencion",
+      agregadoId: atenciones[0]!.id,
+      tipo: `hito_${["salida", "recepcion", "transporte", "llegada", "entrega", "regreso"][i]}`,
+      datos: null,
+      origen: "pwa",
+      ocurridoEn: "2026-10-10T10:15:00.000Z",
+      recibidoEn: "2026-10-10T10:15:10.000Z",
+    }));
+    adaptador.cargarDatosKpi.mockResolvedValue({
+      ok: true,
+      datos: {
+        claves: [{ id: 4, codigo: "4", descripcion: "Traslado a otro centro", vigente: true }],
+        solicitudes,
+        atenciones,
+        eventos,
+        exportaciones: [],
+      },
+    });
+
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    expect(resp.status).toBe(200);
+    const filaS4 = html.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*?>KPI-S4<[\s\S]*?<\/tr>/);
+    expect(filaS4).not.toBeNull();
+    expect(filaS4![0]).toContain("Informativo");
+    expect(filaS4![0]).not.toContain("Sin línea base");
+    expect(filaS4![0]).not.toContain("Cumple meta");
+    expect(filaS4![0]).not.toContain("Bajo meta");
+  });
+
   it("responde 500 con enlace Reintentar si falla cargarDatosKpi o cargarClavesKpi", async () => {
     adaptador.cargarDatosKpi.mockResolvedValue({ ok: false });
     const respDatos = await render("jefatura", "?desde=2026-10-01");

@@ -69,6 +69,9 @@ const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
   if (kpi.estado === "fuente_externa") {
     return { clase: "bg-brand-soft text-ink", texto: "Fuente externa" };
   }
+  if (kpi.estado === "informativo") {
+    return { clase: "bg-surface-soft text-ink", texto: "Informativo" };
+  }
   if (kpi.estado === "sin_datos") {
     return { clase: "bg-surface-soft text-ink", texto: "Sin medición" };
   }

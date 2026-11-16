@@ -162,6 +162,13 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(filaP5![0]).not.toContain("Sin medición");
   });
 
+  it("etiqueta el filtro de clave como 'Clave de traslado' porque acota P1, P4, P5 y S4", async () => {
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    expect(html).toMatch(/<label[^>]*for="filtro-claveId"[^>]*>Clave de traslado<\/label>/);
+    expect(html).not.toContain("Clave (KPI-P5)");
+  });
+
   it("muestra insignia 'Informativo' en KPI-S4 medido, sin veredicto de meta", async () => {
     const solicitudes = [
       { id: "00000000-0000-4000-8000-000000000001", claveId: 4, recibidaEn: "2026-10-10T10:00:00.000Z" },

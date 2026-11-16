@@ -438,6 +438,32 @@ describe("kpi/indicadores (KIN-026)", () => {
     expect(porCodigo.get("KPI-S4")?.estado).toBe("sin_datos");
   });
 
+  it("claveId aísla P1, P4, P5 y S4 a las solicitudes de esa clave cuando hay datos en ambas", () => {
+    const base = construirFixtureBase();
+    base.solicitudes.forEach((s, i) => {
+      s.claveId = i < 5 ? 6 : 4;
+    });
+
+    const sinFiltro = new Map(calcularKpis(base, {}).kpis.map((k) => [k.codigo, k]));
+    const clave6 = new Map(calcularKpis(base, { claveId: 6 }).kpis.map((k) => [k.codigo, k]));
+    const clave4 = new Map(calcularKpis(base, { claveId: 4 }).kpis.map((k) => [k.codigo, k]));
+
+    expect(sinFiltro.get("KPI-P1")?.muestra).toBe(10);
+    expect(clave6.get("KPI-P1")).toMatchObject({ estado: "medido", muestra: 5 });
+    expect(clave4.get("KPI-P1")).toMatchObject({ estado: "medido", muestra: 5 });
+
+    // Los rechazos y suspensiones de la fixture apuntan solo a solicitudes de la clave 6.
+    expect(sinFiltro.get("KPI-P4")?.muestra).toBe(5);
+    expect(clave6.get("KPI-P4")).toMatchObject({ estado: "medido", muestra: 5 });
+    expect(clave4.get("KPI-P4")?.estado).toBe("sin_datos");
+
+    expect(clave6.get("KPI-P5")).toMatchObject({ estado: "medido", muestra: 5 });
+    expect(clave4.get("KPI-P5")).toMatchObject({ estado: "medido", muestra: 5 });
+    expect(sinFiltro.get("KPI-S4")?.detalle).toContain("100 eventos PWA");
+    expect(clave6.get("KPI-S4")?.detalle).toContain("50 eventos PWA");
+    expect(clave4.get("KPI-S4")?.detalle).toContain("50 eventos PWA");
+  });
+
   it("KPI-P1 reconoce entrega_paciente sin evento entrega y excluye cierres por suspensión", () => {
     const base = construirFixtureBase();
     // Emula la semilla: cierra en solicitud_traslado + entrega_paciente sin evento `entrega`.

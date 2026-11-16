@@ -107,3 +107,99 @@ test("tripulación no puede leer la tabla global de eventos para calcular KPIs",
     expect(carga.datos.entregasAtencionIds ?? []).toHaveLength(0);
   }
 });
+
+async function clienteConRol(rol: Parameters<typeof crearSesionSintetica>[0]) {
+  const token = await crearSesionSintetica(rol);
+  return createClient(LOCAL_API_URL, LOCAL_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+const ids = (filas: readonly { id: string }[]) => filas.map((f) => f.id);
+
+test("claveId acota solicitudes, atenciones, eventos y la muestra de P1 y P4 a la clave", async () => {
+  assertSetupReady(setupError);
+  const supabase = await clienteConRol("jefatura");
+
+  const completa = await cargarDatosKpi(supabase, {});
+  if (!completa.ok) throw new Error("Falló la lectura completa de KPI.");
+  const resumenCompleto = new Map(calcularKpis(completa.datos, {}).kpis.map((k) => [k.codigo, k]));
+
+  // Una clave con P1 y P4 publicables, para comparar `muestra` sin que la supresión RNF-12 la oculte.
+  let elegida: { claveId: number; datos: typeof completa.datos; kpis: Map<string, { muestra: number | null }> } | null = null;
+  for (const claveId of new Set(completa.datos.solicitudes.map((s) => s.claveId))) {
+    const filtrada = await cargarDatosKpi(supabase, { claveId });
+    if (!filtrada.ok) throw new Error(`Falló la lectura filtrada por claveId ${claveId}.`);
+    const kpis = new Map(calcularKpis(filtrada.datos, { claveId }).kpis.map((k) => [k.codigo, k]));
+    if (kpis.get("KPI-P1")?.estado === "medido" && kpis.get("KPI-P4")?.estado === "medido") {
+      elegida = { claveId, datos: filtrada.datos, kpis };
+      break;
+    }
+  }
+  expect(elegida, "la semilla debe tener una clave con P1 y P4 publicables").not.toBeNull();
+  const { claveId, datos, kpis } = elegida!;
+
+  const solicitudIds = new Set(
+    completa.datos.solicitudes.filter((s) => s.claveId === claveId).map((s) => s.id),
+  );
+  const atencionIds = new Set(
+    completa.datos.atenciones.filter((a) => solicitudIds.has(a.solicitudId)).map((a) => a.id),
+  );
+  const pertenece = (e: { agregadoId: string }) => solicitudIds.has(e.agregadoId) || atencionIds.has(e.agregadoId);
+
+  expect(new Set(ids(datos.solicitudes))).toEqual(solicitudIds);
+  expect(new Set(ids(datos.atenciones))).toEqual(atencionIds);
+  expect(ids(datos.eventos).sort()).toEqual(ids(completa.datos.eventos.filter(pertenece)).sort());
+  expect(datos.eventos.length).toBeLessThan(completa.datos.eventos.length);
+  expect((datos.entregasAtencionIds ?? []).every((id) => atencionIds.has(id))).toBe(true);
+
+  for (const codigo of ["KPI-P1", "KPI-P4"] as const) {
+    const conFiltro = kpis.get(codigo)?.muestra;
+    const sinFiltro = resumenCompleto.get(codigo)?.muestra;
+    expect(conFiltro, codigo).toBeGreaterThan(0);
+    expect(conFiltro, codigo).toBeLessThan(sinFiltro!);
+  }
+});
+
+test("la paginación keyset con lotes chicos devuelve los mismos eventos que la base, sin duplicados ni faltantes", async () => {
+  assertSetupReady(setupError);
+  const supabase = await clienteConRol("jefatura");
+
+  const esperados = await pool.query<{ id: string }>(
+    "SELECT id FROM public.evento ORDER BY ocurrido_en ASC, id ASC",
+  );
+  expect(esperados.rowCount).toBeGreaterThan(50);
+  const empates = await pool.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM (SELECT 1 FROM public.evento GROUP BY ocurrido_en HAVING count(*) > 1) t",
+  );
+  expect(empates.rows[0]!.n, "la semilla debe tener eventos con el mismo ocurrido_en").toBeGreaterThan(0);
+
+  const esperadosIds = esperados.rows.map((r) => r.id);
+  for (const tamanoLote of [7, 41]) {
+    const paginada = await cargarDatosKpi(supabase, {}, { tamanoLote });
+    if (!paginada.ok) throw new Error(`Falló la lectura con lotes de ${tamanoLote}.`);
+    const leidos = ids(paginada.datos.eventos);
+    expect(new Set(leidos).size, `duplicados con lote ${tamanoLote}`).toBe(leidos.length);
+    expect(leidos, `lote ${tamanoLote}`).toEqual(esperadosIds);
+  }
+});
+
+test("la paginación con lotes chicos no cambia el resultado filtrado por claveId", async () => {
+  assertSetupReady(setupError);
+  const supabase = await clienteConRol("jefatura");
+
+  const completa = await cargarDatosKpi(supabase, {});
+  if (!completa.ok) throw new Error("Falló la lectura completa de KPI.");
+  const claveId = completa.datos.solicitudes[0]!.claveId;
+
+  const referencia = await cargarDatosKpi(supabase, { claveId });
+  const paginada = await cargarDatosKpi(supabase, { claveId }, { tamanoLote: 9 });
+  if (!referencia.ok || !paginada.ok) throw new Error("Falló la lectura filtrada por claveId.");
+
+  expect(ids(paginada.datos.eventos)).toEqual(ids(referencia.datos.eventos));
+  expect(ids(paginada.datos.solicitudes)).toEqual(ids(referencia.datos.solicitudes));
+  expect(ids(paginada.datos.atenciones)).toEqual(ids(referencia.datos.atenciones));
+  expect(paginada.datos.entregasAtencionIds).toEqual(referencia.datos.entregasAtencionIds);
+  expect(calcularKpis(paginada.datos, { claveId })).toEqual(calcularKpis(referencia.datos, { claveId }));
+});

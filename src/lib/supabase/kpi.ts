@@ -15,6 +15,7 @@ import type {
 export type ResultadoCargaKpi = { ok: true; datos: DatosKpiEntrada } | { ok: false };
 
 const TAMANO_LOTE = 1000;
+export type OpcionesCargaKpi = { tamanoLote?: number };
 const TAMANO_LOTE_IN = 150;
 type Registro = Record<string, unknown>;
 
@@ -31,13 +32,14 @@ function enLotes<T>(items: readonly T[], tamano = TAMANO_LOTE_IN): T[][] {
 
 async function leerPaginado(
   construir: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>,
+  tamanoLote: number,
 ): Promise<Registro[] | null> {
   const acumulado: Registro[] = [];
-  for (let inicio = 0; ; inicio += TAMANO_LOTE) {
-    const { data, error } = await construir(inicio, inicio + TAMANO_LOTE - 1);
+  for (let inicio = 0; ; inicio += tamanoLote) {
+    const { data, error } = await construir(inicio, inicio + tamanoLote - 1);
     if (error || !Array.isArray(data)) return null;
     for (const fila of data) acumulado.push(comoRegistro(fila));
-    if (data.length < TAMANO_LOTE) break;
+    if (data.length < tamanoLote) break;
   }
   return acumulado;
 }
@@ -45,10 +47,11 @@ async function leerPaginado(
 async function leerPorLotes(
   construir: (lote: string[], desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>,
   ids: readonly string[],
+  tamanoLote: number,
 ): Promise<Registro[] | null> {
   const acumulado: Registro[] = [];
   for (const lote of enLotes(ids)) {
-    const filas = await leerPaginado((desde, hasta) => construir(lote, desde, hasta));
+    const filas = await leerPaginado((desde, hasta) => construir(lote, desde, hasta), tamanoLote);
     if (filas === null) return null;
     acumulado.push(...filas);
   }
@@ -57,6 +60,7 @@ async function leerPorLotes(
 
 async function leerEventosDeLote(
   supabase: SupabaseClient,
+  tamanoLote: number,
   loteIds?: readonly string[],
 ): Promise<Registro[] | null> {
   const acumulado: Registro[] = [];
@@ -69,7 +73,7 @@ async function leerEventosDeLote(
       .select("id, agregado, agregado_id, tipo, datos, origen, ocurrido_en, recibido_en")
       .order("ocurrido_en", { ascending: true })
       .order("id", { ascending: true })
-      .limit(TAMANO_LOTE);
+      .limit(tamanoLote);
     if (loteIds) q = q.in("agregado_id", [...loteIds]);
     if (ultimoOc && ultimoId) {
       // Comillas dobles evitan que PostgREST rompa el filtro `.or()` con los `:` de ISO-8601.
@@ -78,7 +82,7 @@ async function leerEventosDeLote(
     const { data, error } = await q;
     if (error || !Array.isArray(data)) return null;
     for (const fila of data) acumulado.push(comoRegistro(fila));
-    if (data.length < TAMANO_LOTE) break;
+    if (data.length < tamanoLote) break;
     const ultima = comoRegistro(data[data.length - 1]);
     if (typeof ultima.ocurrido_en !== "string" || typeof ultima.id !== "string") break;
     ultimoOc = ultima.ocurrido_en;
@@ -89,12 +93,13 @@ async function leerEventosDeLote(
 
 async function leerEventosPaginado(
   supabase: SupabaseClient,
+  tamanoLote: number,
   agregadoIds?: readonly string[],
 ): Promise<Registro[] | null> {
-  if (!agregadoIds) return leerEventosDeLote(supabase);
+  if (!agregadoIds) return leerEventosDeLote(supabase, tamanoLote);
   const acumulado: Registro[] = [];
   for (const lote of enLotes(agregadoIds)) {
-    const filas = await leerEventosDeLote(supabase, lote);
+    const filas = await leerEventosDeLote(supabase, tamanoLote, lote);
     if (filas === null) return null;
     acumulado.push(...filas);
   }
@@ -122,6 +127,7 @@ export async function cargarClavesKpi(supabase: SupabaseClient): Promise<ClaveKp
 export async function cargarDatosKpi(
   supabase: SupabaseClient,
   filtros: FiltrosIndicadores,
+  { tamanoLote = TAMANO_LOTE }: OpcionesCargaKpi = {},
 ): Promise<ResultadoCargaKpi> {
   const claves = await cargarClavesKpi(supabase);
   if (claves === null) return { ok: false };
@@ -136,7 +142,7 @@ export async function cargarDatosKpi(
     if (filtros.hasta) q = q.lt("recibida_en", finDiaChile(filtros.hasta));
     if (filtros.claveId) q = q.eq("clave_id", filtros.claveId);
     return q.range(desde, hasta);
-  });
+  }, tamanoLote);
   if (solicitudesRaw === null) return { ok: false };
 
   const solicitudes: SolicitudKpi[] = solicitudesRaw
@@ -166,6 +172,7 @@ export async function cargarDatosKpi(
             .order("id", { ascending: true })
             .range(desde, hasta),
         solicitudIds,
+        tamanoLote,
       );
       if (atencionesRaw === null) return { ok: false };
 
@@ -173,7 +180,7 @@ export async function cargarDatosKpi(
         .filter((r) => typeof r.id === "string" && typeof r.solicitud_id === "string")
         .map((r) => String(r.id));
 
-      eventosRaw = await leerEventosPaginado(supabase, [...solicitudIds, ...atencionIds]);
+      eventosRaw = await leerEventosPaginado(supabase, tamanoLote, [...solicitudIds, ...atencionIds]);
       if (eventosRaw === null) return { ok: false };
 
       entregasRaw =
@@ -187,6 +194,7 @@ export async function cargarDatosKpi(
                   .order("id", { ascending: true })
                   .range(desde, hasta),
               atencionIds,
+              tamanoLote,
             )
           : [];
       if (entregasRaw === null) return { ok: false };
@@ -198,10 +206,11 @@ export async function cargarDatosKpi(
         .select("id, solicitud_id")
         .order("id", { ascending: true })
         .range(desde, hasta),
+      tamanoLote,
     );
     if (atencionesRaw === null) return { ok: false };
 
-    eventosRaw = await leerEventosPaginado(supabase);
+    eventosRaw = await leerEventosPaginado(supabase, tamanoLote);
     if (eventosRaw === null) return { ok: false };
 
     entregasRaw = await leerPaginado((desde, hasta) =>
@@ -210,6 +219,7 @@ export async function cargarDatosKpi(
         .select("atencion_id")
         .order("id", { ascending: true })
         .range(desde, hasta),
+      tamanoLote,
     );
     if (entregasRaw === null) return { ok: false };
   }
@@ -223,7 +233,7 @@ export async function cargarDatosKpi(
     if (filtros.desde) q = q.gte("hasta", filtros.desde);
     if (filtros.hasta) q = q.lte("hasta", filtros.hasta);
     return q.range(desde, hasta);
-  });
+  }, tamanoLote);
   if (exportacionesRaw === null) return { ok: false };
 
   const atenciones: AtencionKpi[] = atencionesRaw

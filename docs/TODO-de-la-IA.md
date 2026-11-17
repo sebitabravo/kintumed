@@ -101,6 +101,9 @@ Cada uno tiene dueño y no se inventa una resolución.
   si se amplía la regla.
 - **Monitoreo.** `src/repo-guardas.test.ts` tuvo una medición aislada de 20 s sin reproducir (13 corridas locales,
   la más lenta 461 ms). Reabrir si aparece en CI con logs.
+- **KPI-P6 / SLA-03 (KIN-027).** El cálculo de días hábiles para la entrega del registro estadístico usa solo
+  lunes–viernes en zona `America/Santiago`; no incluye feriados chilenos hasta que el dueño entregue un calendario
+  acordado con la unidad.
 
 ## Fuera de alcance: trabajo futuro (no es deuda)
 

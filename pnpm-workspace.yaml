@@ -2,9 +2,6 @@
 minimumReleaseAge: 4320
 # Parche de seguridad urgente: exime solo esa versión con `minimumReleaseAgeExclude` (lista, admite `paquete@x.y.z`),
 # y quita la entrada cuando pase el cooldown. Sin exenciones por defecto.
-# D-109: postcss@8.5.33 llega con Astro 7.4.7 (#141) y su cooldown vence el 16-nov-2026 22:46 UTC; quitar esta línea después.
-minimumReleaseAgeExclude:
-  - postcss@8.5.33
 
 # Scripts de instalación: denegados por defecto. esbuild trae su binario como paquete de plataforma
 # y no necesita el postinstall; si un build futuro lo exige, aprobarlo aquí de forma explícita.

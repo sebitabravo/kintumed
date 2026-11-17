@@ -88,7 +88,7 @@ describe("serializarCsv", () => {
   it("usa encabezados CSV con MES y no incluye códigos PAC", () => {
     const hojas = agregarConteosPorMes(ORIGEN, "2026-11-01", "2026-11-30");
     const csv = serializarCsv(hojas);
-    const primera = csv.split("\n")[0];
+    const primera = csv.replace(/^\uFEFF/, "").split("\n")[0];
     expect(primera.split(",")).toEqual([...ENCABEZADOS_CSV_EXPORTACION]);
     expect(contenidoSinCodigoPaciente(csv)).toBe(true);
     expect(hashContenido(csv)).toHaveLength(64);

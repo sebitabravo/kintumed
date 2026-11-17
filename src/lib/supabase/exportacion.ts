@@ -21,22 +21,47 @@ export type RegistroExportacion = {
 
 export type ResultadoOrigenExportacion = { ok: true; filas: FilaOrigenExportacion[] } | { ok: false };
 
+/** Igual a `max_rows` de `supabase/config.toml`: PostgREST corta en silencio si se pide más por respuesta. */
+const TAMANO_PAGINA = 1000;
+/** Tope de seguridad: 200 páginas son 200.000 solicitudes, muy por encima de 24 meses de piloto. */
+const MAX_PAGINAS = 200;
+
+const SELECCION_ORIGEN = `recibida_en, clave_id,
+      recinto:destino_solicitado_id ( nombre ),
+      atencion_traslado ( movil ( base ( codigo ), tipo_movil ( nombre ) ) )`;
+
+async function leerFilasOrigen(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string,
+): Promise<unknown[] | null> {
+  const acumuladas: unknown[] = [];
+  let total = Number.POSITIVE_INFINITY;
+  for (let pagina = 0; acumuladas.length < total; pagina += 1) {
+    if (pagina >= MAX_PAGINAS) return null;
+    const { data, error, count } = await supabase
+      .from("solicitud_traslado")
+      .select(SELECCION_ORIGEN, { count: "exact" })
+      .gte("recibida_en", inicioDiaChile(desde))
+      .lt("recibida_en", finDiaChile(hasta))
+      .order("recibida_en", { ascending: true })
+      .order("id", { ascending: true })
+      .range(acumuladas.length, acumuladas.length + TAMANO_PAGINA - 1);
+    if (error || !Array.isArray(data)) return null;
+    if (typeof count === "number") total = count;
+    if (data.length === 0) break;
+    acumuladas.push(...data);
+  }
+  return acumuladas;
+}
+
 export async function cargarOrigenExportacion(
   supabase: SupabaseClient,
   desde: string,
   hasta: string,
 ): Promise<ResultadoOrigenExportacion> {
-  const { data, error } = await supabase
-    .from("solicitud_traslado")
-    .select(
-      `recibida_en, clave_id,
-      recinto:destino_solicitado_id ( nombre ),
-      atencion_traslado ( movil ( base ( codigo ), tipo_movil ( nombre ) ) )`,
-    )
-    .gte("recibida_en", inicioDiaChile(desde))
-    .lt("recibida_en", finDiaChile(hasta));
-
-  if (error || !Array.isArray(data)) return { ok: false };
+  const data = await leerFilasOrigen(supabase, desde, hasta);
+  if (data === null) return { ok: false };
 
   const filas: FilaOrigenExportacion[] = data.map((fila) => {
     const registro = comoRegistro(fila);
@@ -61,6 +86,8 @@ export async function cargarOrigenExportacion(
   return { ok: true, filas: filas.filter((f) => f.recibidaEn && Number.isInteger(f.claveId)) };
 }
 
+const CODIGOS_VALIDACION = ["rango_invalido", "formato_invalido", "datos_invalidos"];
+
 export async function registrarExportacion(
   supabase: SupabaseClient,
   entrada: {
@@ -82,9 +109,7 @@ export async function registrarExportacion(
     const codigo =
       error.code === "42501" || error.message.includes("rol_no_autorizado")
         ? "rol_no_autorizado"
-        : error.message.includes("rango_invalido")
-          ? "rango_invalido"
-          : "error_interno";
+        : CODIGOS_VALIDACION.find((codigo) => error.message.includes(codigo)) ?? "error_interno";
     return { ok: false, codigo };
   }
   if (typeof data !== "string") return { ok: false, codigo: "error_interno" };

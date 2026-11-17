@@ -4,6 +4,7 @@ import { validarOrigenPeticion } from "@/lib/origen";
 import {
   agregarConteosPorMes,
   contarFilasDatos,
+  evaluarPlazoEntrega,
   hashContenido,
   serializarCsv,
   validarFormatoExportacion,
@@ -16,6 +17,13 @@ import {
   listarExportaciones,
   registrarExportacion,
 } from "@/lib/supabase/exportacion";
+
+const ESTADO_POR_ERROR_DE_REGISTRO: Record<string, number> = {
+  rol_no_autorizado: 403,
+  rango_invalido: 422,
+  formato_invalido: 422,
+  datos_invalidos: 422,
+};
 
 const json = (estado: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), {
@@ -63,6 +71,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
       ? new TextEncoder().encode(serializarCsv(hojas))
       : serializarXlsx(hojas);
   const hash = hashContenido(cuerpo);
+  const generadoEn = new Date();
 
   const registro = await registrarExportacion(locals.supabase, {
     desde: rango.desde,
@@ -72,8 +81,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     hashSha256: hash,
   });
   if (!registro.ok) {
-    const estado = registro.codigo === "rol_no_autorizado" ? 403 : 422;
-    return json(estado, { error: registro.codigo });
+    return json(ESTADO_POR_ERROR_DE_REGISTRO[registro.codigo] ?? 500, { error: registro.codigo });
   }
 
   const nombre = `exportacion-${rango.desde}_${rango.hasta}.${formato}`;
@@ -89,6 +97,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
       "Content-Disposition": `attachment; filename="${nombre}"`,
       "X-Exportacion-Hash": hash,
       "X-Exportacion-Id": registro.id,
+      "X-Exportacion-Dias-Habiles": String(evaluarPlazoEntrega(rango.hasta, generadoEn).diasHabiles),
       "Cache-Control": "private, no-store",
       Pragma: "no-cache",
     },

@@ -74,8 +74,9 @@ describe("GET /api/exportacion (KIN-027)", () => {
     const respuesta = await exportacionGet(
       crearContexto({ ruta: "/api/exportacion?desde=2026-11-01&hasta=2026-11-30&formato=csv" }),
     );
-    const cuerpo = await respuesta.text();
-    const hash = createHash("sha256").update(cuerpo, "utf8").digest("hex");
+    const bytes = new Uint8Array(await respuesta.arrayBuffer());
+    const cuerpo = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    const hash = createHash("sha256").update(bytes).digest("hex");
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers.get("X-Exportacion-Hash")).toBe(hash);
     expect(cuerpo).toContain("NOVIEMBRE 2026");

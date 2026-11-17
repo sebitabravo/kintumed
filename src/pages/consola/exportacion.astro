@@ -3,6 +3,7 @@ import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import { TARJETA } from "@/components/ui/clases";
+import { evaluarPlazoEntrega } from "@/lib/exportacion/agregar";
 import { puedeAccederExportacion, puedeGenerarExportacion } from "@/lib/exportacion/roles";
 import { listarExportaciones } from "@/lib/supabase/exportacion";
 import { formatearFechaHora } from "@/lib/solicitud/historial";
@@ -50,6 +51,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
               class="grid gap-4 sm:grid-cols-2"
               method="get"
               action="/api/exportacion"
+              data-astro-reload
             >
               <label class="block space-y-1.5">
                 <span class="text-label font-medium text-ink">Desde</span>
@@ -110,19 +112,27 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                     <th scope="col" class="px-2 py-3">Formato</th>
                     <th scope="col" class="px-2 py-3">Filas</th>
                     <th scope="col" class="px-2 py-3">Generado</th>
+                    <th scope="col" class="px-2 py-3">Entrega (SLA-03)</th>
                     <th scope="col" class="px-2 py-3">Hash</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {registros?.map((registro) => (
+                  {registros?.map((registro) => {
+                    const plazo = evaluarPlazoEntrega(registro.hasta, new Date(registro.generadoEn));
+                    return (
                     <tr class="border-b border-hairline">
                       <td class="px-2 py-3 text-ink">{registro.desde} – {registro.hasta}</td>
                       <td class="px-2 py-3 uppercase text-ink">{registro.formato}</td>
                       <td class="px-2 py-3 text-ink">{registro.filas}</td>
                       <td class="px-2 py-3 text-ink">{formatearFechaHora(registro.generadoEn)}</td>
+                      <td class="px-2 py-3 text-ink">
+                        {plazo.cumple ? "Cumple" : "Fuera de plazo"} ({plazo.diasHabiles}{" "}
+                        {plazo.diasHabiles === 1 ? "día hábil" : "días hábiles"})
+                      </td>
                       <td class="px-2 py-3 font-mono text-label text-body break-all">{registro.hashSha256}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

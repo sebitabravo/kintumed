@@ -1,0 +1,135 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { TARJETA } from "@/components/ui/clases";
+import { puedeAccederExportacion, puedeGenerarExportacion } from "@/lib/exportacion/roles";
+import { listarExportaciones } from "@/lib/supabase/exportacion";
+import { formatearFechaHora } from "@/lib/solicitud/historial";
+
+const { supabase, user } = Astro.locals;
+const autorizado = user ? puedeAccederExportacion(user.rol) : false;
+const puedeGenerar = user ? puedeGenerarExportacion(user.rol) : false;
+
+let errorCarga = false;
+let registros: Awaited<ReturnType<typeof listarExportaciones>> = null;
+
+if (!autorizado) Astro.response.status = 403;
+else {
+  registros = await listarExportaciones(supabase);
+  if (registros === null) {
+    Astro.response.status = 500;
+    errorCarga = true;
+  }
+}
+Astro.response.headers.set("Cache-Control", "private, no-store");
+---
+
+<ConsolaLayout title="Exportación estadística">
+  <div data-entrar class="mx-auto max-w-4xl space-y-6">
+    <EncabezadoPagina
+      titulo="Exportación estadística"
+      descripcion="Registro agregado mensual sin identificadores, alineado con la planilla de digitación de la unidad."
+    />
+
+    {!autorizado ? (
+      <Aviso tono="error">
+        Esta pantalla está disponible para jefatura, administración y auditoría.
+      </Aviso>
+    ) : errorCarga ? (
+      <Aviso tono="error">No fue posible cargar el registro de exportaciones.</Aviso>
+    ) : (
+      <>
+        {puedeGenerar && (
+          <section class={`${TARJETA} space-y-4 p-6`} aria-labelledby="generar">
+            <h2 id="generar" class="text-heading-medium font-semibold text-ink">Generar archivo</h2>
+            <p class="text-base text-body">
+              Seleccione el período y el formato. Cada descarga queda registrada con hash SHA-256.
+            </p>
+            <form
+              class="grid gap-4 sm:grid-cols-2"
+              method="get"
+              action="/api/exportacion"
+            >
+              <label class="block space-y-1.5">
+                <span class="text-label font-medium text-ink">Desde</span>
+                <input
+                  type="date"
+                  name="desde"
+                  required
+                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
+                      focus-visible:ring-2 focus-visible:ring-focus"
+                />
+              </label>
+              <label class="block space-y-1.5">
+                <span class="text-label font-medium text-ink">Hasta</span>
+                <input
+                  type="date"
+                  name="hasta"
+                  required
+                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
+                      focus-visible:ring-2 focus-visible:ring-focus"
+                />
+              </label>
+              <label class="block space-y-1.5 sm:col-span-2">
+                <span class="text-label font-medium text-ink">Formato</span>
+                <select
+                  name="formato"
+                  required
+                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
+                      focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <option value="csv">CSV agregado</option>
+                  <option value="xlsx">XLSX agregado</option>
+                </select>
+              </label>
+              <div class="sm:col-span-2">
+                <button
+                  type="submit"
+                  class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control bg-brand px-4
+                      text-base font-medium text-canvas hover:bg-brand-strong focus-visible:ring-2
+                      focus-visible:ring-focus"
+                >
+                  Descargar exportación
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section class={`${TARJETA} space-y-4 p-6`} aria-labelledby="registro">
+          <h2 id="registro" class="text-heading-medium font-semibold text-ink">Registro de exportaciones</h2>
+          {registros && registros.length === 0 ? (
+            <p class="text-base text-body">Aún no hay exportaciones registradas en el piloto.</p>
+          ) : (
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[36rem] border-collapse text-left text-base">
+                <thead>
+                  <tr class="border-b border-hairline text-label font-medium text-body">
+                    <th scope="col" class="px-2 py-3">Período</th>
+                    <th scope="col" class="px-2 py-3">Formato</th>
+                    <th scope="col" class="px-2 py-3">Filas</th>
+                    <th scope="col" class="px-2 py-3">Generado</th>
+                    <th scope="col" class="px-2 py-3">Hash</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registros?.map((registro) => (
+                    <tr class="border-b border-hairline">
+                      <td class="px-2 py-3 text-ink">{registro.desde} – {registro.hasta}</td>
+                      <td class="px-2 py-3 uppercase text-ink">{registro.formato}</td>
+                      <td class="px-2 py-3 text-ink">{registro.filas}</td>
+                      <td class="px-2 py-3 text-ink">{formatearFechaHora(registro.generadoEn)}</td>
+                      <td class="px-2 py-3 font-mono text-label text-body break-all">{registro.hashSha256}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+      </>
+    )}
+  </div>
+</ConsolaLayout>

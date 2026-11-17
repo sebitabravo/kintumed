@@ -15,6 +15,7 @@ describe("enlacesDeNavegacion", () => {
     expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toEqual([
       "/admin",
       "/consola/solicitudes",
+      "/consola/exportacion",
       "/admin/usuarios",
       "/admin/catalogos",
       "/logout",
@@ -36,15 +37,17 @@ describe("enlacesDeNavegacion", () => {
     });
   });
 
-  it("muestra Indicadores a jefatura y mantiene la vista pendiente para auditoría", () => {
+  it("muestra indicadores y exportación a jefatura; exportación a auditoría", () => {
     expect(enlacesDeNavegacion("jefatura").map((enlace) => enlace.href)).toEqual([
       "/consola/indicadores",
       "/consola/solicitudes",
+      "/consola/exportacion",
       "/logout",
     ]);
     expect(enlacesDeNavegacion("auditor").map((enlace) => enlace.href)).toEqual([
       "/consola",
       "/consola/solicitudes",
+      "/consola/exportacion",
       "/logout",
     ]);
   });

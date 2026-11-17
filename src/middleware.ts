@@ -23,6 +23,8 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   // KIN-011 (CU-08): lectura de la bandeja para los cinco roles de consola; la RLS revalida en BD.
   "/api/bandeja": ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
   "/api/indicadores": ["jefatura"],
+  // KIN-027 (CU-12): exportación agregada; solo jefatura genera archivos en el handler.
+  "/api/exportacion": ["jefatura", "admin", "auditor"],
   // KIN-028 (CU-13, CU-14): excepción autorizada por el dueño; las RPC de administración revalidan al admin en BD.
   "/api/admin": ["admin"],
 };

@@ -23,6 +23,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
       return [
         { texto: "Inicio", href: "/admin" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
+        { texto: "Exportación", href: "/consola/exportacion" },
         { texto: "Usuarios", href: "/admin/usuarios" },
         { texto: "Catálogos", href: "/admin/catalogos" },
         CERRAR_SESION,
@@ -43,12 +44,14 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
       return [
         { texto: "Indicadores", href: "/consola/indicadores" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
+        { texto: "Exportación", href: "/consola/exportacion" },
         CERRAR_SESION,
       ];
     case "auditor":
       return [
         { texto: "Inicio", href: "/consola" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
+        { texto: "Exportación", href: "/consola/exportacion" },
         CERRAR_SESION,
       ];
     case "tripulacion":

@@ -165,6 +165,14 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/bandeja", "tripulacion")).toBe(false);
     });
 
+    it("permite /api/exportacion a jefatura, admin y auditor", () => {
+      for (const rol of ["jefatura", "admin", "auditor"] as const) {
+        expect(tienePermisoRuta("/api/exportacion", rol)).toBe(true);
+      }
+      expect(tienePermisoRuta("/api/exportacion", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/api/exportacion", "tripulacion")).toBe(false);
+    });
+
     it("permite el token efímero a cualquier rol autenticado, incluida tripulación", () => {
       for (const rol of [
         "operadora",

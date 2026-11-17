@@ -11,6 +11,8 @@ import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
  */
 export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/admin": ["admin"],
+  // Debe preceder a `/consola` porque la coincidencia es por orden de prefijo.
+  "/consola/indicadores": ["jefatura"],
   "/consola": ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
   "/pwa": ["tripulacion", "admin"],
   "/api/solicitudes": ["operadora"],
@@ -20,6 +22,7 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/suspensiones-cama": ["gestor_cama"],
   // KIN-011 (CU-08): lectura de la bandeja para los cinco roles de consola; la RLS revalida en BD.
   "/api/bandeja": ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
+  "/api/indicadores": ["jefatura"],
   // KIN-028 (CU-13, CU-14): excepción autorizada por el dueño; las RPC de administración revalidan al admin en BD.
   "/api/admin": ["admin"],
 };

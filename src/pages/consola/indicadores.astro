@@ -1,0 +1,425 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import {
+  puedeVerIndicadores,
+  validarConsultaIndicadores,
+  type ErrorFiltroIndicadores,
+  type FiltrosIndicadores,
+} from "@/lib/kpi/filtros";
+import { calcularKpis, type ClaveKpi, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
+import { cargarClavesKpi, cargarDatosKpi } from "@/lib/supabase/kpi";
+
+const { supabase, user } = Astro.locals;
+const autorizado = user ? puedeVerIndicadores(user.rol) : false;
+
+const parametros = Object.fromEntries(
+  [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
+);
+const validacion = autorizado ? validarConsultaIndicadores(parametros) : null;
+const filtros: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validacion.errores : [];
+
+let resumen: ResumenIndicadores | null = null;
+let clavesDisponibles: ClaveKpi[] = [];
+let errorCarga = false;
+
+if (!autorizado) {
+  Astro.response.status = 403;
+} else {
+  const clavesCargadas = await cargarClavesKpi(supabase);
+  if (clavesCargadas === null) {
+    Astro.response.status = 500;
+    errorCarga = true;
+  } else {
+    clavesDisponibles = clavesCargadas;
+  }
+
+  if (validacion && !validacion.ok) {
+    if (!errorCarga) Astro.response.status = 400;
+  } else if (filtros && !errorCarga) {
+    const carga = await cargarDatosKpi(supabase, filtros);
+    if (!carga.ok) {
+      Astro.response.status = 500;
+      errorCarga = true;
+    } else {
+      resumen = calcularKpis(carga.datos, filtros);
+    }
+  }
+}
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const clavesVigentes = clavesDisponibles.filter((clave) => clave.vigente !== false);
+const primerError = errores[0]?.campo;
+const claveSeleccionada = filtros?.claveId !== undefined ? String(filtros.claveId) : parametros.claveId;
+const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
+
+const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
+  errores.find((e) => e.campo === campo)?.mensaje;
+
+const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
+  if (kpi.estado === "suprimido_rnf12") {
+    return { clase: "bg-pending-background text-ink", texto: "Suprimido (RNF-12)" };
+  }
+  if (kpi.estado === "fuente_externa") {
+    return { clase: "bg-brand-soft text-ink", texto: "Fuente externa" };
+  }
+  if (kpi.estado === "informativo") {
+    return { clase: "bg-surface-soft text-ink", texto: "Informativo" };
+  }
+  if (kpi.estado === "sin_datos") {
+    return { clase: "bg-surface-soft text-ink", texto: "Sin medición" };
+  }
+  if (kpi.cumpleMeta === null) {
+    return { clase: "bg-surface-soft text-ink", texto: "Sin línea base" };
+  }
+  return kpi.cumpleMeta
+    ? { clase: "bg-finished-background text-ink", texto: "Cumple meta" }
+    : { clase: "bg-alert-background text-ink", texto: "Bajo meta" };
+};
+
+const grupos: { id: string; titulo: string; lista: IndicadorKpi[] }[] = resumen
+  ? [
+      {
+        id: "grupo-kpi-proceso",
+        titulo: "Indicadores de proceso (KPI-P1 a KPI-P6)",
+        lista: resumen.kpis.filter((k) => k.grupo === "proceso"),
+      },
+      {
+        id: "grupo-kpi-servicio",
+        titulo: "Indicadores de servicio y calidad (KPI-S1 a KPI-S6)",
+        lista: resumen.kpis.filter((k) => k.grupo === "servicio"),
+      },
+    ]
+  : [];
+
+const sinDespachosPorClave = resumen
+  ? resumen.desgloseDespachoPorClave.every((fila) => fila.estado === "sin_datos")
+  : false;
+
+const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+---
+
+<ConsolaLayout title="Indicadores de gestión">
+  <div data-entrar class="space-y-6">
+    <EncabezadoPagina
+      titulo="Indicadores de gestión (KPI)"
+      descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
+    />
+
+    {!autorizado ? (
+      <Aviso tono="error">
+        <p class="font-semibold">Solo el rol de Jefatura puede consultar estos indicadores.</p>
+        <p>Solicite autorización a la administración si su perfil requiere supervisión de KPI.</p>
+      </Aviso>
+    ) : (
+      <>
+        <form
+          method="get"
+          action="/consola/indicadores"
+          aria-label="Filtros de indicadores"
+          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
+        >
+          <div class="space-y-1">
+            <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Desde</label>
+            <input
+              id="filtro-desde"
+              name="desde"
+              type="date"
+              value={filtros?.desde ?? parametros.desde ?? ""}
+              autofocus={primerError === "desde"}
+              aria-invalid={errorDe("desde") ? "true" : undefined}
+              aria-describedby={errorDe("desde") ? "error-desde" : undefined}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
+            />
+            {errorDe("desde") && <p id="error-desde" role="alert" class="text-label text-ink">{errorDe("desde")}</p>}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Hasta</label>
+            <input
+              id="filtro-hasta"
+              name="hasta"
+              type="date"
+              value={filtros?.hasta ?? parametros.hasta ?? ""}
+              autofocus={primerError === "hasta"}
+              aria-invalid={errorDe("hasta") ? "true" : undefined}
+              aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
+            />
+            {errorDe("hasta") && <p id="error-hasta" role="alert" class="text-label text-ink">{errorDe("hasta")}</p>}
+          </div>
+
+          <div class="space-y-1">
+            <label for="filtro-claveId" class={`block ${ETIQUETA_CAMPO}`}>Clave de traslado</label>
+            <select
+              id="filtro-claveId"
+              name="claveId"
+              autofocus={primerError === "claveId"}
+              aria-invalid={errorDe("claveId") ? "true" : undefined}
+              aria-describedby={errorDe("claveId") ? "error-claveId" : undefined}
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
+            >
+              <option value="">Todas las claves</option>
+              {clavesVigentes.map((clave) => (
+                <option value={clave.id} selected={String(clave.id) === claveSeleccionada}>
+                  {clave.codigo} · {clave.descripcion}
+                </option>
+              ))}
+            </select>
+            {errorDe("claveId") && (
+              <p id="error-claveId" role="alert" class="text-label text-ink">{errorDe("claveId")}</p>
+            )}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 md:col-span-2 lg:col-span-3">
+            <button type="submit" class={BOTON_PRIMARIO}>Aplicar filtros</button>
+            <a href="/consola/indicadores" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
+          </div>
+        </form>
+
+        {errores.length > 0 && (
+          <Aviso tono="error">
+            <p class="font-semibold">Revise los filtros:</p>
+            <ul class="mt-2 list-disc space-y-2 pl-5">
+              {errores.map((error) => (
+                <li>
+                  <a
+                    href={`#filtro-${error.campo}`}
+                    class="inline-flex min-h-11 items-center rounded-control underline underline-offset-4
+                      focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  >
+                    {error.mensaje}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Aviso>
+        )}
+
+        {errorCarga && (
+          <Aviso tono="error">
+            <p class="font-semibold">No fue posible calcular los indicadores.</p>
+            <p>Recargue la página para reintentar la lectura.</p>
+            <a href={reintentar} class={`${BOTON_SECUNDARIO} mt-2`}>Reintentar</a>
+          </Aviso>
+        )}
+
+        {resumen && (
+          <>
+            <Aviso tono="info">
+              <p>
+                Privacidad RNF-12: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
+                muestran como «Suprimido (RNF-12)».
+              </p>
+            </Aviso>
+
+            {grupos.map((grupo) => (
+              <section aria-labelledby={grupo.id} class={`${TARJETA} overflow-hidden`}>
+                <h2 id={grupo.id} class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
+                  {grupo.titulo}
+                </h2>
+                <VistaAdaptable>
+                  <div
+                    slot="escritorio"
+                    tabindex="0"
+                    role="region"
+                    aria-label={grupo.titulo}
+                    class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
+                      focus-visible:outline-focus"
+                  >
+                    <table class="w-full border-collapse text-left text-base">
+                      <caption class="sr-only">{grupo.titulo}</caption>
+                      <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                        <tr>
+                          <th scope="col" class="px-4 py-3">KPI</th>
+                          <th scope="col" class="px-4 py-3">Valor</th>
+                          <th scope="col" class="px-4 py-3">Meta</th>
+                          <th scope="col" class="px-4 py-3">Estado</th>
+                          <th scope="col" class="px-4 py-3">Detalle</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-hairline">
+                        {grupo.lista.map((kpi) => {
+                          const badge = insigniaMeta(kpi);
+                          return (
+                            <tr>
+                              <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
+                                <div>{kpi.codigo}</div>
+                                <div class="font-normal text-body">{kpi.nombre}</div>
+                              </th>
+                              <td class="px-4 py-3 align-top font-semibold tabular-nums text-ink">{kpi.valorTexto}</td>
+                              <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
+                              <td class="px-4 py-3 align-top">
+                                <span
+                                  class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                    font-medium ${badge.clase}`}
+                                >
+                                  {badge.texto}
+                                </span>
+                              </td>
+                              <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul slot="movil" aria-label={grupo.titulo} class="divide-y divide-hairline">
+                    {grupo.lista.map((kpi) => {
+                      const badge = insigniaMeta(kpi);
+                      return (
+                        <li class="space-y-3 p-4">
+                          <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p class="font-semibold text-ink">{kpi.codigo}</p>
+                              <p class="text-base text-body">{kpi.nombre}</p>
+                            </div>
+                            <span
+                              class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                font-medium ${badge.clase}`}
+                            >
+                              {badge.texto}
+                            </span>
+                          </div>
+                          <dl class="grid gap-2 text-base">
+                            <div>
+                              <dt class="text-label font-semibold text-body">Valor</dt>
+                              <dd class="font-semibold tabular-nums text-ink">{kpi.valorTexto}</dd>
+                            </div>
+                            <div>
+                              <dt class="text-label font-semibold text-body">Meta</dt>
+                              <dd class="text-body">{kpi.meta}</dd>
+                            </div>
+                            <div>
+                              <dt class="text-label font-semibold text-body">Detalle</dt>
+                              <dd class="text-label text-body">{kpi.detalle}</dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </VistaAdaptable>
+              </section>
+            ))}
+
+            <section aria-labelledby="desglose-kpi-p5" class={`${TARJETA} overflow-hidden`}>
+              <h2
+                id="desglose-kpi-p5"
+                class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink"
+              >
+                Desglose KPI-P5 por clave de traslado
+              </h2>
+              {sinDespachosPorClave ? (
+                <div class="p-4">
+                  <Vacio
+                    titulo="Sin despachos por clave en el período"
+                    descripcion={
+                      "Amplíe el rango de fechas o seleccione «Todas las claves» para consultar el desglose."
+                    }
+                  />
+                </div>
+              ) : (
+                <VistaAdaptable>
+                  <div
+                    slot="escritorio"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Desglose KPI-P5 por clave de traslado"
+                    class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2
+                      focus-visible:outline-focus"
+                  >
+                    <table class="w-full border-collapse text-left text-base">
+                      <caption class="sr-only">Desglose KPI-P5 por clave de traslado</caption>
+                      <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
+                        <tr>
+                          <th scope="col" class="px-4 py-3">Clave</th>
+                          <th scope="col" class="px-4 py-3 text-right">Solicitudes despachadas</th>
+                          <th scope="col" class="px-4 py-3 text-right">P50 (min)</th>
+                          <th scope="col" class="px-4 py-3 text-right">P90 (min)</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-hairline">
+                        {resumen.desgloseDespachoPorClave.map((fila) => (
+                          <tr>
+                            <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
+                            <td class="px-4 py-3 text-right tabular-nums text-body">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : String(fila.conteo ?? 0)}
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p50Min === null
+                                  ? "Sin datos"
+                                  : formatoDecimal.format(fila.p50Min)}
+                            </td>
+                            <td class="px-4 py-3 text-right tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p90Min === null
+                                  ? "Sin datos"
+                                  : formatoDecimal.format(fila.p90Min)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul
+                    slot="movil"
+                    aria-label="Desglose KPI-P5 por clave de traslado"
+                    class="divide-y divide-hairline"
+                  >
+                    {resumen.desgloseDespachoPorClave.map((fila) => (
+                      <li class="space-y-2 p-4">
+                        <p class="font-medium text-ink">{fila.etiquetaClave}</p>
+                        <dl class="grid grid-cols-2 gap-2 text-base">
+                          <div class="col-span-2">
+                            <dt class="text-label font-semibold text-body">Solicitudes despachadas</dt>
+                            <dd class="tabular-nums text-body">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : String(fila.conteo ?? 0)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-label font-semibold text-body">P50 (min)</dt>
+                            <dd class="tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p50Min === null
+                                  ? "Sin datos"
+                                  : formatoDecimal.format(fila.p50Min)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-label font-semibold text-body">P90 (min)</dt>
+                            <dd class="tabular-nums text-ink">
+                              {fila.estado === "suprimido_rnf12"
+                                ? "Suprimido (RNF-12)"
+                                : fila.p90Min === null
+                                  ? "Sin datos"
+                                  : formatoDecimal.format(fila.p90Min)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
+                </VistaAdaptable>
+              )}
+            </section>
+          </>
+        )}
+      </>
+    )}
+  </div>
+</ConsolaLayout>

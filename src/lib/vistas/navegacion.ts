@@ -40,6 +40,11 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         CERRAR_SESION,
       ];
     case "jefatura":
+      return [
+        { texto: "Indicadores", href: "/consola/indicadores" },
+        { texto: "Bandeja", href: "/consola/solicitudes" },
+        CERRAR_SESION,
+      ];
     case "auditor":
       return [
         { texto: "Inicio", href: "/consola" },

@@ -31,8 +31,10 @@
   --radius-surface: 12px;
   --width-sidebar: 256px;
   --width-auth-brand: 1.05fr;
+  --height-auth-card: 580px;
   --motion-lift: 2px;
   --motion-logo-scale: 1.04;
+  --text-display: 40px;
   --text-heading-large: 28px;
   --text-heading-medium: 22px;
   --text-heading-small: 18px;
@@ -40,9 +42,12 @@
   --text-caption: 13px;
 }
 
-/* Leyenda: 13 px en escritorio y 14 px como mínimo en móvil (DESIGN.md, Typography). */
+/* Escala tipográfica móvil (<768 px) y leyenda de 14 px como mínimo en móvil (DESIGN.md, Typography). */
 @media (max-width: 767px) {
   :root {
+    --text-display: 32px;
+    --text-heading-large: 24px;
+    --text-heading-medium: 20px;
     --text-caption: 14px;
   }
 }
@@ -168,7 +173,7 @@ a {
 }
 
 /* Oculta la entrada antes del primer paint; Motion la revela al entrar en pantalla (BaseLayout). */
-.entrada-js [data-entrar] {
+.entrada-js [data-entrar]:not([data-entrar] [data-entrar]) {
   opacity: 0;
 }
 
@@ -215,19 +220,6 @@ a {
 .tarjeta-interactiva:focus-visible {
   transform: translateY(calc(var(--motion-lift) * -1));
   border-color: var(--color-brand);
-}
-
-.indicador-navegacion {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  width: 3px;
-  height: 44px;
-  transform: translateY(var(--nav-indicador-y, 0px));
-  transform-origin: center;
-  transition: transform var(--motion-base) var(--ease-standard);
-  background: var(--color-canvas);
-  pointer-events: none;
 }
 
 [data-simbolo-ruta="login"] [data-nodo] {
@@ -300,6 +292,14 @@ a {
     opacity var(--motion-base) linear 150ms;
 }
 
+.fondo-puntos {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-muted) 18%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-new(root) {
     animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;
@@ -323,10 +323,6 @@ a {
   .tarjeta-interactiva:hover,
   .tarjeta-interactiva:focus-visible {
     transform: none !important;
-  }
-
-  .indicador-navegacion {
-    transition: none;
   }
 
   [data-simbolo-ruta="login"] [data-nodo] {

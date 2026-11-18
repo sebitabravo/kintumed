@@ -129,6 +129,8 @@ describe("login.astro (página de login)", () => {
     const html = await container.renderToString(LoginPage);
 
     expect(html).toContain("Iniciando sesión…");
+    expect(html).toContain("data-spinner-envio");
+    expect(html).toContain("animate-spin");
     expect(html).toContain("disabled:bg-muted");
   });
 
@@ -143,10 +145,11 @@ describe("login.astro (página de login)", () => {
   it("aplica tokens de diseño y objetivos accesibles a los controles de acceso", async () => {
     const html = await container.renderToString(LoginPage);
 
+    expect(html).toContain("fondo-puntos");
+    expect(html).toContain("lg:min-h-[var(--height-auth-card)]");
     expect(html).toContain("min-h-screen");
-    expect(html).toContain("justify-start");
-    expect(html).toContain("sm:justify-center");
-    expect(html).toContain("max-w-xs");
+    expect(html).toContain("justify-center");
+    expect(html).toContain("max-w-sm");
     expect(html).toContain("text-base");
     expect(html).toContain("min-h-11");
     expect(html).toContain("border-input-border");
@@ -157,7 +160,8 @@ describe("login.astro (página de login)", () => {
   it("permite que la tarjeta se reduzca al ancho disponible", async () => {
     const html = await container.renderToString(LoginPage);
 
-    expect(html).toMatch(/<div[^>]*class="(?=[^"]*max-w-xs)(?=[^"]*min-w-0)[^"]*"/);
+    expect(html).toMatch(/<div[^>]*class="(?=[^"]*w-full)(?=[^"]*min-w-0)[^"]*"/);
+    expect(html).not.toContain("Traslados de pacientes");
   });
 
   it("usa el acento semántico del token de alerta en el icono decorativo", async () => {
@@ -166,5 +170,15 @@ describe("login.astro (página de login)", () => {
     });
 
     expect(html).toContain("text-alert-accent");
+  });
+
+  it("incluye botón accesible de visibilidad de contraseña con objetivo táctil de 44 px y cabeceras de marca", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).toContain('data-testid="password-toggle-button"');
+    expect(html).toContain('aria-label="Mostrar contraseña"');
+    expect(html).toContain("size-11");
+    expect(html).toContain('data-simbolo-ruta="marca"');
+    expect(html).toContain('data-simbolo-ruta="login"');
   });
 });

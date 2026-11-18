@@ -110,7 +110,7 @@ const columnasVisibles = definicion.columnas.filter((columna) => columna !== "id
 
 const valorCelda = (valor: unknown): string => {
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
-  if (valor === null || valor === undefined) return "—";
+  if (valor === null || valor === undefined) return "Sin dato";
   return ETIQUETA_VALOR[String(valor)] ?? String(valor);
 };
 
@@ -231,7 +231,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
             <p class={`${TARJETA} p-4 text-base text-body`}>Todavía no hay elementos en este catálogo.</p>
           )}
 
-          <ul class="grid gap-3">
+          <ul class="grid gap-3 lg:grid-cols-2">
             {listado.filas.map((fila) => {
               const identificador = identificadorFila(fila);
               return (

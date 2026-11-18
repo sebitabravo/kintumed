@@ -19,4 +19,6 @@ export type NombreIcono =
   | "hospital"
   | "traslado"
   | "documento"
-  | "sincronizar";
+  | "sincronizar"
+  | "ojo"
+  | "ojo-cerrado";

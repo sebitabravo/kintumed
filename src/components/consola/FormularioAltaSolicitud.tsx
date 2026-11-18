@@ -1,7 +1,7 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
 import { useState } from "preact/hooks";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   esquemaAltaSolicitud,
   interpretarRespuestaAlta,
@@ -434,7 +434,7 @@ export default function FormularioAltaSolicitud({
                       <label class="flex min-h-11 items-center gap-3 text-base text-ink">
                         <input
                           type="checkbox"
-                          class="h-5 w-5"
+                          class={`h-5 w-5 ${ANILLO_FOCO}`}
                           checked={seleccion.includes(item.id)}
                           onChange={(evento) =>
                             setSeleccion((actual) =>

@@ -132,7 +132,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
           {acciones.map((opcion, indice) => (
             <label
               key={opcion}
-              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-input-border p-3
                   text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
                   has-[:checked]:bg-brand-soft"
             >

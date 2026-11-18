@@ -284,8 +284,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
               return (
                 <li
                   key={hito.codigo}
-                  class={`grid min-w-0 gap-2 rounded-control border border-input-border p-3
-                    sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4`}
+                  class={`grid min-w-0 gap-2 rounded-control border p-3 sm:grid-cols-[minmax(0,1fr)_auto]
+                      sm:items-center sm:gap-4 ${
+                    puedeRegistrar
+                      ? "border-brand bg-brand-soft"
+                      : hito.registrado
+                        ? "border-hairline bg-surface-soft"
+                        : "border-input-border bg-canvas"
+                  }`}
                 >
                   <div class="min-w-0">
                     <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>

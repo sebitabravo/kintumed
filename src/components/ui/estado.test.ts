@@ -17,13 +17,15 @@ describe("EtiquetaEstado", () => {
     expect(html).not.toContain("punto-pendiente");
   });
 
-  it("pulsa una sola vez cuando se solicita en una vista de detalle", async () => {
+  it("renderiza la etiqueta solo con el color de fondo del grupo y sin punto de color", async () => {
     const html = await container.renderToString(EtiquetaEstado, {
       props: { estado: "en_gestion_cama", prefijo: "Estado: ", pulso: true },
     });
 
     expect(html).toContain("Estado: En gestión de cama");
-    expect(html).toContain("punto-pendiente");
+    expect(html).toContain("bg-pending-background");
+    expect(html).not.toContain("rounded-full");
+    expect(html).not.toContain("punto-pendiente");
   });
 
   it("usa el grupo de alerta y nunca muestra el identificador técnico", async () => {

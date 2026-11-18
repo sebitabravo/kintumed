@@ -43,10 +43,10 @@ type RespuestaBandeja = {
 };
 
 const CLASE_GRUPO: Record<GrupoEstado, string> = {
-  pendiente: "border-pending-accent bg-pending-background",
-  activo: "border-active-accent bg-active-background",
-  finalizado: "border-finished-accent bg-finished-background",
-  alerta: "border-alert-accent bg-alert-background",
+  pendiente: "bg-pending-background",
+  activo: "bg-active-background",
+  finalizado: "bg-finished-background",
+  alerta: "bg-alert-background",
 };
 
 const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
@@ -91,8 +91,8 @@ const enlacePagina = (numero: number, consulta: string): string => {
 
 const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
   <span
-    class={`inline-flex max-w-full items-center rounded-control border-l-4 px-2 py-1 text-base
-      text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
+    class={`inline-flex min-h-7 max-w-full items-center rounded-control border border-hairline px-2.5
+      text-label font-medium text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
   >
     {ETIQUETA_ESTADO_SOLICITUD[estado]}
   </span>
@@ -412,7 +412,7 @@ export default function BandejaSolicitudes({
               </tbody>
             </table>
           </div>
-          <ul class="space-y-3 xl:hidden">
+          <ul class="grid gap-3 md:grid-cols-2 xl:hidden">
             {filas.map((fila) => {
               const propietario = propietarioActual(fila.estado);
               const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);

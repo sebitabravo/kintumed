@@ -32,4 +32,26 @@ describe("marcarEnvio", () => {
     expect(boton.disabled).toBe(true);
     expect(boton.textContent).toBe("Enviando…");
   });
+
+  it("oculta el texto y muestra el spinner cuando ambos elementos existen en el botón", () => {
+    const texto = { hidden: false };
+    const spinner = { hidden: true };
+    const boton = {
+      disabled: false,
+      textContent: "Iniciar sesión",
+      dataset: {},
+      querySelector: (selector: string) => {
+        if (selector === "[data-texto-envio]") return texto;
+        if (selector === "[data-spinner-envio]") return spinner;
+        return null;
+      },
+    };
+
+    marcarEnvio(boton);
+
+    expect(boton.disabled).toBe(true);
+    expect(boton.textContent).toBe("Iniciar sesión");
+    expect(texto.hidden).toBe(true);
+    expect(spinner.hidden).toBe(false);
+  });
 });

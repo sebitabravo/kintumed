@@ -6,12 +6,12 @@ import type { SesionUsuario } from "@/lib/auth";
 import { ETIQUETA_ROL, type EnlaceNavegacion } from "@/lib/vistas/navegacion";
 
 interface Props {
-  title: string;
+  title?: string;
   usuario: SesionUsuario;
   enlaces: EnlaceNavegacion[];
 }
 
-const { title, usuario, enlaces } = Astro.props;
+const { usuario, enlaces } = Astro.props;
 const ruta = Astro.url.pathname;
 const visibles = enlaces.filter((enlace) => enlace.href !== "/logout");
 
@@ -19,7 +19,7 @@ const ICONO: Record<string, NombreIcono> = {
   "/admin": "inicio",
   "/admin/usuarios": "usuarios",
   "/admin/catalogos": "catalogos",
-  "/consola": "inicio",
+  "/consola": "documento",
   "/consola/solicitudes/nueva": "solicitud",
   "/consola/cama": "cama",
   "/consola/indicadores": "documento",
@@ -38,18 +38,17 @@ const nombre = correo.split("@")[0] ?? correo;
   class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4
       lg:hidden"
 >
-  <Marca />
-  <span aria-label="Vista actual" data-titulo-vista class="min-w-0 truncate text-base font-semibold text-ink">
-    {title}
-  </span>
+  <Marca mostrarTexto={false} />
 
   <details class="relative" data-menu-movil>
     <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-input-border px-3
-          text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      aria-label="Menú"
+      class="flex size-11 cursor-pointer list-none items-center justify-center rounded-control text-ink
+          transition-colors hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-focus
+          focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
     >
       <Icono nombre="menu" />
-      Menú
+      <span class="sr-only">Menú</span>
     </summary>
 
     <div class="absolute right-0 top-full mt-2 w-64 rounded-surface border border-hairline bg-canvas p-2">

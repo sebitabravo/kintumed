@@ -37,6 +37,7 @@ typography:
   family: "Source Sans 3, sans-serif"
   body: "16px"
   input: "16px"
+  display: "40px"
   heading_large: "28px"
   heading_medium: "22px"
   heading_small: "18px"
@@ -73,6 +74,7 @@ components:
     width: "256px"
   auth_split:
     brand_width: "1.05fr"
+    height: "580px"
   topbar:
     min_height: "56px"
 motion:
@@ -91,6 +93,8 @@ motion:
 ## Overview
 
 Kintumed es un prototipo académico para coordinar traslados de pacientes con datos sintéticos. Incluye una consola web de escritorio y una PWA móvil para equipos de traslado. Este documento define tokens y patrones visuales compartidos; no sustituye requisitos funcionales ni autoriza el uso clínico.
+
+Dial: ENERGY 1 / RHYTHM 1 / MOTION 2 (sobriedad institucional gobCL, estructura predecible por tarea operativa y transiciones funcionales acotadas a `<= 240ms`).
 
 ## Colors
 
@@ -111,7 +115,7 @@ Los acentos semánticos son decorativos: no usarlos como color de texto sobre bl
 
 La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/source-sans-3, así que funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de `{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, etiquetas de `{typography.label}` y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y `{typography.semibold}` según jerarquía, sin sacrificar legibilidad. En tablas, activar figuras tabulares con `{typography.figures}` para facilitar la comparación de datos.
 
-**Decisión (21-oct-2026):** `{typography.caption}` usa 13 px en escritorio y un mínimo de 14 px en móvil (<768 px), incluida la PWA. La leyenda nunca baja de 14 px en pantallas móviles.
+**Decisión (21-oct-2026):** `{typography.caption}` usa 13 px en escritorio y un mínimo de 14 px en móvil (<768 px), incluida la PWA. La leyenda nunca baja de 14 px en pantallas móviles. En móvil (`<768 px`), `display` ajusta a 32 px, `heading_large` a 24 px y `heading_medium` a 20 px para evitar desbordes de títulos largos en pantallas estrechas.
 
 ## Layout
 
@@ -164,7 +168,7 @@ Las acciones primarias usan `{colors.primary}` con texto `{colors.canvas}`; las 
 
 ### Estados operativos
 
-Mostrar la etiqueta textual del estado junto al tratamiento visual de su grupo: pendiente, activo, finalizado o alerta. No sustituir texto por color, icono o abreviatura ambigua. El texto de estado usa `{colors.ink}` sobre el fondo del grupo correspondiente.
+Mostrar la etiqueta textual del estado sobre el fondo semántico de su grupo (`EtiquetaEstado`, sin punto ni franja decorativa): pendiente, activo, finalizado o alerta. No sustituir texto por color, icono o abreviatura ambigua. El texto de estado usa `{colors.ink}` sobre el fondo del grupo correspondiente.
 
 **Propuesta:** las vistas tienen estados propios: carga indica qué se carga; vacío dice qué aparecerá y por qué, con un siguiente paso solo si el rol puede actuar; sin permiso explica el motivo y cómo pedir acceso; error de carga dice qué pasó y ofrece reintentar. Reposo, foco, pulsado y deshabilitado se distinguen con texto o atributo, no solo con opacidad.
 

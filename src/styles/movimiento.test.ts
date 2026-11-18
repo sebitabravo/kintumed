@@ -10,6 +10,7 @@ describe("movimiento de interfaz", () => {
     expect(styles).toContain("--motion-distance: 4px");
     expect(styles).toContain("translateY(var(--motion-distance))");
     expect(styles).toContain("var(--motion-slow)");
+    expect(styles).toContain(".entrada-js [data-entrar]:not([data-entrar] [data-entrar])");
     expect(styles).not.toMatch(/transition:\s*all\b/);
     expect(baseLayout).not.toContain("requestAnimationFrame");
     expect(baseLayout).not.toContain("textContent");
@@ -39,11 +40,9 @@ describe("movimiento de interfaz", () => {
     expect(styles).toContain(".conector-paso__relleno");
   });
 
-  it("eleva únicamente tarjetas interactivas y desliza el indicador activo por transformación", () => {
+  it("eleva únicamente tarjetas interactivas", () => {
     expect(styles).toContain(".tarjeta-interactiva:hover");
     expect(styles).toContain(".tarjeta-interactiva:focus-visible");
-    expect(styles).toContain(".indicador-navegacion");
-    expect(styles).toContain("transition: transform var(--motion-base) var(--ease-standard)");
-    expect(styles).toContain("transform: translateY(var(--nav-indicador-y, 0px))");
+    expect(styles).not.toContain(".indicador-navegacion");
   });
 });

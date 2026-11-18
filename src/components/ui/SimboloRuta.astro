@@ -5,34 +5,45 @@ interface Props {
 }
 
 const { variante = "marca", clase = "size-5" } = Astro.props;
-const trazo = variante === "marca" ? "text-canvas" : variante === "marca-clara" ? "text-brand" : "text-navy-muted";
-const acento = variante === "marca" ? "text-canvas" : "text-brand";
+const trazo =
+  variante === "marca" || variante === "login"
+    ? "text-canvas"
+    : variante === "marca-clara"
+      ? "text-brand"
+      : "text-navy-muted";
+const acento = variante === "marca" || variante === "login" ? "text-canvas" : "text-brand";
 ---
 
 <svg
   data-simbolo-ruta={variante}
   class={clase}
-  viewBox="0 0 160 96"
+  viewBox="55 155 585 370"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
   aria-hidden="true"
   focusable="false"
 >
   <path
-    d="M22 66H48C66 66 62 28 82 28H112"
+    d="M118.848 458.798H224.103C338.713 458.798 296.611 239.798 422.916 239.798H532.848"
     stroke="currentColor"
-    stroke-width="4"
-    stroke-linecap="round"
-    class={trazo}
-  />
-  <path
-    d="m104 18 12 10-12 10"
-    stroke="currentColor"
-    stroke-width="4"
+    stroke-width="34"
     stroke-linecap="round"
     stroke-linejoin="round"
+    class={trazo}
+  />
+  <circle
+    data-nodo="origen"
+    cx="119.348"
+    cy="459.298"
+    r="58"
+    fill="currentColor"
+    stroke="currentColor"
     class={acento}
   />
-  <circle data-nodo="origen" cx="22" cy="66" r="9" fill="currentColor" class={acento} />
-  <circle data-nodo="destino" cx="128" cy="28" r="11" fill="currentColor" class={acento} />
+  <path
+    data-nodo="destino"
+    d="M517.211 173.289L633.4 239.135L518.281 306.835L517.211 173.289Z"
+    fill="currentColor"
+    class={acento}
+  />
 </svg>

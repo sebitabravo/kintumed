@@ -81,5 +81,15 @@ describe("BarraLateral", () => {
     expect(html).toMatch(/<a[^>]*href="\/logout"[^>]*min-h-11/);
     expect(html).not.toContain(">Navegación<");
     expect(html).not.toContain("Traslados de pacientes");
+    expect(html).toContain('role="separator"');
+    expect(html).toContain('aria-orientation="vertical"');
+    expect(html).toContain('aria-valuemin="76"');
+    expect(html).toContain('aria-valuemax="360"');
+    expect(html).toContain('aria-valuenow="256"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('aria-label="Cambiar ancho de la barra lateral"');
+    expect(html).toContain("data-sidebar-texto");
+    expect(html).toContain('title="Bandeja"');
+    expect(html).toContain('title="Cerrar sesión"');
   });
 });

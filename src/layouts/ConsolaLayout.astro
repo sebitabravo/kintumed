@@ -5,6 +5,12 @@ import AvisoConexion from "@/components/pwa/AvisoConexion.astro";
 import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
+import {
+  ANCHO_BARRA_MAX,
+  ANCHO_BARRA_MIN,
+  CLAVE_ANCHO_BARRA,
+  UMBRAL_BARRA_COMPACTA,
+} from "@/components/ui/barra-lateral";
 import { ENLACE, TARJETA } from "@/components/ui/clases";
 import { VERSION_MANIFIESTO_PWA } from "@/lib/sync/constantes";
 import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
@@ -31,7 +37,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
 ---
 
 <BaseLayout title={title} transiciones sesionExpiraEn={pwa ? Astro.locals.sesionExpiraEn : undefined}>
-  <div class="min-h-screen bg-surface-soft lg:grid lg:grid-cols-[var(--width-sidebar)_minmax(0,1fr)]">
+  <div class="min-h-screen bg-surface-soft consola-shell">
     {usuario && (
       <a
         href="#contenido"
@@ -43,6 +49,34 @@ const transicionContenido: TransitionDirectionalAnimations = {
       </a>
     )}
     {usuario && <BarraLateral usuario={usuario} enlaces={enlaces} />}
+    {
+      usuario && (
+        <script
+          is:inline
+          define:vars={{
+            clave: CLAVE_ANCHO_BARRA,
+            min: ANCHO_BARRA_MIN,
+            max: ANCHO_BARRA_MAX,
+            umbral: UMBRAL_BARRA_COMPACTA,
+          }}
+        >
+          (() => {
+            try {
+              const guardado = Number(localStorage.getItem(clave));
+              if (!Number.isFinite(guardado) || guardado <= 0) return;
+              const ancho = Math.min(max, Math.max(min, Math.round(guardado)));
+              document.documentElement.style.setProperty("--sidebar-width", `${ancho}px`);
+              const barra = document.querySelector("[data-barra-lateral]");
+              if (barra instanceof HTMLElement) barra.dataset.compacta = ancho <= umbral ? "true" : "false";
+              const tirador = barra?.querySelector("[data-redimensionar-barra]");
+              if (tirador) tirador.setAttribute("aria-valuenow", String(ancho));
+            } catch {
+              // Ignorar si localStorage no está disponible.
+            }
+          })();
+        </script>
+      )
+    }
     <div class="flex min-h-screen min-w-0 flex-col">
       {usuario && <BarraSuperior title={title} usuario={usuario} enlaces={enlaces} />}
       <main
@@ -73,6 +107,86 @@ const transicionContenido: TransitionDirectionalAnimations = {
 </BaseLayout>
 
 <script>
+  import {
+    acotarAnchoBarra,
+    ajustarAnchoAlSoltar,
+    alternarAnchoBarra,
+    CLAVE_ANCHO_BARRA,
+    esBarraCompacta,
+    siguienteAnchoTeclado,
+  } from "@/components/ui/barra-lateral";
+
+  const inicializarRedimensionBarra = () => {
+    const aside = document.querySelector<HTMLElement>("[data-barra-lateral]");
+    const tirador = aside?.querySelector<HTMLElement>("[data-redimensionar-barra]");
+    if (!aside || !tirador) return;
+
+    const aplicarAncho = (ancho: number, guardar: boolean) => {
+      const acotado = acotarAnchoBarra(ancho);
+      document.documentElement.style.setProperty("--sidebar-width", `${acotado}px`);
+      aside.dataset.compacta = esBarraCompacta(acotado) ? "true" : "false";
+      tirador.setAttribute("aria-valuenow", String(acotado));
+      if (guardar) {
+        try {
+          localStorage.setItem(CLAVE_ANCHO_BARRA, String(acotado));
+        } catch {
+          // Ignorar si localStorage no está disponible.
+        }
+      }
+    };
+
+    try {
+      const guardado = Number(localStorage.getItem(CLAVE_ANCHO_BARRA));
+      if (Number.isFinite(guardado) && guardado > 0) aplicarAncho(guardado, false);
+    } catch {
+      // Ignorar si localStorage no está disponible.
+    }
+
+    if (aside.dataset.redimensionLista === "1") return;
+    aside.dataset.redimensionLista = "1";
+
+    let inicioX = 0;
+    let anchoInicio = 0;
+
+    tirador.addEventListener("pointerdown", (evento) => {
+      if (evento.button !== 0) return;
+      evento.preventDefault();
+      inicioX = evento.clientX;
+      anchoInicio = aside.getBoundingClientRect().width;
+      tirador.dataset.arrastrando = "true";
+      tirador.setPointerCapture(evento.pointerId);
+    });
+
+    tirador.addEventListener("pointermove", (evento) => {
+      if (tirador.dataset.arrastrando !== "true") return;
+      aplicarAncho(anchoInicio + (evento.clientX - inicioX), false);
+    });
+
+    const finalizarArrastre = (evento: PointerEvent) => {
+      if (tirador.dataset.arrastrando !== "true") return;
+      delete tirador.dataset.arrastrando;
+      if (tirador.hasPointerCapture(evento.pointerId)) tirador.releasePointerCapture(evento.pointerId);
+      const actual = Number(tirador.getAttribute("aria-valuenow"));
+      aplicarAncho(ajustarAnchoAlSoltar(actual), true);
+    };
+
+    tirador.addEventListener("pointerup", finalizarArrastre);
+    tirador.addEventListener("pointercancel", finalizarArrastre);
+
+    tirador.addEventListener("dblclick", () => {
+      const actual = acotarAnchoBarra(aside.getBoundingClientRect().width);
+      aplicarAncho(alternarAnchoBarra(actual), true);
+    });
+
+    tirador.addEventListener("keydown", (evento) => {
+      const actual = acotarAnchoBarra(aside.getBoundingClientRect().width);
+      const siguiente = siguienteAnchoTeclado(actual, evento.key);
+      if (siguiente === null) return;
+      evento.preventDefault();
+      aplicarAncho(siguiente, true);
+    });
+  };
+
   const marcarNavegacion = () => {
     const ruta = window.location.pathname;
     const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-nav-href]"));
@@ -91,6 +205,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
     document.querySelectorAll<HTMLDetailsElement>("details[data-menu-movil]").forEach((menu) => {
       menu.open = false;
     });
+    inicializarRedimensionBarra();
   };
 
   marcarNavegacion();

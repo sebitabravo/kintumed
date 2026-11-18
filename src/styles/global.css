@@ -300,6 +300,44 @@ a {
   background-size: 20px 20px;
 }
 
+@media (min-width: 1024px) {
+  .consola-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width, var(--width-sidebar)) minmax(0, 1fr);
+  }
+
+  .barra-lateral {
+    width: var(--sidebar-width, var(--width-sidebar));
+  }
+}
+
+.barra-lateral[data-compacta="true"] [data-sidebar-texto] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.barra-lateral[data-compacta="true"] [data-sidebar-contenido],
+.barra-lateral[data-compacta="true"] [data-sidebar-pie] {
+  padding-inline: 0.75rem;
+}
+
+.barra-lateral[data-compacta="true"] [data-sidebar-marca],
+.barra-lateral[data-compacta="true"] [data-marca],
+.barra-lateral[data-compacta="true"] [data-nav-href],
+.barra-lateral[data-compacta="true"] [data-sidebar-perfil],
+.barra-lateral[data-compacta="true"] [data-sidebar-salir] {
+  justify-content: center;
+  padding-inline: 0;
+  gap: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-new(root) {
     animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;

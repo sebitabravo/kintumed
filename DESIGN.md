@@ -72,6 +72,9 @@ components:
     offset: "2px"
   sidebar:
     width: "256px"
+    min_width: "76px"
+    max_width: "360px"
+    compact_threshold: "156px"
   auth_split:
     brand_width: "1.05fr"
     height: "580px"

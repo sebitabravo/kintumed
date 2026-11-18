@@ -10,7 +10,7 @@ const { tono = "oscuro", mostrarTexto = true } = Astro.props;
 const claro = tono === "claro";
 ---
 
-<div class="flex items-center gap-3">
+<div data-marca class="flex items-center gap-3">
   <span
     class={`flex size-10 shrink-0 items-center justify-center rounded-surface p-1.5
         ${claro ? "bg-canvas text-brand" : "bg-brand text-canvas"}`}
@@ -19,7 +19,7 @@ const claro = tono === "claro";
   </span>
   {
     mostrarTexto && (
-      <span class="min-w-0">
+      <span data-sidebar-texto class="min-w-0">
         <span
           class={`block font-bold leading-none tracking-tight
               ${claro ? "text-heading-large text-canvas" : "text-heading-medium text-ink"}`}

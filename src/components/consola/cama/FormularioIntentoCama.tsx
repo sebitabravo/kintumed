@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
@@ -206,7 +207,8 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
       )}
 
       <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-        {enviando ? "Registrando intento…" : "Registrar intento"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Registrando intento…" : "Registrar intento"}</span>
       </button>
     </form>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import {
   ANILLO_FOCO,
   AVISO_BASE,
@@ -286,7 +287,8 @@ export default function RegistroEntrega({
 
         <div class="sm:col-span-2">
           <button id="entrega-enviar" type="submit" class={BOTON_PRIMARIO} disabled={bloqueado}>
-            {enviando ? "Registrando entrega…" : "Registrar entrega"}
+            {enviando && <Spinner />}
+            <span>{enviando ? "Registrando entrega…" : "Registrar entrega"}</span>
           </button>
         </div>
 

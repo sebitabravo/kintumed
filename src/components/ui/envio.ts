@@ -22,3 +22,13 @@ export function marcarEnvio(boton: BotonEnvio): void {
   const textoCarga = boton.dataset.loadingText;
   if (textoCarga !== undefined) boton.textContent = textoCarga;
 }
+
+export function restaurarEnvio(boton: BotonEnvio): void {
+  boton.disabled = false;
+  const spinner = boton.querySelector?.("[data-spinner-envio]");
+  const texto = boton.querySelector?.("[data-texto-envio]");
+  if (spinner && texto) {
+    spinner.hidden = true;
+    texto.hidden = false;
+  }
+}

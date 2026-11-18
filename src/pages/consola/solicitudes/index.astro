@@ -2,6 +2,7 @@
 // Bandeja de solicitudes (KIN-011, CU-08). La ruta vive en D-62; la isla refresca por API.
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
@@ -259,8 +260,8 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="flex flex-wrap items-end gap-2 md:col-span-2 lg:col-span-3">
-            <button type="submit" class={BOTON_PRIMARIO}>
-              Filtrar
+            <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+              <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
             </button>
             <a href="/consola/solicitudes" class={BOTON_SECUNDARIO}>
               Limpiar filtros

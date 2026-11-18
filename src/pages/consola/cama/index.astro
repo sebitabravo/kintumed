@@ -145,22 +145,31 @@ const fechaHora = (valor: unknown): string => {
                     <EtiquetaEstado estado="en_gestion_cama" />
                   </span>
 
-                  <span class="flex flex-wrap gap-x-5 gap-y-2 text-base text-body">
-                    <span class="inline-flex items-center gap-2">
-                      <Icono nombre="reloj" clase="size-5 shrink-0 text-muted" />
-                      <time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time>
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                      <Icono nombre="clave" clase="size-5 shrink-0 text-muted" />
-                      {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                      <Icono nombre="edificio" clase="size-5 shrink-0 text-muted" />
-                      {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-                    </span>
-                  </span>
+                  <dl class="divide-y divide-hairline text-base">
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                      <dt class="col-span-5 font-medium text-muted">Recibida</dt>
+                      <dd class="col-span-7 min-w-0 text-ink">
+                        <time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time>
+                      </dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                      <dt class="col-span-5 font-medium text-muted">Clave</dt>
+                      <dd class="col-span-7 min-w-0 break-words text-ink">
+                        {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
+                      </dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                      <dt class="col-span-5 font-medium text-muted">Recinto solicitado</dt>
+                      <dd class="col-span-7 min-w-0 break-words text-ink">
+                        {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
+                      </dd>
+                    </div>
+                  </dl>
 
-                  <span class="inline-flex items-center gap-1 text-label font-medium text-brand">
+                  <span
+                    class="inline-flex items-center gap-1 border-t border-hairline pt-3 text-label font-medium
+                      text-brand"
+                  >
                     Abrir gestión
                     <Icono nombre="flecha-derecha" clase="size-4" />
                   </span>

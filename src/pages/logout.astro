@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AvisoCierreSesion from "@/components/pwa/sync/AvisoCierreSesion.tsx";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import Icono from "@/components/ui/Icono.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
@@ -29,8 +30,8 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
       <div class="flex flex-col gap-3">
         <form action="/api/auth/logout" method="POST" data-astro-reload class="w-full">
           <input type="hidden" name="confirmar" value="si" />
-          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="logout-confirmar">
-            Cerrar sesión
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="logout-confirmar" data-envio-spinner>
+            <ContenidoEnvio textoCarga="Cerrando sesión…">Cerrar sesión</ContenidoEnvio>
           </button>
         </form>
         <form action={rutaVolver} method="GET" data-astro-reload class="w-full">

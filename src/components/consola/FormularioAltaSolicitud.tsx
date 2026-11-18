@@ -1,6 +1,7 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   esquemaAltaSolicitud,
@@ -473,7 +474,8 @@ export default function FormularioAltaSolicitud({
       <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-label text-body">El registro queda en el historial y no se puede deshacer.</p>
         <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-          {enviando ? "Registrando solicitud…" : "Registrar solicitud"}
+          {enviando && <Spinner />}
+          <span>{enviando ? "Registrando solicitud…" : "Registrar solicitud"}</span>
         </button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import {
   ANILLO_FOCO,
   AVISO_BASE,
@@ -223,7 +224,8 @@ export default function RegistroSignosIncidente({
 
           <div class="sm:col-span-2">
             <button type="submit" class={BOTON_PRIMARIO} disabled={!puedeEnviarControl || enviandoControl}>
-              {enviandoControl ? "Registrando control…" : "Registrar control"}
+              {enviandoControl && <Spinner />}
+              <span>{enviandoControl ? "Registrando control…" : "Registrar control"}</span>
             </button>
           </div>
 
@@ -333,7 +335,8 @@ export default function RegistroSignosIncidente({
               class={BOTON_PRIMARIO}
               disabled={!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo}
             >
-              {enviandoIncidente ? "Registrando incidente…" : "Registrar incidente"}
+              {enviandoIncidente && <Spinner />}
+              <span>{enviandoIncidente ? "Registrando incidente…" : "Registrar incidente"}</span>
             </button>
           </div>
 

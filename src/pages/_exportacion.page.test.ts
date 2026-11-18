@@ -44,4 +44,24 @@ describe("/consola/exportacion (KIN-027)", () => {
     const respuesta = await render("tripulacion");
     expect(respuesta.status).toBe(403);
   });
+
+  it("separa los campos del registro de exportaciones en móvil con hairline", async () => {
+    adaptador.listarExportaciones.mockResolvedValue([
+      {
+        id: "exp-1",
+        desde: "2026-03-01",
+        hasta: "2026-03-10",
+        formato: "csv",
+        filas: 12,
+        generadoEn: "2026-03-11T15:00:00.000Z",
+        hashSha256: "abc123",
+      },
+    ]);
+    const respuesta = await render("jefatura");
+    const html = await respuesta.text();
+    const movil = html.split('data-vista-adaptable="movil"')[1] ?? "";
+
+    expect(movil).toMatch(/<dl[^>]*divide-y divide-hairline/);
+    expect(movil).toContain("text-muted");
+  });
 });

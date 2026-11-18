@@ -1,6 +1,7 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
@@ -178,7 +179,9 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
           </div>
 
           <div class="flex flex-wrap items-center gap-2 md:col-span-2 lg:col-span-3">
-            <button type="submit" class={BOTON_PRIMARIO}>Aplicar filtros</button>
+            <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+              <ContenidoEnvio textoCarga="Calculando…">Aplicar filtros</ContenidoEnvio>
+            </button>
             <a href="/consola/indicadores" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
           </div>
         </form>
@@ -270,7 +273,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                       </tbody>
                     </table>
                   </div>
-                  <ul slot="movil" aria-label={grupo.titulo} class="divide-y divide-hairline">
+                  <ul slot="movil" aria-label={grupo.titulo} class="divide-y-2 divide-hairline">
                     {grupo.lista.map((kpi) => {
                       const badge = insigniaMeta(kpi);
                       return (
@@ -287,18 +290,18 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               {badge.texto}
                             </span>
                           </div>
-                          <dl class="grid gap-2 text-base">
-                            <div>
-                              <dt class="text-label font-semibold text-body">Valor</dt>
-                              <dd class="font-semibold tabular-nums text-ink">{kpi.valorTexto}</dd>
+                          <dl class="divide-y divide-hairline text-base">
+                            <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                              <dt class="col-span-4 font-medium text-muted">Valor</dt>
+                              <dd class="col-span-8 min-w-0 font-semibold tabular-nums text-ink">{kpi.valorTexto}</dd>
                             </div>
-                            <div>
-                              <dt class="text-label font-semibold text-body">Meta</dt>
-                              <dd class="text-body">{kpi.meta}</dd>
+                            <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                              <dt class="col-span-4 font-medium text-muted">Meta</dt>
+                              <dd class="col-span-8 min-w-0 text-ink">{kpi.meta}</dd>
                             </div>
-                            <div>
-                              <dt class="text-label font-semibold text-body">Detalle</dt>
-                              <dd class="text-label text-body">{kpi.detalle}</dd>
+                            <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                              <dt class="col-span-4 font-medium text-muted">Detalle</dt>
+                              <dd class="col-span-8 min-w-0 text-label text-body">{kpi.detalle}</dd>
                             </div>
                           </dl>
                         </li>
@@ -376,23 +379,23 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                   <ul
                     slot="movil"
                     aria-label="Desglose KPI-P5 por clave de traslado"
-                    class="divide-y divide-hairline"
+                    class="divide-y-2 divide-hairline"
                   >
                     {resumen.desgloseDespachoPorClave.map((fila) => (
                       <li class="space-y-2 p-4">
                         <p class="font-medium text-ink">{fila.etiquetaClave}</p>
-                        <dl class="grid grid-cols-2 gap-2 text-base">
-                          <div class="col-span-2">
-                            <dt class="text-label font-semibold text-body">Solicitudes despachadas</dt>
-                            <dd class="tabular-nums text-body">
+                        <dl class="divide-y divide-hairline text-base">
+                          <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                            <dt class="col-span-6 font-medium text-muted">Solicitudes despachadas</dt>
+                            <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : String(fila.conteo ?? 0)}
                             </dd>
                           </div>
-                          <div>
-                            <dt class="text-label font-semibold text-body">P50 (min)</dt>
-                            <dd class="tabular-nums text-ink">
+                          <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                            <dt class="col-span-6 font-medium text-muted">P50 (min)</dt>
+                            <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p50Min === null
@@ -400,9 +403,9 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                                   : formatoDecimal.format(fila.p50Min)}
                             </dd>
                           </div>
-                          <div>
-                            <dt class="text-label font-semibold text-body">P90 (min)</dt>
-                            <dd class="tabular-nums text-ink">
+                          <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                            <dt class="col-span-6 font-medium text-muted">P90 (min)</dt>
+                            <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
                                 ? "Suprimido (RNF-12)"
                                 : fila.p90Min === null

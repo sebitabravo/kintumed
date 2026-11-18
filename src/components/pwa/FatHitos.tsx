@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
 import type { CareState, MilestoneType } from "@/db/enums";
@@ -307,7 +308,12 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
                       onClick={() => registrar(codigo, hito.orden)}
                       class={`${BOTON_PRIMARIO} w-full sm:w-auto`}
                     >
-                      Registrar {etiqueta.toLocaleLowerCase("es-CL")}
+                      {ocupado === `hito-${codigo}` && <Spinner />}
+                      <span>
+                        {ocupado === `hito-${codigo}`
+                          ? `Registrando ${etiqueta.toLocaleLowerCase("es-CL")}…`
+                          : `Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
+                      </span>
                     </button>
                   )}
                 </li>

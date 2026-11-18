@@ -129,40 +129,42 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                   })}
                 </tbody>
               </table>
-              <ul slot="movil" aria-label="Registro de exportaciones" class="divide-y divide-hairline">
+              <ul slot="movil" aria-label="Registro de exportaciones" class="divide-y-2 divide-hairline">
                 {registros?.map((registro) => {
                   const plazo = evaluarPlazoEntrega(registro.hasta, new Date(registro.generadoEn));
                   return (
-                    <li class="space-y-3 py-4 first:pt-0 last:pb-0">
-                      <dl class="grid gap-2 text-base">
-                        <div>
-                          <dt class="text-label font-semibold text-body">Período</dt>
-                          <dd class="text-ink">{registro.desde} - {registro.hasta}</dd>
+                    <li class="py-4 first:pt-0 last:pb-0">
+                      <dl class="divide-y divide-hairline text-base">
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                          <dt class="col-span-5 font-medium text-muted">Período</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">{registro.desde} - {registro.hasta}</dd>
                         </div>
-                        <div class="grid grid-cols-2 gap-3">
-                          <div>
-                            <dt class="text-label font-semibold text-body">Formato</dt>
-                            <dd class="uppercase text-ink">{registro.formato}</dd>
-                          </div>
-                          <div>
-                            <dt class="text-label font-semibold text-body">Filas</dt>
-                            <dd class="tabular-nums text-ink">{registro.filas}</dd>
-                          </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Formato</dt>
+                          <dd class="col-span-7 min-w-0 uppercase text-ink">{registro.formato}</dd>
                         </div>
-                        <div>
-                          <dt class="text-label font-semibold text-body">Generado</dt>
-                          <dd class="text-ink">{formatearFechaHora(registro.generadoEn)}</dd>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Filas</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">{registro.filas}</dd>
                         </div>
-                        <div>
-                          <dt class="text-label font-semibold text-body">Entrega (SLA-03)</dt>
-                          <dd class="text-ink">
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Generado</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">
+                            {formatearFechaHora(registro.generadoEn)}
+                          </dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Entrega (SLA-03)</dt>
+                          <dd class="col-span-7 min-w-0 text-ink">
                             {plazo.cumple ? "Cumple" : "Fuera de plazo"} ({plazo.diasHabiles}{" "}
                             {plazo.diasHabiles === 1 ? "día hábil" : "días hábiles"})
                           </dd>
                         </div>
-                        <div>
-                          <dt class="text-label font-semibold text-body">Hash</dt>
-                          <dd class="font-mono text-label text-body break-all">{registro.hashSha256}</dd>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                          <dt class="col-span-5 font-medium text-muted">Hash</dt>
+                          <dd class="col-span-7 min-w-0 font-mono text-label text-body break-all">
+                            {registro.hashSha256}
+                          </dd>
                         </div>
                       </dl>
                     </li>

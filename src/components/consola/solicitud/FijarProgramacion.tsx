@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { aIsoConDesfase, mensajeErrorProgramacion } from "@/lib/solicitud/programacion";
 
@@ -62,7 +63,8 @@ export default function FijarProgramacion({ solicitudId }: Props) {
         </p>
       )}
       <button id="programacion-guardar" type="submit" class={BOTON_PRIMARIO} disabled={enviando}>
-        {enviando ? "Guardando fecha…" : "Fijar fecha"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Guardando fecha…" : "Fijar fecha"}</span>
       </button>
     </form>
   );

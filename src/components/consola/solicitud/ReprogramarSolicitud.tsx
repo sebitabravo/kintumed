@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { mensajeErrorSuspension, prepararReprogramacion } from "@/lib/solicitud/suspension-presentacion";
 import { esquemaReprogramacion } from "@/lib/solicitud/suspension";
@@ -59,7 +60,8 @@ export default function ReprogramarSolicitud({ origenId }: { origenId: string })
         </p>
       )}
       <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-        {enviando ? "Creando solicitud…" : "Crear solicitud reprogramada"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Creando solicitud…" : "Crear solicitud reprogramada"}</span>
       </button>
     </form>
   );

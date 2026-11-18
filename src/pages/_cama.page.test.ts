@@ -122,6 +122,17 @@ describe("páginas de gestión de cama (KIN-009)", () => {
     expect(html).toContain('data-vista-adaptable="movil"');
   });
 
+  it("separa cada dato de las tarjetas móviles con hairline sin barra bajo la cabecera", async () => {
+    const html = await renderIndex(GESTOR);
+    const movil = html.split('data-vista-adaptable="movil"')[1] ?? "";
+
+    expect(movil).toContain("divide-y divide-hairline");
+    expect(movil).toContain("<dt");
+    expect(movil).toContain("text-muted");
+    expect(movil).toContain("border-t border-hairline");
+    expect(movil).not.toMatch(/<span class="[^"]*border-b[^"]*">\s*<span[^>]*>\s*Folio N\.º/);
+  });
+
   it("evita que la fecha de escritorio se envuelva", async () => {
     const html = await renderIndex(GESTOR);
     const clasesTime = [...html.matchAll(/<time class="([^"]*)"/g)].map((coincidencia) => coincidencia[1]);

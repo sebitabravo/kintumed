@@ -1,0 +1,22 @@
+---
+interface Props {
+  textoCarga: string;
+}
+
+const { textoCarga } = Astro.props;
+---
+
+<span data-texto-envio><slot /></span>
+<span hidden data-spinner-envio class="inline-flex items-center justify-center gap-2">
+  <svg
+    class="size-5 shrink-0 animate-spin motion-reduce:animate-none"
+    viewBox="0 0 20 20"
+    fill="none"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2" class="opacity-25" />
+    <path d="M17 10a7 7 0 0 0-7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+  <span>{textoCarga}</span>
+</span>

@@ -1,6 +1,7 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
 import Contador from "@/components/ui/Contador.astro";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
@@ -213,7 +214,9 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
               </div>
             ))}
             <div class="sm:col-span-2">
-              <button type="submit" class={BOTON_PRIMARIO}>Agregar elemento</button>
+              <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+                <ContenidoEnvio textoCarga="Agregando elemento…">Agregar elemento</ContenidoEnvio>
+              </button>
             </div>
           </form>
         </section>
@@ -264,8 +267,10 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                     class="mt-4 border-t border-hairline pt-3"
                   >
                     <input type="hidden" name="vigente" value={fila.vigente ? "false" : "true"} />
-                    <button type="submit" class={BOTON_SECUNDARIO}>
-                      {fila.vigente ? "Desactivar" : "Reactivar"} {identificador}
+                    <button type="submit" data-envio-spinner class={BOTON_SECUNDARIO}>
+                      <ContenidoEnvio textoCarga="Guardando…">
+                        {fila.vigente ? "Desactivar" : "Reactivar"} {identificador}
+                      </ContenidoEnvio>
                     </button>
                   </form>
                 </li>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { z } from "zod";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   esquemaRespuestaMoviles,
@@ -222,7 +223,8 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
       )}
 
       <button id="despacho-confirmar" type="submit" class={BOTON_PRIMARIO} disabled={enviando}>
-        {enviando ? "Confirmando despacho…" : "Confirmar despacho"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Confirmando despacho…" : "Confirmar despacho"}</span>
       </button>
     </form>
   );

@@ -91,5 +91,8 @@ describe("BarraLateral", () => {
     expect(html).toContain("data-sidebar-texto");
     expect(html).toContain('title="Bandeja"');
     expect(html).toContain('title="Cerrar sesión"');
+    expect(html).toMatch(/data-sidebar-contenido[^>]*overflow-x-hidden/);
+    expect(html).toMatch(/data-sidebar-pie[^>]*overflow-x-hidden/);
+    expect(html).toMatch(/<span data-sidebar-texto[^>]*whitespace-nowrap[^>]*>Cerrar sesión<\/span>/);
   });
 });

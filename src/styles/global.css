@@ -300,6 +300,15 @@ a {
   background-size: 20px 20px;
 }
 
+@keyframes aparecer-texto-barra {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (min-width: 1024px) {
   .consola-shell {
     display: grid;
@@ -308,6 +317,18 @@ a {
 
   .barra-lateral {
     width: var(--sidebar-width, var(--width-sidebar));
+  }
+
+  .consola-shell[data-animando-barra="true"] {
+    transition: grid-template-columns var(--motion-slow) var(--ease-standard);
+  }
+
+  .consola-shell[data-animando-barra="true"] .barra-lateral {
+    transition: width var(--motion-slow) var(--ease-standard);
+  }
+
+  .consola-shell[data-animando-barra="true"] .barra-lateral[data-compacta="false"] [data-sidebar-texto] {
+    animation: aparecer-texto-barra var(--motion-base) var(--ease-standard) 60ms both;
   }
 }
 
@@ -380,5 +401,12 @@ a {
 
   .barra-carga {
     display: none;
+  }
+
+  .consola-shell[data-animando-barra="true"],
+  .consola-shell[data-animando-barra="true"] .barra-lateral,
+  .consola-shell[data-animando-barra="true"] .barra-lateral [data-sidebar-texto] {
+    transition: none !important;
+    animation: none !important;
   }
 }

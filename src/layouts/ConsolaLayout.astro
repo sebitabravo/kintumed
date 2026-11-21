@@ -6,6 +6,7 @@ import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
 import {
+  ANCHO_BARRA_EXPANDIDA_MIN,
   ANCHO_BARRA_MAX,
   ANCHO_BARRA_MIN,
   CLAVE_ANCHO_BARRA,
@@ -56,6 +57,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
           define:vars={{
             clave: CLAVE_ANCHO_BARRA,
             min: ANCHO_BARRA_MIN,
+            expandidaMin: ANCHO_BARRA_EXPANDIDA_MIN,
             max: ANCHO_BARRA_MAX,
             umbral: UMBRAL_BARRA_COMPACTA,
           }}
@@ -64,7 +66,8 @@ const transicionContenido: TransitionDirectionalAnimations = {
             try {
               const guardado = Number(localStorage.getItem(clave));
               if (!Number.isFinite(guardado) || guardado <= 0) return;
-              const ancho = Math.min(max, Math.max(min, Math.round(guardado)));
+              const redondeado = Math.min(max, Math.max(min, Math.round(guardado)));
+              const ancho = redondeado <= umbral ? min : Math.max(expandidaMin, redondeado);
               document.documentElement.style.setProperty("--sidebar-width", `${ancho}px`);
               const barra = document.querySelector("[data-barra-lateral]");
               if (barra instanceof HTMLElement) barra.dataset.compacta = ancho <= umbral ? "true" : "false";
@@ -108,27 +111,48 @@ const transicionContenido: TransitionDirectionalAnimations = {
 
 <script>
   import {
-    acotarAnchoBarra,
     ajustarAnchoAlSoltar,
     alternarAnchoBarra,
+    calcularAnchoEnArrastre,
     CLAVE_ANCHO_BARRA,
     esBarraCompacta,
+    normalizarAnchoBarra,
     siguienteAnchoTeclado,
   } from "@/components/ui/barra-lateral";
+
+  const DURACION_ANIMACION_BARRA_MS = 260;
 
   const inicializarRedimensionBarra = () => {
     const aside = document.querySelector<HTMLElement>("[data-barra-lateral]");
     const tirador = aside?.querySelector<HTMLElement>("[data-redimensionar-barra]");
     if (!aside || !tirador) return;
 
-    const aplicarAncho = (ancho: number, guardar: boolean) => {
-      const acotado = acotarAnchoBarra(ancho);
-      document.documentElement.style.setProperty("--sidebar-width", `${acotado}px`);
-      aside.dataset.compacta = esBarraCompacta(acotado) ? "true" : "false";
-      tirador.setAttribute("aria-valuenow", String(acotado));
-      if (guardar) {
+    let temporizadorAnimacion: number | undefined;
+
+    const activarAnimacion = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const contenedor = aside.closest<HTMLElement>(".consola-shell");
+      if (!contenedor) return;
+      if (temporizadorAnimacion !== undefined) window.clearTimeout(temporizadorAnimacion);
+      contenedor.dataset.animandoBarra = "true";
+      // Fuerza el cálculo de estilo antes de cambiar --sidebar-width para iniciar la transición en el primer frame.
+      void contenedor.offsetWidth;
+      temporizadorAnimacion = window.setTimeout(() => {
+        delete contenedor.dataset.animandoBarra;
+        temporizadorAnimacion = undefined;
+      }, DURACION_ANIMACION_BARRA_MS);
+    };
+
+    const aplicarAncho = (ancho: number, opciones: { guardar: boolean; animar: boolean }) => {
+      const normalizado = normalizarAnchoBarra(ancho);
+      const anterior = Number(tirador.getAttribute("aria-valuenow"));
+      if (opciones.animar && anterior !== normalizado) activarAnimacion();
+      document.documentElement.style.setProperty("--sidebar-width", `${normalizado}px`);
+      aside.dataset.compacta = esBarraCompacta(normalizado) ? "true" : "false";
+      tirador.setAttribute("aria-valuenow", String(normalizado));
+      if (opciones.guardar) {
         try {
-          localStorage.setItem(CLAVE_ANCHO_BARRA, String(acotado));
+          localStorage.setItem(CLAVE_ANCHO_BARRA, String(normalizado));
         } catch {
           // Ignorar si localStorage no está disponible.
         }
@@ -137,7 +161,9 @@ const transicionContenido: TransitionDirectionalAnimations = {
 
     try {
       const guardado = Number(localStorage.getItem(CLAVE_ANCHO_BARRA));
-      if (Number.isFinite(guardado) && guardado > 0) aplicarAncho(guardado, false);
+      if (Number.isFinite(guardado) && guardado > 0) {
+        aplicarAncho(guardado, { guardar: false, animar: false });
+      }
     } catch {
       // Ignorar si localStorage no está disponible.
     }
@@ -147,19 +173,27 @@ const transicionContenido: TransitionDirectionalAnimations = {
 
     let inicioX = 0;
     let anchoInicio = 0;
+    let inicioCompacta = false;
 
     tirador.addEventListener("pointerdown", (evento) => {
       if (evento.button !== 0) return;
       evento.preventDefault();
       inicioX = evento.clientX;
-      anchoInicio = aside.getBoundingClientRect().width;
+      anchoInicio = Number(tirador.getAttribute("aria-valuenow")) || aside.getBoundingClientRect().width;
+      inicioCompacta = aside.dataset.compacta === "true";
       tirador.dataset.arrastrando = "true";
       tirador.setPointerCapture(evento.pointerId);
     });
 
     tirador.addEventListener("pointermove", (evento) => {
       if (tirador.dataset.arrastrando !== "true") return;
-      aplicarAncho(anchoInicio + (evento.clientX - inicioX), false);
+      const compactaActual = aside.dataset.compacta === "true";
+      const resultado = calcularAnchoEnArrastre(
+        anchoInicio + (evento.clientX - inicioX),
+        compactaActual,
+        inicioCompacta,
+      );
+      aplicarAncho(resultado.ancho, { guardar: false, animar: resultado.animar });
     });
 
     const finalizarArrastre = (evento: PointerEvent) => {
@@ -167,23 +201,23 @@ const transicionContenido: TransitionDirectionalAnimations = {
       delete tirador.dataset.arrastrando;
       if (tirador.hasPointerCapture(evento.pointerId)) tirador.releasePointerCapture(evento.pointerId);
       const actual = Number(tirador.getAttribute("aria-valuenow"));
-      aplicarAncho(ajustarAnchoAlSoltar(actual), true);
+      aplicarAncho(ajustarAnchoAlSoltar(actual), { guardar: true, animar: false });
     };
 
     tirador.addEventListener("pointerup", finalizarArrastre);
     tirador.addEventListener("pointercancel", finalizarArrastre);
 
     tirador.addEventListener("dblclick", () => {
-      const actual = acotarAnchoBarra(aside.getBoundingClientRect().width);
-      aplicarAncho(alternarAnchoBarra(actual), true);
+      const actual = normalizarAnchoBarra(aside.getBoundingClientRect().width);
+      aplicarAncho(alternarAnchoBarra(actual), { guardar: true, animar: true });
     });
 
     tirador.addEventListener("keydown", (evento) => {
-      const actual = acotarAnchoBarra(aside.getBoundingClientRect().width);
+      const actual = normalizarAnchoBarra(aside.getBoundingClientRect().width);
       const siguiente = siguienteAnchoTeclado(actual, evento.key);
       if (siguiente === null) return;
       evento.preventDefault();
-      aplicarAncho(siguiente, true);
+      aplicarAncho(siguiente, { guardar: true, animar: true });
     });
   };
 

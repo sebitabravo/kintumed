@@ -73,8 +73,10 @@ components:
   sidebar:
     width: "256px"
     min_width: "76px"
+    expanded_min_width: "228px"
     max_width: "360px"
-    compact_threshold: "156px"
+    compact_threshold: "196px"
+    expand_threshold: "148px"
   auth_split:
     brand_width: "1.05fr"
     height: "580px"
@@ -148,6 +150,7 @@ Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio d
 - **Cifras:** los conteos reales se presentan con su valor final desde el primer render. No se animan ni se reemplaza su contenido textual con valores intermedios.
 - **Progreso:** la solicitud muestra pasos reales, su etiqueta textual y el número de paso; la longitud representa el paso actual sin mostrar porcentajes. No se anima mediante transformaciones.
 - **Detalles:** el contenido de un `details` abierto entra solo con opacidad en `{motion.base}`; el indicador rota con `{motion.base}`.
+- **Barra lateral de escritorio:** mientras se arrastra dentro del rango legible (`228px` a `360px`), sigue el puntero sin retardo; al cruzar `{components.sidebar.compact_threshold}` (`196px`) o alternar con doble clic/teclado, anima `grid-template-columns` y `width` en `{motion.slow}` (`240ms`, `{motion.ease_standard}`) hasta `{components.sidebar.min_width}` (`76px`), ocultando el texto antes de estrecharse para evitar recortes. Con `prefers-reduced-motion` pasa al estado final sin transición.
 
 Por decisión del dueño (21-oct-2026), las animaciones existentes que usaban `{motion.progress}` o `{motion.pulse}` (600 ms) se limitaron a `{motion.slow}` (240 ms); el punto pendiente ya no escala. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
 

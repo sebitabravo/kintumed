@@ -45,4 +45,13 @@ describe("movimiento de interfaz", () => {
     expect(styles).toContain(".tarjeta-interactiva:focus-visible");
     expect(styles).not.toContain(".indicador-navegacion");
   });
+
+  it("anima el colapso de la barra lateral dentro de duración aprobada y lo desactiva con movimiento reducido", () => {
+    const reduced = styles.slice(styles.indexOf("@media (prefers-reduced-motion: reduce)"));
+
+    expect(styles).toContain('.consola-shell[data-animando-barra="true"]');
+    expect(styles).toContain("transition: grid-template-columns var(--motion-slow) var(--ease-standard)");
+    expect(styles).toContain("transition: width var(--motion-slow) var(--ease-standard)");
+    expect(reduced).toContain('.consola-shell[data-animando-barra="true"]');
+  });
 });

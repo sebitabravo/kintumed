@@ -106,8 +106,8 @@ src/middleware.ts   cookie JWT + RBAC por ruta
 - Usa solo tokens de `DESIGN.md`. Nada de hex en línea ni colores inventados.
 - Texto con contraste ≥ 4,5:1 contra su fondo. Bordes de input y foco ≥ 3:1. Objetivos táctiles ≥ 44 px.
 - Un token nuevo se agrega primero a `DESIGN.md` y después se usa. La validación es manual, según la skill: no hay linter en CI.
-- Animación: CSS/Tailwind primero. Movimiento JS solo con `motion` (D-65), en islas o scripts cliente, nunca en SSR. Solo `transform` y `opacity`; duración ≤ 300 ms salvo justificación en `DESIGN.md`; sin bucles infinitos decorativos; sin transiciones de `all`. Con `prefers-reduced-motion` se quita el desplazamiento y se conservan color y opacidad.
-- Sin gradientes, sombras decorativas, texto con degradado ni emojis como iconos. Imágenes e ilustraciones: SVG propios; nada de logos institucionales ni fotos de pacientes o personal.
+- Animación: CSS/Tailwind primero. Movimiento JS solo con `motion` (D-65; D-112), en islas o scripts cliente, nunca en SSR. Duraciones, propiedades animadas y bucles decorativos son decisión del diseñador. Con `prefers-reduced-motion` (obligatorio) se quita el desplazamiento y se conservan color y opacidad.
+- Los gradientes, sombras decorativas, superficies de cristal y texto con degradado son decisión de diseño (D-112). Sin emojis como iconos. Imágenes e ilustraciones: SVG propios; nada de logos institucionales ni fotos de pacientes o personal.
 
 ## Skills (usar siempre)
 

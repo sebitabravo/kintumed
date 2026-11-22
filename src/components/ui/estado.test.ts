@@ -24,7 +24,6 @@ describe("EtiquetaEstado", () => {
 
     expect(html).toContain("Estado: En gestión de cama");
     expect(html).toContain("bg-pending-background");
-    expect(html).not.toContain("rounded-full");
     expect(html).not.toContain("punto-pendiente");
   });
 

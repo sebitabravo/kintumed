@@ -99,7 +99,7 @@ motion:
 
 Kintumed es un prototipo académico para coordinar traslados de pacientes con datos sintéticos. Incluye una consola web de escritorio y una PWA móvil para equipos de traslado. Este documento define tokens y patrones visuales compartidos; no sustituye requisitos funcionales ni autoriza el uso clínico.
 
-Dial: ENERGY 1 / RHYTHM 1 / MOTION 2 (sobriedad institucional gobCL, estructura predecible por tarea operativa y transiciones funcionales acotadas a `<= 240ms`).
+Dial: ENERGY 1 / RHYTHM 1 / MOTION 2 (sobriedad institucional gobCL y estructura predecible por tarea operativa); el tope duro de 240 ms para las transiciones quedó derogado por D-112 y las duraciones son decisión del diseñador.
 
 ## Colors
 
@@ -136,7 +136,7 @@ La comparación con la Tabla 20 del Informe 2 queda pendiente de confirmar porqu
 
 Separar niveles principalmente mediante superficies, bordes y espaciado, no mediante sombras pesadas. La superficie general usa `{colors.canvas}` y superficies secundarias `{colors.surface_soft}`. Reservar `{colors.hairline}` para separadores decorativos de bajo énfasis; los controles interactivos requieren bordes con contraste suficiente.
 
-**Propuesta:** no usar sombras decorativas ni gradientes. Las capas siguen una escala fija: menú, barra fija, diálogo, aviso y tooltip, sin valores de z-index arbitrarios.
+**Propuesta:** las sombras decorativas, los gradientes y las superficies de cristal son decisión de diseño (D-112). Las capas siguen una escala fija: menú, barra fija, diálogo, aviso y tooltip, sin valores de z-index arbitrarios.
 
 ### Movimiento
 
@@ -152,11 +152,11 @@ Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio d
 - **Detalles:** el contenido de un `details` abierto entra solo con opacidad en `{motion.base}`; el indicador rota con `{motion.base}`.
 - **Barra lateral de escritorio:** mientras se arrastra dentro del rango legible (`228px` a `360px`), sigue el puntero sin retardo; al cruzar `{components.sidebar.compact_threshold}` (`196px`) o alternar con doble clic/teclado, anima `grid-template-columns` y `width` en `{motion.slow}` (`240ms`, `{motion.ease_standard}`) hasta `{components.sidebar.min_width}` (`76px`), ocultando el texto antes de estrecharse para evitar recortes. Con `prefers-reduced-motion` pasa al estado final sin transición.
 
-Por decisión del dueño (21-oct-2026), las animaciones existentes que usaban `{motion.progress}` o `{motion.pulse}` (600 ms) se limitaron a `{motion.slow}` (240 ms); el punto pendiente ya no escala. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
+Por decisión del dueño (21-oct-2026), las animaciones existentes que usaban `{motion.progress}` o `{motion.pulse}` (600 ms) se limitaron a `{motion.slow}` (240 ms), decisión que D-112 derogó: las duraciones y propiedades animadas son del diseñador. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
 
 ## Shapes
 
-Botones e inputs son rectangulares con radio `{rounded.control}`; no usar acciones en forma de píldora. Las superficies de tarjeta y panel usan `{rounded.surface}`. El foco de teclado se representa con un anillo de `{components.focus_ring.width}` de `{components.focus_ring.color}`, separado `{components.focus_ring.offset}` del elemento; sobre `{colors.navy}` el anillo usa `{colors.canvas}`. Los botones e iconos interactivos deben tener un objetivo táctil mínimo de `{components.button.min_height}` en la consola y la PWA.
+La forma de los controles (rectangular, píldora u otra consistente) es decisión de diseño (D-112); los botones e inputs usan radio `{rounded.control}`. Las superficies de tarjeta y panel usan `{rounded.surface}`. El foco de teclado se representa con un anillo de `{components.focus_ring.width}` de `{components.focus_ring.color}`, separado `{components.focus_ring.offset}` del elemento; sobre `{colors.navy}` el anillo usa `{colors.canvas}`. Los botones e iconos interactivos deben tener un objetivo táctil mínimo de `{components.button.min_height}` en la consola y la PWA.
 
 ## Components
 
@@ -229,13 +229,13 @@ sin esa acción.
 - **Sí:** mostrar el foco con anillo de 2 px negro y offset de 2 px.
 - **No:** introducir hexadecimales en componentes o estilos; si falta un token, proponerlo primero en este documento.
 - **No:** usar `{colors.hairline}` como borde de input, usar acentos semánticos como texto sobre blanco, ni comunicar estado solo mediante color.
-- **No:** usar controles tipo píldora ni reducir objetivos táctiles por densidad.
+- **No:** reducir objetivos táctiles por densidad.
 
 **Propuesta:** reglas nuevas, pendientes de aprobación del dueño:
 
 - **Sí:** textos de error que dicen qué pasó y cómo corregirlo, sin culpar a la persona usuaria.
 - **Sí:** iconos interactivos con nombre accesible y títulos en orden sin saltos.
-- **No:** gradientes, texto con degradado, efectos de cristal, sombras decorativas ni emojis como iconos.
+- **No:** usar emojis como iconos. Los gradientes, el texto con degradado, los efectos de cristal y las sombras decorativas son decisión de diseño (D-112).
 - **No:** humor en mensajes de error.
 - **No:** cerrar solos los avisos de error o de sincronización.
 - **No:** ofrecer «deshacer» que borre un `evento`; la corrección se registra como evento nuevo, porque evento es append-only.
@@ -255,7 +255,7 @@ La entrega registrada por la tripulación es «entrega declarada»; no presentar
 
 Ante una necesidad visual nueva, comprobar primero los tokens y componentes existentes. Si falta un valor, documentar aquí una propuesta con su justificación y validar contraste y área táctil antes de usarlo. Mantener la escala y semántica coherentes entre consola y PWA; registrar límites conocidos en vez de inventar comportamiento.
 
-**Propuesta:** ante un cambio visual grande, propón al dueño dos o tres direcciones con su costo en contraste, área táctil y complejidad, antes de implementar.
+**Propuesta:** un cambio visual grande puede implementarse de forma directa (D-112); proponer al dueño dos o tres direcciones con su costo en contraste, área táctil y complejidad sigue siendo útil para repartir la carga de revisión.
 
 ## Known Gaps
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanami — Iniciar sesión</title>
+<link rel="stylesheet" href="hanami.css">
+</head>
+<body class="">
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<div class="autenticacion"><div class="tarjeta-auth bloque bloque-1">
+      <div class="panel-marca"><p class="marca-grande"><svg viewBox="55 155 585 370" fill="none" aria-hidden="true" focusable="false"><path d="M118.848 458.798H224.103C338.713 458.798 296.611 239.798 422.916 239.798H532.848" stroke="currentColor" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="119.348" cy="459.298" r="58" fill="currentColor"/><path d="M517.211 173.289L633.4 239.135L518.281 306.835L517.211 173.289Z" fill="currentColor"/></svg><span>Kintumed</span></p><div><p class="lema">Cada traslado, con su trazabilidad completa.</p><p class="apoyo">Solicitudes, gestión de cama y entrega declarada en una misma consola, con registro de cada acción.</p></div><p class="pie-marca">Kintumed · Proyecto de Título INACAP Temuco</p></div>
+      <main id="contenido" class="cuerpo-auth">
+        <h1 class="titulo"><span class="revela">Iniciar sesión</span></h1>
+        <p class="bajada">Ingrese con su cuenta institucional para continuar.</p>
+        <div><div class="aviso" data-tono="alert" role="alert"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5"/><path d="M10 13.6h.01"/></svg><div><span class="aviso-titulo">Credenciales inválidas</span>Credenciales inválidas. Verifique su correo electrónico y contraseña.</div></div></div>
+<div><form class="form-grid" action="#" method="post" novalidate data-formulario><div class="campo"><label for="campo-correo-electronico-institucional">Correo electrónico institucional <span aria-hidden="true">*</span></label><input id="campo-correo-electronico-institucional" name="campo-correo-electronico-institucional" type="email" placeholder="operadora@kintumed.local" required autocomplete="off"></div><div class="campo"><label for="campo-contrasena">Contraseña <span aria-hidden="true">*</span></label><input id="campo-contrasena" name="campo-contrasena" type="password" placeholder="••••••••" required autocomplete="off"></div><div class="form-accion"><button type="submit" class="btn-primario">Iniciar sesión</button></div></form></div>
+<div><div class="aviso" data-tono="info" role="note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5"/><path d="M10 6.4h.01"/></svg><div>Si no puede acceder, contacte al administrador de su unidad.</div></div></div>
+
+<section class="seccion" aria-label="Estados de la vista">
+    <h2 class="titulo-seccion">Estados de la vista</h2>
+    <dl class="dl-grid"><div><dt>Error</dt><dd>Credenciales inválidas. Verifique su correo electrónico y contraseña.</dd></div><div><dt>Sin permiso</dt><dd>Su cuenta no posee un rol institucional asignado. Contacte al administrador.</dd></div></dl>
+  </section>
+      </main>
+    </div></div>
+<script src="hanami.js" defer></script>
+</body>
+</html>

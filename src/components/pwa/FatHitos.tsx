@@ -1,7 +1,8 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import Celebracion, { type FaseCelebracion } from "@/components/ui/Celebracion";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -104,6 +105,43 @@ export function claseEstadoEnvio(tipo: "error" | "exito"): string {
   return `${AVISO_BASE} ${tipo === "error" ? "bg-alert-background" : "bg-finished-background"}`;
 }
 
+// Pausa antes de cerrarse sola: deja leer la confirmación sin bloquear la ficha (T10b/S4).
+export const DURACION_CELEBRACION_MS = 5000;
+
+/* Gesto de celebración según el hito real (design/hanami/20-celebracion.html): despacho sale por la ruta,
+   entrega y llegada la recorren completa; el resto entra con el gesto de alta. */
+const FASES_CELEBRACION: Record<MilestoneType, FaseCelebracion> = {
+  despacho: "despacho",
+  salida: "alta",
+  recepcion: "alta",
+  transporte: "alta",
+  llegada: "llegada",
+  entrega: "llegada",
+  regreso: "alta",
+  en_base: "alta",
+  disponible: "alta",
+};
+
+export type CelebracionHito = {
+  /** Id del hito confirmado: clave de montaje para que cada envío dispare su propia apertura. */
+  id: string;
+  titulo: string;
+  detalle: string;
+  fase: FaseCelebracion;
+};
+
+/* Solo celebra la confirmación del servidor (T9): un envío en cola pendiente de reenvío recibe el check
+   sutil de la franja, no la escena. */
+export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito | null {
+  if (respuesta.pendiente) return null;
+  return {
+    id: respuesta.id,
+    titulo: `Hito ${ETIQUETAS_HITO[codigo]} confirmado.`,
+    detalle: `Registrado el ${formatearHora(respuesta.ocurridoEn).replace(/\.$/, "")}.`,
+    fase: FASES_CELEBRACION[codigo],
+  };
+}
+
 type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
@@ -172,6 +210,13 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
   const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
+  const [celebracion, setCelebracion] = useState<CelebracionHito | null>(null);
+  // La escena se cierra sola tras la pausa; el temporizador se limpia si la isla se desmonta antes.
+  useEffect(() => {
+    if (!celebracion) return;
+    const temporizador = setTimeout(() => setCelebracion(null), DURACION_CELEBRACION_MS);
+    return () => clearTimeout(temporizador);
+  }, [celebracion]);
   const solicitudSuspendida = fat.solicitudEstado === "suspendida";
   const hitosVisibles = hitos.filter((hito) => Object.hasOwn(ETIQUETAS_HITO, hito.codigo));
   const codigosHito = new Set(hitosVisibles.map((hito) => hito.codigo));
@@ -233,6 +278,8 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
           ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo: pendiente de sincronizar.`
           : `Hito ${ETIQUETAS_HITO[codigo]} registrado.`,
       });
+      const festejo = celebracionDeHito(codigo, respuesta);
+      if (festejo) setCelebracion(festejo);
     } catch {
       setMensaje({ tipo: "error", texto: errorHito });
     } finally {
@@ -334,6 +381,16 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
           role={mensaje.tipo === "error" ? "alert" : "status"}>
           {mensaje.texto}
         </p>
+      )}
+      {celebracion && (
+        <Celebracion
+          key={celebracion.id}
+          visible
+          titulo={celebracion.titulo}
+          detalle={celebracion.detalle}
+          fase={celebracion.fase}
+          onCerrar={() => setCelebracion(null)}
+        />
       )}
       {ocupado?.startsWith("hito-") && <p role="status" aria-live="polite">Registrando el hito.</p>}
       {ocupado?.startsWith("checklist-") && (

@@ -1,9 +1,57 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fat } from "@/lib/supabase/fat";
-import FatHitos, { cambiarChecklist, claseEstadoEnvio, registrarHito } from "./FatHitos";
+import FatHitos, {
+  celebracionDeHito,
+  cambiarChecklist,
+  claseEstadoEnvio,
+  DURACION_CELEBRACION_MS,
+  registrarHito,
+  type RegistradorHito,
+} from "./FatHitos";
+
+/* Mock con estado de preact/hooks: reproduce useState/useEffect lo justo para montar la isla, pulsar
+   botones y re-renderizar sin levantar preact de verdad. */
+const hooksSimulados = vi.hoisted(() => {
+  const celdas = new Map<number, { valor: unknown }>();
+  const efectos = new Set<() => void>();
+  let indice = 0;
+  let base = 0;
+  return {
+    celdas,
+    efectos,
+    reiniciar: (): void => {
+      indice = 0;
+    },
+    marca: (): number => indice,
+    fijarBase: (valor: number): void => {
+      base = valor;
+    },
+    reiniciarBase: (): void => {
+      indice = base;
+    },
+    useState: (inicial: unknown): [unknown, (valor: unknown) => void] => {
+      const clave = indice++;
+      if (!celdas.has(clave)) celdas.set(clave, { valor: inicial });
+      const celda = celdas.get(clave)!;
+      const fijar = (valor: unknown): void => {
+        celda.valor = typeof valor === "function"
+          ? (valor as (anterior: unknown) => unknown)(celda.valor)
+          : valor;
+      };
+      return [celda.valor, fijar];
+    },
+    useEffect: (efecto: () => void): void => {
+      efectos.add(efecto);
+    },
+    ejecutarEfectos: (): void => {
+      for (const efecto of [...efectos]) efecto();
+    },
+  };
+});
 
 vi.mock("preact/hooks", () => ({
-  useState: (valor: unknown) => [valor, () => undefined],
+  useState: hooksSimulados.useState,
+  useEffect: hooksSimulados.useEffect,
 }));
 
 const ATENCION_ID = "00000000-0000-4000-8000-000000000201";
@@ -60,16 +108,18 @@ type Nodo = {
   props?: Record<string, unknown>;
 };
 
-const buscarNodos = (nodo: unknown, coincide: (elemento: Nodo) => boolean): Nodo[] => {
-  if (Array.isArray(nodo)) return nodo.flatMap((hijo) => buscarNodos(hijo, coincide));
+const buscarNodos = (nodo: unknown, coincide: (elemento: Nodo) => boolean, raiz = true): Nodo[] => {
+  // Cada recorrido parte del mismo índice de hooks: los componentes anidados leen sus celdas estables.
+  if (raiz) hooksSimulados.reiniciarBase();
+  if (Array.isArray(nodo)) return nodo.flatMap((hijo) => buscarNodos(hijo, coincide, false));
   if (!nodo || typeof nodo !== "object") return [];
   const elemento = nodo as Nodo;
   if (typeof elemento.type === "function") {
-    return buscarNodos(elemento.type(elemento.props ?? {}), coincide);
+    return buscarNodos(elemento.type(elemento.props ?? {}), coincide, false);
   }
   return [
     ...(coincide(elemento) ? [elemento] : []),
-    ...buscarNodos(elemento.props?.children, coincide),
+    ...buscarNodos(elemento.props?.children, coincide, false),
   ];
 };
 
@@ -85,9 +135,59 @@ const textoNodo = (nodo: unknown): string => {
   return textoNodo((nodo as Nodo).props?.children);
 };
 
+const escenasDeCelebracion = (nodo: unknown): Nodo[] =>
+  buscarNodos(nodo, ({ props }) =>
+    typeof props?.class === "string" && String(props.class).includes("celebracion-escena"));
+
+const avisosDeCelebracion = (nodo: unknown, titulo: string): Nodo[] =>
+  buscarNodos(nodo, ({ props }) => props?.role === "status")
+    .filter((aviso) => textoNodo(aviso).includes(titulo));
+
+/* El disparo vive en el efecto de la isla (T9): recorre para registrarlo, ejecútalo y vuelve a recorrer.
+   Requiere fake timers porque al ejecutar el efecto de FatHitos se agenda el cierre automático. */
+const dispararEscena = (nodo: unknown): Nodo[] => {
+  escenasDeCelebracion(nodo);
+  hooksSimulados.ejecutarEfectos();
+  return escenasDeCelebracion(nodo);
+};
+
+const renderFatHitos = (fat: Fat, registrar?: RegistradorHito): ReturnType<typeof FatHitos> => {
+  hooksSimulados.reiniciar();
+  const elemento = FatHitos({ fat, registrar });
+  hooksSimulados.fijarBase(hooksSimulados.marca());
+  return elemento;
+};
+
+// Monta la isla con estado fresco; re-renderizar con renderFatHitos conserva el estado, como la isla real.
+const montar = (fat: Fat, registrar?: RegistradorHito): ReturnType<typeof FatHitos> => {
+  hooksSimulados.celdas.clear();
+  hooksSimulados.efectos.clear();
+  return renderFatHitos(fat, registrar);
+};
+
+const fatSinHitos: Fat = {
+  ...fatConHitoRegistrado,
+  hitos: CODIGOS_HITO.map((codigo, indice) => ({ id: codigo, codigo, orden: indice + 1, registrado: null })),
+};
+
+const respuestaServidor = (tipoHito: string) => ({
+  ok: true,
+  hito: {
+    id: "00000000-0000-4000-8000-000000002001",
+    tipoHito,
+    ocurridoEn: "2026-10-26T13:07:00.000Z",
+  },
+});
+
+const pulsar = async (nodo: unknown, ariaLabel: string): Promise<void> => {
+  const boton = botones(nodo).find(({ props }) => props?.["aria-label"] === ariaLabel);
+  expect(boton).toBeDefined();
+  await (boton!.props!.onClick as () => Promise<void>)();
+};
+
 describe("acciones de la FAT", () => {
   it("muestra la hora localizada del hito con un solo punto final", () => {
-    const elemento = FatHitos({ fat: fatConHitoRegistrado });
+    const elemento = montar(fatConHitoRegistrado);
     const mensaje = textoNodo(buscarPorId(elemento, "hito-1-estado"));
 
     expect(mensaje).toMatch(/^Hito registrado el .+\.$/);
@@ -95,7 +195,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("conserva el estado del hito registrado sin ofrecer otra acción de registro", () => {
-    const elemento = FatHitos({ fat: fatConHitoRegistrado });
+    const elemento = montar(fatConHitoRegistrado);
     const acciones = botones(elemento);
 
     expect(acciones.filter(({ props }) => props?.["aria-label"] === "Registrar despacho")).toHaveLength(0);
@@ -104,7 +204,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("deshabilita documentos y preparación, marcados o no, al estar cerrada", () => {
-    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+    const elemento = montar({ ...fatConChecklists, estado: "cerrada" });
     for (const [titulo, notaId] of [
       ["documentos-titulo", "checklist-documento-cerrada"],
       ["preparacion-titulo", "checklist-preparacion-cerrada"],
@@ -127,7 +227,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("habilita solo regreso para una solicitud suspendida y explica la secuencia permitida", () => {
-    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const elemento = montar({ ...fatConChecklists, solicitudEstado: "suspendida" });
     const seccion = buscarNodos(elemento, ({ props }) => props?.["aria-labelledby"] === "hitos-titulo")[0];
     const hitos = buscarNodos(seccion, ({ type }) => type === "li");
     const acciones = botones(seccion);
@@ -147,7 +247,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("una solicitud suspendida no cambia la disponibilidad de sus checklists", () => {
-    const elemento = FatHitos({ fat: { ...fatConChecklists, solicitudEstado: "suspendida" } });
+    const elemento = montar({ ...fatConChecklists, solicitudEstado: "suspendida" });
     const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
     expect(controles).toHaveLength(4);
     for (const { props } of controles) expect(props?.disabled).toBe(false);
@@ -157,7 +257,7 @@ describe("acciones de la FAT", () => {
     const solicitar = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", solicitar);
     try {
-      const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, solicitudEstado: "suspendida" } });
+      const elemento = montar({ ...fatConHitoRegistrado, solicitudEstado: "suspendida" });
       const salida = botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar salida");
       expect(salida).toBeDefined();
       await (salida!.props!.onClick as () => Promise<void>)();
@@ -178,7 +278,7 @@ describe("acciones de la FAT", () => {
     }), { status: 201 }));
     vi.stubGlobal("fetch", solicitar);
     try {
-      const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, solicitudEstado: "suspendida" } });
+      const elemento = montar({ ...fatConHitoRegistrado, solicitudEstado: "suspendida" });
       const regreso = botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar regreso");
       expect(regreso?.props?.disabled).toBe(false);
       await (regreso!.props!.onClick as () => Promise<void>)();
@@ -190,7 +290,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("mantiene deshabilitadas todas las acciones de registro de una atención cerrada", () => {
-    const elemento = FatHitos({ fat: { ...fatConHitoRegistrado, estado: "cerrada" } });
+    const elemento = montar({ ...fatConHitoRegistrado, estado: "cerrada" });
     const acciones = botones(elemento);
 
     expect(acciones.length).toBeGreaterThan(0);
@@ -200,11 +300,9 @@ describe("acciones de la FAT", () => {
   });
 
   it("mantiene disabled en hitos fuera de orden y preparaciones no vigentes", () => {
-    const elemento = FatHitos({
-      fat: {
-        ...fatConChecklists,
-        preparaciones: [{ ...fatConChecklists.preparaciones[0], vigente: false }],
-      },
+    const elemento = montar({
+      ...fatConChecklists,
+      preparaciones: [{ ...fatConChecklists.preparaciones[0], vigente: false }],
     });
     const acciones = botones(elemento);
 
@@ -215,7 +313,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("conserva el estilo disabled y el objetivo de 44 px de las acciones de hito", () => {
-    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+    const elemento = montar({ ...fatConChecklists, estado: "cerrada" });
 
     for (const { props } of botones(elemento).filter(({ props }) => props?.role !== "checkbox")) {
       const clases = String(props?.class).split(/\s+/);
@@ -226,7 +324,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("presenta checklists disabled con superficie suave, texto legible y objetivo de 44 px", () => {
-    const elemento = FatHitos({ fat: { ...fatConChecklists, estado: "cerrada" } });
+    const elemento = montar({ ...fatConChecklists, estado: "cerrada" });
     const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
 
     expect(controles).toHaveLength(4);
@@ -244,7 +342,7 @@ describe("acciones de la FAT", () => {
   });
 
   it("conserva las descripciones individuales y controles habilitados en una atención abierta", () => {
-    const elemento = FatHitos({ fat: fatConChecklists });
+    const elemento = montar(fatConChecklists);
     const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
     const razones = controles.map(({ props }) => String(props?.["aria-describedby"]));
 
@@ -316,5 +414,189 @@ describe("acciones de la FAT", () => {
     expect(exito).toEqual(expect.arrayContaining(["rounded-surface", "bg-finished-background"]));
     const error = claseEstadoEnvio("error").split(/\s+/);
     expect(error).toEqual(expect.arrayContaining(["rounded-surface", "bg-alert-background"]));
+  });
+});
+
+describe("celebración del envío de hitos (T10b/S4, D-112)", () => {
+  it.each([
+    ["despacho", "despacho"],
+    ["salida", "alta"],
+    ["recepcion", "alta"],
+    ["transporte", "alta"],
+    ["llegada", "llegada"],
+    ["entrega", "llegada"],
+    ["regreso", "alta"],
+    ["en_base", "alta"],
+    ["disponible", "alta"],
+  ] as const)("mapea el hito %s al gesto de celebración %s", (codigo, fase) => {
+    const celebracion = celebracionDeHito(codigo, respuestaServidor(codigo).hito);
+    expect(celebracion?.fase).toBe(fase);
+  });
+
+  it("deriva los textos en español de datos ya presentes: etiqueta del catálogo y hora local", () => {
+    const celebracion = celebracionDeHito("entrega", respuestaServidor("entrega").hito);
+    expect(celebracion?.titulo).toBe("Hito Entrega confirmado.");
+    expect(celebracion?.detalle).toMatch(/^Registrado el .+\.$/);
+    expect(celebracion?.detalle).not.toMatch(/\.\.$/);
+  });
+
+  it("no celebra un envío guardado en el dispositivo: el servidor todavía no confirmó", () => {
+    expect(celebracionDeHito("salida", {
+      id: respuestaServidor("salida").hito.id,
+      tipoHito: "salida",
+      ocurridoEn: respuestaServidor("salida").hito.ocurridoEn,
+      pendiente: true,
+    })).toBeNull();
+  });
+
+  it("celebra una sola vez un envío exitoso, con la fase del hito real y rol de estado", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
+    ));
+    try {
+      const elemento = montar(fatConHitoRegistrado);
+      expect(escenasDeCelebracion(elemento)).toHaveLength(0);
+      await pulsar(elemento, "Registrar salida");
+
+      const trasEnvio = renderFatHitos(fatConHitoRegistrado);
+      const escenas = dispararEscena(trasEnvio);
+      expect(escenas).toHaveLength(1);
+      expect(escenas[0].props?.["data-fase"]).toBe("alta");
+      expect(avisosDeCelebracion(trasEnvio, "Hito Salida confirmado.")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("celebra el despacho con su gesto propio al confirmar el servidor", async () => {
+    vi.useFakeTimers();
+    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
+      ...respuestaServidor("despacho").hito,
+    });
+    try {
+      const elemento = montar(fatSinHitos, registrarEnCola);
+      await pulsar(elemento, "Registrar despacho");
+
+      const trasEnvio = renderFatHitos(fatSinHitos, registrarEnCola);
+      const escenas = dispararEscena(trasEnvio);
+      expect(escenas).toHaveLength(1);
+      expect(escenas[0].props?.["data-fase"]).toBe("despacho");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("no celebra cuando el envío termina en error y conserva la franja literal", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("No se pudo registrar el hito.")));
+    try {
+      const elemento = montar(fatConHitoRegistrado);
+      await pulsar(elemento, "Registrar salida");
+
+      const trasError = renderFatHitos(fatConHitoRegistrado);
+      expect(escenasDeCelebracion(trasError)).toHaveLength(0);
+      expect(textoNodo(trasError)).toContain(
+        "No se pudo registrar el hito. Recargue la ficha para intentarlo nuevamente.",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("no celebra un envío en cola pendiente de reenvío: sin confirmación del servidor no hay gesto", async () => {
+    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
+      ...respuestaServidor("salida").hito,
+      pendiente: true,
+    });
+    const elemento = montar(fatConHitoRegistrado, registrarEnCola);
+    await pulsar(elemento, "Registrar salida");
+
+    const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
+    expect(escenasDeCelebracion(trasEnvio)).toHaveLength(0);
+    expect(textoNodo(trasEnvio)).toContain("pendiente de sincronizar.");
+    expect(registrarEnCola).toHaveBeenCalledTimes(1);
+  });
+
+  it("reemplaza la escena anterior sin duplicarla cuando otro envío celebra", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(respuestaServidor("despacho")), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 })));
+    try {
+      const elemento = montar(fatSinHitos);
+      await pulsar(elemento, "Registrar despacho");
+      const trasDespacho = renderFatHitos(fatSinHitos);
+      expect(dispararEscena(trasDespacho)).toHaveLength(1);
+
+      await pulsar(trasDespacho, "Registrar salida");
+      const trasSalida = renderFatHitos(fatSinHitos);
+      const escenas = dispararEscena(trasSalida);
+      expect(escenas).toHaveLength(1);
+      expect(escenas[0].props?.["data-fase"]).toBe("alta");
+      expect(avisosDeCelebracion(trasSalida, "Hito Salida confirmado.")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("se cierra sola tras la pausa de la escena y con su control de al menos 44 px", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
+    ));
+    try {
+      const elemento = montar(fatConHitoRegistrado);
+      await pulsar(elemento, "Registrar salida");
+
+      const conCelebracion = renderFatHitos(fatConHitoRegistrado);
+      const cerrar = botones(conCelebracion).find(({ props }) => textoNodo(props?.children) === "Cerrar");
+      expect(cerrar).toBeDefined();
+      expect(String(cerrar!.props!.class).split(/\s+/)).toContain("min-h-11");
+
+      hooksSimulados.ejecutarEfectos();
+      vi.advanceTimersByTime(DURACION_CELEBRACION_MS);
+      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("se cierra con su control sin esperar la pausa", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
+    ));
+    try {
+      const elemento = montar(fatConHitoRegistrado);
+      await pulsar(elemento, "Registrar salida");
+
+      const conCelebracion = renderFatHitos(fatConHitoRegistrado);
+      const cerrar = botones(conCelebracion).find(({ props }) => textoNodo(props?.children) === "Cerrar");
+      await (cerrar!.props!.onClick as () => void)();
+      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("no celebra al reordenar o remontar la lista: la escena es solo del envío en vivo", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
+    ));
+    try {
+      const elemento = montar(fatConHitoRegistrado);
+      await pulsar(elemento, "Registrar salida");
+      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(1);
+
+      const reordenada: Fat = {
+        ...fatConHitoRegistrado,
+        hitos: [...fatConHitoRegistrado.hitos].reverse(),
+      };
+      expect(escenasDeCelebracion(montar(reordenada))).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

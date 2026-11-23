@@ -1,35 +1,52 @@
 ---
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
+import { BOTON_PRIMARIO } from "@/components/ui/clases";
 
 export const prerender = true;
-
-const themeColor = "#0f69b4";
 ---
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content={themeColor} />
+    <meta name="theme-color" content="#2C3A8A" />
     <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Sin conexión · Kintumed</title>
   </head>
   <body class="min-h-screen bg-canvas font-sans text-ink">
-    <main class="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-5 px-4 py-8">
+    <main class="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-5 px-4 py-8">
       <h1 class="text-heading-large font-semibold">Sin conexión</h1>
-      <p class="rounded-control border border-hairline bg-pending-background p-4 text-base">
-        Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.
-      </p>
-      <a
-        class="inline-flex min-h-11 items-center justify-center self-start rounded-control bg-brand px-4
-          font-medium text-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus
-          focus-visible:ring-offset-2"
-        href="/pwa/atenciones"
-      >
-        Reintentar
-      </a>
+      <div class="flex flex-1 flex-col justify-center gap-5">
+        <div
+          role="note"
+          class="flex items-start gap-3 rounded-surface border border-pending-accent bg-pending-background p-4
+              text-base text-ink"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+            class="mt-0.5 size-5 shrink-0"
+          >
+            <circle cx="10" cy="10" r="7.5"></circle>
+            <path d="M10 6v5"></path>
+            <path d="M10 13.6h.01"></path>
+          </svg>
+          <div>Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.</div>
+        </div>
+        <div>
+          <a class={BOTON_PRIMARIO} href="/pwa/atenciones">Reintentar</a>
+        </div>
+      </div>
     </main>
     <script is:inline>
       // Issue 125: al volver la red regresa a la ficha de origen. El fallback conserva la URL pedida, así que recargar

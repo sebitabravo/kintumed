@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fat } from "@/lib/supabase/fat";
-import FatHitos, { cambiarChecklist, registrarHito } from "./FatHitos";
+import FatHitos, { cambiarChecklist, claseEstadoEnvio, registrarHito } from "./FatHitos";
 
 vi.mock("preact/hooks", () => ({
   useState: (valor: unknown) => [valor, () => undefined],
@@ -308,5 +308,13 @@ describe("acciones de la FAT", () => {
     await expect(
       cambiarChecklist(solicitar as typeof fetch, ATENCION_ID, "preparacion", 2, true),
     ).rejects.toThrow("No se pudo actualizar la lista de verificación.");
+  });
+
+  it("presenta el resultado del envío como franja con el aviso base y su tono (T8/S2, D-112)", () => {
+    // Éxito y error comparten la base y el color no es el único portador: el tono acompaña al texto.
+    const exito = claseEstadoEnvio("exito").split(/\s+/);
+    expect(exito).toEqual(expect.arrayContaining(["rounded-surface", "bg-finished-background"]));
+    const error = claseEstadoEnvio("error").split(/\s+/);
+    expect(error).toEqual(expect.arrayContaining(["rounded-surface", "bg-alert-background"]));
   });
 });

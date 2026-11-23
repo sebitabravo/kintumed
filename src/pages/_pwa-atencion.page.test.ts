@@ -95,6 +95,50 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     },
   );
 
+  it("adopta la entrada escalonada Hanami y las píldoras fuji (T8/S2, DESIGN.md, D-112)", async () => {
+    // Lista de atenciones: encabezado y contenido escalonados, tarjetas interactivas.
+    adaptadorFat.cargarAtencionesAsignadas.mockResolvedValueOnce({
+      ok: true,
+      atenciones: [{ ...FAT_SINTETICA, numero: 7001 }],
+    });
+    const lista = await container.renderToResponse(AtencionesPage, {
+      request: new Request("http://localhost:4321/pwa/atenciones"),
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol: "tripulacion", email: "tripulacion@kintumed.local" },
+      } as unknown as App.Locals,
+    });
+    const htmlLista = await lista.text();
+
+    expect(htmlLista).toContain("bloque bloque-1");
+    expect(htmlLista).toContain("bloque bloque-2");
+    expect(htmlLista).toContain("tarjeta-interactiva");
+
+    // Ficha: jerarquía en bloques y requerimientos como píldoras informativas en fuji.
+    const ficha = await renderDetalle(AtencionesDetallePage, "/pwa/atenciones", "tripulacion");
+    const htmlFicha = await ficha.text();
+
+    expect(htmlFicha).toContain("bloque bloque-1");
+    expect(htmlFicha).toContain("bloque bloque-2");
+    expect(htmlFicha).toContain("rounded-pill");
+    expect(htmlFicha).toContain("bg-fuji-background");
+  });
+
+  it("la entrada /pwa usa bloques Hanami y píldoras fuji en el pendiente informado (T8/S2)", async () => {
+    const respuesta = await container.renderToResponse(PwaIndexPage, {
+      request: new Request("http://localhost:4321/pwa"),
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol: "auditor", email: "auditor@kintumed.local" },
+      } as unknown as App.Locals,
+    });
+    const html = await respuesta.text();
+
+    expect(html).toContain("bloque bloque-1");
+    expect(html).toContain("border-fuji-accent");
+    expect(html).toContain("bg-fuji-background");
+  });
+
   it("rechaza la vista de ficha para un rol distinto de tripulacion sin consultar la BD", async () => {
     const respuesta = await renderDetalle(AtencionSingularPage, "/pwa/atencion", "operadora");
     const html = await respuesta.text();

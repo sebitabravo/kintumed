@@ -12,4 +12,10 @@ describe("aviso de conectividad PWA", () => {
     expect(aviso).toContain('window.addEventListener("offline"');
     expect(aviso).toContain('window.addEventListener("online"');
   });
+
+  it("lo presenta como franja informativa Hanami (T8/S2, D-112)", () => {
+    expect(aviso).toContain("rounded-surface");
+    expect(aviso).toContain("border-pending-accent");
+    expect(aviso).toContain("bg-pending-background");
+  });
 });

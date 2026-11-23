@@ -10,4 +10,12 @@ describe("fallback estático de la PWA", () => {
     expect(pagina).not.toContain("purgarPaginasPwa");
     expect(pagina).toContain("Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.");
   });
+
+  it("adopta la franja informativa Hanami, el token de marca y la acción primaria de reintento (T8/S2, D-112)", () => {
+    expect(pagina).toContain('content="#2C3A8A"');
+    expect(pagina).toContain("rounded-surface");
+    expect(pagina).toContain("border-pending-accent");
+    expect(pagina).toContain("text-ink");
+    expect(pagina).toContain("BOTON_PRIMARIO");
+  });
 });

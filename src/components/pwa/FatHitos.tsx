@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -97,6 +97,12 @@ function textoHitoRegistrado(ocurridoEn: string, pendiente = false): string {
 const CHECKLIST_DISABLED =
   `inline-flex min-h-11 items-center justify-center rounded-control border border-input-border bg-surface-soft
     px-4 text-base font-medium text-body cursor-not-allowed`;
+
+// Franja del resultado del envío (aviso base con su tono): éxito usa el fondo de finalizado y el error
+// el de alerta; el texto ya lleva el estado literal, así que el color no es el único portador.
+export function claseEstadoEnvio(tipo: "error" | "exito"): string {
+  return `${AVISO_BASE} ${tipo === "error" ? "bg-alert-background" : "bg-finished-background"}`;
+}
 
 type ControlChecklistProps = {
   tipo: TipoChecklist;
@@ -285,7 +291,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
               return (
                 <li
                   key={hito.codigo}
-                  class={`grid min-w-0 gap-2 rounded-control border p-3 sm:grid-cols-[minmax(0,1fr)_auto]
+                  class={`grid min-w-0 gap-2 rounded-control border p-4 sm:grid-cols-[minmax(0,1fr)_auto]
                       sm:items-center sm:gap-4 ${
                     puedeRegistrar
                       ? "border-brand bg-brand-soft"
@@ -324,7 +330,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
       </section>
 
       {mensaje && (
-        <p class="text-body"
+        <p class={claseEstadoEnvio(mensaje.tipo)}
           role={mensaje.tipo === "error" ? "alert" : "status"}>
           {mensaje.texto}
         </p>

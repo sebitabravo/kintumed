@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { marcarEnvio } from "./envio";
+import { marcarEnvio, restaurarEnvio } from "./envio";
 
 describe("marcarEnvio", () => {
   it("deshabilita el botón y muestra el texto de carga", () => {
@@ -31,5 +31,48 @@ describe("marcarEnvio", () => {
 
     expect(boton.disabled).toBe(true);
     expect(boton.textContent).toBe("Enviando…");
+  });
+
+  it("oculta el texto y muestra el spinner cuando ambos elementos existen en el botón", () => {
+    const texto = { hidden: false };
+    const spinner = { hidden: true };
+    const boton = {
+      disabled: false,
+      textContent: "Iniciar sesión",
+      dataset: {},
+      querySelector: (selector: string) => {
+        if (selector === "[data-texto-envio]") return texto;
+        if (selector === "[data-spinner-envio]") return spinner;
+        return null;
+      },
+    };
+
+    marcarEnvio(boton);
+
+    expect(boton.disabled).toBe(true);
+    expect(boton.textContent).toBe("Iniciar sesión");
+    expect(texto.hidden).toBe(true);
+    expect(spinner.hidden).toBe(false);
+  });
+
+  it("restaura el botón, vuelve a mostrar el texto y oculta el spinner", () => {
+    const texto = { hidden: true };
+    const spinner = { hidden: false };
+    const boton = {
+      disabled: true,
+      textContent: "Iniciar sesión",
+      dataset: {},
+      querySelector: (selector: string) => {
+        if (selector === "[data-texto-envio]") return texto;
+        if (selector === "[data-spinner-envio]") return spinner;
+        return null;
+      },
+    };
+
+    restaurarEnvio(boton);
+
+    expect(boton.disabled).toBe(false);
+    expect(texto.hidden).toBe(false);
+    expect(spinner.hidden).toBe(true);
   });
 });

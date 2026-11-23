@@ -259,26 +259,30 @@ test("el skip-link es el primer foco de consola y enfoca el contenido", async ({
   await expect(page.locator("#contenido")).toBeFocused();
 });
 
-test("el título móvil de la vista cambia con navegación cliente persistente", async ({ page }) => {
+test("la barra móvil omite marca textual y sección y navega desde el menú", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
-  const titulo = page.getByLabel("Vista actual");
-  await expect(titulo).toHaveText("Administración");
+
+  const barraSuperior = page.locator("header");
+  await expect(barraSuperior.getByLabel("Vista actual")).toHaveCount(0);
+  await expect(barraSuperior).not.toContainText("Kintumed");
 
   await page.locator("summary").filter({ hasText: "Menú" }).click();
   await page.getByRole("navigation", { name: "Navegación móvil" }).getByRole("link", { name: "Usuarios" }).click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
-  await expect(titulo).toHaveText("Usuarios");
+  await expect(page.locator("#contenido h1")).toHaveText("Usuarios");
+  await expect(page.locator("details[data-menu-movil]")).not.toHaveAttribute("open", "");
 });
 
-test("la navegación persistente desliza el indicador y anima una sola entrada de contenido", async ({ page }) => {
+test("la navegación persistente actualiza el enlace activo y anima una sola entrada de contenido", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
 
-  const indicador = page.locator("[data-indicador-nav]");
-  const transformInicial = await indicador.evaluate((elemento) => getComputedStyle(elemento).transform);
+  await expect(page.locator('aside [data-nav-href="/admin"]')).toHaveAttribute("aria-current", "page");
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll<HTMLElement>("#contenido [data-entrar]"))
       .filter((elemento) =>
@@ -295,8 +299,7 @@ test("la navegación persistente desliza el indicador y anima una sola entrada d
   await page.locator('aside [data-nav-href="/admin/usuarios"]').click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(page.locator('aside [data-nav-href="/admin/usuarios"]')).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => indicador.evaluate((elemento) => getComputedStyle(elemento).transform))
-    .not.toBe(transformInicial);
+  await expect(page.locator('aside [data-nav-href="/admin"]')).not.toHaveAttribute("aria-current", "page");
   const cantidadEntradasAnimadas = await entradaAnimada;
   expect(await cantidadEntradasAnimadas.jsonValue()).toBe(1);
 });

@@ -2,7 +2,8 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { TARJETA } from "@/components/ui/clases";
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
+import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import { evaluarPlazoEntrega } from "@/lib/exportacion/agregar";
 import { puedeAccederExportacion, puedeGenerarExportacion } from "@/lib/exportacion/roles";
 import { listarExportaciones } from "@/lib/supabase/exportacion";
@@ -54,44 +55,36 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
               data-astro-reload
             >
               <label class="block space-y-1.5">
-                <span class="text-label font-medium text-ink">Desde</span>
+                <span class={ETIQUETA_CAMPO}>Desde</span>
                 <input
                   type="date"
                   name="desde"
                   required
-                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
-                      focus-visible:ring-2 focus-visible:ring-focus"
+                  class={CAMPO}
                 />
               </label>
               <label class="block space-y-1.5">
-                <span class="text-label font-medium text-ink">Hasta</span>
+                <span class={ETIQUETA_CAMPO}>Hasta</span>
                 <input
                   type="date"
                   name="hasta"
                   required
-                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
-                      focus-visible:ring-2 focus-visible:ring-focus"
+                  class={CAMPO}
                 />
               </label>
               <label class="block space-y-1.5 sm:col-span-2">
-                <span class="text-label font-medium text-ink">Formato</span>
+                <span class={ETIQUETA_CAMPO}>Formato</span>
                 <select
                   name="formato"
                   required
-                  class="min-h-11 w-full rounded-control border border-hairline bg-canvas px-3 text-base text-ink
-                      focus-visible:ring-2 focus-visible:ring-focus"
+                  class={CAMPO}
                 >
                   <option value="csv">CSV agregado</option>
                   <option value="xlsx">XLSX agregado</option>
                 </select>
               </label>
               <div class="sm:col-span-2">
-                <button
-                  type="submit"
-                  class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control bg-brand px-4
-                      text-base font-medium text-canvas hover:bg-brand-strong focus-visible:ring-2
-                      focus-visible:ring-focus"
-                >
+                <button type="submit" class={BOTON_PRIMARIO}>
                   Descargar exportación
                 </button>
               </div>
@@ -104,13 +97,14 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
           {registros && registros.length === 0 ? (
             <p class="text-base text-body">Aún no hay exportaciones registradas en el piloto.</p>
           ) : (
-            <div class="overflow-x-auto">
-              <table class="w-full min-w-[36rem] border-collapse text-left text-base">
+            <VistaAdaptable claseEscritorio="overflow-x-auto">
+              <table slot="escritorio" class="w-full border-collapse text-left text-base">
+                <caption class="sr-only">Registro de exportaciones</caption>
                 <thead>
                   <tr class="border-b border-hairline text-label font-medium text-body">
                     <th scope="col" class="px-2 py-3">Período</th>
                     <th scope="col" class="px-2 py-3">Formato</th>
-                    <th scope="col" class="px-2 py-3">Filas</th>
+                    <th scope="col" class="px-2 py-3 text-right">Filas</th>
                     <th scope="col" class="px-2 py-3">Generado</th>
                     <th scope="col" class="px-2 py-3">Entrega (SLA-03)</th>
                     <th scope="col" class="px-2 py-3">Hash</th>
@@ -121,9 +115,9 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                     const plazo = evaluarPlazoEntrega(registro.hasta, new Date(registro.generadoEn));
                     return (
                     <tr class="border-b border-hairline">
-                      <td class="px-2 py-3 text-ink">{registro.desde} – {registro.hasta}</td>
+                      <td class="px-2 py-3 text-ink">{registro.desde} - {registro.hasta}</td>
                       <td class="px-2 py-3 uppercase text-ink">{registro.formato}</td>
-                      <td class="px-2 py-3 text-ink">{registro.filas}</td>
+                      <td class="px-2 py-3 text-right tabular-nums text-ink">{registro.filas}</td>
                       <td class="px-2 py-3 text-ink">{formatearFechaHora(registro.generadoEn)}</td>
                       <td class="px-2 py-3 text-ink">
                         {plazo.cumple ? "Cumple" : "Fuera de plazo"} ({plazo.diasHabiles}{" "}
@@ -135,7 +129,49 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                   })}
                 </tbody>
               </table>
-            </div>
+              <ul slot="movil" aria-label="Registro de exportaciones" class="divide-y-2 divide-hairline">
+                {registros?.map((registro) => {
+                  const plazo = evaluarPlazoEntrega(registro.hasta, new Date(registro.generadoEn));
+                  return (
+                    <li class="py-4 first:pt-0 last:pb-0">
+                      <dl class="divide-y divide-hairline text-base">
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                          <dt class="col-span-5 font-medium text-muted">Período</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">{registro.desde} - {registro.hasta}</dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Formato</dt>
+                          <dd class="col-span-7 min-w-0 uppercase text-ink">{registro.formato}</dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Filas</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">{registro.filas}</dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Generado</dt>
+                          <dd class="col-span-7 min-w-0 tabular-nums text-ink">
+                            {formatearFechaHora(registro.generadoEn)}
+                          </dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                          <dt class="col-span-5 font-medium text-muted">Entrega (SLA-03)</dt>
+                          <dd class="col-span-7 min-w-0 text-ink">
+                            {plazo.cumple ? "Cumple" : "Fuera de plazo"} ({plazo.diasHabiles}{" "}
+                            {plazo.diasHabiles === 1 ? "día hábil" : "días hábiles"})
+                          </dd>
+                        </div>
+                        <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                          <dt class="col-span-5 font-medium text-muted">Hash</dt>
+                          <dd class="col-span-7 min-w-0 font-mono text-label text-body break-all">
+                            {registro.hashSha256}
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+            </VistaAdaptable>
           )}
         </section>
 

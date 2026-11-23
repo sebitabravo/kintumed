@@ -283,4 +283,14 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("Volver a la primera página");
     expect(html).not.toContain("Página 3 de 2");
   });
+
+  it("separa cada dato de las tarjetas móviles con hairline sin barra bajo la cabecera", async () => {
+    const { html } = await render("operadora");
+    const tarjeta = html.match(/<li[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? "";
+
+    expect(tarjeta).toContain('class="mt-3 divide-y divide-hairline text-base"');
+    expect(tarjeta).toContain("text-muted");
+    expect(tarjeta).toContain("border-t border-hairline");
+    expect(tarjeta).not.toMatch(/<div class="[^"]*border-b[^"]*">\s*<p[^>]*>\s*Solicitud 6001/);
+  });
 });

@@ -307,5 +307,13 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(htmlSinDespachos).toContain("Sin despachos por clave en el período");
     expect(htmlSinDespachos.split("desglose-kpi-p5")[1]).not.toContain("<tbody");
   });
+
+  it("separa cada dato en las vistas móviles de KPI y desglose con hairline", async () => {
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    const listasMovil = html.match(/<dl[^>]*divide-y divide-hairline/g) ?? [];
+
+    expect(listasMovil.length).toBeGreaterThanOrEqual(3);
+  });
 });
 

@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { mensajeErrorSuspension, prepararSuspension } from "@/lib/solicitud/suspension-presentacion";
 
@@ -81,7 +82,8 @@ export default function SuspensionSolicitud({ solicitudId, motivos }: Props) {
         type="submit" disabled={motivo === undefined || enviando} aria-describedby="suspension-motivo-ayuda"
         class={BOTON_PRIMARIO}
       >
-        {enviando ? "Suspendiendo traslado…" : "Suspender traslado"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Suspendiendo traslado…" : "Suspender traslado"}</span>
       </button>
     </form>
   );

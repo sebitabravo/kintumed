@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
@@ -136,7 +137,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           {RESULTADOS.map((opcion) => (
             <label
               key={opcion}
-              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-input-border p-3
                   text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
                   has-[:checked]:bg-brand-soft"
             >
@@ -206,7 +207,8 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
       )}
 
       <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-        {enviando ? "Registrando intento…" : "Registrar intento"}
+        {enviando && <Spinner />}
+        <span>{enviando ? "Registrando intento…" : "Registrar intento"}</span>
       </button>
     </form>
   );

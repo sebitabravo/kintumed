@@ -3,23 +3,30 @@ import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 
 interface Props {
   tono?: "oscuro" | "claro";
+  mostrarTexto?: boolean;
 }
 
-const { tono = "oscuro" } = Astro.props;
+const { tono = "oscuro", mostrarTexto = true } = Astro.props;
 const claro = tono === "claro";
 ---
 
-<div class="flex items-center gap-3">
+<div data-marca class="flex items-center gap-3">
   <span
-    class={`flex size-10 items-center justify-center rounded-control
+    class={`flex size-10 shrink-0 items-center justify-center rounded-surface p-1.5
         ${claro ? "bg-canvas text-brand" : "bg-brand text-canvas"}`}
   >
-    <SimboloRuta variante={claro ? "marca-clara" : "marca"} clase="size-5" />
+    <SimboloRuta variante={claro ? "marca-clara" : "marca"} clase="h-5 w-auto" />
   </span>
-  <span class="min-w-0">
-    <span class={`block text-heading-small font-semibold leading-tight ${claro ? "text-canvas" : "text-ink"}`}>
-      Kintumed
-    </span>
-    <span class={`block text-caption ${claro ? "text-canvas" : "text-muted"}`}>Traslados de pacientes</span>
-  </span>
+  {
+    mostrarTexto && (
+      <span data-sidebar-texto class="min-w-0">
+        <span
+          class={`block font-bold leading-none tracking-tight
+              ${claro ? "text-heading-large text-canvas" : "text-heading-medium text-ink"}`}
+        >
+          Kintumed
+        </span>
+      </span>
+    )
+  }
 </div>

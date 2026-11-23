@@ -19,4 +19,21 @@ export type NombreIcono =
   | "hospital"
   | "traslado"
   | "documento"
-  | "sincronizar";
+  | "graficos"
+  | "descargar"
+  | "sincronizar"
+  | "ojo"
+  | "ojo-cerrado";
+
+export const ICONO_NAVEGACION: Record<string, NombreIcono> = {
+  "/admin": "inicio",
+  "/admin/usuarios": "usuarios",
+  "/admin/catalogos": "catalogos",
+  "/consola": "inicio",
+  "/consola/solicitudes": "documento",
+  "/consola/solicitudes/nueva": "solicitud",
+  "/consola/cama": "cama",
+  "/consola/indicadores": "graficos",
+  "/consola/exportacion": "descargar",
+  "/pwa": "inicio",
+};

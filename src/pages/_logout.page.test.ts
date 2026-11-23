@@ -35,7 +35,7 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
     expect(html).toContain("Cerrar sesión");
     expect(html).toContain('action="/"');
     expect(html).toContain("Cancelar");
-    expect(html.indexOf('Cancelar')).toBeLessThan(html.indexOf('data-testid="logout-confirmar"'));
+    expect(html.indexOf('data-testid="logout-confirmar"')).toBeLessThan(html.indexOf("Cancelar"));
   });
 
   it("aplica tokens de diseño, foco visible y objetivos táctiles", async () => {

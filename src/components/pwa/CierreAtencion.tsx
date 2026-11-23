@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import {
   AVISO_BASE,
   BOTON_PRIMARIO,
@@ -321,7 +322,8 @@ export default function CierreAtencion({
                   disabled={!puedeCerrar}
                   onClick={cerrarAtencion}
                 >
-                  {enviando ? "Guardando cierre…" : "Confirmar cierre"}
+                  {enviando && <Spinner />}
+                  <span>{enviando ? "Guardando cierre…" : "Confirmar cierre"}</span>
                 </button>
                 <button
                   id="cierre-confirmar-no"

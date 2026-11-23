@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AvisoCierreSesion from "@/components/pwa/sync/AvisoCierreSesion.tsx";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import Icono from "@/components/ui/Icono.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { AVISO_CIERRE_SESION } from "@/lib/auth";
@@ -12,7 +13,7 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 
 <BaseLayout title="Cerrar sesión | Kintumed">
   <main data-entrar class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
-    <div class="w-full min-w-0 max-w-md space-y-6 rounded-surface border border-hairline bg-canvas p-6 sm:p-8">
+    <div class="flex w-full min-w-0 max-w-md flex-col gap-6 rounded-surface border border-hairline bg-canvas p-6 sm:p-8">
       <div class="flex items-center gap-3">
         <span class="flex size-11 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
           <Icono nombre="salir" clase="size-6" />
@@ -26,15 +27,15 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
         avisoGenerico={AVISO_CIERRE_SESION}
       />
 
-      <div class="flex flex-col gap-3 sm:flex-row">
-        <form action={rutaVolver} method="GET" data-astro-reload class="w-full">
-          <button type="submit" class={`${BOTON_SECUNDARIO} w-full`}>Cancelar</button>
-        </form>
+      <div class="flex flex-col gap-3">
         <form action="/api/auth/logout" method="POST" data-astro-reload class="w-full">
           <input type="hidden" name="confirmar" value="si" />
-          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="logout-confirmar">
-            Cerrar sesión
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="logout-confirmar" data-envio-spinner>
+            <ContenidoEnvio textoCarga="Cerrando sesión…">Cerrar sesión</ContenidoEnvio>
           </button>
+        </form>
+        <form action={rutaVolver} method="GET" data-astro-reload class="w-full">
+          <button type="submit" class={`${BOTON_SECUNDARIO} w-full`}>Cancelar</button>
         </form>
       </div>
     </div>

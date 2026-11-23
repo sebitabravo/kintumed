@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { MENSAJES_ERROR_CAMA } from "@/lib/cama/presentacion";
 
@@ -40,7 +41,8 @@ export default function SuspenderPorCupo({ solicitudId }: Props) {
           <p class="text-base text-ink">Se suspende la solicitud con motivo cupo. Esta acción queda registrada.</p>
           <div class="flex flex-wrap gap-2">
             <button type="button" disabled={enviando} onClick={confirmar} class={BOTON_PRIMARIO}>
-              {enviando ? "Registrando suspensión…" : "Confirmar suspensión"}
+              {enviando && <Spinner />}
+              <span>{enviando ? "Registrando suspensión…" : "Confirmar suspensión"}</span>
             </button>
             <button
               type="button"

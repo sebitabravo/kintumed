@@ -2,6 +2,7 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import { BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
@@ -116,7 +117,9 @@ const themeColor = "#0f69b4";
             No se pudo actualizar la aplicación. Vuelva a intentarlo.
           </p>
         </div>
-        <button type="button" data-actualizar-pwa class={BOTON_SECUNDARIO}>Actualizar</button>
+        <button type="button" data-actualizar-pwa class={BOTON_SECUNDARIO}>
+          <ContenidoEnvio textoCarga="Actualizando…">Actualizar</ContenidoEnvio>
+        </button>
       </div>
     </div>
     <slot />
@@ -131,6 +134,7 @@ const themeColor = "#0f69b4";
       import { inView } from "motion";
       import { crearFlujoActualizacion } from "@/lib/pwa/actualizacion";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
+      import { marcarEnvio, restaurarEnvio } from "@/components/ui/envio";
       import {
         purgarPaginasPwa,
         purgarTodasLasPaginasPwa,
@@ -204,6 +208,7 @@ const themeColor = "#0f69b4";
         const flujo = crearFlujoActualizacion({
           obtenerBoton: () => boton,
           mostrarError: () => {
+            if (boton) restaurarEnvio(boton);
             if (errorAviso) errorAviso.hidden = false;
           },
           ocultarError: () => {
@@ -211,9 +216,18 @@ const themeColor = "#0f69b4";
           },
           actualizar: () => actualizarPwa?.(true),
         });
+        if (boton) marcarEnvio(boton);
         void flujo.solicitar();
       });
       document.addEventListener("astro:page-load", mostrarAvisoActualizacion);
+
+      const restaurarBotonesEnvio = () => {
+        document.querySelectorAll<HTMLButtonElement>("button[data-envio-spinner]").forEach((boton) => {
+          restaurarEnvio(boton);
+        });
+      };
+      window.addEventListener("pageshow", restaurarBotonesEnvio);
+      document.addEventListener("astro:page-load", restaurarBotonesEnvio);
 
       const sincronizarSesionPwa = () => {
         if (window.location.pathname === "/login") {
@@ -234,16 +248,21 @@ const themeColor = "#0f69b4";
 
       document.addEventListener("submit", (evento) => {
         const formulario = evento.target;
-        if (
-          formulario instanceof HTMLFormElement &&
-          formulario.getAttribute("action") === "/api/auth/logout"
-        ) {
+        if (!(formulario instanceof HTMLFormElement)) return;
+        if (formulario.getAttribute("action") === "/api/auth/logout") {
           try {
             localStorage.removeItem("kintumed_pwa_uid");
           } catch {
             // Ignorar si localStorage no está disponible.
           }
           void purgarPaginasPwa();
+        }
+        if (!evento.defaultPrevented) {
+          const disparador =
+            evento instanceof SubmitEvent && evento.submitter instanceof HTMLButtonElement
+              ? evento.submitter
+              : formulario.querySelector<HTMLButtonElement>('button[type="submit"][data-envio-spinner]');
+          if (disparador?.hasAttribute("data-envio-spinner")) marcarEnvio(disparador);
         }
       });
 

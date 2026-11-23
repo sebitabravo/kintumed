@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   ETIQUETA_ACCION_EVALUACION,
@@ -132,7 +133,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
           {acciones.map((opcion, indice) => (
             <label
               key={opcion}
-              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-hairline p-3
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-input-border p-3
                   text-base text-ink transition-colors hover:bg-surface-soft has-[:checked]:border-brand
                   has-[:checked]:bg-brand-soft"
             >
@@ -264,11 +265,14 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-label text-body">La acción resuelve la solicitud y no se puede deshacer.</p>
         <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-          {enviando
-            ? "Guardando la evaluación…"
-            : elegida
-              ? ETIQUETA_ACCION_EVALUACION[elegida]
-              : "Guardar evaluación"}
+          {enviando && <Spinner />}
+          <span>
+            {enviando
+              ? "Guardando la evaluación…"
+              : elegida
+                ? ETIQUETA_ACCION_EVALUACION[elegida]
+                : "Guardar evaluación"}
+          </span>
         </button>
       </div>
     </form>

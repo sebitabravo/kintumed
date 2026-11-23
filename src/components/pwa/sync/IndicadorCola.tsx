@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import Spinner from "@/components/ui/Spinner";
 import { BOTON_SECUNDARIO, ENLACE, TARJETA } from "@/components/ui/clases";
 import { ErrorAlmacen, type ErrorAlmacenCodigo } from "@/lib/sync/almacen";
 import { solicitarPersistencia } from "@/lib/sync/adaptadores/persistencia";
@@ -99,7 +100,8 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
             onClick={() => void store?.reintentar({ inmediato: true })}
             class={BOTON_SECUNDARIO}
           >
-            Reintentar ahora
+            {vista.sincronizando && <Spinner />}
+            <span>Reintentar ahora</span>
           </button>
           {vista.error === "sesion_vencida" && (
             <a href="/login" class={ENLACE}>

@@ -8,7 +8,7 @@ interface Props {
   pulso?: boolean;
 }
 
-const { estado, etiqueta, prefijo = "", pulso = false } = Astro.props;
+const { estado, etiqueta, prefijo = "" } = Astro.props;
 
 const GRUPO: Record<string, "pendiente" | "activo" | "finalizado" | "alerta"> = {
   registrada: "pendiente",
@@ -29,24 +29,14 @@ const CLASES = {
   alerta: "bg-alert-background text-ink",
 } as const;
 
-const PUNTOS = {
-  pendiente: "bg-pending-accent",
-  activo: "bg-active-accent",
-  finalizado: "bg-finished-accent",
-  alerta: "bg-alert-accent",
-} as const;
-
 const grupo = GRUPO[estado];
 const clases = grupo ? CLASES[grupo] : "bg-surface-soft text-body";
-const punto = grupo ? PUNTOS[grupo] : "bg-muted";
-const pulsoClase = pulso && grupo === "pendiente" ? "punto-pendiente" : "";
 const texto = `${prefijo}${etiqueta ?? etiquetaEstadoSolicitud(estado)}`;
 ---
 
 <span
-  class={`inline-flex min-h-7 items-center gap-2 whitespace-nowrap rounded-control border border-hairline px-2
+  class={`inline-flex min-h-7 items-center whitespace-nowrap rounded-control border border-hairline px-2.5
       text-label font-medium ${clases}`}
 >
-  <span class={`size-2 rounded-full ${punto} ${pulsoClase}`} aria-hidden="true"></span>
   <span>{texto}</span>
 </span>

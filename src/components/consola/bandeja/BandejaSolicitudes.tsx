@@ -43,10 +43,10 @@ type RespuestaBandeja = {
 };
 
 const CLASE_GRUPO: Record<GrupoEstado, string> = {
-  pendiente: "border-pending-accent bg-pending-background",
-  activo: "border-active-accent bg-active-background",
-  finalizado: "border-finished-accent bg-finished-background",
-  alerta: "border-alert-accent bg-alert-background",
+  pendiente: "bg-pending-background",
+  activo: "bg-active-background",
+  finalizado: "bg-finished-background",
+  alerta: "bg-alert-background",
 };
 
 const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
@@ -91,8 +91,8 @@ const enlacePagina = (numero: number, consulta: string): string => {
 
 const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
   <span
-    class={`inline-flex max-w-full items-center rounded-control border-l-4 px-2 py-1 text-base
-      text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
+    class={`inline-flex min-h-7 max-w-full items-center rounded-control border border-hairline px-2.5
+      text-label font-medium text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
   >
     {ETIQUETA_ESTADO_SOLICITUD[estado]}
   </span>
@@ -412,7 +412,7 @@ export default function BandejaSolicitudes({
               </tbody>
             </table>
           </div>
-          <ul class="space-y-3 xl:hidden">
+          <ul class="grid gap-3 md:grid-cols-2 xl:hidden">
             {filas.map((fila) => {
               const propietario = propietarioActual(fila.estado);
               const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
@@ -429,36 +429,48 @@ export default function BandejaSolicitudes({
                     </p>
                     <EtiquetaEstado estado={fila.estado} />
                   </div>
-                  <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base">
-                    <dt class="font-semibold text-ink">Paciente</dt>
-                    <dd class="break-words text-ink">{fila.pacienteCodigo}</dd>
-                    <dt class="font-semibold text-ink">Traslado</dt>
-                    <dd class="min-w-0 break-words text-ink">
-                      <div class="max-w-xs">
-                        <span class="block md:whitespace-nowrap text-ink">{fila.clave}</span>
-                        <span class="block break-words text-caption text-muted">{fila.destino}</span>
-                      </div>
-                    </dd>
-                    <dt class="font-semibold text-ink">Recibida</dt>
-                    <dd class="tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</dd>
-                    <dt class="font-semibold text-ink">Tiempo transcurrido</dt>
-                    <dd class="tabular-nums text-ink">
-                      {tiempoTranscurrido(fila.recibidaEn, ahora)}
-                    </dd>
-                    <dt class="font-semibold text-ink">Propietario</dt>
-                    <dd class="text-ink">
-                      {propietario
-                        ? ETIQUETA_PROPIETARIO[propietario]
-                        : terminal
-                          ? "No aplica"
-                          : "Sin propietario"}
-                    </dd>
-                    <dt class="font-semibold text-ink">Próxima acción</dt>
-                    <dd class="text-ink">
-                      {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
-                    </dd>
+                  <dl class="mt-3 divide-y divide-hairline text-base">
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+                      <dt class="col-span-5 font-medium text-muted">Paciente</dt>
+                      <dd class="col-span-7 min-w-0 break-words text-ink">{fila.pacienteCodigo}</dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                      <dt class="col-span-5 font-medium text-muted">Traslado</dt>
+                      <dd class="col-span-7 min-w-0 break-words text-ink">
+                        <div class="max-w-xs">
+                          <span class="block md:whitespace-nowrap text-ink">{fila.clave}</span>
+                          <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                        </div>
+                      </dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                      <dt class="col-span-5 font-medium text-muted">Recibida</dt>
+                      <dd class="col-span-7 min-w-0 tabular-nums text-ink">{fechaHora(fila.recibidaEn)}</dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                      <dt class="col-span-5 font-medium text-muted">Tiempo transcurrido</dt>
+                      <dd class="col-span-7 min-w-0 tabular-nums text-ink">
+                        {tiempoTranscurrido(fila.recibidaEn, ahora)}
+                      </dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                      <dt class="col-span-5 font-medium text-muted">Propietario</dt>
+                      <dd class="col-span-7 min-w-0 text-ink">
+                        {propietario
+                          ? ETIQUETA_PROPIETARIO[propietario]
+                          : terminal
+                            ? "No aplica"
+                            : "Sin propietario"}
+                      </dd>
+                    </div>
+                    <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+                      <dt class="col-span-5 font-medium text-muted">Próxima acción</dt>
+                      <dd class="col-span-7 min-w-0 text-ink">
+                        {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
+                      </dd>
+                    </div>
                   </dl>
-                  <div class="mt-3">
+                  <div class="mt-2 border-t border-hairline pt-2">
                     <EnlaceDetalle fila={fila} rol={rol} />
                   </div>
                 </li>

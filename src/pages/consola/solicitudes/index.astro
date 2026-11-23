@@ -4,7 +4,7 @@ import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
 import { REQUEST_STATES, VEHICLE_TYPES, type UserRole } from "@/db/enums";
 import {
@@ -86,9 +86,11 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
       descripcion="Solicitudes visibles para su rol. Datos sintéticos; no se busca por nombre ni RUT."
     />
     {soloLectura ? (
-      <Aviso tono="info">
-        Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones.
-      </Aviso>
+      <div class="bloque bloque-1">
+        <Aviso tono="info">
+          Su rol es de solo lectura: puede consultar y filtrar, no ejecutar acciones.
+        </Aviso>
+      </div>
     ) : null}
 
     {rolBandeja ? (
@@ -97,10 +99,10 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           method="get"
           action="/consola/solicitudes"
           aria-label="Filtros de la bandeja"
-          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
+          class={`bloque bloque-1 grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
         >
           <div class="space-y-1">
-            <label for="filtro-q" class="block text-base font-medium text-ink">Buscar</label>
+            <label for="filtro-q" class={`block ${ETIQUETA_CAMPO}`}>Buscar</label>
             <input
               id="filtro-q"
               name="q"
@@ -112,9 +114,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "q"}
               aria-invalid={errorDe("q") ? "true" : undefined}
               aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             />
             <p id="ayuda-q" class="text-caption text-body">
               Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
@@ -123,16 +123,14 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-estado" class="block text-base font-medium text-ink">Estado</label>
+            <label for="filtro-estado" class={`block ${ETIQUETA_CAMPO}`}>Estado</label>
             <select
               id="filtro-estado"
               name="estado"
               autofocus={primerError === "estado"}
               aria-invalid={errorDe("estado") ? "true" : undefined}
               aria-describedby={errorDe("estado") ? "error-estado" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             >
               <option value="">Todos los estados</option>
               {REQUEST_STATES.map((estado) => (
@@ -147,16 +145,14 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-clave" class="block text-base font-medium text-ink">Clave</label>
+            <label for="filtro-clave" class={`block ${ETIQUETA_CAMPO}`}>Clave</label>
             <select
               id="filtro-clave"
               name="clave"
               autofocus={primerError === "clave"}
               aria-invalid={errorDe("clave") ? "true" : undefined}
               aria-describedby={errorDe("clave") ? "error-clave" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             >
               <option value="">Todas las claves</option>
               {clavesVigentes.map((clave) => (
@@ -171,7 +167,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-tipoMovil" class="block text-base font-medium text-ink">
+            <label for="filtro-tipoMovil" class={`block ${ETIQUETA_CAMPO}`}>
               Tipo de móvil requerido
             </label>
             <select
@@ -180,9 +176,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "tipoMovil"}
               aria-invalid={errorDe("tipoMovil") ? "true" : undefined}
               aria-describedby={errorDe("tipoMovil") ? "error-tipoMovil" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2
-                aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             >
               <option value="">Todos los tipos de móvil</option>
               {VEHICLE_TYPES.map((tipo) => (
@@ -199,16 +193,14 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-propietario" class="block text-base font-medium text-ink">Propietario</label>
+            <label for="filtro-propietario" class={`block ${ETIQUETA_CAMPO}`}>Propietario</label>
             <select
               id="filtro-propietario"
               name="propietario"
               autofocus={primerError === "propietario"}
               aria-invalid={errorDe("propietario") ? "true" : undefined}
               aria-describedby={errorDe("propietario") ? "error-propietario" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             >
               {opciones.map((opcion) => (
                 <option value={opcion.valor} selected={propietarioElegido === opcion.valor}>
@@ -222,7 +214,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-desde" class="block text-base font-medium text-ink">Recibida desde</label>
+            <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Recibida desde</label>
             <input
               id="filtro-desde"
               name="desde"
@@ -231,9 +223,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "desde"}
               aria-invalid={errorDe("desde") ? "true" : undefined}
               aria-describedby={errorDe("desde") ? "error-desde" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             />
             {errorDe("desde") ? (
               <p id="error-desde" class="text-base text-ink">{errorDe("desde")}</p>
@@ -241,7 +231,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
           </div>
 
           <div class="space-y-1">
-            <label for="filtro-hasta" class="block text-base font-medium text-ink">Recibida hasta</label>
+            <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Recibida hasta</label>
             <input
               id="filtro-hasta"
               name="hasta"
@@ -250,9 +240,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               autofocus={primerError === "hasta"}
               aria-invalid={errorDe("hasta") ? "true" : undefined}
               aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
-              class="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3
-                text-base text-ink focus-visible:ring-2 focus-visible:ring-focus
-                focus-visible:ring-offset-2 aria-invalid:border-alert-accent"
+              class={`${CAMPO} aria-invalid:border-alert-accent`}
             />
             {errorDe("hasta") ? (
               <p id="error-hasta" class="text-base text-ink">{errorDe("hasta")}</p>
@@ -270,43 +258,49 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         </form>
 
         {errores.length > 0 ? (
-          <Aviso tono="error">
-            <p class="font-semibold">Revise los filtros:</p>
-            <ul class="mt-2 list-disc space-y-1 pl-5">
-              {errores.map((error) => (
-                <li>
-                  <a
-                    href={error.campo === "pagina" ? "/consola/solicitudes" : `#filtro-${error.campo}`}
-                    class="inline-flex min-h-11 items-center underline underline-offset-4"
-                  >
-                    {error.mensaje}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Aviso>
+          <div class="bloque bloque-2">
+            <Aviso tono="error">
+              <p class="font-semibold">Revise los filtros:</p>
+              <ul class="mt-2 list-disc space-y-1 pl-5">
+                {errores.map((error) => (
+                  <li>
+                    <a
+                      href={error.campo === "pagina" ? "/consola/solicitudes" : `#filtro-${error.campo}`}
+                      class="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      {error.mensaje}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Aviso>
+          </div>
         ) : null}
 
         {errorCarga ? (
-          <Aviso tono="error">
-            <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
-            <a
-              href={reintentar}
-              class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-            >
-              Reintentar
-            </a>
-          </Aviso>
+          <div class="bloque bloque-2">
+            <Aviso tono="error">
+              <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
+              <a
+                href={reintentar}
+                class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              >
+                Reintentar
+              </a>
+            </Aviso>
+          </div>
         ) : filtros ? (
-          <BandejaSolicitudes
-            client:load
-            filas={filas}
-            total={total}
-            pagina={filtros.pagina}
-            paginas={paginas}
-            consulta={consulta}
-            rol={rolBandeja}
-          />
+          <div class="bloque bloque-2">
+            <BandejaSolicitudes
+              client:load
+              filas={filas}
+              total={total}
+              pagina={filtros.pagina}
+              paginas={paginas}
+              consulta={consulta}
+              rol={rolBandeja}
+            />
+          </div>
         ) : null}
       </>
     ) : (

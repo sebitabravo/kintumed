@@ -15,6 +15,7 @@ import {
 } from "@/lib/solicitud/bandeja";
 import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
+import { CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
 import { crearClienteRealtime } from "@/lib/supabase/client";
 
 interface Props {
@@ -42,11 +43,13 @@ type RespuestaBandeja = {
   paginas: number;
 };
 
+// Píldora del grupo (DESIGN.md, Estados operativos): fondo tenue + borde del acento del grupo; el
+// texto va en ink. Mismo contrato que EtiquetaEstado.astro para no divergir entre isla y página.
 const CLASE_GRUPO: Record<GrupoEstado, string> = {
-  pendiente: "bg-pending-background",
-  activo: "bg-active-background",
-  finalizado: "bg-finished-background",
-  alerta: "bg-alert-background",
+  pendiente: "border-pending-accent bg-pending-background",
+  activo: "border-active-accent bg-active-background",
+  finalizado: "border-finished-accent bg-finished-background",
+  alerta: "border-alert-accent bg-alert-background",
 };
 
 const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
@@ -91,8 +94,8 @@ const enlacePagina = (numero: number, consulta: string): string => {
 
 const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
   <span
-    class={`inline-flex min-h-7 max-w-full items-center rounded-control border border-hairline px-2.5
-      text-label font-medium text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
+    class={`inline-flex min-h-7 max-w-full items-center whitespace-nowrap rounded-pill border px-3
+      text-label font-semibold text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
   >
     {ETIQUETA_ESTADO_SOLICITUD[estado]}
   </span>
@@ -108,8 +111,7 @@ const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
-            focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          class={`${ENLACE} font-semibold`}
         >
           {etiqueta}
         </a>
@@ -120,8 +122,7 @@ const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class="inline-flex min-h-11 items-center text-ink underline underline-offset-4
-            focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          class={`${ENLACE} font-semibold`}
         >
           Ver historial
         </a>
@@ -346,21 +347,31 @@ export default function BandejaSolicitudes({
         </p>
       ) : (
         <>
-          <div class="hidden overflow-hidden rounded-surface border border-hairline bg-canvas xl:block">
+          <div class={`hidden overflow-hidden xl:block ${TARJETA}`}>
             <table class="w-full border-collapse text-left text-base">
               <caption class="sr-only">
                 Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero
               </caption>
               <thead>
                 <tr class="border-b border-hairline bg-surface-soft text-label text-body">
-                  <th scope="col" class="px-4 py-3 font-semibold">Solicitud</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Traslado</th>
-                  <th scope="col" aria-sort="ascending" class="px-4 py-3 font-semibold">Recibida</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Tiempo transcurrido</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Estado</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Propietario</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Próxima acción</th>
-                  <th scope="col" class="px-4 py-3 font-semibold">Detalle</th>
+                  {[
+                    "Solicitud",
+                    "Traslado",
+                    "Recibida",
+                    "Tiempo transcurrido",
+                    "Estado",
+                    "Propietario",
+                    "Próxima acción",
+                    "Detalle",
+                  ].map((titulo, indice) => (
+                    <th
+                      scope="col"
+                      aria-sort={indice === 2 ? "ascending" : undefined}
+                      class="h-12 border-r border-hairline px-4 font-semibold last:border-r-0"
+                    >
+                      {titulo}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody class="divide-y divide-hairline">
@@ -372,38 +383,47 @@ export default function BandejaSolicitudes({
                     <tr
                       key={fila.id}
                       data-testid={`bandeja-fila-${fila.id}`}
-                      class="align-top transition-colors hover:bg-surface-soft"
+                      class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}
                     >
-                      <td class="px-4 py-3">
-                        <span class="block font-semibold tabular-nums text-ink">{fila.folio}</span>
+                      <td
+                        class="whitespace-nowrap border-r border-hairline px-4 font-semibold text-ink
+                          last:border-r-0"
+                      >
+                        <span class={`block ${CIFRAS_TABULARES}`}>{fila.folio}</span>
                         <span class="block text-body">{fila.pacienteCodigo}</span>
                       </td>
-                      <td class="px-4 py-3">
+                      <td class="border-r border-hairline px-4 last:border-r-0">
                         <div class="max-w-xs">
                           <span class="block whitespace-nowrap text-ink">{fila.clave}</span>
                           <span class="block break-words text-caption text-muted">{fila.destino}</span>
                         </div>
                       </td>
-                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                      <td
+                        class={`whitespace-nowrap border-r border-hairline px-4 text-ink last:border-r-0
+                          ${CIFRAS_TABULARES}`}
+                      >
                         {fechaHora(fila.recibidaEn)}
                       </td>
-                      <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
+                      <td
+                        class={`whitespace-nowrap border-r border-hairline px-4 text-ink last:border-r-0
+                          ${CIFRAS_TABULARES}`}
+                      >
                         {tiempoTranscurrido(fila.recibidaEn, ahora)}
                       </td>
-                      <td class="px-4 py-3">
+                      <td class="border-r border-hairline px-4 last:border-r-0">
                         <EtiquetaEstado estado={fila.estado} />
                       </td>
-                      <td class="px-4 py-3 text-ink">
+                      <td class="border-r border-hairline px-4 text-ink last:border-r-0">
                         {propietario
                           ? ETIQUETA_PROPIETARIO[propietario]
                           : terminal
                             ? "No aplica"
                             : "Sin propietario"}
                       </td>
-                      <td class="px-4 py-3 text-ink">
+                      <td class="border-r border-hairline px-4 text-ink last:border-r-0">
                         {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
                       </td>
-                      <td class="px-4 py-3">
+                      <td class="px-4 last:border-r-0">
                         <EnlaceDetalle fila={fila} rol={rol} />
                       </td>
                     </tr>
@@ -421,7 +441,7 @@ export default function BandejaSolicitudes({
                 <li
                   key={fila.id}
                   data-testid={`bandeja-fila-${fila.id}`}
-                  class="rounded-surface border border-hairline bg-canvas p-4"
+                  class="rounded-surface border border-hairline bg-canvas p-4 sombra-suave"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-base font-semibold tabular-nums text-ink">

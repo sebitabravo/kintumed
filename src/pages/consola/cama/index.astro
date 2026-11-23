@@ -110,7 +110,7 @@ const fechaHora = (valor: unknown): string => {
                 const folio = String(solicitud.folio ?? "No disponible");
                 return (
                   <tr class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}>
-                    <td class="px-4 py-3 text-base font-semibold text-ink">N.º {folio}</td>
+                    <td class="whitespace-nowrap px-4 py-3 text-base font-semibold text-ink">N.º {folio}</td>
                     <td class="px-4 py-3 text-base text-body">
                       <time class="tabular-nums whitespace-nowrap">{fechaHora(solicitud.recibida_en)}</time>
                     </td>

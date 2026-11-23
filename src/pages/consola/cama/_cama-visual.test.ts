@@ -114,6 +114,15 @@ describe("port visual Hanami de gestión y detalle de cama (T5)", () => {
     expect(escritorio).toContain("text-brand-strong underline-offset-4");
   });
 
+  // Defecto en navegador (1440×900): la columna «Folio» se aplasta y «N.º 6001» se parte en dos
+  // líneas, creciendo la fila por sobre los 48 px de FILA_TABLA (DESIGN.md, Tablas e inbox).
+  it("mantiene el folio en una sola línea en la tabla de escritorio", async () => {
+    const html = await renderIndex();
+    const escritorio = html.split('data-vista-adaptable="escritorio"')[1] ?? "";
+
+    expect(escritorio).toMatch(/<td class="[^"]*whitespace-nowrap[^"]*">\s*N\.º 6001</);
+  });
+
   it("los datos de la solicitud usan dl con filetes hairline", async () => {
     const detalle = await renderDetail();
     const datos = detalle.split('aria-label="Datos de la solicitud"')[1] ?? "";

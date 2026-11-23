@@ -58,6 +58,18 @@ const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
   timeZone: "America/Santiago",
 });
 
+// Encargo fix3: la columna «Recibida» parte la marca de tiempo en dos líneas legibles (fecha
+// arriba, hora abajo) del mismo <time>; se formatean por separado para no adivinar el separador.
+const FORMATO_FECHA_CORTA = new Intl.DateTimeFormat("es-CL", {
+  dateStyle: "short",
+  timeZone: "America/Santiago",
+});
+
+const FORMATO_HORA_CORTA = new Intl.DateTimeFormat("es-CL", {
+  timeStyle: "short",
+  timeZone: "America/Santiago",
+});
+
 const FORMATO_HORA = new Intl.DateTimeFormat("es-CL", {
   timeStyle: "medium",
   timeZone: "America/Santiago",
@@ -67,6 +79,12 @@ const fechaHora = (valor: string): string => {
   const fecha = new Date(valor);
   if (Number.isNaN(fecha.getTime())) return "Fecha no disponible";
   return FORMATO_FECHA.format(fecha);
+};
+
+const fechaHoraPartes = (valor: string): { fecha: string; hora: string | null } => {
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return { fecha: "Fecha no disponible", hora: null };
+  return { fecha: FORMATO_FECHA_CORTA.format(fecha), hora: FORMATO_HORA_CORTA.format(fecha) };
 };
 
 const esEstadoTerminal = (estado: FilaBandeja["estado"]): boolean =>
@@ -94,24 +112,34 @@ const enlacePagina = (numero: number, consulta: string): string => {
 
 const EtiquetaEstado = ({ estado }: { estado: FilaBandeja["estado"] }) => (
   <span
-    class={`inline-flex min-h-7 max-w-full items-center whitespace-nowrap rounded-pill border px-3
+    class={`inline-flex min-h-7 max-w-full items-center rounded-pill border px-3 py-1
       text-label font-semibold text-ink ${CLASE_GRUPO[GRUPO_ESTADO[estado]]}`}
   >
     {ETIQUETA_ESTADO_SOLICITUD[estado]}
   </span>
 );
 
-const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
+const EnlaceDetalle = ({
+  fila,
+  rol,
+  apilado = false,
+}: {
+  fila: FilaBandeja;
+  rol: UserRole;
+  apilado?: boolean;
+}) => {
   const enlace = enlaceDetalle(fila, rol);
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
   const etiqueta = enlace === historial ? "Ver historial" : "Ver detalle";
   return (
-    <div class="flex flex-wrap gap-3">
+    // En la tabla de escritorio los dos enlaces se apilan en dos líneas del mismo ancho (encargo
+    // fix3); sin el alto mínimo de 44 px la fila de 48 px se mantiene. Las tarjetas siguen en una línea.
+    <div class={apilado ? "flex flex-col items-start" : "flex flex-nowrap gap-2"}>
       {enlace ? (
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class={`${ENLACE} font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-h-0!" : ""}`}
         >
           {etiqueta}
         </a>
@@ -122,7 +150,7 @@ const EnlaceDetalle = ({ fila, rol }: { fila: FilaBandeja; rol: UserRole }) => {
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class={`${ENLACE} font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-h-0!" : ""}`}
         >
           Ver historial
         </a>
@@ -348,10 +376,30 @@ export default function BandejaSolicitudes({
       ) : (
         <>
           <div class={`hidden overflow-hidden xl:block ${TARJETA}`}>
-            <table class="w-full border-collapse text-left text-base">
+            {/* Layout fijo (maqueta Hanami: tabla al 100 % del contenedor). Mínimos de una línea
+              medidos con la fuente real del producto (sonda offline, Source Sans 3 Variable):
+              clave 230, fecha 72, «Menos de 1 min» 113, píldora de estado 157, propietario 116,
+              «Cierre por la tripulación» 163, «Ver detalle» 94 y solicitud 80 px. A 1280 px medidos
+              en el DOM real «Suspendida» y «Operadora» no pueden partirse por palabra: Estado y
+              Propietario reciben 9,5 % y 8,3 %. El contenedor
+              mide 944 px a 1280 (barra 256) y queda fijo en 1072 px desde 1408. Por eso dos
+              rangos: hasta 1407 las columnas estrechas reciben sus mínimos de dos líneas y nada
+              se recorta; desde 1408 Tiempo, Estado, Propietario y Próxima acción vuelven a una
+              línea. Traslado conserva el mínimo de la clave nowrap en ambos rangos. */}
+            <table class="w-full table-fixed border-collapse text-left text-base">
               <caption class="sr-only">
                 Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero
               </caption>
+              <colgroup>
+                <col class="w-[8.6%]" />
+                <col class="w-[24.4%] min-[1408px]:w-[21.5%]" />
+                <col class="w-[7.7%] min-[1408px]:w-[7%]" />
+                <col class="w-[11.6%] min-[1408px]:w-[10.7%]" />
+                <col class="w-[9.5%] min-[1408px]:w-[14.9%]" />
+                <col class="w-[8.3%] min-[1408px]:w-[11%]" />
+                <col class="w-[9%] min-[1408px]:w-[15.4%]" />
+                <col class="w-[10%] min-[1408px]:w-[9%]" />
+              </colgroup>
               <thead>
                 <tr class="border-b border-hairline bg-surface-soft text-label text-body">
                   {[
@@ -367,7 +415,8 @@ export default function BandejaSolicitudes({
                     <th
                       scope="col"
                       aria-sort={indice === 2 ? "ascending" : undefined}
-                      class="h-12 border-r border-hairline px-4 font-semibold last:border-r-0"
+                      class="h-12 border-r border-hairline px-1 font-semibold first:pl-2 last:border-r-0
+                        last:pr-2"
                     >
                       {titulo}
                     </th>
@@ -379,6 +428,7 @@ export default function BandejaSolicitudes({
                   const propietario = propietarioActual(fila.estado);
                   const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
                   const terminal = esEstadoTerminal(fila.estado);
+                  const recibida = fechaHoraPartes(fila.recibidaEn);
                   return (
                     <tr
                       key={fila.id}
@@ -386,45 +436,53 @@ export default function BandejaSolicitudes({
                       class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}
                     >
                       <td
-                        class="whitespace-nowrap border-r border-hairline px-4 font-semibold text-ink
-                          last:border-r-0"
+                        class="whitespace-nowrap border-r border-hairline px-1 font-semibold text-ink
+                          first:pl-2 last:border-r-0"
                       >
                         <span class={`block ${CIFRAS_TABULARES}`}>{fila.folio}</span>
                         <span class="block text-body">{fila.pacienteCodigo}</span>
                       </td>
-                      <td class="border-r border-hairline px-4 last:border-r-0">
-                        <div class="max-w-xs">
-                          <span class="block whitespace-nowrap text-ink">{fila.clave}</span>
-                          <span class="block break-words text-caption text-muted">{fila.destino}</span>
+                      <td class="border-r border-hairline px-1 last:border-r-0">
+                        <div class="min-w-0 max-w-xs">
+                          <span class="block whitespace-nowrap text-ink" title={fila.clave}>
+                            {fila.clave}
+                          </span>
+                          <span class="block break-words text-caption text-muted" title={fila.destino}>
+                            {fila.destino}
+                          </span>
                         </div>
                       </td>
-                      <td
-                        class={`whitespace-nowrap border-r border-hairline px-4 text-ink last:border-r-0
-                          ${CIFRAS_TABULARES}`}
-                      >
-                        {fechaHora(fila.recibidaEn)}
+                      <td class="border-r border-hairline px-1 last:border-r-0">
+                        <time datetime={fila.recibidaEn} class={`block ${CIFRAS_TABULARES}`}>
+                          <span class="block whitespace-nowrap text-ink">{recibida.fecha}</span>
+                          {recibida.hora ? (
+                            <span class="block whitespace-nowrap text-caption text-muted">
+                              {recibida.hora}
+                            </span>
+                          ) : null}
+                        </time>
                       </td>
                       <td
-                        class={`whitespace-nowrap border-r border-hairline px-4 text-ink last:border-r-0
+                        class={`min-w-0 border-r border-hairline px-1 text-ink last:border-r-0
                           ${CIFRAS_TABULARES}`}
                       >
                         {tiempoTranscurrido(fila.recibidaEn, ahora)}
                       </td>
-                      <td class="border-r border-hairline px-4 last:border-r-0">
+                      <td class="border-r border-hairline px-1 last:border-r-0">
                         <EtiquetaEstado estado={fila.estado} />
                       </td>
-                      <td class="border-r border-hairline px-4 text-ink last:border-r-0">
+                      <td class="min-w-0 border-r border-hairline px-1 text-ink last:border-r-0">
                         {propietario
                           ? ETIQUETA_PROPIETARIO[propietario]
                           : terminal
                             ? "No aplica"
                             : "Sin propietario"}
                       </td>
-                      <td class="border-r border-hairline px-4 text-ink last:border-r-0">
+                      <td class="min-w-0 border-r border-hairline px-1 text-ink last:border-r-0">
                         {accion?.etiqueta ?? (terminal ? "Sin acción pendiente" : "Sin próxima acción")}
                       </td>
-                      <td class="px-4 last:border-r-0">
-                        <EnlaceDetalle fila={fila} rol={rol} />
+                      <td class="px-1 last:border-r-0 last:pr-2">
+                        <EnlaceDetalle fila={fila} rol={rol} apilado />
                       </td>
                     </tr>
                   );

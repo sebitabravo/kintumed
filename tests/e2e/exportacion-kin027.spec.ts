@@ -51,7 +51,10 @@ test("CP-13: exportar noviembre XLSX sin columnas identificables y con hash en <
 
   await page.locator('input[name="desde"]').fill("2026-11-01");
   await page.locator('input[name="hasta"]').fill("2026-11-30");
-  await page.locator('select[name="formato"]').selectOption("xlsx");
+  // El port Hanami (T10/S2, D-112) reemplazó el <select name="formato"> por tarjetas de opción con el
+  // mismo valor; se marca la tarjeta y se verifica que la opción quedó seleccionada.
+  await page.getByText("XLSX agregado").click();
+  await expect(page.locator('input[name="formato"][value="xlsx"]')).toBeChecked();
 
   const inicio = Date.now();
   const descargaPromise = page.waitForEvent("download");

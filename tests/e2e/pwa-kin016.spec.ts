@@ -178,9 +178,10 @@ test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", 
     "href",
     "/manifest.webmanifest",
   );
+  // Token Hanami del port (T10/S2, D-112): el tema pasó de #0f69b4 a #2C3A8A (DESIGN.md brand).
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
-    "#0f69b4",
+    "#2C3A8A",
   );
 
   await page.reload();

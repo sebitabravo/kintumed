@@ -5,7 +5,8 @@ import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import GraficoDesgloseDespacho from "@/components/consola/indicadores/GraficoDesgloseDespacho.astro";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, CIFRAS_TABULARES, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
   puedeVerIndicadores,
   validarConsultaIndicadores,
@@ -101,6 +102,11 @@ const grupos: { id: string; titulo: string; lista: IndicadorKpi[] }[] = resumen
 
 const sinDespachosPorClave = resumen
   ? resumen.desgloseDespachoPorClave.every((fila) => fila.estado === "sin_datos")
+  : false;
+
+// El gráfico solo dibuja filas visibles; con ninguna visible no se renderiza (RNF-12).
+const hayBarrasDesglose = resumen
+  ? resumen.desgloseDespachoPorClave.some((fila) => fila.estado === "visible")
   : false;
 
 const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -222,8 +228,8 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               </p>
             </Aviso>
 
-            {grupos.map((grupo) => (
-              <section aria-labelledby={grupo.id} class={`${TARJETA} overflow-hidden`}>
+            {grupos.map((grupo, indice) => (
+              <section aria-labelledby={grupo.id} class={`bloque bloque-${indice + 4} ${TARJETA} overflow-hidden`}>
                 <h2 id={grupo.id} class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
                   {grupo.titulo}
                 </h2>
@@ -239,7 +245,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     <table class="w-full border-collapse text-left text-base">
                       <caption class="sr-only">{grupo.titulo}</caption>
                       <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
-                        <tr>
+                        <tr class="divide-x divide-hairline">
                           <th scope="col" class="px-4 py-3">KPI</th>
                           <th scope="col" class="px-4 py-3">Valor</th>
                           <th scope="col" class="px-4 py-3">Meta</th>
@@ -251,12 +257,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                         {grupo.lista.map((kpi) => {
                           const badge = insigniaMeta(kpi);
                           return (
-                            <tr>
+                            <tr class="divide-x divide-hairline">
                               <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
                                 <div>{kpi.codigo}</div>
                                 <div class="font-normal text-body">{kpi.nombre}</div>
                               </th>
-                              <td class="px-4 py-3 align-top font-semibold tabular-nums text-ink">{kpi.valorTexto}</td>
+                              <td class={`px-4 py-3 align-top text-heading-small font-semibold ${CIFRAS_TABULARES} text-ink`}>
+                                {kpi.valorTexto}
+                              </td>
                               <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
                               <td class="px-4 py-3 align-top">
                                 <span
@@ -312,7 +320,10 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               </section>
             ))}
 
-            <section aria-labelledby="desglose-kpi-p5" class={`${TARJETA} overflow-hidden`}>
+            <section
+              aria-labelledby="desglose-kpi-p5"
+              class={`bloque bloque-5 ${TARJETA} overflow-hidden`}
+            >
               <h2
                 id="desglose-kpi-p5"
                 class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink"
@@ -341,7 +352,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     <table class="w-full border-collapse text-left text-base">
                       <caption class="sr-only">Desglose KPI-P5 por clave de traslado</caption>
                       <thead class="border-b border-hairline bg-surface-soft text-label font-semibold text-ink">
-                        <tr>
+                        <tr class="divide-x divide-hairline">
                           <th scope="col" class="px-4 py-3">Clave</th>
                           <th scope="col" class="px-4 py-3 text-right">Solicitudes despachadas</th>
                           <th scope="col" class="px-4 py-3 text-right">P50 (min)</th>
@@ -350,7 +361,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                       </thead>
                       <tbody class="divide-y divide-hairline">
                         {resumen.desgloseDespachoPorClave.map((fila) => (
-                          <tr>
+                          <tr class="divide-x divide-hairline">
                             <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
                             <td class="px-4 py-3 text-right tabular-nums text-body">
                               {fila.estado === "suprimido_rnf12"
@@ -418,6 +429,11 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                     ))}
                   </ul>
                 </VistaAdaptable>
+              )}
+              {hayBarrasDesglose && (
+                <div class="border-t border-hairline p-4">
+                  <GraficoDesgloseDespacho filas={resumen.desgloseDespachoPorClave} />
+                </div>
               )}
             </section>
           </>

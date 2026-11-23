@@ -2,6 +2,7 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Icono from "@/components/ui/Icono.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import { evaluarPlazoEntrega } from "@/lib/exportacion/agregar";
@@ -12,6 +13,13 @@ import { formatearFechaHora } from "@/lib/solicitud/historial";
 const { supabase, user } = Astro.locals;
 const autorizado = user ? puedeAccederExportacion(user.rol) : false;
 const puedeGenerar = user ? puedeGenerarExportacion(user.rol) : false;
+
+// Tarjetas de opción del formato (T6/S2): mismos valores y textos que el selector anterior;
+// el default sigue siendo CSV agregado, tal como el primer <option> del select original.
+const FORMATOS = [
+  { valor: "csv", texto: "CSV agregado", detalle: "Archivo de texto separado por comas." },
+  { valor: "xlsx", texto: "XLSX agregado", detalle: "Libro de Excel con el mismo registro." },
+] as const;
 
 let errorCarga = false;
 let registros: Awaited<ReturnType<typeof listarExportaciones>> = null;
@@ -43,7 +51,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
     ) : (
       <>
         {puedeGenerar && (
-          <section class={`${TARJETA} space-y-4 p-6`} aria-labelledby="generar">
+          <section class={`bloque bloque-4 ${TARJETA} space-y-4 p-6`} aria-labelledby="generar">
             <h2 id="generar" class="text-heading-medium font-semibold text-ink">Generar archivo</h2>
             <p class="text-base text-body">
               Seleccione el período y el formato. Cada descarga queda registrada con hash SHA-256.
@@ -72,27 +80,49 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                   class={CAMPO}
                 />
               </label>
-              <label class="block space-y-1.5 sm:col-span-2">
-                <span class={ETIQUETA_CAMPO}>Formato</span>
-                <select
-                  name="formato"
-                  required
-                  class={CAMPO}
-                >
-                  <option value="csv">CSV agregado</option>
-                  <option value="xlsx">XLSX agregado</option>
-                </select>
-              </label>
-              <div class="sm:col-span-2">
+              <fieldset class="space-y-2 sm:col-span-2">
+                <legend class={ETIQUETA_CAMPO}>Formato</legend>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  {FORMATOS.map((formato) => (
+                    <label class="block cursor-pointer">
+                      <input
+                        type="radio"
+                        name="formato"
+                        value={formato.valor}
+                        required
+                        checked={formato.valor === "csv"}
+                        class="peer sr-only"
+                      />
+                      <span
+                        class={`flex min-h-11 items-start gap-3 rounded-surface border border-input-border p-4
+                          text-base text-ink transition-colors hover:border-brand
+                          peer-checked:border-brand peer-checked:bg-brand-soft
+                          peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2`}
+                      >
+                        <Icono nombre="descargar" clase="mt-0.5 size-5 shrink-0 text-ink" />
+                        <span class="min-w-0">
+                          <span class="block font-semibold">{formato.texto}</span>
+                          <span class="block text-label text-body">{formato.detalle}</span>
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="sm:col-span-2 space-y-1.5">
                 <button type="submit" class={BOTON_PRIMARIO}>
+                  <Icono nombre="descargar" clase="size-5" />
                   Descargar exportación
                 </button>
+                <p class="text-label text-body">
+                  La descarga inicia al confirmar; el archivo queda registrado en la lista de abajo.
+                </p>
               </div>
             </form>
           </section>
         )}
 
-        <section class={`${TARJETA} space-y-4 p-6`} aria-labelledby="registro">
+        <section class={`bloque bloque-5 ${TARJETA} space-y-4 p-6`} aria-labelledby="registro">
           <h2 id="registro" class="text-heading-medium font-semibold text-ink">Registro de exportaciones</h2>
           {registros && registros.length === 0 ? (
             <p class="text-base text-body">Aún no hay exportaciones registradas en el piloto.</p>
@@ -101,7 +131,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
               <table slot="escritorio" class="w-full border-collapse text-left text-base">
                 <caption class="sr-only">Registro de exportaciones</caption>
                 <thead>
-                  <tr class="border-b border-hairline text-label font-medium text-body">
+                  <tr class="divide-x divide-hairline border-b border-hairline text-label font-medium text-body">
                     <th scope="col" class="px-2 py-3">Período</th>
                     <th scope="col" class="px-2 py-3">Formato</th>
                     <th scope="col" class="px-2 py-3 text-right">Filas</th>
@@ -114,7 +144,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                   {registros?.map((registro) => {
                     const plazo = evaluarPlazoEntrega(registro.hasta, new Date(registro.generadoEn));
                     return (
-                    <tr class="border-b border-hairline">
+                    <tr class="divide-x divide-hairline border-b border-hairline">
                       <td class="px-2 py-3 text-ink">{registro.desde} - {registro.hasta}</td>
                       <td class="px-2 py-3 uppercase text-ink">{registro.formato}</td>
                       <td class="px-2 py-3 text-right tabular-nums text-ink">{registro.filas}</td>

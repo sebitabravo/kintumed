@@ -106,7 +106,11 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           <ul class="mt-2 list-disc pl-5">
             {Object.keys(errores).map((campo) => (
               <li key={campo}>
-                <a class="underline focus-visible:ring-2 focus-visible:ring-focus" href={`#${campo}`}>
+                <a
+                  class="inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4
+                    focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  href={`#${campo}`}
+                >
                   {ETIQUETAS_ERROR[campo as keyof ValoresIntentoCama]}
                 </a>
               </li>

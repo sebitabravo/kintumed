@@ -116,7 +116,8 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
             {resumenErrores.map((item) => (
               <li key={item.campo}>
                 <a
-                  class="underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  class="inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4
+                    focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
                   href={`#${item.campo}`}
                 >
                   {item.etiqueta}: {errores[item.campo]}

@@ -226,7 +226,11 @@ export default function FormularioAltaSolicitud({
           <ul class="list-disc space-y-1 pl-5">
             {resumenErrores.map((item) => (
               <li key={item.campo}>
-                <a class="underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2" href={`#${item.campo}`}>
+                <a
+                  class={`inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4
+                    ${ANILLO_FOCO}`}
+                  href={`#${item.campo}`}
+                >
                   {item.etiqueta}: {item.mensaje}
                 </a>
               </li>

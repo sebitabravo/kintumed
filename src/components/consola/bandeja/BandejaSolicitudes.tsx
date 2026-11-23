@@ -338,7 +338,8 @@ export default function BandejaSolicitudes({
           {pagina > 1 ? (
             <a
               href={enlacePagina(1, consulta)}
-              class="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4"
+              class="inline-flex min-h-11 items-center rounded-control font-semibold text-ink underline
+                underline-offset-4 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >
               Volver a la primera página
             </a>

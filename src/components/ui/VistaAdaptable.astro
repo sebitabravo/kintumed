@@ -5,9 +5,16 @@ interface Props {
 }
 
 const { claseEscritorio = "", claseMovil = "" } = Astro.props;
+
+// Entorno Hanami de la tabla densa (DESIGN.md, Tablas e inbox; T10a/S2): filas de 48 px, filetes
+// verticales de hairline entre columnas, cifras tabulares y hover de fila en brand-soft, aplicados
+// desde el envoltorio para que toda tabla de escritorio los herede sin tocar el marcado de cada
+// consumidor. La transformación a tarjetas en móvil permanece intacta.
+const TABLA_ESCRITORIO =
+  "tabular-nums [&_tr]:h-12 [&_tr]:align-middle [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-brand-soft [&_th+th]:border-l [&_th+th]:border-l-hairline [&_td+td]:border-l [&_td+td]:border-l-hairline";
 ---
 
-<div data-vista-adaptable="escritorio" class:list={["hidden md:block", claseEscritorio]}>
+<div data-vista-adaptable="escritorio" class:list={["hidden md:block", TABLA_ESCRITORIO, claseEscritorio]}>
   <slot name="escritorio" />
 </div>
 <div data-vista-adaptable="movil" class:list={["md:hidden", claseMovil]}>

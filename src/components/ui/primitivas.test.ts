@@ -4,6 +4,7 @@ import Aviso from "./Aviso.astro";
 import EncabezadoPagina from "./EncabezadoPagina.astro";
 import Paginacion from "./Paginacion.astro";
 import Vacio from "./Vacio.astro";
+import VistaAdaptable from "./VistaAdaptable.astro";
 
 describe("primitivas compartidas", () => {
   let container: AstroContainer;
@@ -87,5 +88,53 @@ describe("primitivas compartidas", () => {
     expect(html).toContain("Página siguiente");
     expect(html.match(/min-h-11/g)).toHaveLength(2);
     expect(html).toContain("busqueda=sint%C3%A9tica");
+  });
+
+  it("presenta los controles de paginación como píldoras Hanami con foco visible (T10a/S2)", async () => {
+    const html = await container.renderToString(Paginacion, {
+      props: { pagina: 2, totalPaginas: 3, ruta: "/admin/usuarios" },
+    });
+
+    expect(html.match(/rounded-pill/g)).toHaveLength(2);
+    expect(html).toContain("hover:border-brand hover:bg-brand-soft");
+    expect(html.replaceAll(/\s+/g, " ")).toContain("focus-visible:ring-2 focus-visible:ring-focus");
+  });
+
+  it("envuelve la tabla de escritorio con el entorno Hanami de tabla densa (T10a/S2)", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      slots: { escritorio: "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>" },
+    });
+    const envoltorio = (html.match(/<div data-vista-adaptable="escritorio" class="([^"]*)"/)?.[1] ?? "").replaceAll(
+      "&amp;",
+      "&",
+    );
+
+    expect(envoltorio).toContain("hidden md:block");
+    // Filas de 48 px con alineación media (DESIGN.md, Tablas e inbox; FILA_TABLA).
+    expect(envoltorio).toContain("[&_tr]:h-12");
+    expect(envoltorio).toContain("[&_tr]:align-middle");
+    // Filetes verticales de hairline entre columnas.
+    expect(envoltorio).toContain("[&_th+th]:border-l [&_th+th]:border-l-hairline");
+    expect(envoltorio).toContain("[&_td+td]:border-l [&_td+td]:border-l-hairline");
+    // Cifras tabulares y hover de fila brand-soft con transición de color.
+    expect(envoltorio).toContain("tabular-nums");
+    expect(envoltorio).toContain("[&_tbody_tr]:transition-colors");
+    expect(envoltorio).toContain("[&_tbody_tr:hover]:bg-brand-soft");
+  });
+
+  it("mantiene intacta la transformación a tarjetas en móvil (T10a/S2)", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      props: { claseEscritorio: "clase-propia-escritorio", claseMovil: "clase-propia-movil" },
+      slots: { escritorio: "<table></table>", movil: "<ul><li>Tarjeta</li></ul>" },
+    });
+    const movil = html.match(/<div data-vista-adaptable="movil" class="([^"]*)"/)?.[1] ?? "";
+
+    expect(html).toContain("clase-propia-escritorio");
+    expect(movil).toContain("md:hidden");
+    expect(movil).toContain("clase-propia-movil");
+    // El entorno de tabla densa no se filtra a la lista de tarjetas.
+    expect(movil).not.toContain("h-12");
+    expect(movil).not.toContain("bg-brand-soft");
+    expect(html).toContain("<li>Tarjeta</li>");
   });
 });

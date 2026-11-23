@@ -90,18 +90,20 @@ const estado = typeof solicitud?.estado === "string" ? solicitud.estado : "";
 const recintosIsla = recintosVigentes;
 
 const CLASE_RESULTADO: Record<string, string> = {
-  aceptada: "bg-finished-background",
-  rechazada: "bg-alert-background",
-  sin_respuesta: "bg-pending-background",
+  aceptada: "border-finished-accent bg-finished-background",
+  rechazada: "border-alert-accent bg-alert-background",
+  sin_respuesta: "border-pending-accent bg-pending-background",
 };
 ---
 
 <ConsolaLayout title="Detalle de gestión de cama">
-  <div data-entrar class="mx-auto max-w-4xl space-y-6">
-    <EncabezadoPagina
-      titulo="Detalle de gestión de cama"
-      descripcion="Registre cada intento de cupo y consulte su resultado en el recinto de destino."
-    />
+  <div class="mx-auto max-w-4xl space-y-6">
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Detalle de gestión de cama"
+        descripcion="Registre cada intento de cupo y consulte su resultado en el recinto de destino."
+      />
+    </section>
 
     {!autorizado && <Aviso tono="error">Esta pantalla es para la gestión de camas.</Aviso>}
 
@@ -115,39 +117,41 @@ const CLASE_RESULTADO: Record<string, string> = {
 
     {solicitud && (
       <>
-        <section aria-label="Datos de la solicitud" class={`${TARJETA} overflow-hidden`}>
+        <section aria-label="Datos de la solicitud" class={`${TARJETA} bloque bloque-4 overflow-hidden`}>
           <header class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface-soft p-4
               sm:p-6">
             <div>
               <p class="text-label font-medium text-body">Folio</p>
-              <p class="text-heading-medium font-semibold tabular-nums text-ink">
+              <p class="text-heading-medium font-semibold text-ink">
                 N.º {String(solicitud.folio ?? "No disponible")}
               </p>
             </div>
             <p class="flex items-center gap-2 text-label text-body"><EtiquetaEstado estado={estado} prefijo="Estado: " pulso /></p>
           </header>
 
-          <div class="grid gap-5 p-4 md:grid-cols-2 sm:p-6">
-            <div class="min-w-0">
-              <p class="text-caption text-muted">Clave</p>
-              <p class="text-base font-medium text-ink">{clave ?? "Clave no disponible"}</p>
+          <dl class="grid gap-x-8 p-4 sm:grid-cols-2 sm:p-6">
+            <div class="min-w-0 py-3 sm:py-4">
+              <dt class="text-caption text-muted">Clave</dt>
+              <dd class="mt-1 text-base font-semibold text-ink">{clave ?? "Clave no disponible"}</dd>
             </div>
-            <div class="min-w-0">
-              <p class="text-caption text-muted">Recinto solicitado</p>
-              <p class="text-base font-medium text-ink">
+            <div class="min-w-0 border-t border-hairline py-3 sm:border-t-0 sm:py-4">
+              <dt class="text-caption text-muted">Recinto solicitado</dt>
+              <dd class="mt-1 text-base font-semibold text-ink">
                 {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-              </p>
+              </dd>
             </div>
-            <div class="min-w-0">
-              <p class="text-caption text-muted">Recibida</p>
-              <p class="text-base text-ink"><time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time></p>
+            <div class="min-w-0 border-t border-hairline py-3">
+              <dt class="text-caption text-muted">Recibida</dt>
+              <dd class="mt-1 text-base text-ink">
+                <time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time>
+              </dd>
             </div>
-          </div>
+          </dl>
 
           <ProgresoEstado estado={estado} clase="border-t border-hairline p-4 sm:p-6" />
         </section>
 
-        <section aria-labelledby="intentos" class={`${TARJETA} p-4 sm:p-6`}>
+        <section aria-labelledby="intentos" class={`${TARJETA} bloque bloque-5 p-4 sm:p-6`}>
           <div class="flex items-center gap-3">
             <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
               <Icono nombre="reloj" />
@@ -176,8 +180,8 @@ const CLASE_RESULTADO: Record<string, string> = {
                     <p class="flex flex-wrap items-center gap-2">
                       <span class="text-caption text-muted">Resultado: </span>
                       <span
-                        class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label
-                            font-medium text-ink ${CLASE_RESULTADO[resultado] ?? "bg-surface-soft"}`}
+                        class={`inline-flex min-h-7 items-center rounded-control border px-2 text-label
+                            font-medium text-ink ${CLASE_RESULTADO[resultado] ?? "border-hairline bg-surface-soft"}`}
                       >
                         {ETIQUETA_RESULTADO[resultado as keyof typeof ETIQUETA_RESULTADO] ?? "Resultado no disponible"}
                       </span>

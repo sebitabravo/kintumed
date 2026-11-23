@@ -27,19 +27,19 @@ colors:
     accent: "#6F58B4"
   status:
     pending:
-      background: "#FFF1C2"
-      accent: "#9A6B00"
+      background: "#FFFBEB"
+      accent: "#F59E0B"
     active:
-      background: "#DCEFFF"
-      accent: "#2F77A6"
+      background: "#EFF6FF"
+      accent: "#3B82F6"
     finished:
-      background: "#E0F1D6"
-      accent: "#4D8A2F"
+      background: "#ECFDF5"
+      accent: "#10B981"
     alert:
-      background: "#FDE1E8"
+      background: "#FEF2F2"
       accent: "#B93A62"
 typography:
-  family: "Source Sans 3, sans-serif"
+  family: '"Source Sans 3 Variable", "Source Sans 3", sans-serif'
   body: "16px"
   input: "16px"
   display: "40px"
@@ -51,7 +51,7 @@ typography:
   regular: 400
   medium: 500
   semibold: 600
-  figures: "font-feature-settings: \"tnum\""
+  figures: "font-variant-numeric: tabular-nums"
 rounded:
   control: "10px"
   surface: "16px"
@@ -69,7 +69,7 @@ spacing:
 components:
   button:
     min_height: "44px"
-    radius: "10px"
+    radius: "999px"
   input:
     min_height: "44px"
     radius: "10px"
@@ -85,6 +85,8 @@ components:
     max_width: "360px"
     compact_threshold: "196px"
     expand_threshold: "148px"
+    recollapse_threshold: "116px"
+    keyboard_step: "16px"
   auth_split:
     brand_width: "1.05fr"
     height: "580px"
@@ -108,7 +110,12 @@ motion:
 
 Kintumed es un prototipo académico para coordinar traslados de pacientes con datos sintéticos. Incluye una consola web de escritorio y una PWA móvil para equipos de traslado. Este documento define tokens y patrones visuales compartidos; no sustituye requisitos funcionales ni autoriza el uso clínico.
 
-Dial: paleta washi (base cálida), índigo ai de marca y pasteles solo en fondos y rellenos; el chrome de la consola usa {colors.glass} translúcido y los datos van siempre en superficies opacas. Con D-112 las duraciones, la forma de los controles y los efectos decorativos son decisión del diseñador (dirección Hanami); siguen obligatorios contraste 4,5:1 en texto y 3:1 en bordes y foco, objetivos de 44 px, foco visible y `prefers-reduced-motion`.
+Dial: paleta washi (base cálida), índigo ai de marca y pasteles solo en fondos y rellenos; el chrome de la consola usa
+{colors.glass} translúcido y los datos van siempre en superficies opacas. Con D-113 el producto porta la dirección
+Hanami, adoptando de `rejilla-viva` los filetes verticales y las cifras tabulares y de `silencio` la respiración de los
+bloques de detalle. Con D-112 las duraciones, la forma de los controles y los efectos decorativos son decisión del
+diseñador; siguen obligatorios contraste 4,5:1 en texto y 3:1 en bordes y foco, objetivos de 44 px, foco visible y
+`prefers-reduced-motion`.
 
 ## Colors
 
@@ -128,7 +135,13 @@ Los acentos semánticos delimitan la etiqueta con su borde (≥ 3:1 contra su fo
 
 ## Typography
 
-La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/source-sans-3, así que funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de `{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, etiquetas de `{typography.label}` y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y `{typography.semibold}` según jerarquía, sin sacrificar legibilidad. En tablas, activar figuras tabulares con `{typography.figures}` para facilitar la comparación de datos.
+La familia es `{typography.family}` para títulos y cuerpo. Se carga con @fontsource-variable/source-sans-3, así que
+funciona sin conexión. **Propuesta:** escala operativa con cuerpo y campos de `{typography.body}` o más, títulos de
+`{typography.heading_large}`, `{typography.heading_medium}` y `{typography.heading_small}`, etiquetas de
+`{typography.label}` y leyendas de `{typography.caption}`. Usar pesos `{typography.regular}`, `{typography.medium}` y
+`{typography.semibold}` según jerarquía, sin sacrificar legibilidad. La base del documento ya aplica cifras tabulares
+en toda la interfaz; donde la base no aplique (islas, fragmentos sueltos) se usa `{typography.figures}` (vocabulario
+`CIFRAS_TABULARES`).
 
 **Decisión (21-oct-2026):** `{typography.caption}` usa 13 px en escritorio y un mínimo de 14 px en móvil (<768 px), incluida la PWA. La leyenda nunca baja de 14 px en pantallas móviles. En móvil (`<768 px`), `display` ajusta a 32 px, `heading_large` a 24 px y `heading_medium` a 20 px para evitar desbordes de títulos largos en pantallas estrechas.
 
@@ -161,7 +174,13 @@ Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio d
 - **Cifras:** los conteos reales se presentan con su valor final desde el primer render. No se animan ni se reemplaza su contenido textual con valores intermedios.
 - **Progreso:** la solicitud muestra pasos reales, su etiqueta textual y el número de paso; la longitud representa el paso actual sin mostrar porcentajes. No se anima mediante transformaciones.
 - **Detalles:** el contenido de un `details` abierto entra solo con opacidad en `{motion.base}`; el indicador rota con `{motion.base}`.
-- **Barra lateral de escritorio:** mientras se arrastra dentro del rango legible (`228px` a `360px`), sigue el puntero sin retardo; al cruzar `{components.sidebar.compact_threshold}` (`196px`) o alternar con doble clic/teclado, anima `grid-template-columns` y `width` en `{motion.slow}`, ocultando el texto antes de estrecharse para evitar recortes. Con `prefers-reduced-motion` pasa al estado final sin transición.
+- **Celebración:** la escena de confirmación de hitos tiene duraciones propias fijadas por decisión (D-113: entrada
+  1,1 s, recorrido del traslado 1,4 s y autocierre a los 5 s); ver «Components, Celebración de hitos».
+- **Barra lateral de escritorio:** mientras se arrastra dentro del rango legible (`228px` a `360px`), sigue el puntero
+  sin retardo; al cruzar `{components.sidebar.compact_threshold}` (`196px`) o alternar con doble clic/teclado, anima
+  `grid-template-columns` y `width` en `{motion.slow}`, ocultando el texto antes de estrecharse para evitar recortes.
+  Arrancar el arrastre desde la barra expandida colapsa bajo `{components.sidebar.recollapse_threshold}` y el paso del
+  teclado es de `{components.sidebar.keyboard_step}`. Con `prefers-reduced-motion` pasa al estado final sin transición.
 
 Por decisión del dueño (21-oct-2026), las duraciones son del diseñador (D-112); la escala actual es Hanami: `{motion.fast}`, `{motion.press}`, `{motion.base}`, `{motion.slow}`, escalonado `{motion.stagger}` y pausa `{motion.ma}`. Con `prefers-reduced-motion` se quitan desplazamientos y transforms; se conservan las transiciones de color y opacidad que comunican estado, y el estado final se muestra de inmediato.
 
@@ -175,9 +194,42 @@ La forma de los controles es decisión de diseño (D-112): los botones y las pí
 
 Decisión del dueño (21-oct-2026): los iconos son SVG en línea, de trazo, 20 px, grosor 1,75 px y color `currentColor`; no se agrega una dependencia de iconos. Un icono nunca es el único portador de significado: siempre acompaña a texto visible o a un nombre accesible. Los iconos decorativos usan `aria-hidden="true"`.
 
+### Primitivas compartidas
+
+Las primitivas se componen en `src/components/ui/clases.ts` a partir de los tokens de este documento; sus valores
+viven en `global.css`. El vocabulario compartido entre páginas e islas es:
+
+- `FOCO` y `ANILLO_FOCO`: el anillo de foco con la forma de Shapes (2 px, `{colors.focus}`, offset 2 px).
+- `BOTON_PRIMARIO`, `BOTON_SECUNDARIO` y `BOTON_TERCIARIO`: píldoras de `{components.button.min_height}` de alto;
+  la primaria usa `{colors.primary}` con texto `{colors.canvas}`, la secundaria borde `{colors.input_border}` sobre
+  `{colors.canvas}` y la terciaria solo texto `{colors.brand}`.
+- `ENLACE`: enlace con alto mínimo táctil y subrayado al pasar el puntero.
+- `CAMPO` y `ETIQUETA_CAMPO`: el campo con borde `{components.input.border}`
+  y la etiqueta en `{colors.body}` a `{typography.label}`.
+- `TARJETA` y `TARJETA_INTERACTIVA`: superficie de radio `{rounded.surface}`, fondo `{colors.canvas}`, sombra
+  `{shadow.soft}` y borde `{colors.hairline}`; la interactiva eleva `{motion.lift}` y cambia el borde a `{colors.brand}`
+  al pasar el puntero o recibir foco (Movimiento).
+- `AVISO_BASE`: base de los avisos (`Aviso`).
+- `PILDORA`: píldora informativa no interactiva en fuji, con borde `{colors.fuji.accent}`, fondo
+  `{colors.fuji.background}` y texto `{colors.ink}`; nunca es un control pulsable (para controles, las `BOTON_*`).
+- `CIFRAS_TABULARES`: cifras tabulares explícitas donde la base del documento no aplique.
+- `FILA_TABLA`: fila de tabla de 48 px (Tablas e inbox).
+
+Clases auxiliares de `global.css` que usan las vistas: `boton-presion`, `boton-eleva`, `tarjeta-interactiva`,
+`sombra-suave`, `bloque` con `bloque-1` a `bloque-5` (entrada escalonada), `punto-pendiente`, `detalle-animado` con
+`indicador-detalle`, `conector-paso` (progreso de pasos), `barra-carga`, `tirador-barra`, `fondo-puntos` (trama
+decorativa de puntos del login), `data-entrar`/`entrada-js`, `data-morfo` (fundido de la etiqueta de estado) y
+`data-fundido` (fundido al filtrar listas).
+
 ### Acciones y campos
 
-Las acciones primarias usan `{colors.primary}` con texto `{colors.on_primary}`, forma píldora y silueta de una altura; las acciones secundarias usan borde `{colors.input_border}` con fondo `{colors.canvas}` (hover: fondo `{colors.brand_soft}` y borde `{colors.brand}`) y las de peligro fondo `{colors.status.alert.background}` con borde `{colors.status.alert.accent}`. Botones y campos tienen al menos `{components.button.min_height}` de alto, radio `{components.button.radius}` (píldora) o `{rounded.control}` (campos) y separación conforme a la escala. El borde de campo es `{components.input.border}`. Los mensajes de validación describen el problema y el rango válido cuando corresponda, por ejemplo: «El puntaje Glasgow debe estar entre 3 y 15».
+Las acciones primarias usan `{colors.primary}` con texto `{colors.canvas}`, forma píldora y silueta de una altura; las
+acciones secundarias usan borde `{colors.input_border}` con fondo `{colors.canvas}` (hover: fondo `{colors.brand_soft}`
+y borde `{colors.brand}`) y las de peligro fondo `{colors.status.alert.background}` con borde
+`{colors.status.alert.accent}`. Botones y campos tienen al menos `{components.button.min_height}` de alto, radio
+`{components.button.radius}` (píldora) o `{rounded.control}` (campos) y separación conforme a la escala. El borde de
+campo es `{components.input.border}`. Los mensajes de validación describen el problema y el rango válido cuando
+corresponda, por ejemplo: «El puntaje Glasgow debe estar entre 3 y 15».
 
 **Propuesta:** una acción primaria por pantalla y hasta cuatro acciones visibles por decisión; el resto va a un menú. Los objetivos táctiles se separan al menos `{spacing.xs}`. Una acción asíncrona deshabilita su botón mientras espera y muestra su progreso con texto. Cada campo tiene etiqueta visible; el placeholder nunca la reemplaza. La validación ocurre al salir del campo; al enviar, un resumen enlaza cada error y el foco va al primero. Un error se muestra con texto, nunca solo con borde o color.
 
@@ -191,13 +243,42 @@ Mostrar la etiqueta textual del estado sobre el fondo semántico de su grupo y d
 
 ### Tablas e inbox
 
-La bandeja de solicitudes presenta identificadores, estado y datos operativos en columnas escaneables. Alinear cifras de forma consistente; toda la interfaz usa cifras tabulares (`font-variant-numeric: tabular-nums`, aplicado en la base del documento). En pantallas estrechas, transformar la tabla en una lista de tarjetas legible en lugar de comprimir columnas hasta perder contexto. Las filas miden 48 px con separador `{colors.hairline}` y la fila bajo el puntero se remarca con `{colors.brand_soft}`.
+La bandeja de solicitudes presenta identificadores, estado y datos operativos en columnas escaneables. Las columnas se
+separan con filete vertical de `{colors.hairline}` (adoptado de `rejilla-viva`, D-113). Alinear cifras de forma
+consistente; toda la interfaz usa cifras tabulares (`font-variant-numeric: tabular-nums`, aplicado en la base del
+documento). En pantallas estrechas, transformar la tabla en una lista de tarjetas legible en lugar de comprimir
+columnas hasta perder contexto. Las filas miden 48 px con separador `{colors.hairline}` y la fila bajo el puntero se
+remarca con `{colors.brand_soft}`.
 
 **Propuesta:** las columnas numéricas se alinean a la derecha y el orden se indica con `aria-sort`. Las listas de 50 registros o más se paginan. Un error de carga ofrece reintentar.
 
 ### Avisos, vacíos y tiles de métrica
 
-Los avisos (`Aviso`) usan fondo tenue y borde del acento de su tono (info: grupo activo; éxito: finalizado; alerta: pendiente; error: alerta), con icono decorativo en `{colors.ink}` y texto en `{colors.ink}`. Los estados vacíos (`Vacio`) se alinean a la izquierda, con icono `{colors.muted}`, título en `{colors.ink}` y chips informativos no interactivos en fuji (`PILDORA`). Los tiles de métrica (`TileMetrica`) son tarjetas individuales o celdas separadas por filete vertical `{colors.hairline}`, con etiqueta en `{colors.muted}`, cifra en `{colors.ink}` con cifras tabulares y detalle opcional en `{colors.body}`.
+Los avisos (`Aviso`) usan fondo tenue y borde del acento de su tono (info: grupo activo; éxito: finalizado; alerta:
+pendiente; error: alerta), con icono decorativo en `{colors.ink}` y texto en `{colors.ink}`. Los estados vacíos
+(`Vacio`) se alinean a la izquierda, con icono de `{colors.fuji.accent}` sobre contenedor de fondo
+`{colors.fuji.background}` con borde del mismo acento, título en `{colors.ink}` y chips informativos no interactivos
+en fuji (`PILDORA`). Los tiles de métrica (`TileMetrica`) son tarjetas individuales o celdas separadas por filete
+vertical `{colors.hairline}`, con etiqueta en `{colors.muted}` a `{typography.label}`, cifra en `{colors.ink}` a
+`{typography.heading_large}` con cifras tabulares y detalle opcional en `{colors.body}` a `{typography.caption}`.
+
+### Celebración de hitos
+
+La celebración de hitos confirmados (`src/components/ui/Celebracion.tsx`, con envoltorio `Celebracion.astro`) es una
+decisión de diseño del port Hanami (D-113; maqueta `design/hanami/20-celebracion.html`). Es un disparo único por
+confirmación: la escena `celebracion-escena`, de 585 × 370 px (con `zoom: 0.6` bajo 640 px), muestra la ruta del
+traslado en línea punteada `{colors.input_border}` con nodo de origen y destino en `{colors.brand}`, y una ambulancia
+SVG propia que recorre la ruta con `offset-path`.
+
+Las fases viven en CSS, no en JavaScript: la isla solo pasa la fase (`alta`, `despacho` o `llegada`) y repetirla con la
+escena abierta no retrigerea la animación. Duraciones reales: la entrada dura 1,1 s; el recorrido del traslado dura
+1,4 s; y la vista cierra la escena sola a los 5 s (`DURACION_CELEBRACION_MS` en `src/components/pwa/FatHitos.tsx`).
+El halo de destino se enciende por opacidad al final del recorrido y el check del título muestra su palo completo de
+inmediato, sin animación de trazo. El texto confirmatorio se declara `role="status"` y nunca depende solo del color
+del check.
+
+Con `prefers-reduced-motion: reduce` se quita el desplazamiento: la ambulancia aparece sin recorrer la ruta (solo
+opacidad, en la posición final de la fase), el halo se enciende por opacidad y se conservan las transiciones de color.
 
 ### Sin conexión y confirmación
 
@@ -276,11 +357,16 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
 
 - Iconografía decidida: SVG en línea, trazo de 1,75 px, 20 px, sin dependencia externa.
 - No hay modo oscuro definido.
-- Movimiento portado desde Hanami (duracion de entrada 280–360 ms, pausa ma, escalonado de 40 ms); la celebración con ambulancia y sonido opcional llega con T9.
-- Port Hanami: T1 entrega tokens, primitivas compartidas y shells; las páginas (T2–T8) adoptan el vocabulario de `src/components/ui/clases.ts` progresivamente.
+- Movimiento portado desde Hanami (duración de entrada 280–360 ms, pausa ma, escalonado de 40 ms); la celebración de
+  la ambulancia está implementada (D-113) y no tiene sonido.
+- Port Hanami completo: tokens, primitivas y shells, y las vistas de autenticación, inicio, consola, solicitudes,
+  camas, indicadores, exportación, administración y PWA usan el vocabulario de `src/components/ui/clases.ts`.
+- Duraciones de la celebración (1,1 s y 1,4 s) viven literales en `global.css` sin token de movimiento; quedan
+  fijadas como decisión en D-113.
 - Indicador de carga: el login muestra el estado en el botón al enviar; el umbral para vistas futuras está PENDIENTE.
 - Estados de hover y pulsado de inputs sin token: PENDIENTE.
-- Precarga de Source Sans 3 en el service worker de la PWA: queda en KIN-016.
+- Sin `<link rel="preload">` dedicado para Source Sans 3: la fuente se sirve con la aplicación y su disponibilidad
+  sin conexión en la PWA depende del precache del build (D-95).
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).
 
 ## Atribución

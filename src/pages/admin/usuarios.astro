@@ -5,8 +5,17 @@ import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
+import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import {
+  BOTON_PRIMARIO,
+  BOTON_SECUNDARIO,
+  CAMPO,
+  CIFRAS_TABULARES,
+  ETIQUETA_CAMPO,
+  FILA_TABLA,
+  TARJETA,
+} from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { USER_ROLES } from "@/db/enums";
 import { listarCuentas, type PaginaUsuarios } from "@/lib/admin/servicio-usuarios";
@@ -72,10 +81,12 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
 
 <ConsolaLayout title="Administrar usuarios">
   <div data-entrar class="space-y-6">
-    <EncabezadoPagina
-      titulo="Usuarios"
-      descripcion="Cree cuentas institucionales, ajuste el rol y el estado, o cierre las sesiones activas de una cuenta."
-    />
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Usuarios"
+        descripcion="Cree cuentas institucionales, ajuste el rol y el estado, o cierre las sesiones activas de una cuenta."
+      />
+    </section>
 
     {aviso && <Aviso tono={aviso.tono}>{aviso.mensaje}</Aviso>}
 
@@ -89,7 +100,7 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
 
     {listado && (
       <div class="grid min-w-0 grid-cols-1 gap-6">
-        <section aria-labelledby="crear-cuenta" class={`${TARJETA} min-w-0 p-4 sm:p-6`}>
+        <section aria-labelledby="crear-cuenta" class={`bloque bloque-4 ${TARJETA} min-w-0 p-4 sm:p-6`}>
           <div class="flex items-center gap-3">
             <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
               <Icono nombre="persona" />
@@ -137,26 +148,30 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
           </form>
         </section>
 
-        <section aria-labelledby="cuentas" class="grid min-w-0 gap-3">
+        <section aria-labelledby="cuentas" class="bloque bloque-5 grid min-w-0 gap-3">
           <div class="flex flex-wrap items-end justify-between gap-2">
             <h2 id="cuentas" class="text-heading-medium font-semibold text-ink">Cuentas</h2>
             <p class="text-label text-body">
-              <span class="font-semibold tabular-nums text-ink"><Contador valor={listado.total} /></span>{" "}
+              <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}><Contador valor={listado.total} /></span>{" "}
               {listado.total === 1 ? "cuenta registrada" : "cuentas registradas"}
             </p>
           </div>
 
           {listado.filas.length === 0 && (
-            <p class={`${TARJETA} p-4 text-base text-body`}>Todavía no hay cuentas registradas.</p>
+            <Vacio
+              titulo="Todavía no hay cuentas registradas."
+              descripcion="Cree la primera cuenta con el formulario anterior."
+              icono="persona"
+            />
           )}
 
           <VistaAdaptable
-            claseEscritorio="overflow-x-auto rounded-surface border border-hairline bg-canvas"
+            claseEscritorio="sombra-suave overflow-x-auto rounded-surface border border-hairline bg-canvas"
           >
             <table slot="escritorio" class="w-full text-left">
               <caption class="sr-only">Cuentas de usuarios</caption>
               <thead class="border-b border-hairline bg-surface-soft">
-                <tr class="text-label font-semibold text-body">
+                <tr class={`${FILA_TABLA} text-label font-semibold text-body`}>
                   <th scope="col" class="px-4 py-3">Cuenta</th>
                   <th scope="col" class="px-4 py-3">Rol</th>
                   <th scope="col" class="px-4 py-3">Estado</th>
@@ -165,7 +180,7 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
               </thead>
               <tbody class="divide-y divide-hairline">
                 {listado.filas.map((cuenta) => (
-                  <tr>
+                  <tr class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}>
                     <td class="px-4 py-3 text-base text-body">
                       <p class="font-semibold text-ink">{cuenta.nombreVisible}</p>
                       <p class="break-all">{cuenta.correo ?? "Sin cuenta de acceso"}</p>

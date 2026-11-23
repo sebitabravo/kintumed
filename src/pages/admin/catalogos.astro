@@ -5,7 +5,15 @@ import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import Vacio from "@/components/ui/Vacio.astro";
+import {
+  BOTON_PRIMARIO,
+  BOTON_SECUNDARIO,
+  CAMPO,
+  CIFRAS_TABULARES,
+  ETIQUETA_CAMPO,
+  TARJETA,
+} from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import {
   CATALOGOS_ADMINISTRABLES,
@@ -127,10 +135,12 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
 
 <ConsolaLayout title="Administrar catálogos">
   <div data-entrar class="space-y-6">
-    <EncabezadoPagina
-      titulo="Catálogos"
-      descripcion="Administre los elementos vigentes que usan la captura de solicitudes y la gestión de camas."
-    />
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Catálogos"
+        descripcion="Administre los elementos vigentes que usan la captura de solicitudes y la gestión de camas."
+      />
+    </section>
 
     {aviso && <Aviso tono={aviso.tono}>{aviso.mensaje}</Aviso>}
 
@@ -144,7 +154,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
 
     {listado && (
       <div class="grid gap-6">
-        <nav aria-label="Catálogos" class="flex flex-wrap gap-2">
+        <nav aria-label="Catálogos" class="bloque bloque-4 flex flex-wrap gap-2">
           {CATALOGOS_ADMINISTRABLES.map((clave) => {
             const actual = clave === catalogo;
             return (
@@ -164,7 +174,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
           })}
         </nav>
 
-        <section aria-labelledby="agregar" class={`${TARJETA} p-4 sm:p-6`}>
+        <section aria-labelledby="agregar" class={`bloque bloque-4 ${TARJETA} p-4 sm:p-6`}>
           <div class="flex items-center gap-3">
             <span class="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
               <Icono nombre="catalogos" />
@@ -221,17 +231,21 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
           </form>
         </section>
 
-        <section aria-labelledby="elementos" class="grid gap-3">
+        <section aria-labelledby="elementos" class="bloque bloque-5 grid gap-3">
           <div class="flex flex-wrap items-end justify-between gap-2">
             <h2 id="elementos" class="text-heading-medium font-semibold text-ink">Elementos</h2>
             <p class="text-label text-body">
-              <span class="font-semibold tabular-nums text-ink"><Contador valor={listado.total} /></span>{" "}
+              <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}><Contador valor={listado.total} /></span>{" "}
               {listado.total === 1 ? "elemento" : "elementos"}
             </p>
           </div>
 
           {listado.filas.length === 0 && (
-            <p class={`${TARJETA} p-4 text-base text-body`}>Todavía no hay elementos en este catálogo.</p>
+            <Vacio
+              titulo="Todavía no hay elementos en este catálogo."
+              descripcion="Agregue el primer elemento con el formulario anterior."
+              icono="catalogos"
+            />
           )}
 
           <ul class="grid gap-3 lg:grid-cols-2">
@@ -251,9 +265,11 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                         ))}
                     </dl>
                     <span
-                      class={`inline-flex min-h-7 items-center rounded-control border border-hairline px-2 text-label font-medium
+                      class={`inline-flex min-h-7 items-center whitespace-nowrap rounded-pill border px-3 text-label font-semibold
                         text-ink ${
-                        fila.vigente ? "bg-finished-background" : "bg-alert-background"
+                        fila.vigente
+                          ? "border-finished-accent bg-finished-background"
+                          : "border-alert-accent bg-alert-background"
                       }`}
                     >
                       {fila.vigente ? "Vigente" : "Desactivado"}

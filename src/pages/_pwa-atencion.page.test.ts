@@ -89,7 +89,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
       expect(html).toContain('href="/icons/icono-maestro.svg"');
       expect(html).not.toContain('rel="apple-touch-icon"');
       expect(html).toContain('name="theme-color"');
-      expect(html).toContain('content="#0f69b4"');
+      expect(html).toContain('content="#2C3A8A"');
       expect(html).toContain(`data-usuario-id="${ACTOR_ID}"`);
       expect(adaptadorFat.cargarFat).toHaveBeenCalledWith({}, ID);
     },

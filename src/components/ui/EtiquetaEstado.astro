@@ -22,21 +22,25 @@ const GRUPO: Record<string, "pendiente" | "activo" | "finalizado" | "alerta"> = 
   rechazada: "alerta",
 };
 
+// Fondo tenue + borde del acento del grupo (≥ 3:1 contra el fondo y contra canvas); el texto es ink.
+// Los estados sin grupo usan el neutro en fuji (DESIGN.md, Colors y Estados operativos).
 const CLASES = {
-  pendiente: "bg-pending-background text-ink",
-  activo: "bg-active-background text-ink",
-  finalizado: "bg-finished-background text-ink",
-  alerta: "bg-alert-background text-ink",
+  pendiente: "border-pending-accent bg-pending-background text-ink",
+  activo: "border-active-accent bg-active-background text-ink",
+  finalizado: "border-finished-accent bg-finished-background text-ink",
+  alerta: "border-alert-accent bg-alert-background text-ink",
 } as const;
 
 const grupo = GRUPO[estado];
-const clases = grupo ? CLASES[grupo] : "bg-surface-soft text-body";
+const clases = grupo
+  ? CLASES[grupo]
+  : "border-fuji-accent bg-fuji-background text-ink";
 const texto = `${prefijo}${etiqueta ?? etiquetaEstadoSolicitud(estado)}`;
 ---
 
 <span
-  class={`inline-flex min-h-7 items-center whitespace-nowrap rounded-control border border-hairline px-2.5
-      text-label font-medium ${clases}`}
+  class={`inline-flex min-h-7 items-center whitespace-nowrap rounded-pill border px-3 text-label font-semibold
+      ${clases}`}
 >
   <span>{texto}</span>
 </span>

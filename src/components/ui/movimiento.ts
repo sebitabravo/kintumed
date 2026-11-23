@@ -7,10 +7,11 @@ export interface EntradaOptions {
 
 type ObjetivoAnimacion = HTMLElement | SVGElement;
 
-const DURACION_ENTRADA = 0.24;
-const PASO_ESCALON = 0.024;
+const DURACION_ENTRADA = 0.28;
+const PASO_ESCALON = 0.04;
+const PAUSA_MA = 0.08;
 const TAMANO_GRUPO = 11;
-const DISTANCIA_POR_DEFECTO = "4px";
+const DISTANCIA_POR_DEFECTO = "8px";
 
 // Motion no resuelve var() dentro de keyframes de transform: el token se lee ya en px.
 function distanciaMovimiento(): string {
@@ -42,15 +43,15 @@ export function entrarElementos(
   const retardoValido = Number.isFinite(retardo) ? Math.max(retardo, 0) : 0;
   const elementosPorGrupo = Math.min(TAMANO_GRUPO, elementos.length);
   const retardoMaximo = DURACION_ENTRADA - PASO_ESCALON * (elementosPorGrupo - 1);
-  const demoraInicial = Math.min(retardoValido, retardoMaximo);
+  const demoraInicial = PAUSA_MA + Math.min(retardoValido, retardoMaximo);
 
-  // Los grupos conservan el paso mínimo y mantienen su retraso acumulado bajo 240 ms.
+  // Los grupos conservan el paso mínimo tras la pausa ma y mantienen el escalonado dentro de la entrada.
   for (let inicio = 0; inicio < elementos.length; inicio += TAMANO_GRUPO) {
     const grupo = elementos.slice(inicio, inicio + TAMANO_GRUPO);
     controles.push(
       animate(grupo, keyframes, {
         duration: DURACION_ENTRADA,
-        ease: [0.23, 1, 0.32, 1],
+        ease: [0.22, 1, 0.36, 1],
         delay: stagger(PASO_ESCALON, { startDelay: demoraInicial }),
       }),
     );
@@ -68,6 +69,6 @@ export function llenarPasos(elemento: ObjetivoAnimacion, fraccion: 0 | 1) {
   return animate(
     elemento,
     { transform: [`scaleX(${fraccion === 1 ? 0 : fraccion})`, `scaleX(${fraccion})`] },
-    { duration: DURACION_ENTRADA, ease: [0.23, 1, 0.32, 1] },
+    { duration: DURACION_ENTRADA, ease: [0.22, 1, 0.36, 1] },
   );
 }

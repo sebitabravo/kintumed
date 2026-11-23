@@ -27,18 +27,18 @@ const enlaces = usuario ? enlacesDeNavegacion(usuario.rol) : [];
 
 const transicionContenido: TransitionDirectionalAnimations = {
   forwards: {
-    old: { name: "salir-contenido", duration: "120ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
-    new: { name: "entrar-contenido", duration: "240ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    old: { name: "salir-contenido", duration: "140ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    new: { name: "entrar-contenido", duration: "360ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   },
   backwards: {
-    old: { name: "salir-contenido", duration: "120ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
-    new: { name: "entrar-contenido", duration: "240ms", easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    old: { name: "salir-contenido", duration: "140ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    new: { name: "entrar-contenido", duration: "360ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   },
 };
 ---
 
 <BaseLayout title={title} transiciones sesionExpiraEn={pwa ? Astro.locals.sesionExpiraEn : undefined}>
-  <div class="min-h-screen bg-surface-soft consola-shell">
+  <div class="min-h-screen bg-washi consola-shell">
     {usuario && (
       <a
         href="#contenido"
@@ -81,7 +81,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
       )
     }
     <div class="flex min-h-screen min-w-0 flex-col">
-      {usuario && <BarraSuperior title={title} usuario={usuario} enlaces={enlaces} />}
+      {usuario && <BarraSuperior usuario={usuario} enlaces={enlaces} />}
       <main
         id="contenido"
         tabindex="-1"

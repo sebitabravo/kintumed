@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import BarraLateral from "./BarraLateral.astro";
 import BarraSuperior from "./BarraSuperior.astro";
 
+// El port Hanami reemplaza el menú hamburguesa de `<details>` por la franja superior con desplazamiento
+// horizontal (plan ODD hanami-visual-port, T1/S2-S3); las pruebas del botón de menú quedan sustituidas.
 describe("BarraSuperior", () => {
   let container: AstroContainer;
 
@@ -26,7 +28,7 @@ describe("BarraSuperior", () => {
     expect(html).not.toContain("Gestión de cama");
   });
 
-  it("renderiza el botón de menú como icono sin borde, accesible y con objetivo de 44 px", async () => {
+  it("presenta la navegación como franja horizontal con desplazamiento y objetivos de 44 px", async () => {
     const html = await container.renderToString(BarraSuperior, {
       props: {
         usuario: { email: "operadora@example.test", rol: "operadora" },
@@ -34,10 +36,28 @@ describe("BarraSuperior", () => {
       },
     });
 
-    expect(html).toMatch(/<summary[^>]*aria-label="Menú"[^>]*size-11/);
-    expect(html).toContain('<span class="sr-only">Menú</span>');
-    expect(html).toContain("<svg");
-    expect(html).not.toContain("border-input-border");
+    expect(html).toContain('aria-label="Navegación móvil"');
+    expect(html).toMatch(
+      /<nav[^>]*(?:overflow-x-auto[^>]*aria-label="Navegación móvil"|aria-label="Navegación móvil"[^>]*overflow-x-auto)/,
+    );
+    expect(html).toMatch(/<a[^>]*data-nav-href="\/consola"[^>]*min-h-11/);
+    expect(html).toContain("whitespace-nowrap");
+    expect(html).not.toContain("<summary");
+    expect(html).not.toContain("<details");
+  });
+
+  it("mantiene el rol visible y el cierre de sesión accesible como control de solo icono de 44 px", async () => {
+    const html = await container.renderToString(BarraSuperior, {
+      props: {
+        usuario: { email: "operadora@example.test", rol: "operadora" },
+        enlaces: [{ href: "/consola", texto: "Inicio" }],
+      },
+    });
+
+    expect(html).toContain("Operadora");
+    expect(html).toMatch(/<a[^>]*href="\/logout"[^>]*size-11/);
+    expect(html).toContain('title="Cerrar sesión"');
+    expect(html).toContain('<span class="sr-only">Cerrar sesión</span>');
   });
 
   it("distingue la navegación móvil de la navegación de escritorio", async () => {

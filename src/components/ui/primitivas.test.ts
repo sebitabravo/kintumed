@@ -21,6 +21,7 @@ describe("primitivas compartidas", () => {
     expect(html).toContain("<h1");
     expect(html).toContain("Solicitudes pendientes.");
     expect(html).toContain('href="/consola/solicitudes/nueva"');
+    expect(html).toContain("data-revelar");
   });
 
   it("asigna regiones de estado según el tono del aviso", async () => {
@@ -39,6 +40,19 @@ describe("primitivas compartidas", () => {
     expect(error).toContain("Verifique los datos ingresados.");
   });
 
+  it("delimita el aviso con el acento de su tono", async () => {
+    const info = await container.renderToString(Aviso, { props: { tono: "info" }, slots: { default: "A" } });
+    const exito = await container.renderToString(Aviso, { props: { tono: "exito" }, slots: { default: "A" } });
+    const alerta = await container.renderToString(Aviso, { props: { tono: "alerta" }, slots: { default: "A" } });
+    const error = await container.renderToString(Aviso, { props: { tono: "error" }, slots: { default: "A" } });
+
+    expect(info).toContain("border-active-accent");
+    expect(info).toContain("bg-active-background");
+    expect(exito).toContain("border-finished-accent");
+    expect(alerta).toContain("border-pending-accent");
+    expect(error).toContain("border-alert-accent");
+  });
+
   it("explica el estado vacío y ofrece la próxima acción recibida por slot", async () => {
     const html = await container.renderToString(Vacio, {
       props: { titulo: "No hay solicitudes", descripcion: "Aparecerán al registrarlas." },
@@ -48,6 +62,17 @@ describe("primitivas compartidas", () => {
     expect(html).toContain("No hay solicitudes");
     expect(html).toContain("Aparecerán al registrarlas.");
     expect(html).toContain("Crear solicitud");
+  });
+
+  it("alinea el vacío a la izquierda con el icono a la par del texto", async () => {
+    const html = await container.renderToString(Vacio, {
+      props: { titulo: "Sin atenciones", descripcion: "Sin nada asignado." },
+    });
+
+    expect(html).toContain("items-start");
+    expect(html).toContain("text-left");
+    // El contenedor del icono centra su contenido propio; el bloque completo queda alineado a la izquierda.
+    expect(html).toMatch(/<div class="flex max-w-xl[^"]*items-start/);
   });
 
   it("mantiene enlaces textuales y objetivos táctiles en la paginación", async () => {

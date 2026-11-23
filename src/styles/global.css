@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #111111;
-  --color-body: #374151;
-  --color-muted: #5b6572;
-  --color-canvas: #ffffff;
-  --color-surface-soft: #f4f6f8;
-  --color-hairline: #dfe6ec;
-  --color-brand: #0f69b4;
-  --color-brand-strong: #045282;
-  --color-brand-soft: #e8f1fa;
-  --color-navy: #102d46;
-  --color-navy-soft: #1b3c5a;
-  --color-navy-text: #dbe7f1;
-  --color-navy-muted: #c9d9e8;
-  --color-primary: #0f69b4;
-  --color-primary-strong: #045282;
-  --color-focus: #111111;
-  --color-input-border: #6b7280;
+  --color-ink: #1b2140;
+  --color-body: #363d5c;
+  --color-muted: #555c78;
+  --color-canvas: #fffefb;
+  --color-washi: #faf7f1;
+  --color-surface-soft: #f3f0f8;
+  --color-hairline: #e2dded;
+  --color-brand: #2c3a8a;
+  --color-brand-strong: #1f2a68;
+  --color-brand-soft: #e8ebf9;
+  --color-navy: #1f2a68;
+  --color-navy-soft: #2e3b86;
+  --color-navy-text: #e7eafa;
+  --color-navy-muted: #c5cbe9;
+  --color-primary: #2c3a8a;
+  --color-primary-strong: #1f2a68;
+  --color-focus: #1b2140;
+  --color-input-border: #6a7194;
   --color-pending-background: #fffbeb;
   --color-pending-accent: #f59e0b;
   --color-active-background: #eff6ff;
@@ -25,10 +26,17 @@
   --color-finished-background: #ecfdf5;
   --color-finished-accent: #10b981;
   --color-alert-background: #fef2f2;
-  --color-alert-accent: #ef4444;
+  --color-alert-accent: #b93a62;
+  --color-fuji-background: #ebe5fb;
+  --color-fuji-accent: #6f58b4;
+  --color-glass: color-mix(in srgb, var(--color-canvas) 78%, transparent);
   --font-sans: "Source Sans 3 Variable", "Source Sans 3", sans-serif;
-  --radius-control: 8px;
-  --radius-surface: 12px;
+  --radius-control: 10px;
+  --radius-surface: 16px;
+  --radius-pill: 999px;
+  --shadow-soft:
+    0 1px 2px color-mix(in srgb, var(--color-navy) 6%, transparent),
+    0 12px 28px -16px color-mix(in srgb, var(--color-navy) 20%, transparent);
   --width-sidebar: 256px;
   --width-auth-brand: 1.05fr;
   --height-auth-card: 580px;
@@ -53,12 +61,48 @@
 }
 
 :root {
-  --motion-fast: 120ms;
-  --motion-press: 160ms;
-  --motion-base: 180ms;
-  --motion-slow: 240ms;
-  --motion-distance: 4px;
-  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-fast: 140ms;
+  --motion-press: 180ms;
+  --motion-base: 280ms;
+  --motion-slow: 360ms;
+  --motion-stagger: 40ms;
+  --motion-ma: 80ms;
+  --motion-distance: 8px;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Base Hanami: washi como fondo general y cifras tabulares en toda la interfaz (DESIGN.md). */
+html {
+  background: var(--color-washi);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lavado radial pastel fijo de Hanami: radiales estáticos, sin bucles ni capas animadas. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      55% 45% at 6% 0%,
+      color-mix(in srgb, var(--color-alert-background) 75%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 50% at 100% 100%,
+      color-mix(in srgb, var(--color-active-background) 85%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      35% 35% at 85% 0%,
+      color-mix(in srgb, var(--color-fuji-background) 60%, transparent),
+      transparent 70%
+    );
 }
 
 @layer base {
@@ -154,6 +198,74 @@ a {
   }
 }
 
+/* Entrada escalonada de shells y secciones Hanami: pausa ma, luego 40 ms por bloque. */
+@keyframes entrar-bloque {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes entrar-bloque-reducido {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bloque {
+  animation: entrar-bloque var(--motion-slow) var(--ease-standard) both;
+}
+
+.bloque-1 {
+  animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 0);
+}
+
+.bloque-2 {
+  animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 1);
+}
+
+.bloque-3 {
+  animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 2);
+}
+
+.bloque-4 {
+  animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 3);
+}
+
+.bloque-5 {
+  animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 4);
+}
+
+/* Revelado del título del hero. Vive en no-preference: con movimiento reducido el título nunca queda oculto;
+   entrada-js evita mostrar el salto si el script de Motion corre antes del primer pintado. */
+@keyframes revelar {
+  from {
+    transform: translateY(110%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.titulo-revela {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entrada-js [data-revelar] {
+    animation: revelar var(--motion-slow) var(--ease-standard) both;
+    animation-delay: calc(var(--motion-ma) + var(--motion-stagger));
+  }
+}
+
 @keyframes pulso-pendiente {
   0%,
   100% {
@@ -208,6 +320,26 @@ a {
 
 .conector-paso__relleno[data-conector="completo"] {
   transform: scaleX(1);
+}
+
+/* Sombra suave de tarjeta y panel (token --shadow-soft). Clase propia para no propagar el prefijo
+   de utilidad Tailwind a superficies donde el codigo heredado no lo espera. */
+.sombra-suave {
+  box-shadow: var(--shadow-soft);
+}
+
+/* Zona táctil del tirador: la franja visible es de 12 px, el ::before la expande a 44 px sin mover el layout
+   (DESIGN.md, objetivo táctil mínimo). La banda extra cae sobre el margen interior del contenido. */
+.tirador-barra::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+}
+
+/* Elevación de la acción primaria al hover; el pulso activo queda en la utilidad active:scale.
+   Con movimiento reducido la regla general ya anula los transforms de botones. */
+.boton-eleva:hover {
+  transform: translateY(calc(var(--motion-lift) * -1));
 }
 
 .tarjeta-interactiva {
@@ -373,6 +505,10 @@ a {
   .indicador-detalle {
     transform: none !important;
     transition: none !important;
+  }
+
+  .bloque {
+    animation: entrar-bloque-reducido var(--motion-base) var(--ease-standard) both;
   }
 
   .tarjeta-interactiva {

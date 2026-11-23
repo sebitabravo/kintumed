@@ -61,6 +61,11 @@ export default defineConfig({
       testMatch: /matriz-roles\.spec\.ts$/,
       use: { ...devices["Pixel 5"] },
     },
+    {
+      name: "accesibilidad-360",
+      testMatch: /accesibilidad-kin032\.spec\.ts$/,
+      use: { ...devices["Pixel 5"], viewport: { width: 360, height: 800 } },
+    },
   ],
   webServer: {
     // Servidor en proceso (ver scripts/e2e/servidor-dev.mjs). Puerto propio y sin reutilizar: otro servidor

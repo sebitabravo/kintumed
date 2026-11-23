@@ -130,14 +130,23 @@ export type CelebracionHito = {
   fase: FaseCelebracion;
 };
 
-/* Solo celebra la confirmación del servidor (T9): un envío en cola pendiente de reenvío recibe el check
-   sutil de la franja, no la escena. */
-export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito | null {
-  if (respuesta.pendiente) return null;
+/* Celebra el momento en que el usuario completó la acción: el envío queda guardado (pendiente de
+   sincronizar) o confirmado por el servidor. El texto dice la verdad de cada caso. Los reenvíos de la
+   cola, los replays y los remontajes no pasan por aquí: la escena vive solo en el envío en vivo. */
+export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito {
+  const hora = formatearHora(respuesta.ocurridoEn).replace(/\.$/, "");
+  if (respuesta.pendiente) {
+    return {
+      id: respuesta.id,
+      titulo: `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo.`,
+      detalle: `Registrado el ${hora}. Pendiente de sincronizar.`,
+      fase: FASES_CELEBRACION[codigo],
+    };
+  }
   return {
     id: respuesta.id,
     titulo: `Hito ${ETIQUETAS_HITO[codigo]} confirmado.`,
-    detalle: `Registrado el ${formatearHora(respuesta.ocurridoEn).replace(/\.$/, "")}.`,
+    detalle: `Registrado el ${hora}.`,
     fase: FASES_CELEBRACION[codigo],
   };
 }

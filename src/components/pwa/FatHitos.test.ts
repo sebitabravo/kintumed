@@ -440,13 +440,17 @@ describe("celebración del envío de hitos (T10b/S4, D-112)", () => {
     expect(celebracion?.detalle).not.toMatch(/\.\.$/);
   });
 
-  it("no celebra un envío guardado en el dispositivo: el servidor todavía no confirmó", () => {
-    expect(celebracionDeHito("salida", {
+  it("dice la verdad de un envío guardado en el dispositivo: pendiente, nunca «confirmado»", () => {
+    const celebracion = celebracionDeHito("salida", {
       id: respuestaServidor("salida").hito.id,
       tipoHito: "salida",
       ocurridoEn: respuestaServidor("salida").hito.ocurridoEn,
       pendiente: true,
-    })).toBeNull();
+    });
+    expect(celebracion?.titulo).toBe("Hito Salida guardado en este dispositivo.");
+    expect(celebracion?.detalle).toMatch(/^Registrado el .+\. Pendiente de sincronizar\.$/);
+    expect(celebracion?.titulo).not.toContain("confirmado");
+    expect(celebracion?.detalle).not.toContain("confirmado");
   });
 
   it("celebra una sola vez un envío exitoso, con la fase del hito real y rol de estado", async () => {
@@ -504,18 +508,49 @@ describe("celebración del envío de hitos (T10b/S4, D-112)", () => {
     }
   });
 
-  it("no celebra un envío en cola pendiente de reenvío: sin confirmación del servidor no hay gesto", async () => {
+  it("celebra el envío guardado en el dispositivo con la verdad de su estado (S4)", async () => {
+    vi.useFakeTimers();
     const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
       ...respuestaServidor("salida").hito,
       pendiente: true,
     });
-    const elemento = montar(fatConHitoRegistrado, registrarEnCola);
-    await pulsar(elemento, "Registrar salida");
+    try {
+      const elemento = montar(fatConHitoRegistrado, registrarEnCola);
+      expect(escenasDeCelebracion(elemento)).toHaveLength(0);
+      await pulsar(elemento, "Registrar salida");
 
-    const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
-    expect(escenasDeCelebracion(trasEnvio)).toHaveLength(0);
-    expect(textoNodo(trasEnvio)).toContain("pendiente de sincronizar.");
-    expect(registrarEnCola).toHaveBeenCalledTimes(1);
+      const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
+      const escenas = dispararEscena(trasEnvio);
+      expect(escenas).toHaveLength(1);
+      expect(escenas[0].props?.["data-fase"]).toBe("alta");
+      expect(avisosDeCelebracion(trasEnvio, "Hito Salida guardado en este dispositivo.")).toHaveLength(1);
+      expect(textoNodo(trasEnvio)).toContain("pendiente de sincronizar.");
+      expect(textoNodo(trasEnvio)).not.toContain("Hito Salida confirmado.");
+      expect(registrarEnCola).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("el reenvío o el replay de la cola no celebra: una sola escena por acción del usuario", async () => {
+    vi.useFakeTimers();
+    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
+      ...respuestaServidor("salida").hito,
+      pendiente: true,
+    });
+    try {
+      const elemento = montar(fatConHitoRegistrado, registrarEnCola);
+      await pulsar(elemento, "Registrar salida");
+
+      const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
+      expect(dispararEscena(trasEnvio)).toHaveLength(1);
+      // Un re-render o efecto posterior sin acción nueva no añade una segunda escena.
+      expect(dispararEscena(trasEnvio)).toHaveLength(1);
+      // La reconciliación de la cola remonta la isla (replay): sin acción del usuario no hay escena.
+      expect(escenasDeCelebracion(montar(fatConHitoRegistrado, registrarEnCola))).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reemplaza la escena anterior sin duplicarla cuando otro envío celebra", async () => {

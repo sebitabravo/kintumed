@@ -145,7 +145,10 @@ describe("login.astro (página de login)", () => {
   it("aplica tokens de diseño y objetivos accesibles a los controles de acceso", async () => {
     const html = await container.renderToString(LoginPage);
 
-    expect(html).toContain("fondo-puntos");
+    // Plan T2/S2 y D-112: el port Hanami reemplaza fondo-puntos por el asanoha decorativo propio,
+    // en currentColor/tokens, solo en el login.
+    expect(html).toContain("data-asanoha");
+    expect(html).toContain("aria-hidden=\"true\"");
     expect(html).toContain("lg:min-h-[var(--height-auth-card)]");
     expect(html).toContain("min-h-screen");
     expect(html).toContain("justify-center");
@@ -172,13 +175,38 @@ describe("login.astro (página de login)", () => {
     expect(html).toContain("text-alert-accent");
   });
 
-  it("incluye botón accesible de visibilidad de contraseña con objetivo táctil de 44 px y cabeceras de marca", async () => {
+  it("incluye botón accesible de visibilidad de contraseña con objetivo de 44 px y marca Hanami", async () => {
     const html = await container.renderToString(LoginPage);
 
     expect(html).toContain('data-testid="password-toggle-button"');
     expect(html).toContain('aria-label="Mostrar contraseña"');
     expect(html).toContain("size-11");
-    expect(html).toContain('data-simbolo-ruta="marca"');
     expect(html).toContain('data-simbolo-ruta="login"');
+  });
+
+  it("porta la tarjeta Hanami: panel de marca, título revelado y asanoha decorativo (T2/S2, D-112)", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    // Entrada escalonada y sombra de tarjeta del sistema Hanami.
+    expect(html).toContain("bloque bloque-1");
+    expect(html).toContain("sombra-suave");
+    // Jerarquía del título revelado.
+    expect(html).toContain("titulo-revela");
+    expect(html).toContain("data-revelar");
+    // Panel de marca en navy con asanoha claro sobre el lavado tinta.
+    expect(html).toContain("bg-navy");
+    expect(html).toContain('data-asanoha="tinta"');
+    expect(html).toContain('data-asanoha="claro"');
+  });
+
+  it("delimita el aviso de error con el borde de acento del grupo alerta (T2/S2)", async () => {
+    const html = await container.renderToString(LoginPage, {
+      request: new Request(
+        "http://localhost:4321/login?error=credenciales_invalidas",
+      ),
+    });
+
+    expect(html).toContain("border-alert-accent");
+    expect(html).toContain("bg-alert-background");
   });
 });

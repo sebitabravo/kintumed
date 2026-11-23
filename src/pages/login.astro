@@ -1,8 +1,9 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
 import Icono from "@/components/ui/Icono.astro";
 import SimboloRuta from "@/components/ui/SimboloRuta.astro";
-import { ANILLO_FOCO, BOTON_PRIMARIO, CAMPO } from "@/components/ui/clases";
+import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { MINUTOS_BLOQUEO } from "@/lib/login";
 
 const errorParam = Astro.url.searchParams.get("error");
@@ -28,29 +29,88 @@ const mensajeError = errorParam
   ? (MENSAJES_ERROR[errorParam] ??
     "Ha ocurrido un error al iniciar sesión. Inténtelo nuevamente.")
   : null;
+
+// Asanoha Hanami: SVG propio, decorativo, solo en esta página (T2/S2). En currentColor con tokens;
+// trazo 0.09 sobre el lavado washi (tinta) y 0.16 sobre el panel navy (claro), como la maqueta.
+const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9.00L15.59 -9.00Z
+  M0 0L0.00 -18.00M0 0L-15.59 -9.00M0 0L-15.59 9.00M0 0L-0.00 18.00M0 0L15.59 9.00
+  M0 0L15.59 -9.00M0 0L15.59 0.00M0 0L7.79 -13.50
+  M0 0L-7.79 -13.50M0 0L-15.59 -0.00M0 0L-7.79 13.50M0 0L7.79 13.50
+  M31.18 -18.00L15.59 -9.00L15.59 9.00L31.18 18.00L46.77 9.00L46.77 -9.00Z
+  M31.17691453623979 0L31.18 -18.00M31.17691453623979 0L15.59 -9.00M31.17691453623979 0L15.59 9.00
+  M31.17691453623979 0L31.18 18.00M31.17691453623979 0L46.77 9.00M31.17691453623979 0L46.77 -9.00
+  M31.17691453623979 0L46.77 0.00M31.17691453623979 0L38.97 -13.50M31.17691453623979 0L23.38 -13.50
+  M31.17691453623979 0L15.59 -0.00M31.17691453623979 0L23.38 13.50M31.17691453623979 0L38.97 13.50
+  M0.00 36.00L-15.59 45.00L-15.59 63.00L-0.00 72.00L15.59 63.00L15.59 45.00Z
+  M0 54L0.00 36.00M0 54L-15.59 45.00M0 54L-15.59 63.00M0 54L-0.00 72.00M0 54L15.59 63.00M0 54L15.59 45.00
+  M0 54L15.59 54.00M0 54L7.79 40.50M0 54L-7.79 40.50M0 54L-15.59 54.00M0 54L-7.79 67.50M0 54L7.79 67.50
+  M31.18 36.00L15.59 45.00L15.59 63.00L31.18 72.00L46.77 63.00L46.77 45.00Z
+  M31.17691453623979 54L31.18 36.00M31.17691453623979 54L15.59 45.00M31.17691453623979 54L15.59 63.00
+  M31.17691453623979 54L31.18 72.00M31.17691453623979 54L46.77 63.00M31.17691453623979 54L46.77 45.00
+  M31.17691453623979 54L46.77 54.00M31.17691453623979 54L38.97 40.50M31.17691453623979 54L23.38 40.50
+  M31.17691453623979 54L15.59 54.00M31.17691453623979 54L23.38 67.50M31.17691453623979 54L38.97 67.50
+  M15.59 9.00L-0.00 18.00L0.00 36.00L15.59 45.00L31.18 36.00L31.18 18.00Z
+  M15.588457268119894 27L15.59 9.00M15.588457268119894 27L-0.00 18.00M15.588457268119894 27L0.00 36.00
+  M15.588457268119894 27L15.59 45.00M15.588457268119894 27L31.18 36.00M15.588457268119894 27L31.18 18.00
+  M15.588457268119894 27L31.18 27.00M15.588457268119894 27L23.38 13.50M15.588457268119894 27L7.79 13.50
+  M15.588457268119894 27L0.00 27.00M15.588457268119894 27L7.79 40.50M15.588457268119894 27L23.38 40.50`;
 ---
 
 <BaseLayout title="Iniciar sesión | Kintumed">
   <main
-    data-entrar
-    class="fondo-puntos flex min-h-screen items-center justify-center bg-surface-soft px-4 py-8 sm:px-6 lg:px-8"
+    class="relative flex min-h-screen items-center justify-center overflow-hidden bg-washi p-3 lg:p-6"
   >
+    <svg
+      class="pointer-events-none absolute inset-0 h-full w-full text-brand"
+      data-asanoha="tinta"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <pattern id="asanoha-tinta" width="31.177" height="54" patternUnits="userSpaceOnUse">
+          <path
+            d={TRAZO_ASANOHA}
+            fill="none"
+            stroke="currentColor"
+            stroke-opacity="0.09"
+            stroke-width="1"></path>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#asanoha-tinta)"></rect>
+    </svg>
     <div
-      class="mx-auto grid w-full max-w-sm overflow-hidden rounded-surface border border-hairline bg-canvas
-          sm:max-w-md lg:min-h-[var(--height-auth-card)] lg:max-w-5xl
-          lg:grid-cols-[var(--width-auth-brand)_1fr] lg:gap-6 lg:p-4"
+      class="bloque bloque-1 relative grid w-full min-w-0 max-w-sm sm:max-w-md
+          lg:min-h-[var(--height-auth-card)] lg:max-w-5xl overflow-hidden rounded-surface sombra-suave
+          border border-hairline bg-canvas lg:grid-cols-[var(--width-auth-brand)_minmax(0,1fr)]"
     >
       <section
-        class="hidden flex-col justify-between gap-8 rounded-surface bg-navy p-10 text-center lg:flex"
+        class="relative flex flex-col justify-between gap-4 bg-navy p-6 text-center lg:gap-8 lg:p-10"
         aria-label="Kintumed"
       >
-        <div class="flex flex-1 flex-col items-center justify-center gap-3">
-          <SimboloRuta variante="login" clase="mx-auto h-20 w-auto text-canvas" />
-          <p class="text-display font-bold leading-none tracking-tight text-canvas">Kintumed</p>
+        <svg
+          class="pointer-events-none absolute inset-0 h-full w-full text-canvas"
+          data-asanoha="claro"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <pattern id="asanoha-claro" width="31.177" height="54" patternUnits="userSpaceOnUse">
+              <path
+                d={TRAZO_ASANOHA}
+                fill="none"
+                stroke="currentColor"
+                stroke-opacity="0.16"
+                stroke-width="1"></path>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#asanoha-claro)"></rect>
+        </svg>
+        <div class="relative flex flex-1 flex-col items-center justify-center gap-3">
+          <SimboloRuta variante="login" clase="mx-auto h-12 w-auto lg:h-20" />
+          <p class="text-heading-large font-bold leading-none tracking-tight text-canvas lg:text-display">Kintumed</p>
         </div>
-
-        <div class="space-y-6">
-          <div class="space-y-2 text-left">
+        <div class="relative space-y-6 text-left">
+          <div class="space-y-2">
             <p class="text-heading-medium font-semibold leading-snug text-canvas">
               Cada traslado, con su trazabilidad completa.
             </p>
@@ -59,144 +119,122 @@ const mensajeError = errorParam
               acción.
             </p>
           </div>
-
-          <p class="border-t border-navy-soft pt-4 text-caption text-navy-text">
+          <p class="border-t border-navy-soft pt-4 text-caption text-navy-muted">
             Kintumed · Proyecto de Título INACAP Temuco
           </p>
         </div>
       </section>
 
-      <div class="flex w-full min-w-0 flex-col justify-between gap-6 p-6 sm:p-8 lg:p-10">
-        <div class="space-y-4">
-          <div
-            class="mb-2 flex items-center justify-center gap-3 rounded-control bg-primary px-4 py-2.5 text-canvas
-                lg:hidden"
-          >
-            <SimboloRuta variante="marca" clase="h-6 w-auto shrink-0" />
-            <span class="text-heading-large font-bold leading-tight tracking-tight text-canvas">Kintumed</span>
-          </div>
+      <div class="grid w-full min-w-0 content-start gap-4 p-6 sm:p-8 lg:p-10">
+        <div>
+          <h1 class="titulo-revela text-heading-large font-semibold tracking-tight text-ink">
+            <span data-revelar class="inline-block">Iniciar sesión</span>
+          </h1>
+          <p class="mt-1 text-base text-body">
+            Ingrese con su cuenta institucional para continuar.
+          </p>
+        </div>
 
-          <div>
-            <h1 class="text-heading-large font-semibold tracking-tight text-ink">Iniciar sesión</h1>
-            <p class="mt-1 text-base text-body">
-              Ingrese con su cuenta institucional para continuar.
-            </p>
-          </div>
-
-          {mensajeError && (
+        {
+          mensajeError && (
             <div
               role="alert"
               tabindex="-1"
-              class="rounded-control border border-hairline bg-alert-background p-3.5 text-base text-ink
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              class={`${AVISO_BASE} border-alert-accent bg-alert-background focus-visible:outline-none
+                  ${ANILLO_FOCO}`}
               data-testid="login-error-alert"
             >
-              <div class="flex items-start gap-2">
-                <svg
-                  class="mt-0.5 h-5 w-5 shrink-0 text-alert-accent"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill-rule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-                <span>{mensajeError}</span>
-              </div>
+              <Icono nombre="alerta" clase="mt-0.5 size-5 shrink-0 text-alert-accent" />
+              <span>{mensajeError}</span>
             </div>
-          )}
+          )
+        }
 
-          <form
-            class="space-y-4"
-            action="/api/auth/login"
-            method="POST"
-            data-astro-reload
-            novalidate
-            data-testid="login-form"
-          >
-            <div class="grid gap-1.5">
-              <label for="email" class="text-label font-semibold text-ink">
-                Correo electrónico institucional
-              </label>
+        <form
+          class="grid gap-4"
+          action="/api/auth/login"
+          method="POST"
+          data-astro-reload
+          novalidate
+          data-testid="login-form"
+        >
+          <div class="grid gap-1.5">
+            <label for="email" class={ETIQUETA_CAMPO}>
+              Correo electrónico institucional
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              spellcheck="false"
+              required
+              placeholder="operadora@kintumed.local"
+              class={CAMPO}
+              data-testid="email-input"
+            />
+          </div>
+
+          <div class="grid gap-1.5">
+            <label for="password" class={ETIQUETA_CAMPO}>Contraseña</label>
+            <div class="relative flex items-center">
               <input
-                id="email"
-                name="email"
-                type="email"
-                autocomplete="email"
-                spellcheck="false"
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
                 required
-                placeholder="operadora@kintumed.local"
-                class={CAMPO}
-                data-testid="email-input"
+                placeholder="••••••••"
+                class={`${CAMPO} pr-12`}
+                data-testid="password-input"
               />
+              <button
+                type="button"
+                class={`absolute right-0 inline-flex size-11 items-center justify-center rounded-control text-muted
+                  transition-colors hover:text-ink ${ANILLO_FOCO}`}
+                aria-label="Mostrar contraseña"
+                aria-pressed="false"
+                data-testid="password-toggle-button"
+              >
+                <span data-icono-mostrar>
+                  <Icono nombre="ojo" clase="size-5" />
+                </span>
+                <span hidden data-icono-ocultar>
+                  <Icono nombre="ojo-cerrado" clase="size-5" />
+                </span>
+              </button>
             </div>
+          </div>
 
-            <div class="grid gap-1.5">
-              <label for="password" class="text-label font-semibold text-ink">Contraseña</label>
-              <div class="relative flex items-center">
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  required
-                  placeholder="••••••••"
-                  class={`${CAMPO} pr-12`}
-                  data-testid="password-input"
+          <button
+            type="submit"
+            class={`${BOTON_PRIMARIO} w-full`}
+            data-testid="login-submit-button"
+          >
+            <span data-texto-envio>Iniciar sesión</span>
+            <span hidden data-spinner-envio class="inline-flex items-center justify-center">
+              <svg
+                class="size-5 animate-spin motion-reduce:animate-none"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2" class="opacity-25" />
+                <path
+                  d="M17 10a7 7 0 0 0-7-7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
                 />
-                <button
-                  type="button"
-                  class={`absolute right-0 inline-flex size-11 items-center justify-center rounded-control text-muted
-                    transition-colors hover:text-ink ${ANILLO_FOCO}`}
-                  aria-label="Mostrar contraseña"
-                  aria-pressed="false"
-                  data-testid="password-toggle-button"
-                >
-                  <span data-icono-mostrar>
-                    <Icono nombre="ojo" clase="size-5" />
-                  </span>
-                  <span hidden data-icono-ocultar>
-                    <Icono nombre="ojo-cerrado" clase="size-5" />
-                  </span>
-                </button>
-              </div>
-            </div>
+              </svg>
+              <span class="sr-only">Iniciando sesión…</span>
+            </span>
+          </button>
+        </form>
 
-            <button
-              type="submit"
-              class={`${BOTON_PRIMARIO} w-full`}
-              data-testid="login-submit-button"
-            >
-              <span data-texto-envio>Iniciar sesión</span>
-              <span hidden data-spinner-envio class="inline-flex items-center justify-center">
-                <svg
-                  class="size-5 animate-spin motion-reduce:animate-none"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2" class="opacity-25" />
-                  <path
-                    d="M17 10a7 7 0 0 0-7-7"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                <span class="sr-only">Iniciando sesión…</span>
-              </span>
-            </button>
-          </form>
-        </div>
-
-        <p class="text-center text-caption text-body">
-          Si no puede acceder, contacte al administrador de su unidad.
-        </p>
+        <Aviso tono="info">Si no puede acceder, contacte al administrador de su unidad.</Aviso>
       </div>
     </div>
   </main>

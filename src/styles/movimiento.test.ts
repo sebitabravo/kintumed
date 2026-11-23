@@ -80,4 +80,51 @@ describe("movimiento de interfaz", () => {
     expect(sinPreferencia).toContain(".entrada-js [data-revelar]");
     expect(reduced).not.toContain("[data-revelar]");
   });
+
+  it("funde el morfo de etiqueta y el filtrado de listas solo por color y opacidad", () => {
+    expect(styles).toContain('[data-morfo][data-morfo-cambia="true"] [data-morfo-texto]');
+    expect(styles).toContain("[data-morfo] [data-morfo-texto]");
+    expect(styles).toContain('[data-fundido][data-filtrando="true"] > *');
+  });
+});
+
+describe("celebración de hitos", () => {
+  it("declara la escena de ruta, el check y las fases del disparo", () => {
+    expect(styles).toContain(".celebracion-escena");
+    expect(styles).toContain(".celebracion-escena .ambulancia");
+    expect(styles).toContain("offset-path");
+    expect(styles).toContain('.celebracion-escena[data-fase="alta"] .ambulancia');
+    expect(styles).toContain('.celebracion-escena[data-fase="despacho"] .ambulancia');
+    expect(styles).toContain('.celebracion-escena[data-fase="llegada"] .ambulancia');
+    expect(styles).toContain(".check-sutil.activo");
+  });
+
+  it("recorre la ruta solo con opacidad y offset-distance en los keyframes", () => {
+    for (const nombre of ["ambulancia-alta", "ambulancia-despacho", "ambulancia-llegada"]) {
+      const cuerpo = styles.match(new RegExp(`@keyframes ${nombre}\\s*\\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
+      const propiedades = (cuerpo.match(/^\s+([\w-]+):/gm) ?? []).map((propiedad) => propiedad.trim());
+      expect(cuerpo).not.toBe("");
+      for (const propiedad of propiedades) expect(["opacity:", "offset-distance:", "transform:"]).toContain(propiedad);
+    }
+  });
+
+  it("no anima el trazo del check ni lo dibuja con keyframes", () => {
+    expect(styles).not.toContain("@keyframes trazo");
+    expect(styles).toContain(".check-sutil.activo path");
+    expect(styles).toContain("stroke-dashoffset: 0");
+  });
+
+  it("vuelve la ambulancia estática y el halo visible por opacidad con movimiento reducido", () => {
+    const reduced = styles.slice(styles.indexOf("@media (prefers-reduced-motion: reduce)"));
+
+    expect(reduced).toContain(".celebracion-escena[data-fase] .ambulancia");
+    expect(reduced).toContain("animation: aparecer");
+    expect(reduced).toContain('.celebracion-escena[data-fase="llegada"] .halo-destino');
+  });
+
+  it("enciende el halo de llegada con retraso css y solo opacidad", () => {
+    expect(styles).toContain("@keyframes aparecer-halo");
+    const cuerpo = styles.match(/@keyframes aparecer-halo\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(cuerpo).not.toContain("transform");
+  });
 });

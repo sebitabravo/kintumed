@@ -1,0 +1,22 @@
+---
+/*
+ * Celebración de hitos confirmados (T9): envoltorio de la isla para páginas Astro. El disparo es único
+ * y el timing vive en el CSS (`.celebracion-escena` en src/styles/global.css). Aquí solo pasan datos
+ * serializables: el cierre interactivo (`onCerrar`) se cablea desde otra isla o quien gestione el estado,
+ * porque Astro no puede pasar funciones desde el SSR. La isla corre client:load porque `visible` puede
+ * cambiar tras hidratar y client:visible no hidrataría un contenedor sin tamaño.
+ */
+import Celebracion from "@/components/ui/Celebracion";
+import type { FaseCelebracion } from "@/components/ui/Celebracion";
+
+interface Props {
+  visible?: boolean;
+  titulo: string;
+  detalle?: string;
+  fase?: FaseCelebracion;
+}
+
+const { visible = false, titulo, detalle, fase } = Astro.props;
+---
+
+<Celebracion client:load visible={visible} titulo={titulo} detalle={detalle} fase={fase} />

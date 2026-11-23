@@ -22,6 +22,7 @@ yarn-debug.log*
 coverage/
 playwright-report/
 test-results/
+design/
 
 # Supabase local
 supabase/.branches/

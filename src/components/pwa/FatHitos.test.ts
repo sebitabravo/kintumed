@@ -532,7 +532,7 @@ describe("celebración del envío de hitos (T10b/S4, D-112)", () => {
     }
   });
 
-  it("el reenvío o el replay de la cola no celebra: una sola escena por acción del usuario", async () => {
+  it("la escena del envío en vivo no se duplica al re-renderizar ni reaparece al remontar (replay)", async () => {
     vi.useFakeTimers();
     const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
       ...respuestaServidor("salida").hito,

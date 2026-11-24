@@ -131,8 +131,9 @@ export type CelebracionHito = {
 };
 
 /* Celebra el momento en que el usuario completó la acción: el envío queda guardado (pendiente de
-   sincronizar) o confirmado por el servidor. El texto dice la verdad de cada caso. Los reenvíos de la
-   cola, los replays y los remontajes no pasan por aquí: la escena vive solo en el envío en vivo. */
+   sincronizar) o confirmado por el servidor. El texto dice la verdad de cada caso. Esta función por
+   sí sola no distingue el origen del envío: la garantía de que reenvíos, replays y remontajes no
+   celebran vive en los llamadores, que la invocan solo desde registrar(), tras la acción del usuario. */
 export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito {
   const hora = formatearHora(respuesta.ocurridoEn).replace(/\.$/, "");
   if (respuesta.pendiente) {

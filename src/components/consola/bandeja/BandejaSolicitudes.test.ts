@@ -47,9 +47,15 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
       },
     });
 
+  // Extracción de la fila y sus celdas del HTML renderizado, compartida por los tests de abajo.
+  const filaEscritorio = (html: string): string =>
+    html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
+
+  const celdasDeFila = (fila: string): string[] => fila.match(/<td[\s\S]*?<\/td>/g) ?? [];
+
   it("renderiza filas densas de 48 px con la etiqueta de estado como píldora del grupo", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
+    const fila = filaEscritorio(html);
 
     expect(fila).toContain("h-12");
     expect(fila).toContain("rounded-pill border");
@@ -79,12 +85,12 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
   // Defecto en navegador (1440×900): la columna «Próxima acción» se aplasta (~30 px), «Programar
   // traslado» se parte en vertical y «Ver detalle»/«Ver historial» se apilan palabra a palabra;
   // la fila crece a ~100 px en vez de la densidad de 48 px de DESIGN.md (Tablas e inbox).
-  // Decisión A (fix3): la celda deja nowrap para poder partirse en dos líneas a 1280 px sin
+  // La celda deja nowrap para poder partirse en dos líneas a 1280 px sin
   // desbordar; los enlaces conservan nowrap porque nunca se parten por palabra.
   it("mantiene la próxima acción legible y los enlaces de detalle sin partidos de palabra", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
-    const celdas = fila.match(/<td[\s\S]*?<\/td>/g) ?? [];
+    const fila = filaEscritorio(html);
+    const celdas = celdasDeFila(fila);
 
     expect(fila).toContain("h-12");
     expect(celdas[6]).not.toContain("whitespace-nowrap");
@@ -93,7 +99,7 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(celdas[7]).toMatch(/<a[^>]*class="[^"]*whitespace-nowrap[^"]*"[^>]*>\s*Ver historial/);
   });
 
-  // Efecto secundario medido (fix2): con layout automático las columnas nowrap elevan el ancho
+  // Efecto secundario medido: con layout automático las columnas nowrap elevan el ancho
   // mínimo de la tabla (~1169 px) por sobre el contenedor (~1070 px a 1440) y la tarjeta con
   // overflow-hidden recorta «Detalle». La maqueta Hanami usa table al 100 %: se fija el ancho con
   // table-fixed + colgroup y se trunca con title en las columnas largas (Traslado, Recibida).
@@ -106,17 +112,17 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(colgroup.match(/<col\b/g)?.length).toBe(8);
   });
 
-  // Encargo fix3, decisión A: cero elipsis en cualquiera de las ocho columnas, en ningún ancho.
+  // Cero elipsis en cualquiera de las ocho columnas, en ningún ancho.
   it("no muestra elipsis en ninguna celda de la fila de escritorio", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
-    const celdas = fila.match(/<td[\s\S]*?<\/td>/g) ?? [];
+    const fila = filaEscritorio(html);
+    const celdas = celdasDeFila(fila);
 
     expect(celdas).toHaveLength(8);
     for (const celda of celdas) expect(celda).not.toContain("truncate");
   });
 
-  // Encargo fix3, decisión A: el colgroup se repagina por rango de viewport. A 1280 px las columnas
+  // El colgroup se repagina por rango de viewport. A 1280 px las columnas
   // estrechas reciben sus mínimos de dos líneas y Traslado el mínimo de la clave nowrap; desde
   // 1408 px (contenedor estable en 1072 px) Tiempo, Estado, Propietario y Próxima acción vuelven a
   // una línea. Porcentajes del col de Traslado y Estado van con su mínimo exacto sobre 944 y 1072 px.
@@ -131,13 +137,13 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(cols[6]).toContain("min-[1408px]:w-[15.4%]"); // Próxima acción en una línea
   });
 
-  // Encargo fix3: nada de elipsis por carácter en datos operativos (Traslado, Recibida, Detalle).
+  // Nada de elipsis por carácter en datos operativos (Traslado, Recibida, Detalle).
   // Traslado muestra la clave en una línea (nowrap lo exige el e2e) y el recinto debajo con
   // envoltura normal; los title conservan el texto íntegro para el tooltip.
   it("no trunca por carácter Traslado, Recibida ni Detalle y conserva clave y recinto completos", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
-    const celdas = fila.match(/<td[\s\S]*?<\/td>/g) ?? [];
+    const fila = filaEscritorio(html);
+    const celdas = celdasDeFila(fila);
 
     expect(celdas[1]).not.toContain("truncate"); // Traslado
     expect(celdas[2]).not.toContain("truncate"); // Recibida
@@ -148,11 +154,11 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(celdas[1]).toMatch(/<span class="[^"]*text-caption[^"]*text-muted[^"]*"[^>]*>\s*Recinto demo/);
   });
 
-  // Encargo fix3: la fecha arriba y la hora abajo, legibles en dos líneas del mismo <time>.
+  // La fecha arriba y la hora abajo, legibles en dos líneas del mismo <time>.
   it("muestra la fecha y la hora en líneas separadas del mismo time", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
-    const recibida = fila.match(/<td[\s\S]*?<\/td>/g)?.[2] ?? "";
+    const fila = filaEscritorio(html);
+    const recibida = celdasDeFila(fila)[2] ?? "";
 
     expect(recibida).toMatch(/<time\b[^>]*datetime="2026-10-18T15:30:00\.000Z"[^>]*>/);
     const lineas = recibida.match(/<span class="block[^"]*"[^>]*>\s*([^<]+?)\s*<\/span>/g) ?? [];
@@ -161,12 +167,12 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(lineas[1]).toContain("12:30");
   });
 
-  // Encargo fix3: los dos enlaces de detalle se apilan en dos líneas del mismo ancho (palabras
+  // Los dos enlaces de detalle se apilan en dos líneas del mismo ancho (palabras
   // cortas, nunca elipsis); sin el alto mínimo de 44 px para que la fila siga siendo de 48 px.
   it("apila los enlaces de detalle en dos líneas del mismo ancho", async () => {
     const html = await render();
-    const fila = html.match(/<tr[^>]*data-testid="bandeja-fila-[^"]+"[^>]*>[\s\S]*?<\/tr>/)?.[0] ?? "";
-    const detalle = fila.match(/<td[\s\S]*?<\/td>/g)?.[7] ?? "";
+    const fila = filaEscritorio(html);
+    const detalle = celdasDeFila(fila)[7] ?? "";
 
     expect(detalle).toMatch(/<div class="flex flex-col[^"]*">\s*<a/);
     expect(detalle).toContain("min-h-0!");

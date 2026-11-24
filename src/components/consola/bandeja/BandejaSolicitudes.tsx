@@ -58,7 +58,7 @@ const FORMATO_FECHA = new Intl.DateTimeFormat("es-CL", {
   timeZone: "America/Santiago",
 });
 
-// Encargo fix3: la columna «Recibida» parte la marca de tiempo en dos líneas legibles (fecha
+// La columna «Recibida» parte la marca de tiempo en dos líneas legibles (fecha
 // arriba, hora abajo) del mismo <time>; se formatean por separado para no adivinar el separador.
 const FORMATO_FECHA_CORTA = new Intl.DateTimeFormat("es-CL", {
   dateStyle: "short",
@@ -132,8 +132,11 @@ const EnlaceDetalle = ({
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
   const etiqueta = enlace === historial ? "Ver historial" : "Ver detalle";
   return (
-    // En la tabla de escritorio los dos enlaces se apilan en dos líneas del mismo ancho (encargo
-    // fix3); sin el alto mínimo de 44 px la fila de 48 px se mantiene. Las tarjetas siguen en una línea.
+    // En la tabla de escritorio los dos enlaces se apilan en dos líneas del mismo ancho; sin el
+    // alto mínimo de 44 px la fila de 48 px se mantiene. En tarjetas comparten línea y cabe sin
+    // desborde: medido en el DOM real, la celda mide 254 px a 320 y 324 px a 390, mientras el
+    // contenido nowrap fijo ocupa 163 px («Ver detalle» 73 + gap 8 + «Ver historial» 82); un
+    // flex-wrap aquí rompería la pareja de enlaces sin necesidad.
     <div class={apilado ? "flex flex-col items-start" : "flex flex-nowrap gap-2"}>
       {enlace ? (
         <a
@@ -385,7 +388,12 @@ export default function BandejaSolicitudes({
               mide 944 px a 1280 (barra 256) y queda fijo en 1072 px desde 1408. Por eso dos
               rangos: hasta 1407 las columnas estrechas reciben sus mínimos de dos líneas y nada
               se recorta; desde 1408 Tiempo, Estado, Propietario y Próxima acción vuelven a una
-              línea. Traslado conserva el mínimo de la clave nowrap en ambos rangos. */}
+              línea. Traslado conserva el mínimo de la clave nowrap en ambos rangos. Los porcentajes
+              no llegan al 100 % (suman 89,1 % en el rango base y 98,1 % desde 1408): en table-fixed
+              el sobrante se reparte proporcionalmente entre las col con width fijado, así que
+              ninguna columna baja de su mínimo. Medido en el DOM real: cada col recibe ×1,122 a
+              1280 px (contenedor de 944 px) y ×1,019 desde 1408 (1072 px), y la tabla no se
+              desborda (scrollWidth == clientWidth en ambos anchos). */}
             <table class="w-full table-fixed border-collapse text-left text-base">
               <caption class="sr-only">
                 Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero

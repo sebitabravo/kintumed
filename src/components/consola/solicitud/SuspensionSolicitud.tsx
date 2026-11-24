@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { mensajeErrorSuspension, prepararSuspension } from "@/lib/solicitud/suspension-presentacion";
+import { codigoErrorCuerpo } from "./cuerpo-error";
 
 interface Props {
   solicitudId: string;
@@ -34,8 +35,8 @@ export default function SuspensionSolicitud({ solicitudId, motivos }: Props) {
         window.location.reload();
         return;
       }
-      const cuerpo = await respuesta.json().catch(() => null) as { error?: string } | null;
-      setError(mensajeErrorSuspension(cuerpo?.error ?? "error_interno"));
+      const cuerpo = await respuesta.json().catch(() => null);
+      setError(mensajeErrorSuspension(codigoErrorCuerpo(cuerpo) ?? "error_interno"));
     } catch {
       setError(mensajeErrorSuspension("error_interno"));
     } finally {

@@ -1,10 +1,22 @@
+# CI en modo manual (D-114): la cuenta Free se quedó sin minutos de GitHub Actions y cada job muere sin arrancar
+# («The job was not started because recent account payments have failed or your spending limit needs to
+# be increased»).
+#
+# Para reactivar el CI:
+#   1. Resolver «Billing & plans» en GitHub (pagos pendientes o subir el spending limit).
+#   2. Restituir los disparos automáticos; el bloque on: debe volver a quedar:
+#        on:
+#          pull_request:
+#            branches: [develop, main]
+#          push:
+#            branches: [develop, main]
+#          workflow_dispatch:
+#   3. Conservar el bloque de abajo (cancela el run anterior del mismo ref).
+
 name: CI
 
+# Disparo manual: no corre en push ni en pull_request mientras no haya minutos (D-114).
 on:
-  pull_request:
-    branches: [develop, main]
-  push:
-    branches: [develop, main]
   workflow_dispatch:
 
 permissions:

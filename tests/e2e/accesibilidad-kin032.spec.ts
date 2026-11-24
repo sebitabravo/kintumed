@@ -70,6 +70,12 @@ const RUTAS_AUDITADAS: readonly RutaAuditada[] = [
   { patron: "/admin", rol: "admin", ruta: () => "/admin", encabezado: "Administración" },
   { patron: "/admin/usuarios", rol: "admin", ruta: () => "/admin/usuarios", encabezado: "Usuarios" },
   { patron: "/admin/catalogos", rol: "admin", ruta: () => "/admin/catalogos", encabezado: "Catálogos" },
+  {
+    patron: "/admin/auditoria",
+    rol: "admin",
+    ruta: () => "/admin/auditoria",
+    encabezado: "Auditoría de accesos",
+  },
   { patron: "/consola", rol: "auditor", ruta: () => "/consola", encabezado: "Coordinación de traslados" },
   {
     patron: "/consola/solicitudes",

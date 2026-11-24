@@ -595,6 +595,8 @@ export const auditoriaAcceso = pgTable("auditoria_acceso", {
   ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
 }, (t) => [
   index("auditoria_acceso_usuario_id_idx").on(t.usuarioId),
+  // KIN-029 (CU-15): sostiene el orden descendente de la consulta paginada con desempate por id.
+  index("auditoria_acceso_ocurrido_en_id_idx").on(t.ocurridoEn, t.id),
   check("auditoria_acceso_accion_largo", sql`char_length(accion) <= 30`),
   check("auditoria_acceso_resultado_largo", sql`char_length(resultado) <= 10`),
 ]);

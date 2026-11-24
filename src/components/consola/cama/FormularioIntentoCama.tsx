@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import Spinner from "@/components/ui/Spinner";
+import { z } from "zod";
+import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
@@ -22,6 +23,16 @@ const ETIQUETAS_ERROR: Record<keyof ValoresIntentoCama, string> = {
   receptorCargo: "Cargo del receptor",
   servicioSalaCama: "Servicio, sala y cama en destino",
 };
+
+// Cuerpo de error de la API de cama; `looseObject` para no descartar campos futuros del backend.
+const esquemaCuerpoError = z.looseObject({ error: z.string().optional() });
+
+// Ante un cuerpo que no cumple la forma (o no es JSON) se cae en el mensaje del error interno.
+export function mensajeErrorRespuesta(cuerpo: unknown): string {
+  const parseo = esquemaCuerpoError.safeParse(cuerpo);
+  const codigo = parseo.success ? parseo.data.error : undefined;
+  return MENSAJES_ERROR_CAMA[codigo ?? ""] ?? MENSAJES_ERROR_CAMA.error_interno;
+}
 
 export default function FormularioIntentoCama({ solicitudId, recintos }: Props) {
   const [valores, setValores] = useState<ValoresIntentoCama>({
@@ -79,8 +90,8 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
         window.location.reload();
         return;
       }
-      const cuerpo = await respuesta.json().catch(() => null) as { error?: string } | null;
-      setError(MENSAJES_ERROR_CAMA[cuerpo?.error ?? ""] ?? MENSAJES_ERROR_CAMA.error_interno);
+      const cuerpo = await respuesta.json().catch(() => null);
+      setError(mensajeErrorRespuesta(cuerpo));
     } catch {
       setError(MENSAJES_ERROR_CAMA.error_interno);
     } finally {
@@ -92,7 +103,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
   const visibles = resultado ? camposVisiblesIntento(resultado) : { receptorCargo: false, servicioSalaCama: false };
 
   return (
-    <form class="space-y-5" onSubmit={enviar} noValidate>
+    <form class="space-y-5" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {Object.keys(errores).length > 0 && (
         <section
           id="resumenErrores"
@@ -209,10 +220,9 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
         </p>
       )}
 
-      <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-        {enviando && <Spinner />}
+      <BotonEnviando type="submit" enviando={enviando} class={BOTON_PRIMARIO}>
         <span>{enviando ? "Registrando intento…" : "Registrar intento"}</span>
-      </button>
+      </BotonEnviando>
     </form>
   );
 }

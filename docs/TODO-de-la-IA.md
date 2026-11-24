@@ -31,9 +31,17 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
 
 Cada uno tiene dueño y no se inventa una resolución.
 
-1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Mientras tanto la verificación es local y los PR
-   se mergean con `--admin` declarando la evidencia. Con cuota: correr los jobs `integration` y `e2e` y retirar el
-   reintento del flake de `playwright.config.ts` solo después de varias corridas verdes.
+1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Cada job muere al segundo sin ejecutar pasos y el
+   check-run declara: «The job was not started because recent account payments have failed or your spending limit needs
+   to be increased». El CI quedó en modo manual (D-114, commit `de729dc`): `ci.yml` hoy solo corre por
+   `workflow_dispatch`; los disparos de `push` y `pull_request` se retiraron con los siete jobs intactos y los pasos
+   para volver atrás están en el comentario inicial del propio archivo.
+   - Pendiente concreto: revisar «Billing & plans» (pagos fallidos o subir el spending limit) y reactivar el CI con los
+     disparos automáticos según ese comentario.
+   - Mientras tanto el gate es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites e2e; los PR se
+     mergean con `--admin` declarando la evidencia.
+   - Con cuota: correr los jobs `integration` y `e2e` y retirar el reintento del flake de `playwright.config.ts` solo
+     después de varias corridas verdes.
 2. **Licencia (D-16).** Comunicación a la Dirección de Transferencia Tecnológica de INACAP **antes del 7-dic-2026**
    (Política de PI, §5.4) y conformidad escrita de Luis Huiriqueo como coautor (Ley 17.336, art. 23; hoy consta por
    WhatsApp). El repositorio no debe publicarse ni transferirse (KIN-040) antes.
@@ -60,9 +68,11 @@ Cada uno tiene dueño y no se inventa una resolución.
     de GitHub no lo permite.
 13. **Planificación.** Replanificar el cronograma con el dueño (Figura 26 del Informe 2) y confirmar con el docente la
     rotación del rol de jefe de proyecto en un equipo de dos.
-14. **Reset local de la semilla.** Operación del dueño tras respaldo, con confirmación contra la base local correcta
-    (`docs/configuracion-supabase.md`). Los E2E dejan filas que el siguiente chequeo de semilla rechaza: correr
-    integración primero o reconstruir la base local.
+14. **Reset local de la semilla.** Resuelto el 24-nov-2026 con la reconstrucción de la base local. El procedimiento
+    para el próximo caso (los E2E dejan filas que el chequeo de semilla rechaza): `supabase db reset` deja la base
+    vacía y después siguen los pasos 3 a 5 de `docs/configuracion-supabase.md` (`pnpm db:migrate`,
+    `pnpm exec supabase migration up --db-url "$DATABASE_URL"` y `pnpm db:seed`). Toda reconstrucción destruye datos
+    locales: exige confirmación contra la base local correcta; nunca contra una base remota.
 15. **Videos de KIN-024.** Los tres videos (≈50 MB, `docs/media/`) ya están en el historial de git; quitarlos del árbol no
     reduce el repositorio y reescribir historia no se justifica en un repositorio privado. Publicarlos fuera del repo
     es una decisión de difusión del dueño.
@@ -95,7 +105,9 @@ Cada uno tiene dueño y no se inventa una resolución.
   directo no sirve porque aplica las migraciones antes que Drizzle. Los ids de catálogo del dataset usan 9001+.
 - **Orden de verificación local.** `pnpm check`, `pnpm lint`, `pnpm test:coverage`, `pnpm test:pwa-icons`,
   `pnpm test:sw-build`, `pnpm build`, después `pnpm test:integration` y por último `pnpm test:e2e` (los E2E escriben
-  sobre filas sembradas).
+  sobre filas sembradas, pero desde `62059ab` cada spec aísla sus datos de lo acumulado en la base local y ya no
+  falla por corridas previas; el selector muerto de la hamburguesa en `matriz-roles.spec.ts` se corrigió en esta
+  misma ronda (24-nov-2026) hacia la franja móvil del rediseño, con la verificación y el umbral de 44 px intactos).
 - **Regla de imports del dominio.** El guard local no emite diagnóstico propio para `import x = require(...)` hacia un
   adaptador; el ESLint predeterminado ya rechaza `require`, así que no es un escape real. Agregar una prueba explícita
   si se amplía la regla.
@@ -109,4 +121,5 @@ Cada uno tiene dueño y no se inventa una resolución.
 
 Los issues abiertos KIN-026 a KIN-047 (KPI, exportación, auditoría paginada, health check, k6, axe en todas las páginas,
 backup, despliegue, evaluación, documentación final, tag v1.0.0, política de logout offline) son trabajo futuro del
-plan; el repo pide un issue a la vez y sin inventar alcance.
+plan; el repo pide un issue a la vez y sin inventar alcance. Excepción: KIN-029 (auditoría paginada) quedó
+implementado en esta rama (24-nov-2026); el issue sigue abierto y se cierra con su revisión y PR.

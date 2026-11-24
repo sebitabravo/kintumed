@@ -69,8 +69,18 @@ const assertMobileTargets = async (page: Page): Promise<void> => {
   expect(cssPixel(skipLinkTarget!.width)).toBeGreaterThanOrEqual(44);
   expect(cssPixel(skipLinkTarget!.height)).toBeGreaterThanOrEqual(44);
 
+  // El rediseño Hanami (D-65) reemplazó la hamburguesa `details` por la franja con desplazamiento horizontal;
+  // el equivalente real del objetivo previo es el enlace activo de esa franja en móvil.
+  const franjaActivo = page.locator('header nav[aria-label="Navegación móvil"] a[aria-current="page"]');
+  await franjaActivo.focus();
+  await expect(franjaActivo).toBeVisible();
+  const franjaActivoCaja = await franjaActivo.boundingBox();
+  expect(franjaActivoCaja).not.toBeNull();
+  expect(cssPixel(franjaActivoCaja!.width)).toBeGreaterThanOrEqual(44);
+  expect(cssPixel(franjaActivoCaja!.height)).toBeGreaterThanOrEqual(44);
+
   const targets = await page
-    .locator("main a[href], main button, main summary, header [data-menu-movil] > summary")
+    .locator("main a[href], main button, main summary, header nav[aria-label='Navegación móvil'] a[href]")
     .evaluateAll((elements) =>
       elements
         .filter((element) => {
@@ -280,6 +290,14 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     method: "GET",
     path: () => "/api/indicadores",
     allowedRoles: ["jefatura"],
+  },
+  {
+    // KIN-027 (CU-12): el middleware niega a operadora, gestor_cama y tripulación; generar archivos queda
+    // reservado a jefatura dentro del propio handler (src/lib/exportacion/roles.ts).
+    route: "/api/exportacion",
+    method: "GET",
+    path: () => "/api/exportacion",
+    allowedRoles: ["jefatura", "admin", "auditor"],
   },
 ];
 
@@ -768,6 +786,9 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
   await page.goto("/consola/cama");
   await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
 
+  await page.goto("/consola/exportacion");
+  await expect(page.getByRole("heading", { name: "Exportación estadística" })).toBeVisible();
+
   await verificarRedireccionDenegada({
     page,
     usuarioId: cuenta.id,
@@ -966,6 +987,19 @@ const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
     route: "/consola/historial/{id}",
     path: () => `/consola/historial/${solicitudId}`,
     denegaciones: soloRedireccion(["tripulacion"]),
+  },
+  {
+    // KIN-027 (CU-12): el middleware niega solo a tripulación; la guarda de la página (403 + aviso, sin
+    // auditar) excluye a operadora y gestor_cama (src/lib/exportacion/roles.ts: puedeAccederExportacion).
+    route: "/consola/exportacion",
+    path: () => "/consola/exportacion",
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(
+        ["operadora", "gestor_cama"],
+        "Esta pantalla está disponible para jefatura, administración y auditoría.",
+      ),
+    },
   },
   { route: "/pwa", path: () => "/pwa", denegaciones: soloRedireccion(CONSOLA_SIN_PWA) },
   {

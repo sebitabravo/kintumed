@@ -4,10 +4,12 @@ interface Props {
   descripcion?: string;
 }
 
+// Div, no <header>: la única etiqueta banner por página es la de BarraSuperior/BaseLayout (landmark único,
+// WCAG 2.4.1); un segundo <header> duplica el banner en las vistas con barra superior.
 const { titulo, descripcion } = Astro.props;
 ---
 
-<header class="flex flex-wrap items-end justify-between gap-4">
+<div class="flex flex-wrap items-end justify-between gap-4">
   <div class="min-w-0 space-y-1">
     <h1 class="titulo-revela text-heading-large font-semibold text-ink">
       <span data-revelar class="inline-block">{titulo}</span>
@@ -17,4 +19,4 @@ const { titulo, descripcion } = Astro.props;
   <div class="flex flex-wrap items-center gap-2">
     <slot />
   </div>
-</header>
+</div>

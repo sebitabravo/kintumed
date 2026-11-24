@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { UserRole } from "@/db/enums";
 import type { ResultadoAcceso } from "@/lib/login";
 
 export type AccionAuditada = "login" | "login_bloqueado" | "acceso_denegado";
@@ -36,4 +38,123 @@ export function direccionCliente(contexto: { readonly clientAddress: string }): 
   } catch {
     return null;
   }
+}
+
+// KIN-029 (RF-17, CU-15): la consulta de la auditoría solo la ve Jefatura y Administrador. La RLS
+// de auditoria_acceso es el piso de defensa y también admite al rol auditor; el recorte a los dos
+// roles del issue vive en middleware, API y navegación.
+export const ROLES_AUDITORIA = ["jefatura", "admin"] as const satisfies readonly UserRole[];
+
+export function puedeVerAuditoria(rol: UserRole): boolean {
+  return (ROLES_AUDITORIA as readonly string[]).includes(rol);
+}
+
+export const TAMANO_PAGINA_AUDITORIA = 20;
+export const TAMANOS_PAGINA_AUDITORIA = [10, 20, 50] as const;
+
+export const MENSAJES_ERROR_AUDITORIA = {
+  pagina: "La página debe ser un número entero positivo.",
+  tamano: "El tamaño de página debe ser 10, 20 o 50.",
+} as const;
+
+export type FiltrosAuditoria = { pagina: number; tamano: number };
+export type ErrorAuditoria = { campo: "pagina" | "tamano"; mensaje: string };
+
+export type ResultadoConsultaAuditoria =
+  | { ok: true; filtros: FiltrosAuditoria }
+  | { ok: false; errores: ErrorAuditoria[] };
+
+const ESQUEMA_CONSULTA_AUDITORIA = z.object({
+  pagina: z.coerce.number().int().min(1).max(10_000).optional().default(1),
+  tamano: z.coerce
+    .number()
+    .int()
+    .refine((valor) => (TAMANOS_PAGINA_AUDITORIA as readonly number[]).includes(valor))
+    .optional()
+    .default(TAMANO_PAGINA_AUDITORIA),
+});
+
+export function validarConsultaAuditoria(parametros: Record<string, string | undefined>): ResultadoConsultaAuditoria {
+  const presentes = Object.fromEntries(
+    Object.entries(parametros).filter(([, valor]) => typeof valor === "string" && valor.trim() !== ""),
+  );
+  const resultado = ESQUEMA_CONSULTA_AUDITORIA.safeParse(presentes);
+  if (!resultado.success) {
+    const errores = resultado.error.issues
+      .map((issue) => ({ campo: (issue.path[0] ?? "pagina") as ErrorAuditoria["campo"] }))
+      .map(({ campo }) => ({ campo, mensaje: MENSAJES_ERROR_AUDITORIA[campo] }));
+    return { ok: false, errores };
+  }
+  return { ok: true, filtros: resultado.data };
+}
+
+export type ActorAuditoria = { nombreVisible: string };
+export type FilaAuditoria = {
+  id: number;
+  accion: string;
+  recurso: string | null;
+  resultado: string;
+  ocurridoEn: string;
+  actor: ActorAuditoria | null;
+};
+
+export type ResultadoAuditoria = { ok: true; filas: FilaAuditoria[]; total: number } | { ok: false };
+
+const comoRegistro = (fila: unknown): Record<string, unknown> =>
+  fila && typeof fila === "object" ? (fila as Record<string, unknown>) : {};
+
+// Lectura paginada en orden descendente con desempate por id único: sin él, el rango puede repetir
+// u omitir filas entre páginas (mismo cuidado que la bandeja). Metadatos de acceso solamente: la
+// vista de auditoría nunca expone el payload de los eventos.
+export async function cargarAuditoria(
+  supabase: SupabaseClient,
+  filtros: FiltrosAuditoria,
+): Promise<ResultadoAuditoria> {
+  const desde = (filtros.pagina - 1) * filtros.tamano;
+  const { data, error, count } = await supabase
+    .from("auditoria_acceso")
+    .select("id, usuario_id, accion, recurso, resultado, ocurrido_en", { count: "exact" })
+    .order("ocurrido_en", { ascending: false })
+    .order("id", { ascending: false })
+    .range(desde, desde + filtros.tamano - 1);
+  if (error) return { ok: false };
+
+  const registros = (Array.isArray(data) ? data : []).map(comoRegistro);
+  const idsActor = [
+    ...new Set(
+      registros
+        .map((registro) => registro.usuario_id)
+        .filter((valor): valor is string => typeof valor === "string"),
+    ),
+  ];
+
+  const actores = new Map<string, string>();
+  if (idsActor.length > 0) {
+    const { data: cuentas, error: errorActores } = await supabase
+      .from("usuario")
+      .select("id, nombre_visible")
+      .in("id", idsActor);
+    if (errorActores) return { ok: false };
+    for (const cuenta of Array.isArray(cuentas) ? cuentas : []) {
+      const registro = comoRegistro(cuenta);
+      if (typeof registro.id === "string" && typeof registro.nombre_visible === "string") {
+        actores.set(registro.id, registro.nombre_visible);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    total: count ?? 0,
+    filas: registros.map((registro) => ({
+      id: Number(registro.id),
+      accion: typeof registro.accion === "string" ? registro.accion : "",
+      recurso: typeof registro.recurso === "string" ? registro.recurso : null,
+      resultado: typeof registro.resultado === "string" ? registro.resultado : "",
+      ocurridoEn: typeof registro.ocurrido_en === "string" ? registro.ocurrido_en : "",
+      actor: typeof registro.usuario_id === "string" && actores.has(registro.usuario_id)
+        ? { nombreVisible: actores.get(registro.usuario_id) ?? "Cuenta no disponible" }
+        : null,
+    })),
+  };
 }

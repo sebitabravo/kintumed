@@ -21,7 +21,10 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   let entrada: unknown;
   try {
     entrada = await request.json();
-  } catch {
+  } catch (error) {
+    // Sin mensaje crudo: SyntaxError puede citar fragmentos del cuerpo pedido (PII potencial).
+    const causa = error instanceof SyntaxError ? "sintaxis_json" : error instanceof Error ? error.name : "desconocida";
+    console.error("cuerpo_json_ilegible", { causa });
     return json(400, { error: "datos_invalidos" });
   }
 

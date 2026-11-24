@@ -25,6 +25,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
         { texto: "Usuarios", href: "/admin/usuarios" },
+        { texto: "Auditoría", href: "/admin/auditoria" },
         { texto: "Catálogos", href: "/admin/catalogos" },
         CERRAR_SESION,
       ];
@@ -45,6 +46,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Indicadores", href: "/consola/indicadores" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
+        { texto: "Auditoría", href: "/admin/auditoria" },
         CERRAR_SESION,
       ];
     case "auditor":

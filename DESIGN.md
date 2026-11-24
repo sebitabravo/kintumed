@@ -74,6 +74,12 @@ components:
     min_height: "44px"
     radius: "10px"
     border: "{colors.input_border}"
+    hover:
+      border: "{colors.brand}"
+      background: "{colors.brand_soft}"
+    pressed:
+      border: "{colors.brand_strong}"
+      background: "{colors.brand_soft}"
   focus_ring:
     width: "2px"
     color: "{colors.focus}"
@@ -119,7 +125,7 @@ diseñador; siguen obligatorios contraste 4,5:1 en texto y 3:1 en bordes y foco,
 
 ## Colors
 
-El color de marca es el índigo ai `{colors.brand}` (dirección visual Hanami, D-112). Las acciones principales usan `{colors.primary}` con texto `{colors.canvas}` y su estado hover y pulsado usa `{colors.primary_strong}`. `{colors.brand_soft}` identifica la navegación activa y los fondos de iconos. La barra lateral de la consola usa `{colors.glass}` con texto `{colors.body}`; el elemento activo usa `{colors.brand_soft}` con texto `{colors.brand_strong}`. El texto normal usa `{colors.body}` y el texto secundario `{colors.muted}` sobre `{colors.canvas}`, `{colors.washi}`, `{colors.surface_soft}` y `{colors.brand_soft}`. `{colors.washi}` es el fondo general de la consola y de la PWA; las tarjetas usan `{colors.canvas}` con la sombra `{shadow.soft}` y `{colors.hairline}` como separador decorativo, nunca como borde de campo. `{colors.fuji.background}` con acento `{colors.fuji.accent}` identifica el grupo neutro: chips informativos no interactivos, avatar y etiquetas de estado sin grupo. Los bordes de campos y componentes deben contrastar al menos 3:1 con cada fondo adyacente; usar `{colors.input_border}` o un color más oscuro. Todo texto debe alcanzar 4.5:1 como mínimo; `{colors.muted}` no se usa sobre los fondos tenues de estado, donde se prefiere `{colors.body}` o `{colors.ink}`.
+El color de marca es el índigo ai `{colors.brand}` (dirección visual Hanami, D-112). Las acciones principales usan `{colors.primary}` con texto `{colors.canvas}` y su estado hover y pulsado usa `{colors.primary_strong}`. `{colors.brand_soft}` identifica la navegación activa y los fondos de iconos. La barra lateral de la consola usa `{colors.glass}` con texto `{colors.body}`; el elemento activo usa `{colors.brand_soft}` con texto `{colors.brand_strong}`. El texto normal usa `{colors.body}` y el texto secundario `{colors.muted}` sobre `{colors.canvas}`, `{colors.washi}`, `{colors.surface_soft}` y `{colors.brand_soft}`. `{colors.washi}` es el fondo general de la consola y de la PWA; las tarjetas usan `{colors.canvas}` con la sombra `{shadow.soft}` y `{colors.hairline}` como separador decorativo, nunca como borde de campo. `{colors.fuji.background}` con acento `{colors.fuji.accent}` identifica el grupo neutro: chips informativos no interactivos, avatar y etiquetas de estado sin grupo. Los bordes de campos y componentes deben contrastar al menos 3:1 con cada fondo adyacente; usar `{colors.input_border}` o un color más oscuro. Los campos usan en reposo borde `{colors.input_border}` (decisión: 4,73:1 sobre `{colors.canvas}` y 4,23:1 sobre `{colors.surface_soft}`, ≥ 3:1); en hover borde `{components.input.hover.border}` con fondo `{components.input.hover.background}` y en pulsado borde `{components.input.pressed.border}` con fondo `{components.input.pressed.background}`, el mismo vocabulario de marca de las acciones secundarias. De los pares nuevos, el más exigente (borde de hover contra `{colors.surface_soft}`) mide 8,96:1 y el borde nunca baja de 8,50:1 contra su propio fondo; todo texto sobre `{colors.brand_soft}` supera 4,5:1, incluido el placeholder (`{colors.muted}`, 5,55:1). Todo texto debe alcanzar 4.5:1 como mínimo; `{colors.muted}` no se usa sobre los fondos tenues de estado, donde se prefiere `{colors.body}` o `{colors.ink}`.
 
 Los estados se identifican siempre con texto, además de su fondo y acento decorativo:
 
@@ -208,8 +214,10 @@ viven en `global.css`. El vocabulario compartido entre páginas e islas es:
   la primaria usa `{colors.primary}` con texto `{colors.canvas}`, la secundaria borde `{colors.input_border}` sobre
   `{colors.canvas}` y la terciaria solo texto `{colors.brand}`.
 - `ENLACE`: enlace con alto mínimo táctil y subrayado al pasar el puntero.
-- `CAMPO` y `ETIQUETA_CAMPO`: el campo con borde `{components.input.border}`
-  y la etiqueta en `{colors.body}` a `{typography.label}`.
+- `CAMPO` y `ETIQUETA_CAMPO`: el campo con borde `{components.input.border}` en reposo, borde
+  `{components.input.hover.border}` con fondo `{components.input.hover.background}` en hover y borde
+  `{components.input.pressed.border}` con fondo `{components.input.pressed.background}` en pulsado (Colors); la
+  etiqueta en `{colors.body}` a `{typography.label}`.
 - `TARJETA` y `TARJETA_INTERACTIVA`: superficie de radio `{rounded.surface}`, fondo `{colors.canvas}`, sombra
   `{shadow.soft}` y borde `{colors.hairline}`; la interactiva eleva `{motion.lift}` y cambia el borde a `{colors.brand}`
   al pasar el puntero o recibir foco (Movimiento).
@@ -218,6 +226,12 @@ viven en `global.css`. El vocabulario compartido entre páginas e islas es:
   `{colors.fuji.background}` y texto `{colors.ink}`; nunca es un control pulsable (para controles, las `BOTON_*`).
 - `CIFRAS_TABULARES`: cifras tabulares explícitas donde la base del documento no aplique.
 - `FILA_TABLA`: fila de tabla de 48 px (Tablas e inbox).
+- `BotonEnviando` (`src/components/ui/BotonEnviando.tsx`): el botón de envío de los formularios asíncronos. Con
+  `enviando` en verdadero deshabilita el botón conservando su objetivo táctil y su contraste (`disabled:bg-muted` de
+  las `BOTON_*`), muestra el `Spinner` junto al texto, marca `aria-busy` en el botón, anuncia «Enviando…» por una
+  región `aria-live="polite"` accesible y activa la barra fina del shell (`.barra-carga`, vía `activarBarraCarga`).
+  Aplicada en el alta de solicitud, la evaluación, el intento de cama y el cierre de atención de la PWA; una vista
+  asíncrona nueva la adopta en vez de improvisar su propio estado de carga.
 
 Clases auxiliares de `global.css` que usan las vistas: `boton-presion`, `boton-eleva`, `tarjeta-interactiva`,
 `sombra-suave`, `bloque` con `bloque-1` a `bloque-5` (entrada escalonada), `fila-escalonada` (filas de la bandeja con
@@ -233,7 +247,9 @@ acciones secundarias usan borde `{colors.input_border}` con fondo `{colors.canva
 y borde `{colors.brand}`) y las de peligro fondo `{colors.status.alert.background}` con borde
 `{colors.status.alert.accent}`. Botones y campos tienen al menos `{components.button.min_height}` de alto, radio
 `{components.button.radius}` (píldora) o `{rounded.control}` (campos) y separación conforme a la escala. El borde de
-campo es `{components.input.border}`. Los mensajes de validación describen el problema y el rango válido cuando
+campo es `{components.input.border}`. En hover el campo usa borde `{components.input.hover.border}` con fondo
+`{components.input.hover.background}`; en pulsado, borde `{components.input.pressed.border}` con fondo
+`{components.input.pressed.background}`; el reposo y el foco no cambian. Los mensajes de validación describen el problema y el rango válido cuando
 corresponda, por ejemplo: «El puntaje Glasgow debe estar entre 3 y 15».
 
 **Propuesta:** una acción primaria por pantalla y hasta cuatro acciones visibles por decisión; el resto va a un menú. Los objetivos táctiles se separan al menos `{spacing.xs}`. Una acción asíncrona deshabilita su botón mientras espera y muestra su progreso con texto. Cada campo tiene etiqueta visible; el placeholder nunca la reemplaza. La validación ocurre al salir del campo; al enviar, un resumen enlaza cada error y el foco va al primero. Un error se muestra con texto, nunca solo con borde o color.
@@ -381,9 +397,6 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
   camas, indicadores, exportación, administración y PWA usan el vocabulario de `src/components/ui/clases.ts`.
 - Duraciones de la celebración (1,1 s y 1,4 s) viven literales en `global.css` sin token de movimiento; quedan
   fijadas como decisión en D-113.
-- Indicador de carga: el login muestra el estado en el botón al enviar y el filtrado de la bandeja anuncia la región
-  ocupada (`aria-busy`) con la barra fina de 2 px; el resto de las vistas asíncronas sigue PENDIENTE.
-- Estados de hover y pulsado de inputs sin token: PENDIENTE.
 - Sin `<link rel="preload">` dedicado para Source Sans 3: la fuente se sirve con la aplicación y su disponibilidad
   sin conexión en la PWA depende del precache del build (D-95).
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).

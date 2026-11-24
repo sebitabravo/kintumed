@@ -1,16 +1,43 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { CAMPO } from "./clases";
 import Aviso from "./Aviso.astro";
 import EncabezadoPagina from "./EncabezadoPagina.astro";
 import Paginacion from "./Paginacion.astro";
 import Vacio from "./Vacio.astro";
 import VistaAdaptable from "./VistaAdaptable.astro";
 
+const hojaGlobal = readFileSync(new URL("../../styles/global.css", import.meta.url), "utf8");
+
 describe("primitivas compartidas", () => {
   let container: AstroContainer;
 
   beforeAll(async () => {
     container = await AstroContainer.create();
+  });
+
+  it("declara en global.css los tokens de hover y pulsado de campos (DESIGN.md, Colors)", () => {
+    for (const token of[
+      "--color-input-border-hover: #2c3a8a",
+      "--color-input-background-hover: #e8ebf9",
+      "--color-input-border-pressed: #1f2a68",
+      "--color-input-background-pressed: #e8ebf9",
+    ]) {
+      expect(hojaGlobal).toContain(token);
+    }
+  });
+
+  it("CAMPO aplica hover y pulsado con tokens documentados y conserva reposo, forma y foco", () => {
+    expect(CAMPO).toContain("hover:border-input-border-hover");
+    expect(CAMPO).toContain("hover:bg-input-background-hover");
+    expect(CAMPO).toContain("active:border-input-border-pressed");
+    expect(CAMPO).toContain("active:bg-input-background-pressed");
+    // Comportamiento previo intacto: tamaño, radio, borde y fondo de reposo y anillo de foco.
+    expect(CAMPO).toContain("min-h-11");
+    expect(CAMPO).toContain("rounded-control");
+    expect(CAMPO).toContain("border-input-border bg-canvas");
+    expect(CAMPO).toContain("focus-visible:ring-2 focus-visible:ring-focus");
   });
 
   it("renderiza el encabezado como un h1 con descripción y acciones", async () => {
@@ -23,6 +50,8 @@ describe("primitivas compartidas", () => {
     expect(html).toContain("Solicitudes pendientes.");
     expect(html).toContain('href="/consola/solicitudes/nueva"');
     expect(html).toContain("data-revelar");
+    // Un solo banner por página: el encabezado de página no emite un segundo <header> (landmark único).
+    expect(html).not.toContain("<header");
   });
 
   it("asigna regiones de estado según el tono del aviso", async () => {
@@ -120,6 +149,29 @@ describe("primitivas compartidas", () => {
     expect(envoltorio).toContain("tabular-nums");
     expect(envoltorio).toContain("[&_tbody_tr]:transition-colors");
     expect(envoltorio).toContain("[&_tbody_tr:hover]:bg-brand-soft");
+  });
+
+  it("convierte la región con scroll horizontal en región enfocable y con nombre accesible", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      props: { claseEscritorio: "overflow-x-auto", nombreRegion: "Registros de auditoría de accesos" },
+      slots: { escritorio: "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>" },
+    });
+    const apertura = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";
+
+    expect(apertura).toContain('role="region"');
+    expect(apertura).toContain('tabindex="0"');
+    expect(apertura).toContain('aria-label="Registros de auditoría de accesos"');
+  });
+
+  it("sin scroll horizontal no agrega región ni tabindex al envoltorio", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      slots: { escritorio: "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>" },
+    });
+    const apertura = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";
+
+    expect(apertura).not.toContain("tabindex");
+    expect(apertura).not.toContain('role="region"');
+    expect(apertura).not.toContain("aria-label");
   });
 
   it("mantiene intacta la transformación a tarjetas en móvil (T10a/S2)", async () => {

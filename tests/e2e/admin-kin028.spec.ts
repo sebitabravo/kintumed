@@ -15,6 +15,9 @@ const CORREO_JEFATURA = "jefatura-kin028.e2e@kintumed.local";
 const CORREO_TRIPULACION = "tripulacion-kin028.e2e@kintumed.local";
 const CORREO_GESTOR = "gestor-kin028.e2e@kintumed.local";
 const CORREO_NUEVO = `cuenta-kin028-${randomUUID()}@kintumed.local`;
+// Nombre único: el listado ordena por nombre_visible y la base local acumula las cuentas de corridas previas
+// (no se borran: `evento` puede referenciarlas), así que la fila creada no cae en la página 1.
+const NOMBRE_NUEVO = `Cuenta KIN-028 E2E ${randomUUID().slice(0, 12)}`;
 const CODIGO_RECINTO = "E2E-K28";
 
 let db: pg.Client;
@@ -134,7 +137,7 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
 
   await page.getByLabel("Correo", { exact: true }).fill(CORREO_NUEVO);
   await page.getByLabel("Contraseña inicial (mínimo 12 caracteres)").fill("clave-inicial-e2e-123");
-  await page.getByLabel("Nombre visible").fill("Cuenta KIN-028 E2E");
+  await page.getByLabel("Nombre visible").fill(NOMBRE_NUEVO);
   const respuesta = page.waitForResponse(
     (resp) => resp.request().method() === "POST" && new URL(resp.url()).pathname === "/api/admin/usuarios",
   );
@@ -142,6 +145,14 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
   expect((await respuesta).status(), "POST /api/admin/usuarios responde 303 (Post/Redirect/Get)").toBe(303);
 
   await expect(page.getByRole("status")).toContainText("Cuenta creada");
+  // La fila queda en la lista, quizá no en la página 1: con nombre único su posición es count(nombre_visible <)
+  // + 1 sobre el mismo orden del listado (TAMANO_PAGINA = 50 en src/lib/supabase/admin-usuarios.ts).
+  const { rows: posicion } = await db.query<{ previos: number }>(
+    "SELECT count(*)::int AS previos FROM public.usuario WHERE nombre_visible < $1",
+    [NOMBRE_NUEVO],
+  );
+  const paginaLista = Math.floor((posicion[0]!.previos ?? 0) / 50) + 1;
+  await page.goto(`/admin/usuarios?pagina=${paginaLista}`);
   await expect(page.getByRole("table").getByText(CORREO_NUEVO)).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/admin-usuarios-creada.png`, fullPage: true });
   const { rows } = await db.query("SELECT id FROM auth.users WHERE email = $1", [CORREO_NUEVO]);
@@ -259,20 +270,26 @@ test("el skip-link es el primer foco de consola y enfoca el contenido", async ({
   await expect(page.locator("#contenido")).toBeFocused();
 });
 
-test("la barra móvil omite marca textual y sección y navega desde el menú", async ({ page }) => {
+test("la franja móvil omite marca textual y sección y navega por enlaces (equivalente Hanami S2)", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
   await page.goto("/admin");
 
-  const barraSuperior = page.locator("header");
-  await expect(barraSuperior.getByLabel("Vista actual")).toHaveCount(0);
-  await expect(barraSuperior).not.toContainText("Kintumed");
+  // Hanami reemplazó la hamburguesa en <details data-menu-movil> por la franja superior con enlaces
+  // (plan ODD T1, S2-S3). Un solo landmark banner por página: EncabezadoPagina ya no emite <header>.
+  await expect(page.locator("header")).toHaveCount(1);
+  const franja = page.locator('header nav[aria-label="Navegación móvil"]');
+  await expect(franja).toBeVisible();
+  await expect(franja.getByLabel("Vista actual")).toHaveCount(0);
+  await expect(franja).not.toContainText("Kintumed");
 
-  await page.locator("summary").filter({ hasText: "Menú" }).click();
-  await page.getByRole("navigation", { name: "Navegación móvil" }).getByRole("link", { name: "Usuarios" }).click();
+  await franja.getByRole("link", { name: "Usuarios" }).click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(page.locator("#contenido h1")).toHaveText("Usuarios");
-  await expect(page.locator("details[data-menu-movil]")).not.toHaveAttribute("open", "");
+  await expect(franja.locator('a[data-nav-href="/admin/usuarios"]')).toHaveAttribute("aria-current", "page");
+  await expect(franja.locator('a[data-nav-href="/admin"]')).not.toHaveAttribute("aria-current", "page");
 });
 
 test("la navegación persistente actualiza el enlace activo y anima una sola entrada de contenido", async ({

@@ -412,7 +412,7 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
 });
 
 test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ page }) => {
-  await crearSolicitud();
+  const { id } = await crearSolicitud();
   await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page, "/consola/solicitudes");
 
@@ -433,13 +433,10 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
     await expect(paginacion).toContainText(`Página ${paginaActual} de ${paginas}`);
   }
   const textoUltimaPagina = (await paginacion.textContent()) ?? "";
-  const [, , paginasFinalesTexto, solicitudesTexto] =
-    textoUltimaPagina.match(/Página (\d+) de (\d+) · (\d+) solicitudes?/) ?? [];
-  const paginasFinales = Number(paginasFinalesTexto);
-  const solicitudesVisibles = Number(solicitudesTexto);
-  expect(paginaActual).toBe(paginasFinales);
-  expect(solicitudesVisibles % 20).toBe(1);
-  await expect(page.locator('[data-testid^="bandeja-fila-"]:visible')).toHaveCount(1);
+  const [, , paginasFinalesTexto] = textoUltimaPagina.match(/Página (\d+) de (\d+) · (?:\d+) solicitudes?/) ?? [];
+  expect(paginaActual).toBe(Number(paginasFinalesTexto));
+  // Lo que importa: la solicitud recién creada aparece en la bandeja, sin depender del total acumulado.
+  await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
     timeout: 15_000,
   });
@@ -474,16 +471,16 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
   const folio = Number(textoAlta.match(/Folio N\.º\s*(\d+)/)?.[1]);
   expect(folio).toBeGreaterThan(0);
   const hrefEvaluar = await formulario.getByRole("link", { name: "Evaluar la solicitud" }).getAttribute("href");
-  const id = hrefEvaluar?.split("/").at(-1) ?? "";
-  expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-  solicitudes.push(id);
+  const idAlta = hrefEvaluar?.split("/").at(-1) ?? "";
+  expect(idAlta).toMatch(/^[0-9a-f-]{36}$/i);
+  solicitudes.push(idAlta);
   const [registro] = await consultar<{ paciente_id: string }>(
     "SELECT paciente_id FROM public.solicitud_traslado WHERE id = $1",
-    [id],
+    [idAlta],
   );
   if (registro) pacientes.push(registro.paciente_id);
 
-  const fila = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
+  const fila = page.locator(`[data-testid="bandeja-fila-${idAlta}"]:visible`);
   await expect(fila).toBeVisible({ timeout: 5000 });
   const transcurridoMs = await formulario.evaluate(() =>
     performance.now() - Number(document.documentElement.dataset.t4SubmitAt),
@@ -508,7 +505,7 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
       }),
     });
     return { status: respuesta.status, inicio };
-  }, id);
+  }, idAlta);
   expect(cambio.status).toBe(201);
   await expect(fila).toContainText("Programada", { timeout: 5000 });
   const tiempoCambioMs = await page.evaluate(

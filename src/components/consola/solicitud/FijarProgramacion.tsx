@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { aIsoConDesfase, mensajeErrorProgramacion } from "@/lib/solicitud/programacion";
+import { codigoErrorCuerpo } from "./cuerpo-error";
 
 interface Props {
   solicitudId: string;
@@ -32,8 +33,8 @@ export default function FijarProgramacion({ solicitudId }: Props) {
         window.location.reload();
         return;
       }
-      const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string } | null;
-      setError(mensajeErrorProgramacion(cuerpo?.error ?? "error_interno"));
+      const cuerpo = await respuesta.json().catch(() => null);
+      setError(mensajeErrorProgramacion(codigoErrorCuerpo(cuerpo) ?? "error_interno"));
     } catch {
       setError(mensajeErrorProgramacion("error_interno"));
     } finally {

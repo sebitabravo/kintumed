@@ -84,18 +84,23 @@ test.beforeAll(async () => {
     );
   }
   // Fig. 9: el móvil sigue despachado hasta que se registre «Disponible». La semilla deja varias atenciones abiertas
-  // por móvil y en ese caso no se libera (D-68), así que cada atención recibe un móvil propio.
-  for (const [indice, id] of [atencionA, atencionB].entries()) {
+  // por móvil y en ese caso no se libera (D-68), así que cada atención recibe un móvil propio. Los ids 31250/31251
+  // fijos chocaban contra la base acumulada (duplicate key movil_pkey) y un móvil residual «entregada» abierta
+  // bloquearía la liberación (D-68): cada corrida toma ids y numeros nuevos del rango E2E, como el fixture K22-.
+  for (const id of [atencionA, atencionB]) {
     await db.query(
       `WITH nuevo AS (
          INSERT INTO public.movil (id, numero, tipo_movil_id, base_id, estado)
-         SELECT $3::smallint, $2, m.tipo_movil_id, m.base_id, 'despachado'
-         FROM public.atencion_traslado a JOIN public.movil m ON m.id = a.movil_id
-         WHERE a.id = $1
+         SELECT n, 'K25-' || n, m.tipo_movil_id, m.base_id, 'despachado'
+         FROM generate_series(31299, 31000, -1) n
+         JOIN public.atencion_traslado a ON a.id = $1
+         JOIN public.movil m ON m.id = a.movil_id
+         WHERE NOT EXISTS (SELECT 1 FROM public.movil WHERE id = n OR numero = 'K25-' || n)
+         ORDER BY n DESC LIMIT 1
          RETURNING id
        )
        UPDATE public.atencion_traslado SET movil_id = (SELECT id FROM nuevo) WHERE id = $1`,
-      [id, `E2E-K25-${indice}`, 31250 + indice],
+      [id],
     );
   }
   await db.query("DELETE FROM public.control_signos WHERE atencion_id = $1", [atencionB]);

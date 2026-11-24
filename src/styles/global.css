@@ -19,6 +19,10 @@
   --color-primary-strong: #1f2a68;
   --color-focus: #1b2140;
   --color-input-border: #6a7194;
+  --color-input-border-hover: #2c3a8a;
+  --color-input-background-hover: #e8ebf9;
+  --color-input-border-pressed: #1f2a68;
+  --color-input-background-pressed: #e8ebf9;
   --color-pending-background: #fffbeb;
   --color-pending-accent: #f59e0b;
   --color-active-background: #eff6ff;

@@ -13,6 +13,7 @@ import {
   mensajeErrorDespacho,
   type FuncionTripulacion,
 } from "@/lib/despacho/presentacion";
+import { codigoErrorCuerpo } from "./cuerpo-error";
 
 interface Props {
   solicitudId: string;
@@ -28,8 +29,8 @@ const FILAS_INICIALES: Fila[] = [
 ];
 
 async function leerCodigo(respuesta: Response): Promise<string> {
-  const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string } | null;
-  return cuerpo?.error ?? "error_interno";
+  const cuerpo = await respuesta.json().catch(() => null);
+  return codigoErrorCuerpo(cuerpo) ?? "error_interno";
 }
 
 // CU-07 (Informe 2, Tabla 15): elegir móvil compatible y tripulación, verificar la dotación y confirmar el despacho.

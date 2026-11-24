@@ -1,7 +1,7 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
 import { useState } from "preact/hooks";
-import Spinner from "@/components/ui/Spinner";
+import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   esquemaAltaSolicitud,
@@ -218,7 +218,7 @@ export default function FormularioAltaSolicitud({
   const resumenErrores = crearResumenErroresAlta(errores);
 
   return (
-    <form class="space-y-6" onSubmit={enviar} noValidate>
+    <form class="space-y-6" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {resumenErrores.length > 0 && (
         <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
             text-ink">
@@ -477,10 +477,9 @@ export default function FormularioAltaSolicitud({
 
       <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-label text-body">El registro queda en el historial y no se puede deshacer.</p>
-        <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-          {enviando && <Spinner />}
+        <BotonEnviando type="submit" enviando={enviando} class={BOTON_PRIMARIO}>
           <span>{enviando ? "Registrando solicitud…" : "Registrar solicitud"}</span>
-        </button>
+        </BotonEnviando>
       </div>
     </form>
   );

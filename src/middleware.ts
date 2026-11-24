@@ -45,13 +45,8 @@ const respuestaErrorApi = (estado: number, error: string): Response =>
     headers: { "Content-Type": "application/json" },
   });
 
-// Solo frame-ancestors: una CSP completa rompería los scripts de Astro sin prueba de navegador.
-const CABECERAS_SEGURIDAD: Record<string, string> = {
-  "Content-Security-Policy": "frame-ancestors 'none'",
-  "X-Frame-Options": "DENY",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-};
+// Vite sustituye la política de astro.config.mjs, la misma que se sirve para los archivos estáticos.
+declare const __SECURITY_HEADERS__: Readonly<Record<string, string>>;
 
 /**
  * Normaliza la ruta eliminando la barra final si no es la raíz.
@@ -204,7 +199,7 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
 }
 
 function withSecurityHeaders(response: Response): Response {
-  Object.entries(CABECERAS_SEGURIDAD).forEach(([nombre, valor]) => response.headers.set(nombre, valor));
+  Object.entries(__SECURITY_HEADERS__).forEach(([nombre, valor]) => response.headers.set(nombre, valor));
   return response;
 }
 
@@ -213,10 +208,7 @@ function withSecurityHeaders(response: Response): Response {
  * inyección de sesión en locals y control de acceso basado en roles (RBAC).
  */
 export const onRequest = defineMiddleware(async (context, next) => {
-  if (esRecursoEstatico(context.url.pathname)) {
-    return next();
-  }
-  if (RUTAS_SIN_SESION.has(normalizarRuta(context.url.pathname))) {
+  if (esRecursoEstatico(context.url.pathname) || RUTAS_SIN_SESION.has(normalizarRuta(context.url.pathname))) {
     return withSecurityHeaders(await next());
   }
 

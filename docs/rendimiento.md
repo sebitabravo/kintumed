@@ -150,3 +150,54 @@ pnpm test
 
 `node --check` parsea los módulos ESM pero no resuelve `k6/*` ni conecta con el servidor. Las pruebas unitarias
 cubren el destino, las comprobaciones de respuesta y el resumen; no producen métricas del KPI.
+
+## Lighthouse (RNF-08)
+
+Lighthouse mide la página navegada en Chrome headless, con el perfil móvil predeterminado y sin sesión previa.
+No reemplaza la prueba de carga k6 ni una verificación manual de accesibilidad. Mide una URL por corrida;
+comprueba en el reporte que la URL final sea la página esperada y no una redirección o pantalla de error.
+
+1. Arranca el servidor local según el [README](../README.md#entorno-local), con datos sintéticos. Mide una ruta
+   pública; no uses producción ni incluyas secretos en la URL. Anota si la medición fue en dev o contra un
+   build de producción aislado: el resultado de dev no acredita el rendimiento de producción.
+2. Usa el Chromium ya instalado por Playwright. Si aún no lo tienes, instálalo con
+   `pnpm exec playwright install chromium`. El runner usa la ruta de Playwright mediante `CHROME_PATH`,
+   respeta un `CHROME_PATH` válido si ya lo definiste y no descarga un navegador al ejecutarse.
+3. Desde la raíz del repo, ejecuta `pnpm test:lighthouse` (`http://127.0.0.1:4321`) o pasa una URL explícita, por
+   ejemplo `pnpm test:lighthouse http://127.0.0.1:4321/login`. Usa `pnpm test:lighthouse --help` para ver el uso.
+
+| Métrica | Presupuesto |
+| --- | ---: |
+| Rendimiento (`performance`) | ≥ 0,85 |
+| Accesibilidad (`accessibility`) | ≥ 0,95 |
+| Buenas prácticas (`best-practices`) | ≥ 0,90 |
+| LCP (Largest Contentful Paint) | ≤ 2500 ms |
+| CLS (Cumulative Layout Shift) | ≤ 0,1 |
+| TBT (Total Blocking Time) | ≤ 300 ms |
+
+La tabla de salida muestra cada valor y su umbral. Los puntajes van de 0 a 1 y se comparan sin redondear.
+El código 0 requiere que las seis métricas estén disponibles y cumplan; un umbral incumplido o un error de
+medición devuelve un código distinto de cero. Si se generaron reportes, abre el HTML para revisar las auditorías
+que explican el resultado; el JSON conserva el valor numérico. Ambos quedan en un subdirectorio por corrida
+de `lighthouse-report/` (ignorado por Git). Registra fecha, commit, URL sin secretos y entorno al comparar mediciones.
+
+### Resultados en desarrollo
+
+Dos corridas de Lighthouse contra `/login` en el servidor de desarrollo, no contra un build de producción.
+
+| Métrica | Umbral | Resultado de las dos corridas | Evaluación en desarrollo |
+| --- | ---: | ---: | --- |
+| Rendimiento (`performance`) | ≥ 0,85 | 0,75 | No cumple |
+| Accesibilidad (`accessibility`) | ≥ 0,95 | 1,0 | Cumple |
+| Buenas prácticas (`best-practices`) | ≥ 0,90 | 1,0 | Cumple |
+| CLS | ≤ 0,1 | 0 | Cumple |
+| TBT | ≤ 300 ms | 56–60 ms | Cumple |
+| LCP | ≤ 2,5 s | 12,6–12,7 s | No cumple |
+
+El LCP alto apunta al coste del SSR de desarrollo, la compilación bajo demanda y la recarga en caliente (HMR),
+no a la base de datos. Lighthouse mide la navegación completa: estas corridas no aíslan el coste de cada capa.
+
+Antes de acreditar cualquier presupuesto de Lighthouse, repite las dos corridas contra `/login` en el build
+de producción desplegado en staging, no en producción ni en el servidor de desarrollo. Ejecuta
+`pnpm test:lighthouse https://staging.example.invalid/login` sustituyendo el origen de ejemplo por el de
+staging aprobado y conserva ambos reportes. Las mediciones de desarrollo no acreditan los presupuestos ni el SLA.

@@ -21,6 +21,8 @@ yarn-debug.log*
 # Pruebas y cobertura
 coverage/
 playwright-report/
+lighthouse-report/
+zap-report/
 test-results/
 design/
 

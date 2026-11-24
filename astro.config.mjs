@@ -1,8 +1,10 @@
 // @ts-check
 import { readFileSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "astro/config";
 import preact from "@astrojs/preact";
 import vercel from "@astrojs/vercel";
@@ -13,6 +15,8 @@ import { finalizeServiceWorker } from "./scripts/pwa/finalizar-sw.mjs";
 import { crearNombreCachePaginasPwa } from "./src/lib/pwa/cache-name.mjs";
 
 const requireFromConfig = createRequire(import.meta.url);
+const requireFromAstro = createRequire(requireFromConfig.resolve("astro/config"));
+const viteEntry = pathToFileURL(requireFromAstro.resolve("vite")).href;
 const requireFromPwa = createRequire(requireFromConfig.resolve("@vite-pwa/astro"));
 const rutaWorkboxWindow = path.resolve(
   path.dirname(requireFromPwa.resolve("workbox-window")),
@@ -24,21 +28,81 @@ const manifiestoPwa = JSON.parse(
 );
 const pwaBuildId = getPwaBuildId();
 const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
-// El adaptador de Vercel escribe .vercel/output en su propio astro:build:done. Un hook directo de esta
-// integración corre antes y falla con ENOENT sobre .vercel/output/static/sw.js. Por eso se registra desde
-// astro:config:setup, que la añade después del adaptador.
+/** @param {string | undefined} url */
+export function createSecurityHeaders(url) {
+  const supabase = url ? new URL(url) : undefined;
+  if (supabase && !["http:", "https:"].includes(supabase.protocol)) {
+    throw new Error("PUBLIC_SUPABASE_URL debe ser una URL HTTP(S)");
+  }
+  const socketScheme = supabase?.protocol === "https:" ? "wss" : "ws";
+  const connect = supabase ? ` ${supabase.origin} ${socketScheme}://${supabase.host}` : "";
+  return {
+    "Content-Security-Policy": [
+      "default-src 'self'",
+      // Astro emite el arranque inline de las islas y ClientRouter vuelve a ejecutar scripts inline al navegar.
+      "script-src 'self' 'unsafe-inline'",
+      // Astro/Vite inyectan hojas inline y las vistas definen propiedades CSS mediante atributos style.
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      "font-src 'self'",
+      `connect-src 'self'${connect}`,
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "form-action 'self'",
+    ].join("; "),
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
+}
+
 /** @type {import("astro").AstroIntegration} */
-const finalizarServiceWorkerDespuesDeVercel = {
-  name: "kintumed-pwa-finalize-service-worker",
+const securityAndVercelOutput = {
+  name: "kintumed-security-and-vercel-output",
   hooks: {
-    "astro:config:setup": ({ updateConfig }) => {
+    "astro:config:setup": ({ config, updateConfig }) => {
+      const root = fileURLToPath(config.root);
+      let headers = createSecurityHeaders(undefined);
       updateConfig({
-        integrations: [
-          {
-            name: "kintumed-pwa-finalize-vercel-output",
-            hooks: { "astro:build:done": finalizeServiceWorker },
+        vite: {
+          plugins: [{
+            name: "kintumed-security-headers",
+            async config({ envDir }, { mode }) {
+              const { loadEnv } = await import(viteEntry);
+              const url = envDir === false ? process.env.PUBLIC_SUPABASE_URL
+                : loadEnv(mode, path.resolve(root, envDir ?? "."), "PUBLIC_SUPABASE_URL").PUBLIC_SUPABASE_URL;
+              headers = createSecurityHeaders(url);
+              return { define: { __SECURITY_HEADERS__: JSON.stringify(headers) } };
+            },
+            configureServer(server) {
+              // Vite entrega archivos públicos, módulos y errores sin pasar por el middleware de Astro.
+              server.middlewares.use((_req, res, next) => {
+                for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+                next();
+              });
+            },
+          }],
+        },
+        // Se registra aquí para correr después de que el adaptador escriba .vercel/output.
+        integrations: [{
+          name: "kintumed-finalize-vercel-output",
+          hooks: {
+            "astro:build:done": async () => {
+              finalizeServiceWorker();
+              const configFile = new URL(".vercel/output/config.json", config.root);
+              const output = JSON.parse(await readFile(configFile, "utf8"));
+              // Vercel sirve estáticos antes de SSR; no interrumpir el enrutamiento del adaptador.
+              const outputHeaders = Object.fromEntries(
+                Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]),
+              );
+              output.routes.unshift({ src: "/.*", headers: outputHeaders, continue: true });
+              await writeFile(configFile, `${JSON.stringify(output, null, 2)}\n`);
+            },
           },
-        ],
+        }],
       });
     },
   },
@@ -52,6 +116,16 @@ export default defineConfig({
   // bandeja; el servidor E2E usa su propio puerto y no la necesita.
   devToolbar: { enabled: process.env.E2E_PUERTO === undefined },
   integrations: [
+    {
+      name: "kintumed-zap-dev-host",
+      hooks: {
+        "astro:config:setup": ({ command, updateConfig }) => {
+          if (command !== "dev") return;
+          // Docker Desktop llega a Astro con este Host; sin la excepción, Vite responde 403 al prechequeo de ZAP.
+          updateConfig({ server: { allowedHosts: ["host.docker.internal"] } });
+        },
+      },
+    },
     preact(),
     AstroPWA({
       registerType: "prompt",
@@ -134,7 +208,7 @@ export default defineConfig({
         resolveTempFolder: () => path.join(os.tmpdir(), "kintumed-pwa-dev"),
       },
     }),
-    finalizarServiceWorkerDespuesDeVercel,
+    securityAndVercelOutput,
   ],
   vite: {
     define: { __PWA_BUILD_ID__: JSON.stringify(pwaBuildId) },

@@ -10,6 +10,34 @@ import {
 } from "./middleware";
 import * as serverSupabase from "./lib/supabase/server";
 import * as adminSupabase from "./lib/supabase/admin";
+import { createSecurityHeaders } from "../astro.config.mjs";
+
+function expectSecurityHeaders(headers: Headers): void {
+  expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=(), payment=()");
+  expect(headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
+  expect(headers.get("X-Frame-Options")).toBe("DENY");
+  expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  const csp = headers.get("Content-Security-Policy");
+  expect(csp?.split("; ")).toEqual(expect.arrayContaining([
+    "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "frame-ancestors 'none'",
+    "base-uri 'self'", "object-src 'none'", "form-action 'self'",
+    "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+  ]));
+  expect(csp).not.toContain("unsafe-eval");
+}
+
+it.each([
+  ["https", "wss"],
+  ["http", "ws"],
+])("limita connect-src a la propia app y al origen de Supabase (%s)", (http, ws) => {
+  const host = "supabase.example.test:8443";
+  const headers = new Headers(createSecurityHeaders(`${http}://${host}/ruta`));
+  expectSecurityHeaders(headers);
+  const connect = headers.get("Content-Security-Policy")?.split("; ")
+    .find((directive) => directive.startsWith("connect-src "));
+  expect(connect).toBe(`connect-src 'self' ${http}://${host} ${ws}://${host}`);
+});
 
 describe("middleware helpers", () => {
   describe("esRutaPublica", () => {
@@ -337,16 +365,9 @@ describe("onRequest middleware", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("añade cabeceras de seguridad a respuestas de página y de redirección", async () => {
-    const pagina = (await onRequest(crearContexto("/"), mockNext)) as Response;
-    const redireccion = (await onRequest(crearContexto("/consola"), mockNext)) as Response;
-
-    for (const respuesta of [pagina, redireccion]) {
-      expect(respuesta.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
-      expect(respuesta.headers.get("X-Frame-Options")).toBe("DENY");
-      expect(respuesta.headers.get("X-Content-Type-Options")).toBe("nosniff");
-      expect(respuesta.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
-    }
+  it.each(["/", "/consola", "/_astro/bundle.js"])("añade cabeceras de seguridad a %s", async (ruta) => {
+    const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+    expectSecurityHeaders(res.headers);
   });
 
   it.each(["/api/health", "/api/health/"])("deja pasar a un anónimo en %s sin consultar Auth", async (ruta) => {
@@ -357,10 +378,7 @@ describe("onRequest middleware", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
     expect(serverSupabase.crearClienteServidor).not.toHaveBeenCalled();
     expect(mockGetUser).not.toHaveBeenCalled();
-    expect(res.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
-    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
-    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expectSecurityHeaders(res.headers);
   });
 
   it.each(["/api/bandeja", "/api/health/extra"])("mantiene el 401 sin sesión para %s", async (ruta) => {

@@ -11,10 +11,13 @@ interface Props {
 const { filas } = Astro.props;
 
 const ANCHO = 370;
-const ALTO = 160;
 const BASE = 150;
 const BARRA_MAX = 132;
 const BARRA_ANCHO = 56;
+// Aire real bajo la línea base: con ALTO = 160 y etiquetas en ALTO - 2, el descensor de la fuente
+// quedaba recortado por el borde del viewBox y pegado a la leyenda (T6, defecto visual del gráfico).
+const ALTO = 176;
+const ETIQUETA_EJE_Y = ALTO - 10;
 
 const visibles = filas.filter((fila) => fila.estado === "visible");
 const maximo = Math.max(...visibles.map((fila) => fila.conteo ?? 0), 1);
@@ -82,7 +85,7 @@ const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
         );
       })}
       {filas.map((fila, indice) => (
-        <text x={centro(indice)} y={ALTO - 2} text-anchor="middle" font-size="12" fill="var(--color-muted)">
+        <text x={centro(indice)} y={ETIQUETA_EJE_Y} text-anchor="middle" font-size="12" fill="var(--color-muted)">
           {codigoDe(fila.etiquetaClave)}
         </text>
       ))}

@@ -69,6 +69,47 @@ describe("GraficoDesgloseDespacho (T6/S2: gráfico presentacional del desglose K
     expect(html).toContain("Sin datos");
   });
 
+  it("reserva espacio en el viewBox para las etiquetas del eje X sin recortar ninguna etiqueta", async () => {
+    const html = await render([
+      fila({ claveId: 4, conteo: 10 }),
+      fila({
+        claveId: 11,
+        etiquetaClave: "11 · Domicilio a control hospitalario o procedimiento hospital",
+        estado: "sin_datos",
+        conteo: 0,
+        p50Min: null,
+        p90Min: null,
+      }),
+    ]);
+
+    const caja = html.match(/viewBox="0 0 (\d+) (\d+)"/);
+    expect(caja).not.toBeNull();
+    const alto = Number(caja?.[2]);
+    const ys = [...html.matchAll(/<text[^>]*\sy="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(ys.length).toBeGreaterThan(0);
+    // El descensor de una etiqueta a font-size 12 baja ~3 unidades de su baseline: nada puede
+    // rebasar el borde inferior del viewBox, donde quedaba recortado contra la leyenda.
+    for (const y of ys) {
+      expect(y + 3).toBeLessThanOrEqual(alto);
+    }
+  });
+
+  it("ubica la marca «Sin datos» sobre la línea base y el eje X debajo de ella, sin superponerse", async () => {
+    const html = await render([
+      fila({ claveId: 4, conteo: 10 }),
+      fila({ claveId: 11, etiquetaClave: "11 · Domicilio a control", estado: "sin_datos", conteo: 0, p50Min: null, p90Min: null }),
+    ]);
+
+    const sinon = html.match(/<text[^>]*\sy="(\d+)"[^>]*>Sin datos</);
+    expect(sinon).not.toBeNull();
+    const sinDatosY = Number(sinon?.[1]);
+    const ejeY = Number(html.match(/y="(\d+)"[^>]*>11</)?.[1]);
+    // La marca queda por encima de la línea base (150) y las etiquetas del eje por debajo,
+    // con aire real: más de 8 unidades por debajo de la base del eje.
+    expect(sinDatosY + 3).toBeLessThanOrEqual(150);
+    expect(ejeY).toBeGreaterThan(158);
+  });
+
   it("no renderiza gráfico cuando ninguna fila es visible", async () => {
     const html = await render([
       fila({ claveId: 4, estado: "sin_datos", conteo: 0, p50Min: null, p90Min: null }),

@@ -178,4 +178,32 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(detalle).toContain("min-h-0!");
     expect(detalle).toMatch(/<a[^>]*class="[^"]*whitespace-nowrap[^"]*"[^>]*>\s*Ver detalle/);
   });
+
+  // Refinamiento visual (port Hanami): la fila de escritorio entra con retardo escalonado corto
+  // (movimiento base, pausa ma + stagger por fila con tope en la 12); solo transform y opacity.
+  it("aplica el escalonado de entrada a las filas de la tabla de escritorio", async () => {
+    const html = await render();
+
+    expect(filaEscritorio(html)).toContain("fila-escalonada");
+    expect(html).toMatch(/--fila-indice:0/);
+  });
+
+  it("remata el escalonado en la fila 12 para no alargar la última entrada", async () => {
+    const muchas: FilaBandeja[] = Array.from({ length: 13 }, (_, indice) => ({
+      ...FILA,
+      id: `00000000-0000-4000-8000-0000000000${String(indice).padStart(2, "0")}`,
+      folio: 6100 + indice,
+    }));
+    const html = await render(muchas);
+
+    expect(html).toMatch(/--fila-indice:11/);
+    expect(html).not.toMatch(/--fila-indice:12/);
+  });
+
+  // La región con la tabla recibe el estado de carga accesible (aria-busy al filtrar).
+  it("nombra la región de la bandeja para marcarla como ocupada al filtrar", async () => {
+    expect(await render()).toMatch(
+      /<section[^>]*id="bandeja-solicitudes"[^>]*aria-labelledby="bandeja-titulo-lista"/,
+    );
+  });
 });

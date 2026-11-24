@@ -243,6 +243,27 @@ a {
   animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 4);
 }
 
+/* Escalonado de filas de la bandeja (DESIGN.md, Movimiento): entrada en movimiento base con
+   translateY y opacity; pausa ma + 40 ms por fila con tope en la fila 12, alimentado por el
+   estilo --fila-indice que marca el componente. Bajo movimiento reducido no se anima. */
+@keyframes entrar-fila {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fila-escalonada {
+    animation: entrar-fila var(--motion-base) var(--ease-standard) both;
+    animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * min(var(--fila-indice, 0), 11));
+  }
+}
+
 /* Revelado del título del hero. Vive en no-preference: con movimiento reducido el título nunca queda oculto;
    entrada-js evita mostrar el salto si el script de Motion corre antes del primer pintado. */
 @keyframes revelar {

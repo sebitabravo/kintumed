@@ -1,0 +1,253 @@
+---
+// Barra compacta de filtros de la bandeja (port Hanami, D-112): una línea con buscador, Estado y
+// Clave visibles; tipo de móvil, propietario, recibida desde/hasta y «Limpiar filtros» viven en el
+// disclosure «Más filtros», que se abre solo si algún filtro avanzado trae valor o error, para que
+// nunca haya filtros activos invisibles. El envío sigue siendo GET con los mismos campos (KIN-011).
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
+import Icono from "@/components/ui/Icono.astro";
+import {
+  ANILLO_FOCO,
+  BOTON_PRIMARIO,
+  BOTON_SECUNDARIO,
+  CAMPO,
+  ETIQUETA_CAMPO,
+  TARJETA,
+} from "@/components/ui/clases";
+import { REQUEST_STATES, VEHICLE_TYPES } from "@/db/enums";
+import {
+  type CampoBandeja,
+  type ErrorBandeja,
+  type FiltrosBandeja,
+  type FiltroPropietario,
+  type OpcionPropietario,
+} from "@/lib/solicitud/bandeja";
+import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
+import type { ClaveOpcion } from "@/lib/supabase/bandeja";
+
+interface Props {
+  valorQ: string;
+  filtros: FiltrosBandeja | null;
+  errores: ErrorBandeja[];
+  claves: ClaveOpcion[];
+  opciones: OpcionPropietario[];
+  propietarioElegido: FiltroPropietario;
+  propietarioBase: FiltroPropietario;
+}
+
+const { valorQ, filtros, errores, claves, opciones, propietarioElegido, propietarioBase } =
+  Astro.props;
+const primerError = errores[0]?.campo;
+const errorDe = (campo: CampoBandeja): string | undefined =>
+  errores.find((error) => error.campo === campo)?.mensaje;
+// El default del rol no cuenta como filtro avanzado activo: sin cambios en la consulta el
+// resultado es el mismo que aplicar el default del propietario, así que el disclosure puede seguir
+// cerrado; con otra opción sí hay un filtro vivo y el disclosure se abre.
+const avanzadoConValor = Boolean(
+  filtros?.tipoMovil ||
+    filtros?.desde ||
+    filtros?.hasta ||
+    (filtros && propietarioElegido !== propietarioBase),
+);
+const avanzadoConError = ["tipoMovil", "propietario", "desde", "hasta"].some((campo) =>
+  errorDe(campo as CampoBandeja),
+);
+const abrirAvanzados = avanzadoConValor || avanzadoConError;
+---
+
+<form
+  method="get"
+  action="/consola/solicitudes"
+  aria-label="Filtros de la bandeja"
+  data-filtros-bandeja
+  class={`bloque bloque-1 ${TARJETA} p-4`}
+>
+  <div class="flex flex-wrap items-end gap-2">
+    <div class="min-w-44 flex-1 space-y-1">
+      <label for="filtro-q" class={`block ${ETIQUETA_CAMPO}`}>Buscar</label>
+      <input
+        id="filtro-q"
+        name="q"
+        type="search"
+        maxlength="12"
+        value={valorQ}
+        autocomplete="off"
+        spellcheck="false"
+        autofocus={primerError === "q"}
+        aria-invalid={errorDe("q") ? "true" : undefined}
+        aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
+        class={`${CAMPO} aria-invalid:border-alert-accent`}
+      />
+      <p id="ayuda-q" class="text-caption text-body">
+        Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
+      </p>
+      {errorDe("q") ? <p id="error-q" class="text-base text-ink">{errorDe("q")}</p> : null}
+    </div>
+
+    <div class="w-40 space-y-1">
+      <label for="filtro-estado" class={`block ${ETIQUETA_CAMPO}`}>Estado</label>
+      <select
+        id="filtro-estado"
+        name="estado"
+        autofocus={primerError === "estado"}
+        aria-invalid={errorDe("estado") ? "true" : undefined}
+        aria-describedby={errorDe("estado") ? "error-estado" : undefined}
+        class={`${CAMPO} aria-invalid:border-alert-accent`}
+      >
+        <option value="">Todos los estados</option>
+        {REQUEST_STATES.map((estado) => (
+          <option value={estado} selected={filtros?.estado === estado}>
+            {ETIQUETA_ESTADO_SOLICITUD[estado]}
+          </option>
+        ))}
+      </select>
+      {errorDe("estado") ? (
+        <p id="error-estado" class="text-base text-ink">{errorDe("estado")}</p>
+      ) : null}
+    </div>
+
+    <div class="w-44 space-y-1">
+      <label for="filtro-clave" class={`block ${ETIQUETA_CAMPO}`}>Clave</label>
+      <select
+        id="filtro-clave"
+        name="clave"
+        autofocus={primerError === "clave"}
+        aria-invalid={errorDe("clave") ? "true" : undefined}
+        aria-describedby={errorDe("clave") ? "error-clave" : undefined}
+        class={`${CAMPO} aria-invalid:border-alert-accent`}
+      >
+        <option value="">Todas las claves</option>
+        {claves.map((clave) => (
+          <option value={clave.id} selected={filtros?.claveId === clave.id}>
+            {clave.descripcion}
+          </option>
+        ))}
+      </select>
+      {errorDe("clave") ? (
+        <p id="error-clave" class="text-base text-ink">{errorDe("clave")}</p>
+      ) : null}
+    </div>
+
+    <details class="detalle-animado md:w-max" open={abrirAvanzados ? true : undefined}>
+      <summary
+        aria-controls="filtros-avanzados"
+        class={`inline-flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap
+          rounded-pill px-4 text-base font-semibold text-brand boton-presion hover:bg-brand-soft
+          hover:text-ink ${ANILLO_FOCO}`}
+      >
+        Más filtros
+        <span aria-hidden="true" class="text-muted">
+          <Icono nombre="flecha-derecha" clase="size-5 rotate-90 indicador-detalle" />
+        </span>
+      </summary>
+      <div
+        id="filtros-avanzados"
+        class="mt-3 grid gap-3 sm:grid-cols-2"
+      >
+        <div class="space-y-1">
+          <label for="filtro-tipoMovil" class={`block ${ETIQUETA_CAMPO}`}>
+            Tipo de móvil requerido
+          </label>
+          <select
+            id="filtro-tipoMovil"
+            name="tipoMovil"
+            autofocus={primerError === "tipoMovil"}
+            aria-invalid={errorDe("tipoMovil") ? "true" : undefined}
+            aria-describedby={errorDe("tipoMovil") ? "error-tipoMovil" : undefined}
+            class={`${CAMPO} aria-invalid:border-alert-accent`}
+          >
+            <option value="">Todos los tipos de móvil</option>
+            {VEHICLE_TYPES.map((tipo) => (
+              <option value={tipo} selected={filtros?.tipoMovil === tipo}>
+                {tipo}
+              </option>
+            ))}
+          </select>
+          {errorDe("tipoMovil") ? (
+            <p id="error-tipoMovil" class="text-base text-ink">
+              {errorDe("tipoMovil")}
+            </p>
+          ) : null}
+        </div>
+
+        <div class="space-y-1">
+          <label for="filtro-propietario" class={`block ${ETIQUETA_CAMPO}`}>Propietario</label>
+          <select
+            id="filtro-propietario"
+            name="propietario"
+            autofocus={primerError === "propietario"}
+            aria-invalid={errorDe("propietario") ? "true" : undefined}
+            aria-describedby={errorDe("propietario") ? "error-propietario" : undefined}
+            class={`${CAMPO} aria-invalid:border-alert-accent`}
+          >
+            {opciones.map((opcion) => (
+              <option value={opcion.valor} selected={propietarioElegido === opcion.valor}>
+                {opcion.etiqueta}
+              </option>
+            ))}
+          </select>
+          {errorDe("propietario") ? (
+            <p id="error-propietario" class="text-base text-ink">{errorDe("propietario")}</p>
+          ) : null}
+        </div>
+
+        <div class="space-y-1">
+          <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Recibida desde</label>
+          <input
+            id="filtro-desde"
+            name="desde"
+            type="date"
+            value={filtros?.desde ?? ""}
+            autofocus={primerError === "desde"}
+            aria-invalid={errorDe("desde") ? "true" : undefined}
+            aria-describedby={errorDe("desde") ? "error-desde" : undefined}
+            class={`${CAMPO} aria-invalid:border-alert-accent`}
+          />
+          {errorDe("desde") ? (
+            <p id="error-desde" class="text-base text-ink">{errorDe("desde")}</p>
+          ) : null}
+        </div>
+
+        <div class="space-y-1">
+          <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Recibida hasta</label>
+          <input
+            id="filtro-hasta"
+            name="hasta"
+            type="date"
+            value={filtros?.hasta ?? ""}
+            autofocus={primerError === "hasta"}
+            aria-invalid={errorDe("hasta") ? "true" : undefined}
+            aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
+            class={`${CAMPO} aria-invalid:border-alert-accent`}
+          />
+          {errorDe("hasta") ? (
+            <p id="error-hasta" class="text-base text-ink">{errorDe("hasta")}</p>
+          ) : null}
+        </div>
+
+        <div class="flex flex-wrap items-end gap-2 sm:col-span-2">
+          <a href="/consola/solicitudes" class={BOTON_SECUNDARIO}>
+            Limpiar filtros
+          </a>
+        </div>
+      </div>
+    </details>
+
+    <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+      <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
+    </button>
+  </div>
+</form>
+
+<script>
+  import { marcarRegionCargando } from "./carga-filtros";
+
+  // Carga visible al filtrar: la región de la tabla se anuncia ocupada (aria-busy) y la barra fina
+  // del shell muestra el progreso mientras viaja la consulta. Sin spinners ni bloqueos.
+  document.addEventListener("submit", (evento) => {
+    const objetivo = evento.target;
+    if (!(objetivo instanceof HTMLFormElement)) return;
+    if (objetivo.dataset.filtrosBandeja === undefined) return;
+    if (evento.defaultPrevented) return;
+    marcarRegionCargando(document);
+  });
+</script>

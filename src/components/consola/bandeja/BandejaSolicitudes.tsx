@@ -339,7 +339,7 @@ export default function BandejaSolicitudes({
   const ahora = new Date();
 
   return (
-    <section class="space-y-4" aria-labelledby="bandeja-titulo-lista">
+    <section id="bandeja-solicitudes" class="space-y-4" aria-labelledby="bandeja-titulo-lista">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="bandeja-titulo-lista" class="text-heading-medium font-semibold text-ink">
           Solicitudes
@@ -432,7 +432,9 @@ export default function BandejaSolicitudes({
                 </tr>
               </thead>
               <tbody class="divide-y divide-hairline">
-                {filas.map((fila) => {
+                {/* Escalonado de entrada (DESIGN.md, Movimiento): el índice por fila alimenta el retardo
+                  ma + stagger en global.css, con tope en la fila 12. Solo transform y opacity. */}
+                {filas.map((fila, indice) => {
                   const propietario = propietarioActual(fila.estado);
                   const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
                   const terminal = esEstadoTerminal(fila.estado);
@@ -441,7 +443,8 @@ export default function BandejaSolicitudes({
                     <tr
                       key={fila.id}
                       data-testid={`bandeja-fila-${fila.id}`}
-                      class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}
+                      style={{ "--fila-indice": String(Math.min(indice, 11)) }}
+                      class={`${FILA_TABLA} fila-escalonada transition-colors hover:bg-brand-soft`}
                     >
                       <td
                         class="whitespace-nowrap border-r border-hairline px-1 font-semibold text-ink

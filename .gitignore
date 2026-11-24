@@ -28,6 +28,9 @@ design/
 supabase/.branches/
 supabase/.temp/
 
+# Respaldos locales de PostgreSQL (incluye dumps parciales y checksums)
+/backups/
+
 # Sistema y editores
 .DS_Store
 .idea/

@@ -19,6 +19,7 @@
     "check": "astro check",
     "lint": "eslint .",
     "test": "vitest run --project unit",
+    "test:k6": "node scripts/k6/correr.mjs",
     "db:test:prepare": "supabase migration up --local",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",

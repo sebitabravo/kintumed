@@ -91,7 +91,15 @@ propósito. Detalle en `docs/configuracion-supabase.md`.
 
 El CI (`.github/workflows/ci.yml`) corre `typecheck`, `lint`, `test`, `build`, `integration` y `e2e` en cada PR hacia `develop` o `main`. `integration` y `e2e` necesitan Docker y Supabase local; los checks requeridos para mergear son los de D-45.
 
-El E2E de la bandeja mide CP-01/KPI-S3: un cambio visible en la bandeja en ≤ 5 s. Pendiente de otro issue: carga con k6 (KIN-031).
+El E2E de la bandeja mide CP-01/KPI-S3: un cambio visible en la bandeja en ≤ 5 s.
+
+### Carga de bandeja y detalle (k6)
+
+1. Instala k6 como binario independiente y prepara el [entorno local](#entorno-local) con `pnpm db:seed`.
+2. Inicia sesión como operadora sintética, carga la cookie en `K6_COOKIE` y ejecuta `pnpm test:k6`.
+3. Guarda el resumen Markdown según [la guía de rendimiento](docs/rendimiento.md).
+
+**Nunca ejecutes esta prueba contra producción.** La corrida local no acredita el KPI de staging.
 
 ## Cómo abrir un PR
 

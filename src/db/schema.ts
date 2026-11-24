@@ -599,7 +599,17 @@ export const auditoriaAcceso = pgTable("auditoria_acceso", {
   index("auditoria_acceso_ocurrido_en_id_idx").on(t.ocurridoEn, t.id),
   check("auditoria_acceso_accion_largo", sql`char_length(accion) <= 30`),
   check("auditoria_acceso_resultado_largo", sql`char_length(resultado) <= 10`),
+  uniqueIndex("auditoria_acceso_cierre_mes_uidx").on(t.recurso).where(sql`${t.accion} = 'cierre_mes'`),
 ]);
+
+// Sin políticas para clientes: solo el cron de servidor puede leer o insertar el resumen.
+export const cierrePeriodo = pgTable("cierre_periodo", {
+  periodo: date("periodo").primaryKey(),
+  resumen: jsonb("resumen").notNull(),
+  generadoEn: timestamp("generado_en", { withTimezone: true }).notNull(),
+}, (t) => [
+  check("cierre_periodo_primer_dia", sql`extract(day from ${t.periodo}) = 1`),
+]).enableRLS();
 
 export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   id: uuid("id").primaryKey().defaultRandom(),

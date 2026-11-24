@@ -39,6 +39,46 @@ Pendiente humano de KIN-030, una vez disponible el despliegue (KIN-034):
 2. Configurar una alerta por correo y verificar que el equipo la reciba.
 3. Registrar la disponibilidad mensual del piloto; objetivo: ≥ 99,0 % (KPI-S1, SLA-01).
 
+## Tareas programadas (Vercel Cron)
+
+`vercel.json` define dos peticiones `GET` para el despliegue de Production, con horarios en UTC:
+
+| Ruta | Expresión | Cuándo |
+|---|---|---|
+| `/api/cron/keep-alive` | `0 4 * * *` | A diario en la hora de las 04:00 UTC |
+| `/api/cron/cierre-mes` | `0 5 1 * *` | Día 1 de cada mes en la hora de las 05:00 UTC |
+
+En Hobby la ejecución puede ocurrir en cualquier minuto de la hora indicada. El keep-alive usa las mismas sondas
+que `/api/health` (200 sano, 503 degradado). No sustituye el monitor de 5 minutos para medir SLA-01.
+
+Antes de desplegar, aplicar `pnpm db:migrate` al entorno correspondiente (ver `docs/configuracion-supabase.md`).
+Configurar `CRON_SECRET` en Production como variable de servidor, con un valor aleatorio de al menos 32 caracteres.
+Vercel envía `Authorization: Bearer <CRON_SECRET>`. Las rutas no usan cookies ni sesión; sin secreto configurado
+(o si el Bearer falta o no coincide) responden 401. No guardar el valor en Git ni imprimirlo en logs o terminal.
+
+El cierre toma el mes calendario anterior en `America/Santiago`; a las 05:00 UTC el nuevo mes ya empezó en Chile.
+Usa los filtros de período de indicadores y conserva el primer resumen, sin identificadores de personas y con
+supresión RNF-12. El JSON se puede guardar como artefacto agregado; el cron no entrega un CSV/XLSX por sí solo:
+la exportación de jefatura sigue en `/api/exportacion`. Un reintento devuelve el mismo resumen con
+`yaCerrado: true`. Si falla el registro de auditoría después de persistir el corte, responde 503; un reintento
+repara la auditoría sin recalcular. La base impide que dos invocaciones dupliquen el corte o su auditoría.
+
+En Vercel, comprobar ambas tareas en **Settings → Cron Jobs** y filtrar los **Runtime Logs** por ruta y por la
+ventana UTC. Buscar 200; si aparece 401, revisar la configuración del secreto sin inspeccionar la cabecera. Para
+el cierre también debe existir una fila del período en `cierre_periodo` y una en `auditoria_acceso`, con acción
+`cierre_mes` y recurso `/api/cron/cierre-mes/AAAA-MM`. Revisar solo el período, el estado y la hora del registro.
+Si hay un 503 del cierre, reintentar mientras ese mes siga siendo el período anterior: no acepta fechas por URL.
+
+En local no hay cron. Con Supabase local y `pnpm dev` usando el mismo `CRON_SECRET` de prueba, invocar a mano:
+
+```bash
+curl -sS -i -H "Authorization: Bearer $CRON_SECRET" http://localhost:4321/api/cron/keep-alive
+curl -sS -i -H "Authorization: Bearer $CRON_SECRET" http://localhost:4321/api/cron/cierre-mes
+```
+
+No usar `curl -v` ni activar el trazado de shell; ambos mostrarían la cabecera con el secreto. Repetir el segundo
+`curl` y comprobar que solo cambie `yaCerrado` de `false` a `true` si la primera llamada creó un corte nuevo.
+
 ## Respaldo y restauración
 
 KIN-033 (CP-15, SLA-01) apunta a recuperar el respaldo de la noche anterior: **RPO objetivo de hasta 24 h**,

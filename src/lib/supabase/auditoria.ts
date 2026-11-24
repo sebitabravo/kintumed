@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { UserRole } from "@/db/enums";
 import type { ResultadoAcceso } from "@/lib/login";
 
-export type AccionAuditada = "login" | "login_bloqueado" | "acceso_denegado";
+export type AccionAuditada = "login" | "login_bloqueado" | "acceso_denegado" | "cierre_mes";
 
 export interface EntradaAuditoria {
   usuarioId: string | null;
@@ -27,7 +27,9 @@ export async function registrarAcceso(admin: SupabaseClient, entrada: EntradaAud
     ocurrido_en: entrada.ocurridoEn.toISOString(),
   });
   if (error) {
-    throw new Error(`No se pudo registrar el acceso en auditoria_acceso: ${error.message}`);
+    const cierrePrevio = entrada.accion === "cierre_mes" && error.code === "23505" &&
+      error.message.includes('"auditoria_acceso_cierre_mes_uidx"');
+    if (!cierrePrevio) throw new Error(`No se pudo registrar el acceso en auditoria_acceso: ${error.message}`);
   }
 }
 

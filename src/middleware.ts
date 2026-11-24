@@ -34,7 +34,7 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/admin": ["admin"],
 };
 
-const HEALTH_PATH = "/api/health";
+const RUTAS_SIN_SESION = new Set(["/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
 
 // Rutas que solo exigen sesión, sin rol específico.
 const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/auth/token"]);
@@ -95,7 +95,7 @@ export function esRecursoEstatico(pathname: string): boolean {
  */
 export function esRutaPublica(pathname: string): boolean {
   const normalizada = normalizarRuta(pathname);
-  if (normalizada === "/pwa/sin-conexion") return true;
+  if (normalizada === "/pwa/sin-conexion" || RUTAS_SIN_SESION.has(normalizada)) return true;
   if (esRutaProtegida(normalizada)) {
     return false;
   }
@@ -108,7 +108,6 @@ export function esRutaPublica(pathname: string): boolean {
     "/login",
     "/api/auth/login",
     "/api/auth/logout",
-    HEALTH_PATH,
   ];
 
   return rutasPublicas.includes(normalizada);
@@ -217,7 +216,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (esRecursoEstatico(context.url.pathname)) {
     return next();
   }
-  if (normalizarRuta(context.url.pathname) === HEALTH_PATH) {
+  if (RUTAS_SIN_SESION.has(normalizarRuta(context.url.pathname))) {
     return withSecurityHeaders(await next());
   }
 

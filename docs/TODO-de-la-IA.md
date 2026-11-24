@@ -31,9 +31,17 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
 
 Cada uno tiene dueño y no se inventa una resolución.
 
-1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Mientras tanto la verificación es local y los PR
-   se mergean con `--admin` declarando la evidencia. Con cuota: correr los jobs `integration` y `e2e` y retirar el
-   reintento del flake de `playwright.config.ts` solo después de varias corridas verdes.
+1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Cada job muere al segundo sin ejecutar pasos y el
+   check-run declara: «The job was not started because recent account payments have failed or your spending limit needs
+   to be increased». El CI quedó en modo manual (D-114): `ci.yml` hoy solo corre por `workflow_dispatch`; los disparos
+   de `push` y `pull_request` se retiraron con los siete jobs intactos y los pasos para volver atrás están en el
+   comentario inicial del propio archivo.
+   - Pendiente concreto: revisar «Billing & plans» (pagos fallidos o subir el spending limit) y reactivar el CI con los
+     disparos automáticos según ese comentario.
+   - Mientras tanto el gate es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites e2e; los PR se
+     mergean con `--admin` declarando la evidencia.
+   - Con cuota: correr los jobs `integration` y `e2e` y retirar el reintento del flake de `playwright.config.ts` solo
+     después de varias corridas verdes.
 2. **Licencia (D-16).** Comunicación a la Dirección de Transferencia Tecnológica de INACAP **antes del 7-dic-2026**
    (Política de PI, §5.4) y conformidad escrita de Luis Huiriqueo como coautor (Ley 17.336, art. 23; hoy consta por
    WhatsApp). El repositorio no debe publicarse ni transferirse (KIN-040) antes.

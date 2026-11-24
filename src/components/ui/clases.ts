@@ -23,7 +23,8 @@ export const ENLACE =
 
 export const CAMPO =
   `min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink
-    placeholder-muted transition-colors hover:border-brand ${FOCO}`;
+    placeholder-muted transition-colors hover:border-input-border-hover hover:bg-input-background-hover
+    active:border-input-border-pressed active:bg-input-background-pressed ${FOCO}`;
 
 export const ETIQUETA_CAMPO = "text-label font-medium text-body";
 

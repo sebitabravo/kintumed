@@ -1,16 +1,43 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { CAMPO } from "./clases";
 import Aviso from "./Aviso.astro";
 import EncabezadoPagina from "./EncabezadoPagina.astro";
 import Paginacion from "./Paginacion.astro";
 import Vacio from "./Vacio.astro";
 import VistaAdaptable from "./VistaAdaptable.astro";
 
+const hojaGlobal = readFileSync(new URL("../../styles/global.css", import.meta.url), "utf8");
+
 describe("primitivas compartidas", () => {
   let container: AstroContainer;
 
   beforeAll(async () => {
     container = await AstroContainer.create();
+  });
+
+  it("declara en global.css los tokens de hover y pulsado de campos (DESIGN.md, Colors)", () => {
+    for (const token of[
+      "--color-input-border-hover: #2c3a8a",
+      "--color-input-background-hover: #e8ebf9",
+      "--color-input-border-pressed: #1f2a68",
+      "--color-input-background-pressed: #e8ebf9",
+    ]) {
+      expect(hojaGlobal).toContain(token);
+    }
+  });
+
+  it("CAMPO aplica hover y pulsado con tokens documentados y conserva reposo, forma y foco", () => {
+    expect(CAMPO).toContain("hover:border-input-border-hover");
+    expect(CAMPO).toContain("hover:bg-input-background-hover");
+    expect(CAMPO).toContain("active:border-input-border-pressed");
+    expect(CAMPO).toContain("active:bg-input-background-pressed");
+    // Comportamiento previo intacto: tamaño, radio, borde y fondo de reposo y anillo de foco.
+    expect(CAMPO).toContain("min-h-11");
+    expect(CAMPO).toContain("rounded-control");
+    expect(CAMPO).toContain("border-input-border bg-canvas");
+    expect(CAMPO).toContain("focus-visible:ring-2 focus-visible:ring-focus");
   });
 
   it("renderiza el encabezado como un h1 con descripción y acciones", async () => {

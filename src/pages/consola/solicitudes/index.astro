@@ -277,7 +277,8 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
                 <li>
                   <a
                     href={error.campo === "pagina" ? "/consola/solicitudes" : `#filtro-${error.campo}`}
-                    class="inline-flex min-h-11 items-center underline underline-offset-4"
+                    class="inline-flex min-h-11 items-center rounded-control underline underline-offset-4
+                      focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
                   >
                     {error.mensaje}
                   </a>
@@ -292,7 +293,8 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
             <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
             <a
               href={reintentar}
-              class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              class="inline-flex min-h-11 items-center rounded-control font-semibold underline underline-offset-4
+                focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >
               Reintentar
             </a>
@@ -317,7 +319,8 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         <p>Su rol no tiene acceso a la bandeja de solicitudes.</p>
         <a
           href="/pwa"
-          class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          class="inline-flex min-h-11 items-center rounded-control font-semibold underline underline-offset-4
+            focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
         >
           Ir a la PWA
         </a>

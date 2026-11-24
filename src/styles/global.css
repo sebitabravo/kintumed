@@ -108,6 +108,13 @@ a {
   scroll-margin-block: 5rem 2rem;
 }
 
+/* En Chromium de escritorio, el foco de date/datetime-local recae en sus subcampos internos (Shadow DOM). */
+input[type="date"]:focus-within:not(:focus-visible),
+input[type="datetime-local"]:focus-within:not(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .boton-presion {
   transition:
     background-color var(--motion-press) ease,

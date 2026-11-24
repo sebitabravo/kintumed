@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { z } from "zod";
 import Spinner from "@/components/ui/Spinner";
 import {
   AVISO_BASE,
@@ -42,6 +43,18 @@ const MENSAJE_SIN_DATOS =
   "No se pudo cargar lo que falta para el cierre. Recargue la ficha para intentarlo nuevamente.";
 const MENSAJE_REVISION =
   "El servidor no aceptó el cierre. Revise lo que falta, complételo y vuelva a cerrar la atención.";
+
+// Cuerpo de confirmación de /api/sync; `looseObject` para no descartar campos futuros del backend.
+const esquemaRespuestaSync = z.looseObject({
+  resultados: z.array(z.looseObject({ estado: z.string().optional() })).optional(),
+});
+
+// Ante un cuerpo que no cumple la forma (o no es JSON) no hay estado, y la respuesta se trata
+// como envío directo fallido o duplicado no confirmado.
+export function estadoPrimerResultado(cuerpo: unknown): string | undefined {
+  const parseo = esquemaRespuestaSync.safeParse(cuerpo);
+  return parseo.success ? parseo.data.resultados?.[0]?.estado : undefined;
+}
 
 const claseAviso = (tono: Tono): string =>
   `${AVISO_BASE} ${
@@ -194,10 +207,9 @@ export default function CierreAtencion({
         ],
       }),
     });
-    const cuerpo = (await respuesta.json().catch(() => null)) as { resultados?: { estado?: string }[] } | null;
-    const estado = cuerpo?.resultados?.[0]?.estado;
+    const cuerpo = estadoPrimerResultado(await respuesta.json().catch(() => null));
     if (respuesta.status === 409) throw new Error(MENSAJE_CIERRE_YA_RESUELTO);
-    if (!respuesta.ok || (estado !== "aceptado" && estado !== "duplicado")) throw new Error(MENSAJE_ENVIO_DIRECTO);
+    if (!respuesta.ok || (cuerpo !== "aceptado" && cuerpo !== "duplicado")) throw new Error(MENSAJE_ENVIO_DIRECTO);
     window.location.reload();
   }
 

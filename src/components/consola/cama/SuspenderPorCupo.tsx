@@ -1,10 +1,21 @@
 import { useState } from "preact/hooks";
+import { z } from "zod";
 import Spinner from "@/components/ui/Spinner";
 import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { MENSAJES_ERROR_CAMA } from "@/lib/cama/presentacion";
 
 interface Props {
   solicitudId: string;
+}
+
+// Cuerpo de error de la API de cama; `looseObject` para no descartar campos futuros del backend.
+const esquemaCuerpoError = z.looseObject({ error: z.string().optional() });
+
+// Ante un cuerpo que no cumple la forma (o no es JSON) se cae en el mensaje del error interno.
+export function mensajeErrorRespuesta(cuerpo: unknown): string {
+  const parseo = esquemaCuerpoError.safeParse(cuerpo);
+  const codigo = parseo.success ? parseo.data.error : undefined;
+  return MENSAJES_ERROR_CAMA[codigo ?? ""] ?? MENSAJES_ERROR_CAMA.error_interno;
 }
 
 export default function SuspenderPorCupo({ solicitudId }: Props) {
@@ -25,8 +36,8 @@ export default function SuspenderPorCupo({ solicitudId }: Props) {
         window.location.reload();
         return;
       }
-      const cuerpo = await respuesta.json().catch(() => null) as { error?: string } | null;
-      setError(MENSAJES_ERROR_CAMA[cuerpo?.error ?? ""] ?? MENSAJES_ERROR_CAMA.error_interno);
+      const cuerpo = await respuesta.json().catch(() => null);
+      setError(mensajeErrorRespuesta(cuerpo));
     } catch {
       setError(MENSAJES_ERROR_CAMA.error_interno);
     } finally {

@@ -370,25 +370,29 @@ describe("onRequest middleware", () => {
     expectSecurityHeaders(res.headers);
   });
 
-  it.each(["/api/health", "/api/health/"])("deja pasar a un anónimo en %s sin consultar Auth", async (ruta) => {
-    const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+  it.each(["/api/health", "/api/health/", "/estado", "/estado/"])(
+    "deja pasar a un anónimo en %s sin consultar Auth", async (ruta) => {
+      const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
 
-    expect(res.status).toBe(200);
-    expect(mockNext).toHaveBeenCalledTimes(1);
-    expect(mockRedirect).not.toHaveBeenCalled();
-    expect(serverSupabase.crearClienteServidor).not.toHaveBeenCalled();
-    expect(mockGetUser).not.toHaveBeenCalled();
-    expectSecurityHeaders(res.headers);
-  });
+      expect(res.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+      expect(mockRedirect).not.toHaveBeenCalled();
+      expect(serverSupabase.crearClienteServidor).not.toHaveBeenCalled();
+      expect(mockGetUser).not.toHaveBeenCalled();
+      expectSecurityHeaders(res.headers);
+    },
+  );
 
-  it.each(["/api/bandeja", "/api/health/extra"])("mantiene el 401 sin sesión para %s", async (ruta) => {
-    const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+  it.each(["/api/bandeja", "/api/health/extra", "/api/estado/sondas"])(
+    "mantiene el 401 sin sesión para %s", async (ruta) => {
+      const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
 
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: "sesion_requerida" });
-    expect(mockGetUser).toHaveBeenCalledTimes(1);
-    expect(mockNext).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "sesion_requerida" });
+      expect(mockGetUser).toHaveBeenCalledTimes(1);
+      expect(mockNext).not.toHaveBeenCalled();
+    },
+  );
 
   it("no consulta Supabase Auth para activos estáticos", async () => {
     await onRequest(crearContexto("/_astro/bundle.js"), mockNext);

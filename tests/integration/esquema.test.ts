@@ -296,12 +296,27 @@ describe("esquema drizzle contra Postgres real", () => {
     }
   });
 
-  it("crea las tablas del modelo, motivo_rechazo, preparación FAT y cierre_periodo", () => {
+  it("crea las tablas del modelo y de operación, incluida sonda_estado", () => {
     assertSetupReady(setupError);
     const r = ejecutarSql(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
     );
-    expect(r.stdout.trim()).toBe("34");
+    expect(r.stdout.trim()).toBe("35");
+  });
+
+  it("sonda_estado indexa por componente y tiempo y rechaza valores fuera de dominio", () => {
+    assertSetupReady(setupError);
+    const indice = ejecutarSql(`SELECT indexdef FROM pg_indexes WHERE tablename = 'sonda_estado';`);
+    expect(indice.status, indice.stderr).toBe(0);
+    expect(indice.stdout).toContain("USING btree (componente, medido_en)");
+    for (const [values, check] of [
+      ["'desconocido', true, 1, now()", "sonda_estado_componente_valido"],
+      ["'base', true, -1, now()", "sonda_estado_latencia_no_negativa"],
+    ]) {
+      const r = ejecutarSql(`INSERT INTO sonda_estado VALUES (${values});`);
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain(check);
+    }
   });
 
   it("permite NULL en solicitante_telefono y define la columna como nullable", () => {

@@ -1,0 +1,206 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ENLACE } from "@/components/ui/clases";
+import {
+  COMPONENTES, disponibilidadDiaria, estadoComponente, estadoGeneral, interrupciones, latenciaP95,
+} from "@/lib/estado/dominio";
+import { cargarEstado } from "./api/estado/_servidor";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+const { ahora, historialDisponible, muestras } = await cargarEstado();
+const estado = estadoGeneral(muestras);
+const componentes = { base: "Base de datos", auth: "Autenticación" };
+const descripcion = {
+  base: "Acceso al almacenamiento del servicio.",
+  auth: "Acceso al servicio de inicio de sesión.",
+};
+const labels = {
+  operativo: "Operativo", degradado: "Degradado", interrupcion: "Interrupción", sin_datos: "Sin mediciones",
+};
+const banner = {
+  operativo: ["Servicio operativo", "Ambos componentes respondieron en su última verificación."],
+  degradado: ["Servicio degradado", "Hay un fallo aislado o un componente aún no tiene mediciones."],
+  interrupcion: ["Interrupción del servicio", "Un componente acumula al menos dos fallos consecutivos."],
+  sin_datos: historialDisponible
+    ? ["Estado sin verificar", "Todavía no hay mediciones para determinar el estado del servicio."]
+    : ["Estado no disponible", "No se pudo consultar el historial. Vuelva a cargar la página en unos minutos."],
+};
+const leyenda = ["operativo", "degradado", "interrupcion", "sin_datos"] as const;
+const cortes = interrupciones(muestras, ahora);
+const ultima = muestras.reduce<number | null>((fecha, muestra) => Math.max(
+  fecha ?? muestra.medidoEn, muestra.medidoEn,
+), null);
+const fechaDia = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const fechaHora = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const numero = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+const iso = (ms: number) => new Date(ms).toISOString();
+const fechaUtc = (ms: number) => `${fechaHora.format(ms)} UTC`;
+
+function duracion(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "Menos de 1 min";
+  if (min < 60) return `${min} min`;
+  const horas = Math.floor(min / 60);
+  return `${horas} h ${min % 60} min`;
+}
+---
+
+<BaseLayout title="Estado del servicio | Kintumed">
+  <main class="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-6">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 py-4 sm:py-6">
+      <p class="text-heading-small font-semibold text-brand">Kintumed</p>
+      <a href="/login" class={ENLACE}>Volver al inicio de sesión</a>
+    </header>
+
+    <section class="rounded-surface bg-navy p-6 text-canvas sm:p-8" aria-labelledby="titulo-estado">
+      <div class="flex items-center gap-2 text-label font-semibold tracking-wider text-navy-muted uppercase">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5" stroke="currentColor"
+          stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12h5l3-7 4 14 3-7h5" />
+        </svg>
+        Disponibilidad del servicio
+      </div>
+      <h1 id="titulo-estado" class="mt-2 text-display leading-tight font-semibold">Estado del servicio</h1>
+      <div class="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-t border-navy-muted pt-4">
+        <div>
+          <p class="text-heading-medium leading-tight font-semibold">{banner[estado][0]}</p>
+          <p class="mt-1 text-navy-text">{banner[estado][1]}</p>
+        </div>
+        <div>
+          <p class="text-label font-semibold text-navy-muted">Última verificación</p>
+          {ultima !== null
+            ? <time datetime={iso(ultima)}>{fechaUtc(ultima)}</time>
+            : <p>Aún no hay una verificación disponible.</p>}
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="titulo-componentes" class="mt-6 sm:mt-8">
+      <h2 id="titulo-componentes" class="text-heading-large font-semibold text-ink">Componentes</h2>
+      <p class="mt-1 text-muted">Últimos 30 días (UTC). La disponibilidad se calcula sobre las muestras registradas.</p>
+      <ul class="mt-3 flex list-none flex-wrap items-center gap-x-4 gap-y-1 text-label text-body" role="list">
+        {leyenda.map((marca) => (
+          <li class="flex items-center gap-2">
+            <span class="marca muestra-leyenda" data-marca={marca} aria-hidden="true"></span>{labels[marca]}
+          </li>
+        ))}
+      </ul>
+      <div class="mt-4 overflow-hidden rounded-surface border border-hairline bg-canvas shadow-soft">
+        {COMPONENTES.map((componente) => {
+          const actual = estadoComponente(muestras, componente);
+          const latencia = latenciaP95(muestras, componente, ahora);
+          const dias = disponibilidadDiaria(muestras, componente, ahora);
+          return (
+            <article class="componente grid gap-3 border-b border-hairline p-4 last:border-b-0 sm:p-6"
+              aria-labelledby={`titulo-${componente}`}>
+              <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div>
+                  <h3 id={`titulo-${componente}`} class="text-heading-small font-semibold text-ink">
+                    {componentes[componente]}
+                  </h3>
+                  <p class="text-label text-muted">{descripcion[componente]}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <p data-estado-actual={actual} class="estado-actual flex items-center gap-2 rounded-pill px-3 py-1">
+                    <span class="marca muestra-leyenda" data-marca={actual} aria-hidden="true"></span>
+                    {labels[actual]}
+                  </p>
+                  <p class="text-label text-muted">p95 · 24 h:
+                    <strong class="font-semibold text-ink">{latencia === null ? "Sin datos" : `${latencia} ms`}</strong>
+                  </p>
+                </div>
+              </div>
+              <ol class="dias list-none" role="list" aria-label={`Disponibilidad diaria de ${componentes[componente]}`}>
+                {dias.map((dia) => {
+                  const detalle = `${fechaDia.format(dia.inicio)}: ${dia.porcentaje === null ? labels.sin_datos
+                    : `${numero.format(dia.porcentaje)} % de muestras exitosas (${dia.exitosas} de ${dia.total}). `
+                      + labels[dia.estado]}`;
+                  return (
+                    <li class="marca" data-dia-estado={dia.estado} data-marca={dia.estado} title={detalle}>
+                      <span class="sr-only">{detalle}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div class="flex justify-between text-caption text-muted" aria-hidden="true">
+                <span>Hace 29 días</span><span>Hoy</span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+
+    <section class="mt-6 sm:mt-8" aria-labelledby="titulo-interrupciones">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 id="titulo-interrupciones" class="text-heading-large font-semibold text-ink">Interrupciones</h2>
+        <p class="text-label text-muted">Últimos 30 días</p>
+      </div>
+      <div class="mt-3 rounded-surface border border-hairline bg-canvas px-4 py-3 sm:px-6">
+        {cortes.length ? (
+          <ol class="list-none divide-y divide-hairline" role="list">
+            {cortes.map((corte) => (
+              <li class="py-3">
+                <p class="font-semibold text-ink">
+                  {corte.componentes.map((componente) => componentes[componente]).join(" y ")}
+                  <span class="font-normal text-body"> · {corte.fin === null ? "En curso" : "Resuelta"}</span>
+                </p>
+                <p class="mt-1 text-label text-muted">
+                  Inicio: <time datetime={iso(corte.inicio)}>{fechaUtc(corte.inicio)}</time> ·
+                  Duración estimada: {duracion(corte.duracionMs)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p class="py-1 text-body">{muestras.length
+            ? "No se registraron interrupciones en el período." : "No hay mediciones para evaluar interrupciones."}</p>
+        )}
+      </div>
+    </section>
+    <p class="mt-6 text-label text-muted">
+      Las verificaciones se realizan una vez al día y al visitar esta página, con un máximo de una por minuto.
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  .dias {
+    display: grid;
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .marca {
+    display: block;
+    min-height: 24px;
+    border: 1px solid var(--color-input-border);
+    border-radius: 4px;
+    background: var(--color-surface-soft);
+  }
+  .muestra-leyenda {
+    width: 12px;
+    min-height: 12px;
+    flex-shrink: 0;
+  }
+  .marca[data-marca="operativo"] {
+    background: var(--color-finished-accent);
+    border-color: var(--color-ink);
+  }
+  .marca[data-marca="degradado"] {
+    background: repeating-linear-gradient(
+      135deg, var(--color-pending-background) 0 3px, var(--color-ink) 3px 4px
+    );
+    border-color: var(--color-ink);
+  }
+  .marca[data-marca="interrupcion"] {
+    background: repeating-linear-gradient(
+      0deg, var(--color-alert-accent) 0 3px, var(--color-canvas) 3px 4px
+    );
+    border-color: var(--color-alert-accent);
+  }
+  .estado-actual { background: var(--color-surface-soft); color: var(--color-ink); font-weight: 600; }
+  .estado-actual[data-estado-actual="operativo"] { background: var(--color-finished-background); }
+  .estado-actual[data-estado-actual="degradado"] { background: var(--color-pending-background); }
+  .estado-actual[data-estado-actual="interrupcion"] { background: var(--color-alert-background); }
+  @media (min-width: 768px) { .dias { gap: 4px; } }
+</style>

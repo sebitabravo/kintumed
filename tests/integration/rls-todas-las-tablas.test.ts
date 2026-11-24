@@ -33,7 +33,7 @@ test("toda tabla de public tiene RLS habilitado y forzado", async () => {
      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
      ORDER BY c.relname`,
   );
-  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.map(({ tabla }) => tabla)).toContain("sonda_estado");
   expect(rows.filter(({ habilitado }) => !habilitado).map(({ tabla }) => tabla)).toEqual([]);
   expect(rows.filter(({ forzado }) => !forzado).map(({ tabla }) => tabla)).toEqual([]);
 });
@@ -71,6 +71,46 @@ test("cierre_periodo: el rol de servicio guarda y relee el corte sin sobrescribi
     expect((await client.query(saveCut, [period, savedCut.resumen])).rows).toEqual([{ periodo: period }]);
     expect((await client.query(saveCut, [period, { kpis: ["reintento"] }])).rows).toEqual([]);
     expect((await client.query(readCut, [period])).rows).toEqual([savedCut]);
+  }));
+
+test("sonda_estado: servicio registra como máximo una muestra por componente en la ventana móvil", () =>
+  inTransaction(async (client) => {
+    await client.query("SET LOCAL ROLE service_role");
+    // Restaura cualquier dato previo al terminar la transacción.
+    await client.query("DELETE FROM public.sonda_estado WHERE medido_en >= now() - interval '1 minute'");
+    const medir = (component: string, ok: boolean) => client.query(
+      "SELECT public.registrar_sonda_estado($1, $2, 10) AS guardada", [component, ok],
+    );
+    expect((await medir("base", false)).rows).toEqual([{ guardada: true }]);
+    expect((await medir("base", true)).rows).toEqual([{ guardada: false }]);
+    expect((await medir("auth", true)).rows).toEqual([{ guardada: true }]);
+    const { rows } = await client.query(`SELECT componente, ok, latencia_ms FROM public.sonda_estado
+      WHERE medido_en >= now() ORDER BY componente`);
+    expect(rows).toEqual([
+      { componente: "auth", ok: true, latencia_ms: 10 }, { componente: "base", ok: false, latencia_ms: 10 },
+    ]);
+  }));
+
+test.each(["anon", "authenticated"] as const)("sonda_estado: %s no tiene acceso directo ni RPC", (role) =>
+  inTransaction(async (client) => {
+    const { rows } = await client.query("SELECT policyname FROM pg_policies WHERE tablename = 'sonda_estado'");
+    expect(rows).toEqual([]);
+    await client.query(role === "anon" ? "SET LOCAL ROLE anon" : "SET LOCAL ROLE authenticated");
+    for (const sql of [
+      "SELECT * FROM public.sonda_estado",
+      "INSERT INTO public.sonda_estado VALUES ('base', true, 0, now())",
+      "DELETE FROM public.sonda_estado",
+      "SELECT public.registrar_sonda_estado('base', true, 0)",
+      "SELECT public.historial_sondas_estado(now(), now())",
+    ]) {
+      await client.query("SAVEPOINT client_role");
+      await expect(client.query(sql)).rejects.toMatchObject({ code: "42501" });
+      await client.query("ROLLBACK TO SAVEPOINT client_role");
+    }
+    const resultado = await client.query(
+      "SELECT has_table_privilege('public.sonda_estado', 'TRUNCATE') AS permitido",
+    );
+    expect(resultado.rows).toEqual([{ permitido: false }]);
   }));
 
 describe.each([...USER_ROLES, "anon"] as const)("cierre_periodo: %s", (role) => {

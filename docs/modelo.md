@@ -280,6 +280,16 @@ separada de la hora de cada hito, sin copiar campos a la atención (RF-25/RF-39,
   `accion`, `recurso`, `resultado`, `ocurrido_en`), nunca el payload de los eventos, y ordena por `ocurrido_en` con
   desempate por `id` sobre el índice `auditoria_acceso_ocurrido_en_id_idx` (`drizzle/0019_loose_lionheart.sql`).
 - `cierre_periodo` (D-118): RLS habilitada y forzada; jefatura y admin leen; solo el cron (`service_role`) inserta.
+- `sonda_estado`: muestras de `base` y `auth`, con resultado, latencia en ms y fecha con zona. La clave compuesta
+  `(componente, medido_en)` es también el índice de consulta. RLS habilitada y forzada, sin políticas ni permisos
+  para clientes. Solo el servidor con `service_role` registra, consulta o borra muestras. El cron diario existente
+  y las visitas a `/estado` alimentan un límite común de una muestra por componente en una ventana móvil de 60 s,
+  aplicada por Postgres. El cron solo elimina muestras anteriores a 90 días.
+- `/estado` expone 30 días UTC, incluido hoy. La disponibilidad es el porcentaje de muestras exitosas, no de
+  tiempo; un día sin mediciones no equivale a 0 %. El p95 usa las últimas 24 h y cuenta también sondas fallidas.
+  Dos fallos consecutivos de un componente confirman una interrupción dentro del historial: se estima desde el
+  primer fallo hasta la primera recuperación observada y se agrupan los intervalos solapados. Sin visitas entre
+  ejecuciones del cron, los cambios de estado pueden tardar en detectarse.
 - En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
   lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios
   eventos y crea hitos en esas atenciones. Jefatura y `auditor` leen las tablas operativas y la

@@ -162,6 +162,13 @@
       "when": 1795547221732,
       "tag": "0022_cron_cierre_mes",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795562709596,
+      "tag": "0023_nifty_caretaker",
+      "breakpoints": true
     }
   ]
 }

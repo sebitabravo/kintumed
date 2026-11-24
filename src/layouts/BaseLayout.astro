@@ -3,7 +3,7 @@ import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
-import { BOTON_SECUNDARIO } from "@/components/ui/clases";
+import { BOTON_SECUNDARIO, ENLACE } from "@/components/ui/clases";
 import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
 interface Props {
@@ -123,6 +123,11 @@ const themeColor = "#2C3A8A";
       </div>
     </div>
     <slot />
+    {Astro.url.pathname.replace(/\/$/, "") === "/login" && (
+      <footer class="mx-auto mb-6 flex justify-center px-4">
+        <a class={ENLACE} href="/estado">Estado del servicio</a>
+      </footer>
+    )}
     <script is:inline>
       // Si el módulo no cargó, la salvaguarda de head solo ocultó la FAT con CSS: aquí se quita el contenido del DOM.
       if (document.documentElement.classList.contains("sesion-pwa-vencida")) {

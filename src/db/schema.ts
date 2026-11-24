@@ -611,6 +611,17 @@ export const cierrePeriodo = pgTable("cierre_periodo", {
   check("cierre_periodo_primer_dia", sql`extract(day from ${t.periodo}) = 1`),
 ]).enableRLS();
 
+export const sondaEstado = pgTable("sonda_estado", {
+  componente: text("componente").notNull(),
+  ok: boolean("ok").notNull(),
+  latenciaMs: integer("latencia_ms").notNull(),
+  medidoEn: timestamp("medido_en", { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.componente, t.medidoEn] }),
+  check("sonda_estado_componente_valido", inValues("componente", ["base", "auth"])),
+  check("sonda_estado_latencia_no_negativa", sql`${t.latenciaMs} >= 0`),
+]).enableRLS();
+
 export const exportacionEstadistica = pgTable("exportacion_estadistica", {
   id: uuid("id").primaryKey().defaultRandom(),
   desde: date("desde").notNull(),

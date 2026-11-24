@@ -1,9 +1,8 @@
 name: Respaldo PostgreSQL
 
+# D-114: no programar respaldos mientras la cuenta no tenga minutos de Actions.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 4 * * *' # UTC
 
 permissions:
   contents: read
@@ -25,9 +24,10 @@ jobs:
           set -euo pipefail
           printf '%s\n' \
             '### Respaldo deshabilitado (KIN-034)' \
+            '- Resolver la cuota de GitHub Actions (D-114); mientras tanto, usar `scripts/db/backup.sh` a mano.' \
             '- Configurar el secreto `DATABASE_URL` para un origen con datos sintéticos.' \
-            '- Habilitar un destino privado y duradero, con cifrado y transferencia verificados.' \
-            '- Validar la restauración en un proyecto de staging aislado.' \
+            '- Restringir el acceso a los artefactos y confirmar que GitHub permite retenerlos 90 días.' \
+            '- Validar la restauración desde el artefacto en un destino aislado.' \
             '- Solo después, fijar la variable del repositorio `KIN_BACKUP_ENABLED` a `true`.' \
             >> "$GITHUB_STEP_SUMMARY"
 
@@ -53,11 +53,13 @@ jobs:
           set -euo pipefail
           mkdir -m 700 -- "$RUNNER_TEMP/kintumed-backups"
           bash scripts/db/backup.sh "$RUNNER_TEMP/kintumed-backups"
-      - name: Conservar artefacto temporal para transferencia
+      - name: Guardar el dump y su checksum como artefacto
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kintumed-backup-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/kintumed-backups/
+          path: |
+            ${{ runner.temp }}/kintumed-backups/*/*.dump
+            ${{ runner.temp }}/kintumed-backups/*/*.dump.sha256
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 90
           compression-level: 0

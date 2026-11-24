@@ -123,6 +123,8 @@ const ALLOWED_EXTRA_PRIMARY_KEYS = [
   // Tabla agregada por el repositorio para el corte mensual (D-117/KIN-030), no declarada en el Informe 2.
   // Solo tiene PK; no declara UK ni FK.
   "cierre_periodo(periodo)",
+  // Clave técnica de las muestras de disponibilidad; no pertenece al modelo del Informe 2.
+  "sonda_estado(componente,medido_en)",
 ] as const;
 
 const ALLOWED_EXTRA_UNIQUE_KEYS = [
@@ -229,7 +231,7 @@ test("matches Informe 2 primary, unique, and foreign-key constraints exactly", a
   };
 
   expect(actual).toEqual({
-    primaryKeys: { expectedCount: 34, actualCount: 34, missing: [], extra: [] },
+    primaryKeys: { expectedCount: 35, actualCount: 35, missing: [], extra: [] },
     uniqueKeys: { expectedCount: 23, actualCount: 23, missing: [], extra: [] },
     foreignKeys: { expectedCount: 45, actualCount: 45, missing: [], extra: [] },
   });

@@ -1,8 +1,8 @@
 # Baseline de seguridad con OWASP ZAP
 
-Prueba del plan del Informe 2. **No ejecutar contra producción**, servicios externos ni con datos reales.
-Usa un stack local aislado, con un contexto de Docker local y datos sintéticos. El script solo acepta una URL
-HTTP(S) de `127.0.0.1` o `localhost`, sin credenciales, consulta ni fragmento.
+Prueba del plan del Informe 2. **No ejecutar contra producción**, servicios de terceros ni con datos reales.
+Por defecto el script solo acepta una URL HTTP(S) de `127.0.0.1` o `localhost`, sin credenciales, consulta ni
+fragmento. Usa un contexto de Docker local y datos sintéticos, incluso para el baseline de staging.
 
 ## Cómo correrlo
 
@@ -31,6 +31,22 @@ sin seguir redirecciones; si falla la conexión o devuelve otro estado (como 302
 La imagen predeterminada es `zaproxy/zap-stable` (Docker Hub) para evitar la denegación de acceso anónimo en GHCR.
 Docker la descarga si no está disponible localmente; no se instala con pnpm. Si ya tienes acceso autenticado
 al registro de GitHub, puedes usar `ZAP_IMAGE=ghcr.io/zaproxy/zap-stable pnpm test:zap`.
+
+## Baseline contra staging
+
+Verifica en Vercel el dominio dedicado a staging, el commit de `develop` y que `/login` responda HTTP 200
+sin redirigir. Confirma que el origen, sus rutas públicas y sus redirecciones no apunten a producción.
+
+```bash
+ZAP_HOSTS_PERMITIDOS=staging.example.invalid \
+  pnpm test:zap --permitir-remoto https://staging.example.invalid/login
+```
+
+Puedes usar `ZAP_ALLOW_REMOTE=1` en vez de `--permitir-remoto`. En ambos casos se exige HTTPS y un hostname
+exacto de `ZAP_HOSTS_PERMITIDOS` (lista separada por comas, sin protocolos, puertos ni comodines). No pongas
+producción en esa lista. Aun si aparecen en ella, se rechazan `kintumed.vercel.app`, nombres con etiqueta
+`prod` o `production`, y nombres con `kintumed` fuera de `.vercel.app`. Las URLs remotas tampoco admiten
+credenciales, consultas ni fragmentos. No uses tokens de bypass. El prechequeo sigue exigiendo HTTP 200.
 
 ## Alcance y límites
 
@@ -123,3 +139,20 @@ Triagea las alertas bajas e informativas; corrige o justifica con evidencia las 
 No des por cumplido el gate con un reporte fallido, faltante o sin páginas rastreadas. Un baseline aprobado
 solo indica que no se observaron alertas medias ni altas en el tráfico cubierto; conserva las pruebas de
 roles y RLS y la revisión manual como evidencia separada.
+
+## Evidencia de staging
+
+**Baseline de staging pendiente.** Ejecuta el [baseline remoto](#baseline-contra-staging) solo contra el origen
+aprobado de staging. No uses un reporte local como evidencia de staging. Consulta la
+[guía de staging](configuracion-staging.md#ejecutar-las-pruebas-de-staging).
+
+Registra aquí fecha UTC, commit, origen, rutas públicas cubiertas, imagen y digest, código de salida, conteo de
+alertas por riesgo y su revisión. Archiva `report.html`, `report.json` y los estados en `http-status.txt` en
+el espacio privado del equipo, depurados de secretos. Agrega el enlace y el veredicto, no los archivos, a este
+registro. Exige cobertura HTTP 200 en el origen aprobado y cero alertas medias o altas para declarar el gate.
+
+Para respaldar la evidencia operativa de los SLA, conserva también el resultado de CP-16, las pruebas de roles
+/RLS (incluida la asignación de tripulación para SLA-02) y la revisión de que la exportación agregada de SLA-03
+no identifique a nadie. Registra la autorización de acceso al artefacto y el resultado del checksum del ensayo
+CP-15 para SLA-01, sin adjuntar dumps ni claves. Vincula los resúmenes de
+[rendimiento y continuidad](rendimiento.md#archivo-de-evidencia-de-staging).

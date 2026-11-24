@@ -34,7 +34,7 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/admin": ["admin"],
 };
 
-const RUTAS_SIN_SESION = new Set(["/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
+const RUTAS_SIN_SESION = new Set(["/estado", "/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
 
 // Rutas que solo exigen sesión, sin rol específico.
 const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/auth/token"]);

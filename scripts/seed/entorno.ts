@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import type { PoolConfig } from "pg";
 import { comandoSpawn } from "../plataforma.ts";
 
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "host.docker.internal"]);
@@ -91,4 +92,38 @@ export function exigirUrlLocal(url: string): string {
 
 export function resolverDatabaseUrl(runner: RunnerPnpm = runnerPorDefecto): string {
   return exigirUrlLocal(urlDeSupabaseStatus(runner));
+}
+
+export function exigirEntornoRemoto(env = process.env): PoolConfig & { host: string } {
+  if (env.KIN_SEED_CONFIRMAR !== "si") {
+    throw new Error("La semilla remota requiere KIN_SEED_CONFIRMAR=si.");
+  }
+  const url = URL.parse(env.DATABASE_URL ?? "");
+  if (!url || !["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname) {
+    throw new Error("Configura DATABASE_URL con la URI PostgreSQL directa de staging.");
+  }
+
+  const host = url.hostname.toLowerCase();
+  // Un host de Supavisor puede servir varios proyectos; el host directo identifica a uno solo.
+  if (!/^db\.[a-z0-9]+\.supabase\.co$/.test(host)) {
+    throw new Error("La semilla remota solo admite el host directo de Supabase; no admite poolers.");
+  }
+  const allowed = (env.KIN_SEED_HOSTS_PERMITIDOS ?? "").split(",").map((entry) => entry.trim().toLowerCase());
+  if (!allowed.includes(host)) {
+    throw new Error(`Host ${host} no autorizado en KIN_SEED_HOSTS_PERMITIDOS. Nunca uses producción.`);
+  }
+
+  // Pasar campos explícitos evita que el driver interprete parámetros de la URI como otro destino.
+  try {
+    const user = decodeURIComponent(url.username);
+    const password = decodeURIComponent(url.password);
+    if (!user || !password || /\p{Cc}/u.test(user + password) || url.pathname !== "/postgres" ||
+        (url.port !== "" && url.port !== "5432") || url.href.includes("#") ||
+        !["", "?sslmode=require", "?sslmode=verify-full"].includes(url.search)) {
+      throw new Error();
+    }
+    return { host, port: 5432, user, password, database: "postgres", ssl: { rejectUnauthorized: true } };
+  } catch {
+    throw new Error("DATABASE_URL debe usar la base postgres, puerto 5432 y ningún parámetro salvo sslmode seguro.");
+  }
 }

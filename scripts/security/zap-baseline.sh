@@ -1,16 +1,69 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='Uso: pnpm test:zap [URL local; por defecto http://127.0.0.1:4321]. No ejecutar contra producción.
-La URL debe responder HTTP 200 sin redirecciones (por ejemplo, http://127.0.0.1:4321/login).'
-if [[ $# -eq 1 && ( ${1-} == --help || ${1-} == -h ) ]]; then
+usage='Uso: pnpm test:zap [--permitir-remoto] [URL; por defecto http://127.0.0.1:4321].
+La URL debe responder HTTP 200 sin redirecciones (por ejemplo, http://127.0.0.1:4321/login).
+Solo loopback por defecto. Para staging: --permitir-remoto o ZAP_ALLOW_REMOTE=1, HTTPS y ZAP_HOSTS_PERMITIDOS.
+Nunca ejecutar contra producción.'
+if [[ $# -eq 1 && ( $1 == --help || $1 == -h ) ]]; then
   printf '%s\n' "$usage"
   exit 0
 fi
-if [[ $# -gt 1 ]]; then
-  printf '%s\n' "$usage" >&2
-  exit 3
-fi
+
+allow_remote=${ZAP_ALLOW_REMOTE:-0}
+input=''
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --permitir-remoto) allow_remote=1 ;;
+    -*|'') printf '%s\n' "$usage" >&2; exit 3 ;;
+    *)
+      if [[ -n $input ]]; then
+        printf '%s\n' "$usage" >&2
+        exit 3
+      fi
+      input=$1
+      ;;
+  esac
+  shift
+done
+
+# La interpolación y los anclajes con $ pertenecen al código JavaScript, no a Bash.
+# shellcheck disable=SC2016
+target=$(node --input-type=module -e '
+const [, input, allowRemote] = process.argv;
+const url = URL.parse(input);
+const authority = /^https?:\/\/([a-z0-9.-]+)(?=(?::\d+)?(?:\/|$))/i.exec(input);
+
+function reject(message) {
+  console.error(`ZAP: ${message}`);
+  process.exit(3);
+}
+
+if (!url || !authority || /[\\\s\p{Cc}?#]/u.test(input)) {
+  reject("usa una URL HTTP(S) sin credenciales, consulta ni fragmento.");
+}
+// No basta con que el parser normalice una autoridad alternativa a loopback.
+const host = url.hostname;
+if (authority[1].toLowerCase() !== host || host.endsWith(".")) {
+  reject("usa un hostname literal sin alias de loopback ni punto final.");
+}
+if (host !== "localhost" && host !== "127.0.0.1") {
+  if (allowRemote !== "1") {
+    reject("destino remoto no permitido. Usa --permitir-remoto o ZAP_ALLOW_REMOTE=1 solo para staging.");
+  }
+  if (url.protocol !== "https:") reject("el destino remoto debe usar HTTPS.");
+  if (host === "kintumed.vercel.app" || /(?:^|[.-])prod(?:uction)?(?:[.-]|$)/.test(host)
+      || (host.includes("kintumed") && !host.endsWith(".vercel.app"))) {
+    reject("destino de producción no permitido.");
+  }
+  const allowed = (process.env.ZAP_HOSTS_PERMITIDOS ?? "").split(",").map((entry) => entry.trim().toLowerCase());
+  const dnsName = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
+  if (!dnsName.test(host) || !allowed.includes(host)) {
+    reject("el host remoto no está autorizado en ZAP_HOSTS_PERMITIDOS.");
+  }
+}
+console.log(url.href);
+' -- "${input:-http://127.0.0.1:4321}" "$allow_remote")
 if ! command -v docker >/dev/null 2>&1; then
   printf '%s\n' 'ZAP: Docker no está instalado o no está en PATH.' >&2
   exit 3
@@ -30,17 +83,9 @@ case $engine_platform in
     ;;
 esac
 
-target=$(node --input-type=module - "${1-http://127.0.0.1:4321}" "$network" <<'NODE'
-const [, , input, network] = process.argv;
-// La autoridad original debe ser loopback literal; no basta con que el parser la normalice a loopback.
-const loopback = /^(https?:\/\/)(?:127\.0\.0\.1|localhost)(?=(?::\d+)?(?:\/|$))/i;
-if (!URL.parse(input) || !loopback.test(input) || /[\\\s?#]/u.test(input)) {
-  console.error("ZAP: usa una URL de loopback HTTP(S) sin credenciales, consulta ni fragmento. Nunca producción.");
-  process.exit(3);
-}
-console.log(network === "bridge" ? input.replace(loopback, "$1host.docker.internal") : input);
-NODE
-)
+if [[ $network == bridge && $target =~ ^(https?://)(localhost|127\.0\.0\.1)([:/].*)$ ]]; then
+  target=${BASH_REMATCH[1]}host.docker.internal${BASH_REMATCH[3]}
+fi
 
 # Docker Hub evita el error de acceso anónimo observado en GHCR.
 zap_image=${ZAP_IMAGE:-zaproxy/zap-stable}

@@ -99,6 +99,7 @@ export type ResumenIndicadores = {
 
 const HITOS_COMPLETOS = MILESTONE_TYPES.map((h) => `hito_${h}`);
 const FORMATO_DECIMAL = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const FORMATO_P95_DETALLE = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 5 });
 
 const formatearPorcentaje = (valor: number): string => `${FORMATO_DECIMAL.format(valor)} %`;
 const formatearNumero = (valor: number): string => FORMATO_DECIMAL.format(valor);
@@ -458,7 +459,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   if (pwa.length === 0) {
     return {
       ...META_S4,
-      estado: "sin_datos",
+      estado: "informativo",
       valorTexto: "Sin datos",
       detalle: "No hay eventos PWA registrados en el período.",
       muestra: 0,
@@ -493,7 +494,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   if (latenciasSeg.length === 0) {
     return {
       ...META_S4,
-      estado: "sin_datos",
+      estado: "informativo",
       valorTexto: "Sin datos",
       detalle:
         `Sin latencias válidas: ${descartadasReloj} evento(s) descartado(s) ` +
@@ -506,25 +507,28 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
   if (latenciasSeg.length < UMBRAL_CELDA_BAJA) return kpiSuprimidoRnf12(META_S4);
 
   const p95Seg = calcularPercentil(latenciasSeg, 95)!;
-  const textoDuplicados =
-    duplicados > 0 && duplicados < UMBRAL_CELDA_BAJA ? `< ${UMBRAL_CELDA_BAJA} dup.` : `${duplicados} dup.`;
+  const conteoDuplicados = duplicados > 0 && duplicados < UMBRAL_CELDA_BAJA ? `< ${UMBRAL_CELDA_BAJA}` : duplicados;
+  const fallas: string[] = [];
+  if (duplicados > 0) fallas.push("hay duplicados");
+  if (p95Seg > 60) fallas.push("p95 supera 60 s");
+  const razon = `${conteoDuplicados} duplicados, p95 ${FORMATO_P95_DETALLE.format(p95Seg)} s`;
+  const notaFallas = fallas.length > 0 ? ` (${fallas.join(" y ")})` : "";
   const notaDescartes =
     descartadasReloj >= UMBRAL_CELDA_BAJA
       ? ` (${descartadasReloj} descartadas por reloj adelantado)`
       : descartadasReloj > 0
         ? " (con descartes por reloj adelantado)"
         : "";
-  // D-108: el veredicto de los ≤ 60 s tras reconectar es de CP-08 (KIN-023); aquí solo se informa la medición.
   return {
     ...META_S4,
-    estado: "informativo",
-    valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${textoDuplicados}`,
+    estado: "medido",
+    valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${conteoDuplicados} dup.`,
     detalle:
       `${pwa.length} eventos PWA persistidos; p95 mide captura-a-servidor ` +
-      `(recibido_en - ocurrido_en)${notaDescartes}. ` +
-      "Informativo: el veredicto de ≤ 60 s tras reconectar es de CP-08 (KIN-023).",
+      `(recibido_en - ocurrido_en)${notaDescartes}. ${razon}${notaFallas}. ` +
+      "La proporción sincronizada tras reconectar se verifica en CP-08.",
     muestra: pwa.length,
-    cumpleMeta: null,
+    cumpleMeta: fallas.length === 0,
   };
 }
 

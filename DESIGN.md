@@ -166,6 +166,10 @@ La superficie general usa `{colors.washi}` y superficies secundarias `{colors.su
 Sistema aprobado por el dueño (21-oct-2026). El movimiento confirma un cambio de estado, conserva la orientación o guía la atención; nunca reemplaza la información textual.
 
 - **Navegación:** el contenido entra con opacidad de 0 a 1 y un desplazamiento de `{motion.distance}` (8 px), en `{motion.slow}` con `{motion.ease_standard}`; en shells y páginas la entrada se escalona en `{motion.stagger}` (40 ms) tras la pausa `{motion.ma}` (80 ms). La barra lateral y la barra superior permanecen fijas entre páginas. La salida dura `{motion.fast}` con la misma curva. Durante la carga de la página siguiente se muestra una barra de 2 px en el borde superior.
+- **Filas de tabla (bandeja):** las filas entran con opacidad y desplazamiento en `{motion.base}` (`.fila-escalonada`);
+  el retardo escala en `{motion.stagger}` por fila y se satura en la fila 6 (5 × 40 ms = 200 ms) para que una página
+  completa aparezca en menos de medio segundo. El índice lo marca el componente en `--fila-indice`; con movimiento
+  reducido no se aplica retardo ni animación.
 - **Títulos:** el título de la vista se revela subiendo desde su máscara (`translateY`) una vez, en `{motion.slow}`, tras `{motion.ma}` + `{motion.stagger}`; con movimiento reducido se muestra estático.
 - **Controles:** hover y pulsado cambian color o borde en `{motion.press}`; el pulsado reduce la escala al 97 % (`{motion.press_scale}`). Las tarjetas interactivas cambian el borde al pasar el puntero.
 - **Tarjetas interactivas:** al pasar el puntero o recibir foco visible se elevan `{motion.lift}` con `translateY`; el movimiento dura `{motion.base}`. Con movimiento reducido conservan solo el cambio de borde.
@@ -216,7 +220,8 @@ viven en `global.css`. El vocabulario compartido entre páginas e islas es:
 - `FILA_TABLA`: fila de tabla de 48 px (Tablas e inbox).
 
 Clases auxiliares de `global.css` que usan las vistas: `boton-presion`, `boton-eleva`, `tarjeta-interactiva`,
-`sombra-suave`, `bloque` con `bloque-1` a `bloque-5` (entrada escalonada), `punto-pendiente`, `detalle-animado` con
+`sombra-suave`, `bloque` con `bloque-1` a `bloque-5` (entrada escalonada), `fila-escalonada` (filas de la bandeja con
+retardo saturado en la 6, ver Movimiento), `punto-pendiente`, `detalle-animado` con
 `indicador-detalle`, `conector-paso` (progreso de pasos), `barra-carga`, `tirador-barra`, `fondo-puntos` (trama
 decorativa de puntos del login), `data-entrar`/`entrada-js`, `data-morfo` (fundido de la etiqueta de estado) y
 `data-fundido` (fundido al filtrar listas).
@@ -248,7 +253,14 @@ separan con filete vertical de `{colors.hairline}` (adoptado de `rejilla-viva`, 
 consistente; toda la interfaz usa cifras tabulares (`font-variant-numeric: tabular-nums`, aplicado en la base del
 documento). En pantallas estrechas, transformar la tabla en una lista de tarjetas legible en lugar de comprimir
 columnas hasta perder contexto. Las filas miden 48 px con separador `{colors.hairline}` y la fila bajo el puntero se
-remarca con `{colors.brand_soft}`.
+remarca con `{colors.brand_soft}`. La bandeja porta además el refinamiento Hanami: `BarraFiltrosBandeja`
+(`src/components/consola/bandeja/BarraFiltrosBandeja.astro`) concentra los filtros en una barra compacta con el
+buscador, Estado y Clave visibles; el tipo de móvil, el propietario y las fechas de recepción viven en el disclosure
+«Más filtros», que se abre solo si un filtro avanzado trae valor o error, para que nunca haya filtros activos
+invisibles. Antes de la tabla, `FranjaCifrasBandeja` presenta tiles de métrica con el total del servidor y los
+conteos de la página visible, declarando el alcance en el detalle de cada tile. Al enviar los filtros, la isla marca
+la región de resultados como ocupada (`aria-busy`, `carga-filtros.ts`) y activa la barra fina de 2 px
+(`barra-carga`); sin spinners que tapen contenido ni bloqueos.
 
 **Propuesta:** las columnas numéricas se alinean a la derecha y el orden se indica con `aria-sort`. Las listas de 50 registros o más se paginan. Un error de carga ofrece reintentar.
 
@@ -258,9 +270,15 @@ Los avisos (`Aviso`) usan fondo tenue y borde del acento de su tono (info: grupo
 pendiente; error: alerta), con icono decorativo en `{colors.ink}` y texto en `{colors.ink}`. Los estados vacíos
 (`Vacio`) se alinean a la izquierda, con icono de `{colors.fuji.accent}` sobre contenedor de fondo
 `{colors.fuji.background}` con borde del mismo acento, título en `{colors.ink}` y chips informativos no interactivos
-en fuji (`PILDORA`). Los tiles de métrica (`TileMetrica`) son tarjetas individuales o celdas separadas por filete
-vertical `{colors.hairline}`, con etiqueta en `{colors.muted}` a `{typography.label}`, cifra en `{colors.ink}` a
+en fuji (`PILDORA`). Los tiles de métrica (`TileMetrica`) son tarjetas individuales (`TARJETA`) compuestas en
+franjas de 2 a 4 columnas, con etiqueta en `{colors.muted}` a `{typography.label}`, cifra en `{colors.ink}` a
 `{typography.heading_large}` con cifras tabulares y detalle opcional en `{colors.body}` a `{typography.caption}`.
+Las franjas (`FranjaCifrasBandeja`, `FranjaResumenIndicadores`) derivan sus valores solo de los datos que la página
+ya trae, sin consultas ni endpoints nuevos. En los indicadores de gestión, un KPI con medición fuera de la tabla
+evento usa una marca discreta de «Fuente externa»: texto en `{colors.muted}` con un punto de `{colors.fuji.accent}`,
+sin caja de píldora, porque repetirla en cada fila convertía el aviso en ruido; la explicación del significado vive
+una sola vez en la franja de resumen. Las demás insignias de veredicto («Cumple meta», «Bajo meta», «Sin línea
+base», «Informativo») son etiquetas con borde `{colors.hairline}`, fondo tenue de su tono y texto en `{colors.ink}`.
 
 ### Celebración de hitos
 
@@ -363,7 +381,8 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
   camas, indicadores, exportación, administración y PWA usan el vocabulario de `src/components/ui/clases.ts`.
 - Duraciones de la celebración (1,1 s y 1,4 s) viven literales en `global.css` sin token de movimiento; quedan
   fijadas como decisión en D-113.
-- Indicador de carga: el login muestra el estado en el botón al enviar; el umbral para vistas futuras está PENDIENTE.
+- Indicador de carga: el login muestra el estado en el botón al enviar y el filtrado de la bandeja anuncia la región
+  ocupada (`aria-busy`) con la barra fina de 2 px; el resto de las vistas asíncronas sigue PENDIENTE.
 - Estados de hover y pulsado de inputs sin token: PENDIENTE.
 - Sin `<link rel="preload">` dedicado para Source Sans 3: la fuente se sirve con la aplicación y su disponibilidad
   sin conexión en la PWA depende del precache del build (D-95).

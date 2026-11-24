@@ -1,6 +1,9 @@
+import type { APIContext } from "astro";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import type { registrarSolicitud } from "../../src/actions/registrar-solicitud";
 import type { UserRole } from "../../src/db/enums";
+import { POST } from "../../src/pages/api/solicitudes";
 import {
   aplicarMigraciones,
   assertSetupReady,
@@ -31,16 +34,8 @@ afterAll(async () => {
 
 type PgError = { code?: string; message?: string; constraint?: string };
 
-type ParametrosAlta = {
-  p_clave_id: number;
-  p_via_ingreso_id: number;
-  p_servicio_origen_id: number;
-  p_destino_solicitado_id: number;
-  p_tipo_movil_req_id: number;
-  p_paciente_codigo: string;
-  p_sala_cama_origen: string | null;
-  p_observaciones: string | null;
-};
+type AltaRpc = Parameters<typeof registrarSolicitud>[1];
+type ParametrosAlta = Parameters<AltaRpc["rpc"]>[1];
 
 const ALTA_VALIDA: ParametrosAlta = {
   p_clave_id: 30001,
@@ -51,12 +46,13 @@ const ALTA_VALIDA: ParametrosAlta = {
   p_paciente_codigo: "PAC-0001",
   p_sala_cama_origen: "Sala 4",
   p_observaciones: null,
+  p_requerimientos: [],
 };
 
 const LLAMADA = `SELECT id, folio FROM public.registrar_solicitud(
   p_clave_id => $1, p_via_ingreso_id => $2, p_servicio_origen_id => $3,
   p_destino_solicitado_id => $4, p_tipo_movil_req_id => $5,
-  p_paciente_codigo => $6, p_sala_cama_origen => $7, p_observaciones => $8)`;
+  p_paciente_codigo => $6, p_sala_cama_origen => $7, p_observaciones => $8, p_requerimientos => $9)`;
 
 const ordenado = (parametros: ParametrosAlta): unknown[] => [
   parametros.p_clave_id,
@@ -67,6 +63,7 @@ const ordenado = (parametros: ParametrosAlta): unknown[] => [
   parametros.p_paciente_codigo,
   parametros.p_sala_cama_origen,
   parametros.p_observaciones,
+  parametros.p_requerimientos,
 ];
 
 async function iniciarTransaccion(rol: UserRole = "operadora"): Promise<PoolClient> {
@@ -161,6 +158,78 @@ test("registra la solicitud y su evento en la misma llamada, con folio de identi
     expect(despues.solicitudes).toBe(antes.solicitudes + 1);
     expect(despues.eventos).toBe(antes.eventos + 1);
     expect(despues.pacientes).toBe(antes.pacientes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+// El handler real llama a Postgres sobre la conexión de la prueba para que el alta sea reversible.
+async function postWithViaIngreso(client: PoolClient, viaIngresoId: number): Promise<Response> {
+  const supabase: AltaRpc = {
+    async rpc(name, params) {
+      expect(name).toBe("registrar_solicitud");
+      const alta = await intentarAlta(client, params);
+      return alta.error ? { data: null, error: alta.error } : { data: [alta], error: null };
+    },
+  };
+  const url = new URL("http://localhost/api/solicitudes");
+  const request = new Request(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: url.origin },
+    body: JSON.stringify({
+      claveId: ALTA_VALIDA.p_clave_id,
+      viaIngresoId,
+      servicioOrigenId: ALTA_VALIDA.p_servicio_origen_id,
+      destinoSolicitadoId: ALTA_VALIDA.p_destino_solicitado_id,
+      tipoMovilReqId: ALTA_VALIDA.p_tipo_movil_req_id,
+      pacienteCodigo: ALTA_VALIDA.p_paciente_codigo,
+    }),
+  });
+  return POST({
+    url,
+    request,
+    locals: { user: { id: fixtures.users.operadora, rol: "operadora" }, supabase },
+  } as APIContext);
+}
+
+test("RF-29: persiste el canal de ingreso elegido del catálogo base", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const viaIngresoId = 9002;
+    const response = await postWithViaIngreso(client, viaIngresoId);
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body).toEqual({ ok: true, id: expect.any(String), folio: expect.any(Number) });
+
+    await client.query("RESET ROLE");
+    const { rows } = await client.query(
+      `SELECT s.via_ingreso_id, v.nombre
+       FROM public.solicitud_traslado AS s
+       JOIN public.via_ingreso AS v ON v.id = s.via_ingreso_id
+       WHERE s.id = $1`,
+      [body.id],
+    );
+    expect(rows).toEqual([{ via_ingreso_id: viaIngresoId, nombre: "teléfono" }]);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("RF-29: un canal inexistente devuelve 422 dato_invalido sin escrituras", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const missingId = 32767;
+    const { rows } = await client.query("SELECT id FROM public.via_ingreso WHERE id = $1", [missingId]);
+    expect(rows).toEqual([]);
+    const antes = await contarEscriturasAlRolear(client);
+
+    const response = await postWithViaIngreso(client, missingId);
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ error: "dato_invalido" });
+    expect(await contarEscriturasAlRolear(client)).toEqual(antes);
   } finally {
     await cerrar(client);
   }

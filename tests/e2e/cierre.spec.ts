@@ -4,7 +4,7 @@ import { expectSinViolacionesAxe } from "./_accesibilidad";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
 
 // KIN-025 (#31): regreso → en base → disponible → cierre desde la PWA (CU-21, CU-23, RF-38, Fig. 9).
-// Sin page.route: el servidor, el RPC y Postgres son los reales.
+// El servidor, el RPC y Postgres son los reales; no se simulan respuestas.
 const CORREO_TRIPULACION = "kin025-cierre.e2e@kintumed.local";
 const PLAZO_SINCRONIZACION_MS = 60_000;
 
@@ -121,7 +121,25 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("lista lo que falta, deshabilita el cierre y no tiene violaciones de axe (CU-23)", async ({ page }) => {
-  await page.goto(`/pwa/atencion/${atencionA}`);
+  let liberarConsulta!: () => void;
+  const consultaLiberada = new Promise<void>((resolver) => { liberarConsulta = resolver; });
+  const rutaResumen = `**/api/atenciones/${atencionA}/cierre`;
+  await page.route(rutaResumen, async (route) => {
+    await consultaLiberada;
+    await route.continue();
+  });
+  const consultaIniciada = page.waitForRequest(rutaResumen);
+  const regreso = page.getByRole("button", { name: "Registrar regreso" });
+  try {
+    await page.goto(`/pwa/atencion/${atencionA}`);
+    await consultaIniciada;
+    await expect(regreso).toBeDisabled();
+    await expect(regreso).toHaveAccessibleDescription("Abriendo cola local…");
+    await expect(page.getByTestId("fat-hitos").getByRole("status")).toHaveText("Abriendo cola local…");
+  } finally {
+    liberarConsulta();
+  }
+  await expect(regreso).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Cierre de la atención" })).toBeVisible();
 
   const lista = resumen(page);
@@ -143,6 +161,9 @@ test("CU-23: completa el control de signos que falta y cierra la atención", asy
   await encolarHito(page, "regreso", "Regreso");
   await encolarHito(page, "en base", "En base");
   await encolarHito(page, "disponible", "Disponible");
+  const disponible = resumen(page).getByRole("listitem").filter({ hasText: "Hito disponible" });
+  await expect(disponible).toContainText("Registrado");
+  await expect(page.getByText("Hito Disponible guardado en este dispositivo: pendiente de sincronizar.")).toBeVisible();
 
   const control = resumen(page).getByRole("listitem").filter({ hasText: "Al menos un control de signos" });
   await expect(control).toContainText("Falta");

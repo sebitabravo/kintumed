@@ -204,14 +204,19 @@ export function evaluarEntradaSync(
     return { ok: false, status: 403, codigo: "usuario_no_coincide" };
   }
 
+  const eventosValidados: EventoSync[] = [];
   for (const evento of eventos) {
     const payload = validarPayloadEventoSync(evento);
     if (!payload.ok) {
       return { ok: false, status: 422, codigo: payload.codigo };
     }
+    // El RPC debe recibir la descripción recortada por el esquema, no el texto bruto.
+    eventosValidados.push(
+      payload.operacion.clase === "incidente" ? { ...evento, datos: payload.operacion.datos } : evento,
+    );
   }
 
-  return { ok: true, eventos };
+  return { ok: true, eventos: eventosValidados };
 }
 
 const ERRORES_NO_ENCONTRADO = new Set([

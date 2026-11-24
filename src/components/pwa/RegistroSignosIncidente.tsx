@@ -295,7 +295,6 @@ export default function RegistroSignosIncidente({
               id="incidente-descripcion"
               name="descripcion"
               rows={3}
-              maxLength={200}
               autoComplete="off"
               class={`${CAMPO} py-2`}
               disabled={!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo}
@@ -307,6 +306,7 @@ export default function RegistroSignosIncidente({
               }
             />
             <p id="ayuda-incidente-descripcion" class="text-label text-body">
+              Máximo 200 caracteres, sin contar espacios al inicio y al final.
               Use solo datos sintéticos: sin RUN ni nombres de personas.
             </p>
             {erroresIncidente.descripcion && (

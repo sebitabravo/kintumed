@@ -554,7 +554,7 @@ export const incidente = pgTable(
   (t) => [
     index("incidente_atencion_id_idx").on(t.atencionId),
     index("incidente_tipo_incidente_id_idx").on(t.tipoIncidenteId),
-    check("incidente_descripcion_largo", sql`descripcion IS NULL OR char_length(descripcion) <= 200`),
+    check("incidente_descripcion_largo", sql`char_length(descripcion) <= 200`),
   ],
 );
 

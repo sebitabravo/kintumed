@@ -180,3 +180,24 @@ El código 0 requiere que las seis métricas estén disponibles y cumplan; un um
 medición devuelve un código distinto de cero. Si se generaron reportes, abre el HTML para revisar las auditorías
 que explican el resultado; el JSON conserva el valor numérico. Ambos quedan en un subdirectorio por corrida
 de `lighthouse-report/` (ignorado por Git). Registra fecha, commit, URL sin secretos y entorno al comparar mediciones.
+
+### Resultados en desarrollo
+
+Dos corridas de Lighthouse contra `/login` en el servidor de desarrollo, no contra un build de producción.
+
+| Métrica | Umbral | Resultado de las dos corridas | Evaluación en desarrollo |
+| --- | ---: | ---: | --- |
+| Rendimiento (`performance`) | ≥ 0,85 | 0,75 | No cumple |
+| Accesibilidad (`accessibility`) | ≥ 0,95 | 1,0 | Cumple |
+| Buenas prácticas (`best-practices`) | ≥ 0,90 | 1,0 | Cumple |
+| CLS | ≤ 0,1 | 0 | Cumple |
+| TBT | ≤ 300 ms | 56–60 ms | Cumple |
+| LCP | ≤ 2,5 s | 12,6–12,7 s | No cumple |
+
+El LCP alto apunta al coste del SSR de desarrollo, la compilación bajo demanda y la recarga en caliente (HMR),
+no a la base de datos. Lighthouse mide la navegación completa: estas corridas no aíslan el coste de cada capa.
+
+Antes de acreditar cualquier presupuesto de Lighthouse, repite las dos corridas contra `/login` en el build
+de producción desplegado en staging, no en producción ni en el servidor de desarrollo. Ejecuta
+`pnpm test:lighthouse https://staging.example.invalid/login` sustituyendo el origen de ejemplo por el de
+staging aprobado y conserva ambos reportes. Las mediciones de desarrollo no acreditan los presupuestos ni el SLA.

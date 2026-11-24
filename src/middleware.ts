@@ -10,6 +10,11 @@ import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
  * Matriz de reglas de acceso por rol según prefijo de ruta protegida.
  */
 export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
+  // KIN-029 (RF-17, CU-15): la auditoría de accesos se abre a Jefatura; el resto de /admin sigue
+  // solo para admin. Deben preceder a `/admin` y `/api/admin` porque la coincidencia es por orden
+  // de prefijo.
+  "/admin/auditoria": ["jefatura", "admin"],
+  "/api/admin/auditoria": ["jefatura", "admin"],
   "/admin": ["admin"],
   // Debe preceder a `/consola` porque la coincidencia es por orden de prefijo.
   "/consola/indicadores": ["jefatura"],

@@ -1,0 +1,1 @@
+CREATE INDEX "auditoria_acceso_ocurrido_en_id_idx" ON "auditoria_acceso" USING btree ("ocurrido_en","id");

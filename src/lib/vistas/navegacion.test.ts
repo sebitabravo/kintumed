@@ -11,12 +11,13 @@ describe("enlacesDeNavegacion", () => {
     }
   });
 
-  it("muestra a admin el panel, la bandeja y las dos secciones de administración", () => {
+  it("muestra a admin el panel, la bandeja, la auditoría y las dos secciones de administración", () => {
     expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toEqual([
       "/admin",
       "/consola/solicitudes",
       "/consola/exportacion",
       "/admin/usuarios",
+      "/admin/auditoria",
       "/admin/catalogos",
       "/logout",
     ]);
@@ -37,11 +38,12 @@ describe("enlacesDeNavegacion", () => {
     });
   });
 
-  it("muestra indicadores y exportación a jefatura; exportación a auditoría", () => {
+  it("muestra indicadores, auditoría y exportación a jefatura; exportación a auditoría", () => {
     expect(enlacesDeNavegacion("jefatura").map((enlace) => enlace.href)).toEqual([
       "/consola/indicadores",
       "/consola/solicitudes",
       "/consola/exportacion",
+      "/admin/auditoria",
       "/logout",
     ]);
     expect(enlacesDeNavegacion("auditor").map((enlace) => enlace.href)).toEqual([
@@ -50,5 +52,13 @@ describe("enlacesDeNavegacion", () => {
       "/consola/exportacion",
       "/logout",
     ]);
+  });
+
+  it("abre la auditoría solo a Jefatura y Administrador", () => {
+    expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toContain("/admin/auditoria");
+    expect(enlacesDeNavegacion("jefatura").map((enlace) => enlace.href)).toContain("/admin/auditoria");
+    for (const rol of ["operadora", "gestor_cama", "tripulacion", "auditor"] as const) {
+      expect(enlacesDeNavegacion(rol).map((enlace) => enlace.href)).not.toContain("/admin/auditoria");
+    }
   });
 });

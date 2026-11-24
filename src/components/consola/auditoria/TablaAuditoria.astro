@@ -1,0 +1,70 @@
+---
+import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
+import { FILA_TABLA } from "@/components/ui/clases";
+import { formatearFechaHora } from "@/lib/solicitud/historial";
+import type { FilaAuditoria } from "@/lib/supabase/auditoria";
+import { etiquetaAccion, etiquetaResultado } from "./etiquetas";
+
+interface Props {
+  filas: readonly FilaAuditoria[];
+}
+
+const { filas } = Astro.props;
+const actor = (fila: FilaAuditoria): string => fila.actor?.nombreVisible ?? "Sin cuenta asociada";
+const recurso = (fila: FilaAuditoria): string => fila.recurso ?? "Sin recurso";
+const fecha = (fila: FilaAuditoria): string => formatearFechaHora(fila.ocurridoEn);
+---
+
+<VistaAdaptable claseEscritorio="sombra-suave overflow-x-auto rounded-surface border border-hairline bg-canvas">
+  <table slot="escritorio" class="w-full text-left">
+    <caption class="sr-only">Registros de auditoría de accesos</caption>
+    <thead class="border-b border-hairline bg-surface-soft">
+      <tr class={`${FILA_TABLA} text-label font-semibold text-body`}>
+        <th scope="col" class="px-4 py-3">Actor</th>
+        <th scope="col" class="px-4 py-3">Fecha</th>
+        <th scope="col" class="px-4 py-3">Resultado</th>
+        <th scope="col" class="px-4 py-3">Recurso</th>
+        <th scope="col" class="px-4 py-3">Acción</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-hairline">
+      {filas.map((fila) => (
+        <tr class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}>
+          <td class="px-4 py-3 text-base text-ink">{actor(fila)}</td>
+          <td class="px-4 py-3 text-base text-body tabular-nums">{fecha(fila)}</td>
+          <td class="px-4 py-3 text-base text-ink">{etiquetaResultado(fila.resultado)}</td>
+          <td class="px-4 py-3 text-base text-body">{recurso(fila)}</td>
+          <td class="px-4 py-3 text-base text-body">{etiquetaAccion(fila.accion)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <ul slot="movil" aria-label="Registros de auditoría de accesos" class="grid gap-3">
+    {filas.map((fila) => (
+      <li class="rounded-surface border border-hairline bg-canvas p-4">
+        <dl class="divide-y divide-hairline text-base">
+          <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">
+            <dt class="col-span-4 font-medium text-muted">Actor</dt>
+            <dd class="col-span-8 min-w-0 text-ink">{actor(fila)}</dd>
+          </div>
+          <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+            <dt class="col-span-4 font-medium text-muted">Fecha</dt>
+            <dd class="col-span-8 min-w-0 text-ink tabular-nums">{fecha(fila)}</dd>
+          </div>
+          <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+            <dt class="col-span-4 font-medium text-muted">Resultado</dt>
+            <dd class="col-span-8 min-w-0 text-ink">{etiquetaResultado(fila.resultado)}</dd>
+          </div>
+          <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+            <dt class="col-span-4 font-medium text-muted">Recurso</dt>
+            <dd class="col-span-8 min-w-0 text-body">{recurso(fila)}</dd>
+          </div>
+          <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
+            <dt class="col-span-4 font-medium text-muted">Acción</dt>
+            <dd class="col-span-8 min-w-0 text-body">{etiquetaAccion(fila.accion)}</dd>
+          </div>
+        </dl>
+      </li>
+    ))}
+  </ul>
+</VistaAdaptable>

@@ -1,0 +1,91 @@
+---
+import Aviso from "@/components/ui/Aviso.astro";
+import Contador from "@/components/ui/Contador.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import Paginacion from "@/components/ui/Paginacion.astro";
+import Vacio from "@/components/ui/Vacio.astro";
+import TablaAuditoria from "@/components/consola/auditoria/TablaAuditoria.astro";
+import { CIFRAS_TABULARES, TARJETA } from "@/components/ui/clases";
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { cargarAuditoria, puedeVerAuditoria, validarConsultaAuditoria } from "@/lib/supabase/auditoria";
+
+// Auditoría de accesos paginada (KIN-029, RF-17, CU-15). Los parámetros inválidos vuelven a la
+// primera página; la RLS de auditoria_acceso revalida el rol porque el cliente lleva el JWT.
+const usuario = Astro.locals.user;
+const autorizado = usuario !== null && puedeVerAuditoria(usuario.rol);
+
+let pagina = 1;
+let tamano = 20;
+let listado: Awaited<ReturnType<typeof cargarAuditoria>> = { ok: true, filas: [], total: 0 };
+let errorCarga = false;
+
+if (autorizado) {
+  const parametros = Object.fromEntries(
+    [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
+  );
+  const validacion = validarConsultaAuditoria(parametros);
+  if (!validacion.ok) {
+    return Astro.redirect("/admin/auditoria");
+  }
+  pagina = validacion.filtros.pagina;
+  tamano = validacion.filtros.tamano;
+  listado = await cargarAuditoria(Astro.locals.supabase, validacion.filtros);
+  if (!listado.ok) errorCarga = true;
+}
+
+const filas = listado.ok ? listado.filas : [];
+const total = listado.ok ? listado.total : 0;
+const totalPaginas = Math.max(1, Math.ceil(total / tamano));
+---
+
+<ConsolaLayout title="Auditoría de accesos">
+  <div data-entrar class="space-y-6">
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Auditoría de accesos"
+        descripcion="Revise quién accedió, cuándo y con qué resultado. Los registros no incluyen el contenido de los eventos."
+      />
+    </section>
+
+    {!autorizado && (
+      <Aviso tono="error">
+        Su cuenta no tiene permiso para consultar la auditoría de accesos. Solicite el rol de
+        Jefatura o Administrador al responsable de cuentas.
+      </Aviso>
+    )}
+
+    {autorizado && errorCarga && (
+      <Aviso tono="error">No se pudo cargar la auditoría. Recargue la página.</Aviso>
+    )}
+
+    {autorizado && !errorCarga && (
+      <section aria-labelledby="registros-auditoria" class="bloque bloque-4 grid min-w-0 gap-3">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="registros-auditoria" class="text-heading-medium font-semibold text-ink">
+            Registros de acceso
+          </h2>
+          <p class="text-label text-body">
+            <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}><Contador valor={total} /></span>{" "}
+            {total === 1 ? "registro de acceso" : "registros de acceso"}
+          </p>
+        </div>
+
+        <div class={`min-w-0 p-4 sm:p-6 ${TARJETA}`}>
+          {filas.length === 0 && (
+            <Vacio
+              titulo="Todavía no hay registros de auditoría."
+              descripcion="Cuando la consola registre accesos y denegaciones, aparecerán aquí en orden descendente."
+              icono="escudo"
+            />
+          )}
+
+          {filas.length > 0 && <TablaAuditoria filas={filas} />}
+        </div>
+
+        {filas.length > 0 && totalPaginas > 1 && (
+          <Paginacion pagina={pagina} totalPaginas={totalPaginas} ruta="/admin/auditoria" parametros={{ tamano: String(tamano) }} />
+        )}
+      </section>
+    )}
+  </div>
+</ConsolaLayout>

@@ -117,6 +117,20 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/pwa", "gestor_cama")).toBe(false);
     });
 
+    it("abre la auditoría a Jefatura y Administrador sin tocar el resto de /admin", () => {
+      expect(obtenerRolesPermitidos("/admin/auditoria")).toEqual(["jefatura", "admin"]);
+      expect(obtenerRolesPermitidos("/api/admin/auditoria")).toEqual(["jefatura", "admin"]);
+      expect(tienePermisoRuta("/admin/auditoria", "jefatura")).toBe(true);
+      expect(tienePermisoRuta("/admin/auditoria", "admin")).toBe(true);
+      expect(tienePermisoRuta("/api/admin/auditoria", "jefatura")).toBe(true);
+      expect(tienePermisoRuta("/admin/auditoria", "operadora")).toBe(false);
+      expect(tienePermisoRuta("/admin/auditoria", "tripulacion")).toBe(false);
+      expect(tienePermisoRuta("/admin/auditoria", "auditor")).toBe(false);
+      expect(tienePermisoRuta("/api/admin/auditoria", "auditor")).toBe(false);
+      expect(obtenerRolesPermitidos("/admin/usuarios")).toEqual(["admin"]);
+      expect(tienePermisoRuta("/admin", "jefatura")).toBe(false);
+    });
+
     it("deniega acceso a rutas protegidas no listadas", () => {
       expect(tienePermisoRuta("/otra-ruta-protegida", "operadora")).toBe(false);
     });

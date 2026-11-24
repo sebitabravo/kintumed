@@ -3,7 +3,7 @@ import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import { FILA_TABLA } from "@/components/ui/clases";
 import { formatearFechaHora } from "@/lib/solicitud/historial";
 import type { FilaAuditoria } from "@/lib/supabase/auditoria";
-import { etiquetaAccion, etiquetaResultado } from "./etiquetas";
+import { etiquetaAccion, etiquetaRecurso, etiquetaResultado, type EtiquetaRecurso } from "./etiquetas";
 
 interface Props {
   filas: readonly FilaAuditoria[];
@@ -11,11 +11,15 @@ interface Props {
 
 const { filas } = Astro.props;
 const actor = (fila: FilaAuditoria): string => fila.actor?.nombreVisible ?? "Sin cuenta asociada";
-const recurso = (fila: FilaAuditoria): string => fila.recurso ?? "Sin recurso";
+// El recurso se presenta con nombre humano; el detalle técnico, si existe, queda en title.
+const recurso = (fila: FilaAuditoria): EtiquetaRecurso => etiquetaRecurso(fila.recurso);
 const fecha = (fila: FilaAuditoria): string => formatearFechaHora(fila.ocurridoEn);
 ---
 
-<VistaAdaptable claseEscritorio="sombra-suave overflow-x-auto rounded-surface border border-hairline bg-canvas">
+<VistaAdaptable
+  claseEscritorio="sombra-suave overflow-x-auto rounded-surface border border-hairline bg-canvas"
+  nombreRegion="Registros de auditoría de accesos"
+>
   <table slot="escritorio" class="w-full text-left">
     <caption class="sr-only">Registros de auditoría de accesos</caption>
     <thead class="border-b border-hairline bg-surface-soft">
@@ -33,7 +37,7 @@ const fecha = (fila: FilaAuditoria): string => formatearFechaHora(fila.ocurridoE
           <td class="px-4 py-3 text-base text-ink">{actor(fila)}</td>
           <td class="px-4 py-3 text-base text-body tabular-nums">{fecha(fila)}</td>
           <td class="px-4 py-3 text-base text-ink">{etiquetaResultado(fila.resultado)}</td>
-          <td class="px-4 py-3 text-base text-body">{recurso(fila)}</td>
+          <td class="px-4 py-3 break-all text-base text-body" title={recurso(fila).detalle ?? undefined}>{recurso(fila).nombre}</td>
           <td class="px-4 py-3 text-base text-body">{etiquetaAccion(fila.accion)}</td>
         </tr>
       ))}
@@ -57,7 +61,7 @@ const fecha = (fila: FilaAuditoria): string => formatearFechaHora(fila.ocurridoE
           </div>
           <div class="grid grid-cols-12 items-start gap-x-3 py-2">
             <dt class="col-span-4 font-medium text-muted">Recurso</dt>
-            <dd class="col-span-8 min-w-0 text-body">{recurso(fila)}</dd>
+            <dd class="col-span-8 min-w-0 break-all text-body" title={recurso(fila).detalle ?? undefined}>{recurso(fila).nombre}</dd>
           </div>
           <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
             <dt class="col-span-4 font-medium text-muted">Acción</dt>

@@ -151,6 +151,29 @@ describe("primitivas compartidas", () => {
     expect(envoltorio).toContain("[&_tbody_tr:hover]:bg-brand-soft");
   });
 
+  it("convierte la región con scroll horizontal en región enfocable y con nombre accesible", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      props: { claseEscritorio: "overflow-x-auto", nombreRegion: "Registros de auditoría de accesos" },
+      slots: { escritorio: "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>" },
+    });
+    const apertura = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";
+
+    expect(apertura).toContain('role="region"');
+    expect(apertura).toContain('tabindex="0"');
+    expect(apertura).toContain('aria-label="Registros de auditoría de accesos"');
+  });
+
+  it("sin scroll horizontal no agrega región ni tabindex al envoltorio", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      slots: { escritorio: "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>" },
+    });
+    const apertura = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";
+
+    expect(apertura).not.toContain("tabindex");
+    expect(apertura).not.toContain('role="region"');
+    expect(apertura).not.toContain("aria-label");
+  });
+
   it("mantiene intacta la transformación a tarjetas en móvil (T10a/S2)", async () => {
     const html = await container.renderToString(VistaAdaptable, {
       props: { claseEscritorio: "clase-propia-escritorio", claseMovil: "clase-propia-movil" },

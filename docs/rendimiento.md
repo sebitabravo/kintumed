@@ -50,20 +50,66 @@ correspondiente. El predeterminado es `http://localhost:4321`.
 
 ## Staging (pendiente de KIN-034)
 
-Antes de correr: aprovisionar un origen HTTPS exclusivo y una base de staging aislada, cargar los mismos 200 casos
-con un procedimiento aprobado para ese ambiente y habilitar una cuenta `operadora` sintética. `pnpm db:seed` solo
-acepta el Supabase local; no cambies esa protección ni lo apuntes a una base remota.
+1. Tras KIN-034, usa el [despliegue Preview de Vercel](despliegue.md#ramas-y-entornos-main--prod-previews--staging)
+   con su origen HTTPS exclusivo y una base de staging aislada. La plataforma debe construir con `pnpm build`
+   y servir el SSR del build de producción, no el servidor de desarrollo. Verifica que el checkout del runner
+   coincida con el commit desplegado. **No ejecutes la prueba contra producción ni con datos reales.**
+2. Carga los mismos 200 casos de KIN-006 (semilla `20260302`) por el procedimiento aprobado para staging y
+   habilita una cuenta `operadora` sintética activa. `pnpm db:seed` solo acepta Supabase local; no lo apuntes
+   a una base remota ni cambies esa protección.
+3. Inicia sesión en `/login` del origen de staging. Copia el valor completo de la cabecera de solicitud `Cookie`
+   de una petición autenticada en ese origen, como en la preparación local. Usa la misma cookie de esa sesión
+   fresca para los 50 VUs; no reutilices la cookie de dev ni la guardes en el reporte.
+4. En Bash, desde la raíz del repo, sustituye el origen de ejemplo por el de staging aprobado y ejecuta:
 
-Verifica que el origen y su base sean de staging, que el checkout coincida con el commit desplegado y que ningún
-tráfico vaya a producción. Con `K6_COOKIE` de esa sesión, ejecuta:
+   ```bash
+   read -r -s -p 'Cookie de staging: ' K6_COOKIE
+   printf '\n'
+   export K6_COOKIE
+   unset K6_BASE_URL
+   K6_ENV=staging K6_STAGING_ORIGIN=https://staging.example.invalid pnpm test:k6
+   unset K6_COOKIE
+   ```
 
-```bash
-K6_ENV=staging K6_STAGING_ORIGIN=https://staging.example.invalid pnpm test:k6
+5. Conserva el escenario de 50 VUs durante 10 min y todos los umbrales descritos arriba, incluido `p(95)<2000` ms.
+   Cierra la sesión y registra el reporte, el código de salida, el commit, la semilla, el origen y el entorno
+   sin secretos. El runner no puede certificar que el origen HTTPS sea de staging: compruébalo antes de correr.
+
+## Resultados
+
+### Corrida KIN-031 · 2026-11-24T17:52:29.066Z
+
+- Entorno: `dev` local, servido con `scripts/e2e/servidor-dev.mjs`; no es un build de producción.
+- Commit: `81ccf48`.
+- Semilla KIN-006: `20260302` (200 solicitudes).
+- Escenario: 50 VUs constantes durante 10 min; API de bandeja y detalle SSR.
+- Comando: `pnpm test:k6`. Evidencia: `/tmp/kin-k6.log` (salida 99 por el umbral de latencia).
+
+| Métrica | Umbral | Resultado | Evaluación |
+| --- | --- | ---: | --- |
+| Duración HTTP p95 | < 2000 ms | 2239,83 ms | No cumple |
+| Fallos HTTP | = 0 % | 0 % | Cumple |
+| Checks válidos | = 100 % | 100 % | Cumple |
+| Peticiones HTTP | > 0 | 12.576 | Cumple |
+| Iteraciones completas | ≥ 200 | 6.288 | Cumple |
+
+**Veredicto: no cumple el umbral en dev.**
+
+### Diagnóstico del plan de ejecución
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, folio FROM solicitud_traslado ORDER BY recibida_en, id LIMIT 20;
 ```
 
-Sustituye el origen de ejemplo por el aprobado. `K6_BASE_URL` es solo para local; el script no puede certificar
-que un origen HTTPS indicado por el operador sea staging. Registra las condiciones del entorno y el resultado
-sin usar una corrida local como evidencia del KPI en staging.
+El plan usó `Seq Scan` y un ordenamiento `top-N heapsort` sobre 200 filas, con 22 buffers y un tiempo de ejecución
+(`Execution Time`) de **0,158 ms**. A este volumen, la consulta de orden global en Postgres no explica la latencia.
+El diagnóstico apunta al SSR de desarrollo, que incluye compilación y transformaciones bajo demanda; el plan no
+mide el resto de las consultas ni el SSR por separado. El índice compuesto de D-66 sigue diferido hasta contar con
+volumen real o una medición en staging que justifique reevaluarlo.
+
+**El SLA de latencia no está acreditado.** Falta repetir la corrida tras KIN-034 con el build de producción
+servido en staging y registrar un p95 < 2000 ms con todos los demás umbrales cumplidos.
 
 ## Plantilla de reporte
 

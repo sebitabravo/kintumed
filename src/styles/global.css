@@ -244,8 +244,10 @@ a {
 }
 
 /* Escalonado de filas de la bandeja (DESIGN.md, Movimiento): entrada en movimiento base con
-   translateY y opacity; pausa ma + 40 ms por fila con tope en la fila 12, alimentado por el
-   estilo --fila-indice que marca el componente. Bajo movimiento reducido no se anima. */
+   translateY y opacity; retardo escalonado saturado en la fila 6 (6 × stagger = 200 ms) para que
+   una página completa aparezca en menos de medio segundo (diagnóstico ref3: la captura a mitad
+   del escalonado mostraba filas invisibles). El índice lo marca el componente en --fila-indice.
+   Bajo movimiento reducido no se aplica ningún retardo ni animación. */
 @keyframes entrar-fila {
   from {
     opacity: 0;
@@ -260,7 +262,7 @@ a {
 @media (prefers-reduced-motion: no-preference) {
   .fila-escalonada {
     animation: entrar-fila var(--motion-base) var(--ease-standard) both;
-    animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * min(var(--fila-indice, 0), 11));
+    animation-delay: calc(var(--motion-stagger) * min(var(--fila-indice, 0), 5));
   }
 }
 

@@ -433,7 +433,8 @@ export default function BandejaSolicitudes({
               </thead>
               <tbody class="divide-y divide-hairline">
                 {/* Escalonado de entrada (DESIGN.md, Movimiento): el índice por fila alimenta el retardo
-                  ma + stagger en global.css, con tope en la fila 12. Solo transform y opacity. */}
+                  escalonado de global.css, saturado en la fila 6 (retardo máximo ≈ 200 ms); solo
+                  transform y opacity, y sin animación bajo prefers-reduced-motion. */}
                 {filas.map((fila, indice) => {
                   const propietario = propietarioActual(fila.estado);
                   const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
@@ -443,7 +444,7 @@ export default function BandejaSolicitudes({
                     <tr
                       key={fila.id}
                       data-testid={`bandeja-fila-${fila.id}`}
-                      style={{ "--fila-indice": String(Math.min(indice, 11)) }}
+                      style={{ "--fila-indice": String(Math.min(indice, 5)) }}
                       class={`${FILA_TABLA} fila-escalonada transition-colors hover:bg-brand-soft`}
                     >
                       <td

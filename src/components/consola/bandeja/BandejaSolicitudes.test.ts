@@ -188,7 +188,9 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(html).toMatch(/--fila-indice:0/);
   });
 
-  it("remata el escalonado en la fila 12 para no alargar la última entrada", async () => {
+  it("remata el escalonado en la fila 6 con retardo máximo ≈ 200 ms", async () => {
+    // Tras el diagnóstico ref3 (captura a mitad del escalonado), el tope baja a 6 filas y el
+    // retardo se satura en ~200 ms para que 20 filas no tarden más de media página en aparecer.
     const muchas: FilaBandeja[] = Array.from({ length: 13 }, (_, indice) => ({
       ...FILA,
       id: `00000000-0000-4000-8000-0000000000${String(indice).padStart(2, "0")}`,
@@ -196,8 +198,8 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     }));
     const html = await render(muchas);
 
-    expect(html).toMatch(/--fila-indice:11/);
-    expect(html).not.toMatch(/--fila-indice:12/);
+    expect(html).toMatch(/--fila-indice:5/);
+    expect(html).not.toMatch(/--fila-indice:6/);
   });
 
   // La región con la tabla recibe el estado de carga accesible (aria-busy al filtrar).

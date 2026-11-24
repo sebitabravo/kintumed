@@ -2,7 +2,10 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Aviso from "@/components/ui/Aviso.astro";
-import FormularioAltaSolicitud, { type Opcion, type OpcionRequerimiento } from "@/components/consola/FormularioAltaSolicitud";
+import FormularioAltaSolicitud, {
+  type Opcion,
+  type OpcionRequerimiento,
+} from "@/components/consola/FormularioAltaSolicitud";
 import { TARJETA } from "@/components/ui/clases";
 import { puedeRegistrarSolicitud } from "@/lib/solicitud/alta";
 
@@ -54,7 +57,7 @@ if (puedeRegistrar) {
     />
 
     {puedeRegistrar ? (
-      <section class={`${TARJETA} p-4 sm:p-6`}>
+      <section class={`bloque bloque-1 ${TARJETA} p-4 sm:p-6`}>
         <FormularioAltaSolicitud
           client:load
           claves={claves}
@@ -66,9 +69,11 @@ if (puedeRegistrar) {
         />
       </section>
     ) : (
-      <Aviso tono="error">
-        Solo la operadora puede registrar solicitudes.
-      </Aviso>
+      <div class="bloque bloque-1">
+        <Aviso tono="error">
+          Solo la operadora puede registrar solicitudes.
+        </Aviso>
+      </div>
     )}
   </div>
 </ConsolaLayout>

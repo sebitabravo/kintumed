@@ -14,7 +14,7 @@ interface Props {
 
 const { title, transiciones = false, sesionExpiraEn } = Astro.props;
 const usuarioId = Astro.locals.user?.id ?? "";
-const themeColor = "#0f69b4";
+const themeColor = "#2C3A8A";
 ---
 
 <!doctype html>
@@ -101,15 +101,15 @@ const themeColor = "#0f69b4";
       }
     </script>
   </head>
-  <body class="min-h-screen bg-canvas font-sans text-body">
+  <body class="min-h-screen font-sans text-body">
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <div hidden data-actualizacion-pwa class="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6 lg:px-10">
       <div
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        class="flex flex-col gap-3 rounded-control border border-hairline bg-pending-background p-4 text-base
-          text-ink sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 rounded-surface border border-pending-accent bg-pending-background p-4 text-base
+            text-ink sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
           <p>Hay una versión nueva de Kintumed. Actualice para usarla.</p>

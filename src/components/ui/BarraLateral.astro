@@ -21,61 +21,54 @@ const activo = (href: string): boolean => href === hrefActivo;
 const correo = usuario.email ?? "Cuenta institucional";
 const nombre = correo.split("@")[0] ?? correo;
 const iniciales = nombre.slice(0, 2).toUpperCase();
+
+// Enlaces comparten silueta; el activo usa brand-soft con texto brand-strong (DESIGN.md, Colors).
+const claseEnlace =
+  "group flex min-h-11 items-center gap-3 rounded-control px-3.5 py-2.5 text-label font-medium text-body " +
+  "transition-colors hover:bg-brand/10 hover:text-ink aria-[current=page]:bg-brand-soft " +
+  "aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong focus-visible:ring-2 " +
+  "focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-washi";
+const claseIcono =
+  "size-5 shrink-0 text-muted transition-colors group-hover:text-ink group-aria-[current=page]:text-brand";
 ---
 
 <aside
   transition:persist
   data-barra-lateral
-  class="barra-lateral sticky top-0 hidden h-screen shrink-0 flex-col border-r border-navy-soft bg-navy
-      text-navy-text lg:flex"
+  class="barra-lateral sticky top-0 hidden h-screen shrink-0 flex-col border-r border-hairline bg-glass text-body
+      backdrop-blur-xl backdrop-saturate-125 lg:flex"
 >
   <div data-sidebar-contenido class="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-6">
     <div data-sidebar-marca class="flex min-w-0 overflow-hidden px-2 pb-6">
       <Marca tono="claro" />
     </div>
 
-    <nav aria-label="Navegación de escritorio" class="mt-4 flex flex-1 flex-col gap-1.5">
+    <nav aria-label="Navegación de escritorio" class="mt-4 flex flex-1 flex-col gap-1">
       {visibles.map((enlace) => (
-        <a
-          href={enlace.href}
-          title={enlace.texto}
-          data-nav-href={enlace.href}
-          aria-current={activo(enlace.href) ? "page" : undefined}
-          class="flex min-h-11 items-center gap-3 rounded-control px-3.5 py-2.5 text-label font-medium text-navy-text
-              transition-colors hover:bg-navy-soft hover:text-canvas aria-[current=page]:bg-brand
-              aria-[current=page]:font-semibold aria-[current=page]:text-canvas focus-visible:ring-2
-              focus-visible:ring-canvas focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
-        >
-          <Icono nombre={ICONO_NAVEGACION[enlace.href] ?? "documento"} />
+        <a href={enlace.href} title={enlace.texto} data-nav-href={enlace.href} aria-current={activo(enlace.href) ? "page" : undefined} class={claseEnlace}>
+          <Icono nombre={ICONO_NAVEGACION[enlace.href] ?? "documento"} clase={claseIcono} />
           <span data-sidebar-texto class="truncate whitespace-nowrap">{enlace.texto}</span>
         </a>
       ))}
     </nav>
   </div>
 
-  <div data-sidebar-pie class="space-y-3 overflow-x-hidden border-t border-navy-soft p-4">
+  <div data-sidebar-pie class="space-y-1 overflow-x-hidden border-t border-hairline p-4">
     <div data-sidebar-perfil title={`${nombre} · ${ETIQUETA_ROL[usuario.rol]}`} class="flex items-center gap-3 px-1 py-1">
       <span
-        class="flex size-9 shrink-0 items-center justify-center rounded-full border border-navy-muted/40 bg-navy-soft
-            text-caption font-semibold tracking-wider text-canvas"
+        class="flex size-9 shrink-0 items-center justify-center rounded-full border border-fuji-accent bg-fuji-background
+            text-caption font-semibold tracking-wider text-ink"
         aria-hidden="true"
       >
         {iniciales}
       </span>
       <div data-sidebar-texto class="min-w-0 flex-1 leading-tight">
-        <p class="truncate text-label font-semibold text-canvas" title={nombre}>{nombre}</p>
-        <p class="truncate text-caption text-navy-text">{ETIQUETA_ROL[usuario.rol]}</p>
+        <p class="truncate text-label font-semibold text-ink" title={nombre}>{nombre}</p>
+        <p class="truncate text-caption text-muted">{ETIQUETA_ROL[usuario.rol]}</p>
       </div>
     </div>
-    <a
-      href="/logout"
-      title="Cerrar sesión"
-      data-sidebar-salir
-      class="flex min-h-11 items-center gap-3 rounded-control px-3 text-label font-medium text-navy-text
-          transition-colors hover:bg-navy-soft hover:text-canvas focus-visible:ring-2 focus-visible:ring-canvas
-          focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
-    >
-      <Icono nombre="salir" clase="size-5 shrink-0 text-navy-muted" />
+    <a href="/logout" title="Cerrar sesión" data-sidebar-salir class={claseEnlace}>
+      <Icono nombre="salir" clase={claseIcono} />
       <span data-sidebar-texto class="truncate whitespace-nowrap">Cerrar sesión</span>
     </a>
   </div>
@@ -90,14 +83,14 @@ const iniciales = nombre.slice(0, 2).toUpperCase();
     aria-valuenow={ANCHO_BARRA_DEFECTO}
     title="Arrastre para cambiar el tamaño (doble clic para contraer)"
     data-redimensionar-barra
-    class="group absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-col-resize items-center
-        justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canvas lg:flex"
+    class="tirador-barra group absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-col-resize items-center
+        justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:flex"
   >
     <span
       aria-hidden="true"
-      class="h-10 w-1 rounded-control bg-navy-muted/60 opacity-0 transition-opacity
-          group-hover:opacity-100 group-focus-visible:opacity-100
-          group-data-[arrastrando=true]:bg-brand group-data-[arrastrando=true]:opacity-100"
+      class="h-10 w-1 rounded-pill bg-input-border/60 opacity-0 transition-opacity group-hover:opacity-100
+          group-focus-visible:opacity-100 group-data-[arrastrando=true]:bg-brand
+          group-data-[arrastrando=true]:opacity-100"
     ></span>
   </div>
 </aside>

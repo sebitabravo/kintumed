@@ -12,13 +12,18 @@ const rutaVolver = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/";
 ---
 
 <BaseLayout title="Cerrar sesión | Kintumed">
-  <main data-entrar class="flex min-h-screen items-center justify-center bg-surface-soft px-4 py-12 sm:px-6 lg:px-8">
-    <div class="flex w-full min-w-0 max-w-md flex-col gap-6 rounded-surface border border-hairline bg-canvas p-6 sm:p-8">
+  <main class="flex min-h-screen items-center justify-center bg-washi px-4 py-12 sm:px-6 lg:px-8">
+    <div
+      class="bloque bloque-1 flex w-full min-w-0 max-w-md flex-col gap-6 rounded-surface sombra-suave
+          border border-hairline bg-canvas p-6 sm:p-8"
+    >
       <div class="flex items-center gap-3">
-        <span class="flex size-11 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-surface bg-brand-soft text-brand-strong">
           <Icono nombre="salir" clase="size-6" />
         </span>
-        <h1 class="text-heading-large font-bold tracking-tight text-ink">Cerrar sesión</h1>
+        <h1 class="titulo-revela text-heading-large font-bold tracking-tight text-ink">
+          <span data-revelar class="inline-block">Cerrar sesión</span>
+        </h1>
       </div>
 
       <AvisoCierreSesion

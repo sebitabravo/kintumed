@@ -28,10 +28,12 @@ const fechaHora = (valor: string | null): string => {
 
 <ConsolaLayout title="Atenciones asignadas" pwa>
   <div data-entrar class="space-y-6">
-    <EncabezadoPagina
-      titulo="Atenciones asignadas"
-      descripcion="Revise las atenciones asignadas a su equipo de traslado."
-    />
+    <div class="bloque bloque-1">
+      <EncabezadoPagina
+        titulo="Atenciones asignadas"
+        descripcion="Revise las atenciones asignadas a su equipo de traslado."
+      />
+    </div>
 
     {!autorizado && <Aviso tono="error">Esta pantalla está disponible para la tripulación asignada.</Aviso>}
 
@@ -49,19 +51,16 @@ const fechaHora = (valor: string | null): string => {
     )}
 
     {autorizado && atenciones.length > 0 && (
-      <ul class="grid min-w-0 gap-4 sm:grid-cols-2">
+      <ul class="bloque bloque-2 grid min-w-0 gap-4 sm:grid-cols-2">
         {atenciones.map((atencion) => (
           <li>
             <a
               href={`/pwa/atenciones/${encodeURIComponent(atencion.id)}`}
               class={`${TARJETA_INTERACTIVA} flex min-h-11 min-w-0 flex-col gap-3 p-4 sm:p-5`}
             >
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-label font-medium text-muted">FAT</p>
-                  <h2 class="text-heading-small font-semibold text-ink">N.º {atencion.numero}</h2>
-                </div>
-                <EtiquetaEstado estado={atencion.estado} prefijo="Estado: " />
+              <div class="min-w-0">
+                <p class="text-label font-medium text-muted">FAT</p>
+                <h2 class="text-heading-small font-semibold text-ink">N.º {atencion.numero}</h2>
               </div>
               <dl class="grid min-w-0 gap-3 text-base">
                 <div class="min-w-0">
@@ -85,7 +84,12 @@ const fechaHora = (valor: string | null): string => {
                   <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
                 </div>
               </dl>
-              <span class={`${ENLACE} mt-auto`}>Abrir FAT</span>
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3"
+              >
+                <EtiquetaEstado estado={atencion.estado} prefijo="Estado: " />
+                <span class={ENLACE}>Abrir FAT</span>
+              </div>
             </a>
           </li>
         ))}

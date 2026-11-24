@@ -393,14 +393,16 @@ test("teclado en consola: saltar al contenido, menú móvil en 360 px y validaci
   await expect(page).toHaveURL(/#contenido$/);
 
   if (testInfo.project.name === "accesibilidad-360") {
-    const summaryMenu = page.locator("header [data-menu-movil] > summary");
-    await summaryMenu.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("header [data-menu-movil]")).toHaveAttribute("open", "");
-    await auditarPagina(page, "/consola/solicitudes/nueva (menú móvil abierto)");
-    await summaryMenu.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("header [data-menu-movil]")).not.toHaveAttribute("open", "");
+    // Hanami reemplazó la navegación hamburguesa en <details data-menu-movil> por la franja
+    // superior con desplazamiento horizontal (plan ODD T1, S2-S3). El equivalente de teclado:
+    // el enlace activo de la franja es visible y alcanzable a 360 px sin depender del puntero.
+    const enlaceActivo = page.locator(
+      'header nav[aria-label="Navegación móvil"] a[aria-current="page"]',
+    );
+    await enlaceActivo.focus();
+    await expect(enlaceActivo).toBeVisible();
+    await expect(enlaceActivo).toBeFocused();
+    await auditarPagina(page, "/consola/solicitudes/nueva (franja de navegación móvil)");
   }
 
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);

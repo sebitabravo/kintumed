@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
+import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
 import { MENSAJES_ERROR_CAMA } from "@/lib/cama/presentacion";
 
 interface Props {
@@ -63,7 +63,7 @@ export default function SuspenderPorCupo({ solicitudId }: Props) {
         </button>
       )}
       {error && (
-        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class={`${AVISO_BASE} border-alert-accent bg-alert-background`}>
           {error}
         </p>
       )}

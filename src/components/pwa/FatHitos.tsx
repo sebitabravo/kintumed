@@ -1,7 +1,8 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
-import { BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import Celebracion, { type FaseCelebracion } from "@/components/ui/Celebracion";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -98,6 +99,59 @@ const CHECKLIST_DISABLED =
   `inline-flex min-h-11 items-center justify-center rounded-control border border-input-border bg-surface-soft
     px-4 text-base font-medium text-body cursor-not-allowed`;
 
+// Franja del resultado del envío (aviso base con su tono): éxito usa el fondo de finalizado y el error
+// el de alerta; el texto ya lleva el estado literal, así que el color no es el único portador.
+export function claseEstadoEnvio(tipo: "error" | "exito"): string {
+  return `${AVISO_BASE} ${tipo === "error" ? "bg-alert-background" : "bg-finished-background"}`;
+}
+
+// Pausa antes de cerrarse sola: deja leer la confirmación sin bloquear la ficha (T10b/S4).
+export const DURACION_CELEBRACION_MS = 5000;
+
+/* Gesto de celebración según el hito real (design/hanami/20-celebracion.html): despacho sale por la ruta,
+   entrega y llegada la recorren completa; el resto entra con el gesto de alta. */
+const FASES_CELEBRACION: Record<MilestoneType, FaseCelebracion> = {
+  despacho: "despacho",
+  salida: "alta",
+  recepcion: "alta",
+  transporte: "alta",
+  llegada: "llegada",
+  entrega: "llegada",
+  regreso: "alta",
+  en_base: "alta",
+  disponible: "alta",
+};
+
+export type CelebracionHito = {
+  /** Id del hito confirmado: clave de montaje para que cada envío dispare su propia apertura. */
+  id: string;
+  titulo: string;
+  detalle: string;
+  fase: FaseCelebracion;
+};
+
+/* Celebra el momento en que el usuario completó la acción: el envío queda guardado (pendiente de
+   sincronizar) o confirmado por el servidor. El texto dice la verdad de cada caso. Esta función por
+   sí sola no distingue el origen del envío: la garantía de que reenvíos, replays y remontajes no
+   celebran vive en los llamadores, que la invocan solo desde registrar(), tras la acción del usuario. */
+export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito {
+  const hora = formatearHora(respuesta.ocurridoEn).replace(/\.$/, "");
+  if (respuesta.pendiente) {
+    return {
+      id: respuesta.id,
+      titulo: `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo.`,
+      detalle: `Registrado el ${hora}. Pendiente de sincronizar.`,
+      fase: FASES_CELEBRACION[codigo],
+    };
+  }
+  return {
+    id: respuesta.id,
+    titulo: `Hito ${ETIQUETAS_HITO[codigo]} confirmado.`,
+    detalle: `Registrado el ${hora}.`,
+    fase: FASES_CELEBRACION[codigo],
+  };
+}
+
 type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
@@ -166,6 +220,13 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
   const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
+  const [celebracion, setCelebracion] = useState<CelebracionHito | null>(null);
+  // La escena se cierra sola tras la pausa; el temporizador se limpia si la isla se desmonta antes.
+  useEffect(() => {
+    if (!celebracion) return;
+    const temporizador = setTimeout(() => setCelebracion(null), DURACION_CELEBRACION_MS);
+    return () => clearTimeout(temporizador);
+  }, [celebracion]);
   const solicitudSuspendida = fat.solicitudEstado === "suspendida";
   const hitosVisibles = hitos.filter((hito) => Object.hasOwn(ETIQUETAS_HITO, hito.codigo));
   const codigosHito = new Set(hitosVisibles.map((hito) => hito.codigo));
@@ -227,6 +288,8 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
           ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo: pendiente de sincronizar.`
           : `Hito ${ETIQUETAS_HITO[codigo]} registrado.`,
       });
+      const festejo = celebracionDeHito(codigo, respuesta);
+      if (festejo) setCelebracion(festejo);
     } catch {
       setMensaje({ tipo: "error", texto: errorHito });
     } finally {
@@ -285,7 +348,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
               return (
                 <li
                   key={hito.codigo}
-                  class={`grid min-w-0 gap-2 rounded-control border p-3 sm:grid-cols-[minmax(0,1fr)_auto]
+                  class={`grid min-w-0 gap-2 rounded-control border p-4 sm:grid-cols-[minmax(0,1fr)_auto]
                       sm:items-center sm:gap-4 ${
                     puedeRegistrar
                       ? "border-brand bg-brand-soft"
@@ -324,10 +387,20 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
       </section>
 
       {mensaje && (
-        <p class="text-body"
+        <p class={claseEstadoEnvio(mensaje.tipo)}
           role={mensaje.tipo === "error" ? "alert" : "status"}>
           {mensaje.texto}
         </p>
+      )}
+      {celebracion && (
+        <Celebracion
+          key={celebracion.id}
+          visible
+          titulo={celebracion.titulo}
+          detalle={celebracion.detalle}
+          fase={celebracion.fase}
+          onCerrar={() => setCelebracion(null)}
+        />
       )}
       {ocupado?.startsWith("hito-") && <p role="status" aria-live="polite">Registrando el hito.</p>}
       {ocupado?.startsWith("checklist-") && (

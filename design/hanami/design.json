@@ -1,0 +1,127 @@
+{
+  "title": "Kintumed · Hanami — 20 pantallas",
+  "brief": "Dirección final propuesta: estructura de Rejilla viva, chrome translúcido de Quiet Glass y aire de Silencio, con paleta pastel japonesa (washi, índigo ai, yuzu, sora, matcha, sakura, fuji), motivo asanoha solo en acceso y movimiento con «ma» (curva cubic-bezier(0.22, 1, 0.36, 1), entradas de 280 a 360 ms, escalonado de 40 ms). Incluye la celebración con ambulancia y sonido opcional. Una sola hoja (hanami.css) cuyas variables calzan con el @theme de src/styles/global.css; contraste verificado con contraste.mjs. Contenido sintético: códigos PAC-0000, folios desde 10001, fechas de 2026.11.20; sin conexión a sistemas institucionales (gate G0 pendiente).",
+  "feature": "D-112",
+  "artboards": [
+    {
+      "file": "design/hanami/01-login.html",
+      "title": "Hanami — Iniciar sesión",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/02-logout.html",
+      "title": "Hanami — Cerrar sesión",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/03-inicio.html",
+      "title": "Hanami — Kintumed",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/04-consola-inicio.html",
+      "title": "Hanami — Coordinación de traslados",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/05-bandeja.html",
+      "title": "Hanami — Bandeja de solicitudes",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/06-nueva-solicitud.html",
+      "title": "Hanami — Nueva solicitud de traslado",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/07-detalle-solicitud.html",
+      "title": "Hanami — Detalle de solicitud",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/08-gestion-cama.html",
+      "title": "Hanami — Gestión de cama",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/09-detalle-cama.html",
+      "title": "Hanami — Detalle de gestión de cama",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/10-historial.html",
+      "title": "Hanami — Historial de la solicitud",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/11-indicadores.html",
+      "title": "Hanami — Indicadores de gestión (KPI)",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/12-exportacion.html",
+      "title": "Hanami — Exportación estadística",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/13-admin-inicio.html",
+      "title": "Hanami — Administración",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/14-admin-usuarios.html",
+      "title": "Hanami — Usuarios",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/15-admin-catalogos.html",
+      "title": "Hanami — Catálogos",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/16-pwa-atenciones.html",
+      "title": "Hanami — Atenciones asignadas",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "design/hanami/17-pwa-ficha.html",
+      "title": "Hanami — FAT N.º 10001",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "design/hanami/18-pwa-sin-conexion.html",
+      "title": "Hanami — Sin conexión",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "design/hanami/19-motion-lab.html",
+      "title": "Hanami — Laboratorio de movimiento",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "design/hanami/20-celebracion.html",
+      "title": "Hanami — Celebración de hitos",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

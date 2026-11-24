@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
-import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
+import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
   ETIQUETA_RESULTADO,
@@ -100,15 +100,14 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
           data-entrar
           tabindex={-1}
           aria-labelledby="tituloResumenErrores"
-          class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink"
+          class="rounded-surface border border-alert-accent bg-alert-background p-4 text-base text-ink"
         >
           <h3 id="tituloResumenErrores" class="font-semibold">Revise los datos ingresados</h3>
           <ul class="mt-2 list-disc pl-5">
             {Object.keys(errores).map((campo) => (
               <li key={campo}>
                 <a
-                  class="inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4
-                    focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  class={`inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4 ${ANILLO_FOCO}`}
                   href={`#${campo}`}
                 >
                   {ETIQUETAS_ERROR[campo as keyof ValoresIntentoCama]}
@@ -205,7 +204,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
       )}
 
       {error && (
-        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class={`${AVISO_BASE} border-alert-accent bg-alert-background`}>
           {error}
         </p>
       )}

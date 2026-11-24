@@ -77,4 +77,21 @@ describe("ProgresoEstado", () => {
       expect(html).not.toContain('<ol aria-label="Progreso del traslado"');
     }
   });
+
+  it("distingue alcanzado, actual y pendiente sin depender solo del color (T10a/S2)", async () => {
+    const html = await container.renderToString(ProgresoEstado, { props: { estado: "en_curso" } });
+
+    // 4 alcanzados (grupo finalizado, con marca no cromática), 1 actual (aria-current) y 2 pendientes.
+    expect(html.match(/border-finished-accent bg-finished-background text-ink/g)).toHaveLength(4);
+    expect(html.match(/class="size-5 shrink-0"/g)).toHaveLength(4);
+    expect(html.match(/border-brand bg-brand-soft font-semibold text-brand-strong/g)).toHaveLength(1);
+    expect(html.match(/border-hairline bg-canvas text-body/g)).toHaveLength(2);
+  });
+
+  it("forma los hitos como píldoras Hanami (T10a/S2)", async () => {
+    const html = await container.renderToString(ProgresoEstado, { props: { estado: "registrada" } });
+
+    expect(html.match(/rounded-pill/g)).toHaveLength(7);
+    expect(html.match(/min-h-11 min-w-0/g)).toHaveLength(7);
+  });
 });

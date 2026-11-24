@@ -18,7 +18,7 @@ Aplica al diseñar la consola de escritorio y la PWA móvil, usada por tripulaci
 - Las CTA primarias usan `{colors.primary}`.
 - Conserva los cuatro grupos de estado y sus etiquetas textuales: pendiente (`registrada`, `en_gestion_cama`), activo (`programada`, `despachada`, `en_curso`), finalizado (`entregada`, `cerrada`) y alerta (`suspendida`, `rechazada`); el color nunca es el único indicador.
 - El texto tiene contraste mínimo 4.5:1; los bordes de inputs y el foco, mínimo 3:1 contra fondos adyacentes.
-- Botones e inputs son rectangulares con radio `{rounded.control}`; no uses acciones tipo píldora.
+- Elige una forma de control coherente por componente; píldoras, rectángulos u otra forma consistente son decisión del diseñador, y no mezcles formas dentro del mismo componente (D-112).
 - Mantén objetivos táctiles de al menos 44 px y un foco visible con `{components.focus_ring.width}`, `{components.focus_ring.color}` y `{components.focus_ring.offset}`.
 - Presenta una acción primaria por pantalla y hasta cuatro opciones visibles por decisión.
 - Deshabilita el botón durante una acción asíncrona y muestra el progreso con texto.
@@ -29,8 +29,8 @@ Aplica al diseñar la consola de escritorio y la PWA móvil, usada por tripulaci
 - Usa el tipo de campo y `autocomplete` adecuados.
 - Asocia errores de campo mediante `aria-invalid`, `aria-describedby` y `role="alert"`.
 - Cubre reposo, foco visible, pulsado, deshabilitado, carga, error, éxito, vacío, sin permiso y sin conexión cuando apliquen.
-- Limita el movimiento a confirmar cambios o guiar atención; usa `transform` y `opacity`, sin rebote, y respeta `prefers-reduced-motion`.
-- No uses gradientes, texto con degradado, efectos de cristal, sombras decorativas ni emojis como iconos.
+- El movimiento confirma cambios o guía atención; duraciones, propiedades animadas y bucles decorativos son decisión del diseñador (D-112), con CSS/Tailwind primero y movimiento JS solo con `motion`, en islas o scripts cliente, nunca en SSR. `prefers-reduced-motion` es obligatorio: quita el desplazamiento y conserva color y opacidad.
+- No uses emojis como iconos. Los gradientes, texto con degradado, efectos de cristal y sombras decorativas son decisión de diseño (D-112).
 - No pongas texto gris sobre fondos de color; usa `{colors.ink}` sobre el fondo tenue del grupo.
 - Usa tokens para el espaciado y `gap` entre elementos hermanos.
 - No anides tarjetas ni repitas cuadrículas idénticas de tarjetas.
@@ -78,7 +78,7 @@ Hazla solo cuando la pida el dueño. Puntúa las diez heurísticas de Nielsen de
 
 ## Fuera de alcance sin decisión
 
-No decidas modo oscuro, paleta o tipografías nuevas, marca o logo del hospital, catálogos externos de estilos, animaciones celebratorias ni gráficos nuevos. Ante un cambio visual grande, propón dos o tres direcciones con sus trade-offs y espera al dueño.
+No uses la marca ni el logo del hospital ni catálogos externos de estilos sin decisión del dueño. La paleta, las tipografías, el modo oscuro, las animaciones celebratorias y los gráficos nuevos son decisión del diseñador (D-112).
 
 ## Fuentes externas
 

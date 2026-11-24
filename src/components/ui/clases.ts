@@ -4,30 +4,30 @@
 const FOCO = "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2";
 
 export const BOTON_PRIMARIO =
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-medium
-    text-canvas boton-presion hover:bg-primary-strong active:scale-95 active:bg-primary-strong
-    disabled:cursor-not-allowed disabled:bg-muted ${FOCO}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-pill bg-primary px-5 text-base font-semibold
+    text-canvas boton-presion boton-eleva hover:bg-primary-strong active:scale-[0.97]
+    active:bg-primary-strong disabled:cursor-not-allowed disabled:bg-muted ${FOCO}`;
 
 export const BOTON_SECUNDARIO =
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-input-border bg-canvas px-4
-    text-base font-medium text-ink boton-presion hover:bg-surface-soft active:scale-95
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-pill border border-input-border bg-canvas px-5
+    text-base font-semibold text-ink boton-presion hover:border-brand hover:bg-brand-soft active:scale-[0.97]
     disabled:cursor-not-allowed disabled:text-muted ${FOCO}`;
 
 export const BOTON_TERCIARIO =
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-base font-medium text-brand
-    boton-presion hover:bg-brand-soft active:scale-95 ${FOCO}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-pill px-4 text-base font-semibold text-brand
+    boton-presion hover:bg-brand-soft hover:text-brand-strong active:scale-[0.97] ${FOCO}`;
 
 export const ENLACE =
-  `inline-flex min-h-11 items-center gap-1 rounded-control text-brand underline-offset-4 transition-colors
-    hover:underline ${FOCO}`;
+  `inline-flex min-h-11 items-center gap-1 rounded-pill text-brand-strong underline-offset-4 transition-colors
+    hover:text-ink hover:underline ${FOCO}`;
 
 export const CAMPO =
   `min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink
-    placeholder-muted ${FOCO}`;
+    placeholder-muted transition-colors hover:border-brand ${FOCO}`;
 
 export const ETIQUETA_CAMPO = "text-label font-medium text-body";
 
-export const TARJETA = "rounded-surface border border-hairline bg-canvas";
+export const TARJETA = "rounded-surface sombra-suave border border-hairline bg-canvas";
 
 export const TARJETA_INTERACTIVA =
   `${TARJETA} tarjeta-interactiva focus-visible:outline-2 focus-visible:outline-offset-2
@@ -35,4 +35,16 @@ export const TARJETA_INTERACTIVA =
 
 export const ANILLO_FOCO = FOCO;
 
-export const AVISO_BASE = "flex items-start gap-3 rounded-control p-4 text-base text-ink";
+export const AVISO_BASE =
+  `flex items-start gap-3 rounded-surface border p-4 text-base text-ink`;
+
+// Píldora informativa (chips de vacíos, etiquetas no interactivas): nunca control pulsable; para
+// controles usar los BOTON_*. El grupo neutro vive en fuji (DESIGN.md, Colors).
+export const PILDORA =
+  "inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-pill border border-fuji-accent bg-fuji-background px-3 text-label font-semibold text-ink";
+
+// Cifras tabulares explícitas donde la base del documento no aplique (islas, spans sueltos).
+export const CIFRAS_TABULARES = "tabular-nums";
+
+// Filas de tabla de 48 px con separador decorativo (DESIGN.md, Tablas e inbox).
+export const FILA_TABLA = "h-12 align-middle";

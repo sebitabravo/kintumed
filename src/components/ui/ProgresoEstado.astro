@@ -1,5 +1,6 @@
 ---
 import { etiquetaEstadoSolicitud } from "@/lib/solicitud/presentacion";
+import Icono from "@/components/ui/Icono.astro";
 
 interface Props {
   estado: string;
@@ -29,6 +30,7 @@ const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
     </div>
     <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:gap-1">
       {PASOS.map((paso, pasoIndice) => {
+        const alcanzado = pasoIndice + 1 < indice;
         const actual = pasoIndice + 1 === indice;
         return (
           <li
@@ -37,13 +39,20 @@ const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
           >
             <span
               class:list={[
-                "flex min-h-11 min-w-0 items-center gap-2 rounded-control border px-3 text-label xl:px-1",
+                "flex min-h-11 min-w-0 items-center gap-2 rounded-pill border px-3 text-label xl:px-1",
                 actual
                   ? "border-brand bg-brand-soft font-semibold text-brand-strong"
-                  : "border-hairline bg-canvas text-body",
+                  : alcanzado
+                    ? "border-finished-accent bg-finished-background text-ink"
+                    : "border-hairline bg-canvas text-body",
               ]}
             >
-              <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
+              {alcanzado ? (
+                /* Marca no cromática del hito alcanzado: el estado no depende solo del color. */
+                <Icono nombre="check" clase="size-5 shrink-0" />
+              ) : (
+                <span aria-hidden="true" class="tabular-nums">{pasoIndice + 1}</span>
+              )}
               <span class="whitespace-nowrap">{etiquetaEstadoSolicitud(paso)}</span>
             </span>
             {pasoIndice < PASOS.length - 1 && (

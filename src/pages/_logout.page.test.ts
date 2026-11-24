@@ -54,4 +54,15 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
 
     expect(html).toMatch(/<div[^>]*class="(?=[^"]*max-w-md)(?=[^"]*min-w-0)[^"]*"/);
   });
+
+  it("porta la tarjeta Hanami con título revelado y sin asanoha (T2/S2, D-112)", async () => {
+    const html = await container.renderToString(LogoutPage);
+
+    // Entrada escalonada y sombra de tarjeta del sistema Hanami; el asanoha decorativo es solo del login.
+    expect(html).toContain("bloque bloque-1");
+    expect(html).toContain("sombra-suave");
+    expect(html).toContain("titulo-revela");
+    expect(html).toContain("data-revelar");
+    expect(html).not.toContain("data-asanoha");
+  });
 });

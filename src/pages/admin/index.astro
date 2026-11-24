@@ -1,62 +1,59 @@
 ---
-import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
-import { TARJETA } from "@/components/ui/clases";
+import Aviso from "@/components/ui/Aviso.astro";
+import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+
+const ACCESOS = [
+  {
+    href: "/admin/usuarios",
+    icono: "usuarios",
+    titulo: "Usuarios",
+    descripcion: "Cree cuentas, cambie el rol o el estado y cierre las sesiones activas.",
+  },
+  {
+    href: "/admin/catalogos",
+    icono: "catalogos",
+    titulo: "Catálogos",
+    descripcion: "Agregue o desactive claves, recintos, móviles, bases y requerimientos.",
+  },
+] as const;
 ---
 
 <ConsolaLayout title="Administración">
   <div data-entrar class="space-y-8">
-    <EncabezadoPagina
-      titulo="Administración"
-      descripcion="Gestione las cuentas, los roles y los catálogos que sostienen la operación de traslados."
-    />
-
-    <section aria-label="Accesos de administración" class={`${TARJETA} divide-y divide-hairline overflow-hidden`}>
-      <a
-        href="/admin/usuarios"
-        class="group flex items-center gap-4 p-5 transition-colors hover:bg-surface-soft focus-visible:ring-2
-            focus-visible:ring-focus focus-visible:ring-offset-2"
-      >
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
-          <Icono nombre="usuarios" />
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="block text-heading-small font-semibold text-ink">Usuarios</span>
-          <span class="block text-base text-body">
-            Cree cuentas, cambie el rol o el estado y cierre las sesiones activas.
-          </span>
-        </span>
-        <span class="text-muted transition-colors group-hover:text-brand">
-          <Icono nombre="flecha-derecha" />
-        </span>
-      </a>
-
-      <a
-        href="/admin/catalogos"
-        class="group flex items-center gap-4 p-5 transition-colors hover:bg-surface-soft focus-visible:ring-2
-            focus-visible:ring-focus focus-visible:ring-offset-2"
-      >
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
-          <Icono nombre="catalogos" />
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="block text-heading-small font-semibold text-ink">Catálogos</span>
-          <span class="block text-base text-body">
-            Agregue o desactive claves, recintos, móviles, bases y requerimientos.
-          </span>
-        </span>
-        <span class="text-muted transition-colors group-hover:text-brand">
-          <Icono nombre="flecha-derecha" />
-        </span>
-      </a>
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Administración"
+        descripcion="Gestione las cuentas, los roles y los catálogos que sostienen la operación de traslados."
+      />
     </section>
 
-    <p class="flex items-start gap-3 text-base text-body">
-      <span class="text-brand">
-        <Icono nombre="escudo" />
-      </span>
-      Este piloto opera solo con datos sintéticos y no se conecta a sistemas del hospital.
-    </p>
+    <ul aria-label="Accesos de administración" class="bloque bloque-4 grid gap-4 sm:grid-cols-2">
+      {ACCESOS.map((acceso) => (
+        <li>
+          <a href={acceso.href} class={`${TARJETA_INTERACTIVA} flex min-w-0 flex-col gap-3 p-4 sm:p-5`}>
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+              <Icono nombre={acceso.icono} />
+            </span>
+            <span class="min-w-0">
+              <span class="block text-heading-small font-semibold text-ink">{acceso.titulo}</span>
+              <span class="block text-base text-body">{acceso.descripcion}</span>
+            </span>
+            <span class={`mt-auto self-start px-0 ${ENLACE} text-label font-medium`}>
+              Abrir
+              <Icono nombre="flecha-derecha" clase="size-4" />
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <div class="bloque bloque-5">
+      <Aviso tono="info" rol="note">
+        Este piloto opera solo con datos sintéticos y no se conecta a sistemas del hospital.
+      </Aviso>
+    </div>
   </div>
 </ConsolaLayout>

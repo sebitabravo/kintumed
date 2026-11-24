@@ -6,7 +6,7 @@ import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import { TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import { CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 
 const { supabase, user } = Astro.locals;
@@ -61,11 +61,13 @@ const fechaHora = (valor: unknown): string => {
 ---
 
 <ConsolaLayout title="Gestión de cama">
-  <div data-entrar class="space-y-6">
-    <EncabezadoPagina
-      titulo="Gestión de cama"
-      descripcion="Solicitudes derivadas que esperan la confirmación de un cupo en el recinto de destino."
-    />
+  <div class="space-y-6">
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Gestión de cama"
+        descripcion="Solicitudes derivadas que esperan la confirmación de un cupo en el recinto de destino."
+      />
+    </section>
 
     {!autorizado ? (
       <Aviso tono="error">Esta pantalla es para la gestión de camas.</Aviso>
@@ -78,17 +80,22 @@ const fechaHora = (valor: unknown): string => {
         icono="cama"
       />
     ) : (
-      <section aria-label="Solicitudes en gestión de cama" class="space-y-3">
+      <section
+        aria-label="Solicitudes en gestión de cama"
+        class="bloque bloque-4 space-y-3"
+      >
         <p class="text-label font-medium text-body">
-          <span class="font-semibold tabular-nums text-ink"><Contador valor={solicitudes.length} /></span>{" "}
+          <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}>
+            <Contador valor={solicitudes.length} />
+          </span>{" "}
           {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
         </p>
 
-        <VistaAdaptable claseEscritorio="overflow-hidden rounded-surface border border-hairline bg-canvas">
+        <VistaAdaptable claseEscritorio="sombra-suave overflow-hidden rounded-surface border border-hairline bg-canvas">
           <table slot="escritorio" class="w-full text-left">
             <caption class="sr-only">Solicitudes en gestión de cama</caption>
             <thead class="border-b border-hairline bg-surface-soft">
-              <tr class="text-label font-semibold text-body">
+              <tr class={`${FILA_TABLA} text-label font-semibold text-body`}>
                 <th scope="col" class="px-4 py-3">Folio</th>
                 <th scope="col" class="px-4 py-3">Recibida</th>
                 <th scope="col" class="px-4 py-3">Clave</th>
@@ -102,8 +109,8 @@ const fechaHora = (valor: unknown): string => {
                 const id = String(solicitud.id);
                 const folio = String(solicitud.folio ?? "No disponible");
                 return (
-                  <tr class="transition-colors hover:bg-surface-soft">
-                    <td class="px-4 py-3 text-base font-semibold tabular-nums text-ink">N.º {folio}</td>
+                  <tr class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}>
+                    <td class="whitespace-nowrap px-4 py-3 text-base font-semibold text-ink">N.º {folio}</td>
                     <td class="px-4 py-3 text-base text-body">
                       <time class="tabular-nums whitespace-nowrap">{fechaHora(solicitud.recibida_en)}</time>
                     </td>
@@ -118,9 +125,7 @@ const fechaHora = (valor: unknown): string => {
                       <a
                         href={`/consola/cama/${encodeURIComponent(id)}`}
                         aria-label={`Abrir solicitud N.º ${folio}`}
-                        class="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-label font-medium
-                            text-brand hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-focus
-                            focus-visible:ring-offset-2"
+                        class={`${ENLACE} px-2 text-label font-medium`}
                       >
                         Abrir
                         <Icono nombre="flecha-derecha" clase="size-4" />

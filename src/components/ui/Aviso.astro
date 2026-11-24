@@ -9,18 +9,24 @@ interface Props {
 
 const { tono = "info", rol = tono === "error" || tono === "alerta" ? "alert" : "status" } = Astro.props;
 
-const ESTILO: Record<NonNullable<Props["tono"]>, { fondo: string; icono: NombreIcono; color: string }> = {
-  info: { fondo: "bg-brand-soft", icono: "info", color: "text-brand-strong" },
-  exito: { fondo: "bg-finished-background", icono: "check", color: "text-finished-accent" },
-  alerta: { fondo: "bg-pending-background", icono: "alerta", color: "text-pending-accent" },
-  error: { fondo: "bg-alert-background", icono: "alerta", color: "text-alert-accent" },
+// Cada tono usa el fondo tenue y el acento del grupo de estado equivalente (DESIGN.md, Colors):
+// info → activo, éxito → finalizado, alerta → pendiente, error → alerta. El texto y el icono van en ink;
+// el acento solo delimita (borde), nunca es texto sobre blanco.
+const ESTILO: Record<
+  NonNullable<Props["tono"]>,
+  { fondo: string; borde: string; icono: NombreIcono }
+> = {
+  info: { fondo: "bg-active-background", borde: "border-active-accent", icono: "info" },
+  exito: { fondo: "bg-finished-background", borde: "border-finished-accent", icono: "check" },
+  alerta: { fondo: "bg-pending-background", borde: "border-pending-accent", icono: "alerta" },
+  error: { fondo: "bg-alert-background", borde: "border-alert-accent", icono: "alerta" },
 };
 
 const estilo = ESTILO[tono];
 ---
 
-<div role={rol} data-entrar class={`flex items-start gap-3 rounded-control border border-hairline p-4 text-base text-ink
-    ${estilo.fondo}`}>
-  <Icono nombre={estilo.icono} clase={`mt-0.5 size-5 shrink-0 ${estilo.color}`} />
+<div role={rol} data-entrar class={`flex items-start gap-3 rounded-surface border p-4 text-base text-ink
+    ${estilo.borde} ${estilo.fondo}`}>
+  <Icono nombre={estilo.icono} clase="mt-0.5 size-5 shrink-0 text-ink" />
   <div class="min-w-0 space-y-1"><slot /></div>
 </div>

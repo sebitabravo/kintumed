@@ -24,7 +24,6 @@ describe("EtiquetaEstado", () => {
 
     expect(html).toContain("Estado: En gestión de cama");
     expect(html).toContain("bg-pending-background");
-    expect(html).not.toContain("rounded-full");
     expect(html).not.toContain("punto-pendiente");
   });
 
@@ -33,6 +32,22 @@ describe("EtiquetaEstado", () => {
 
     expect(html).toContain("Rechazada");
     expect(html).toContain("bg-alert-background");
+    expect(html).toContain("border-alert-accent");
     expect(html).not.toContain("rechazada<");
+  });
+
+  it("delimita cada grupo con su acento como borde y usa el grupo neutro para estados sin grupo", async () => {
+    const pendiente = await container.renderToString(EtiquetaEstado, { props: { estado: "registrada" } });
+    const activo = await container.renderToString(EtiquetaEstado, { props: { estado: "despachada" } });
+    const finalizado = await container.renderToString(EtiquetaEstado, { props: { estado: "entregada" } });
+    const neutro = await container.renderToString(EtiquetaEstado, { props: { estado: "estado-inexistente" } });
+
+    expect(pendiente).toContain("border-pending-accent");
+    expect(activo).toContain("border-active-accent");
+    expect(finalizado).toContain("border-finished-accent");
+    expect(neutro).toContain("bg-fuji-background");
+    expect(neutro).toContain("border-fuji-accent");
+    expect(neutro).toContain("text-ink");
+    expect(neutro).not.toContain("border-hairline");
   });
 });

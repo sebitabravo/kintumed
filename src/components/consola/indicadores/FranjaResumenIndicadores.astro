@@ -1,0 +1,59 @@
+---
+// Franja de resumen de indicadores (port Hanami, D-112): tiles de métrica antes de las tablas.
+// Los conteos se derivan solo de los KPI que la página ya calculó (resumen.kpis); no se agrega
+// ninguna consulta, endpoint ni agregación nueva.
+import TileMetrica from "@/components/ui/TileMetrica.astro";
+import { CIFRAS_TABULARES } from "@/components/ui/clases";
+import type { IndicadorKpi } from "@/lib/kpi/indicadores";
+
+interface Props {
+  kpis: IndicadorKpi[];
+}
+
+const { kpis } = Astro.props;
+const cumplen = kpis.filter((k) => k.estado === "medido" && k.cumpleMeta === true).length;
+const sinVeredicto = kpis.filter(
+  (k) => k.estado === "informativo" || (k.estado === "medido" && k.cumpleMeta === null),
+).length;
+const externa = kpis.filter((k) => k.estado === "fuente_externa").length;
+---
+
+<div class="bloque bloque-3 space-y-2" role="group" aria-label="Resumen de los indicadores">
+  <div class="grid grid-cols-2 gap-3 min-[1408px]:grid-cols-4">
+    <div data-tile="total">
+      <TileMetrica
+        etiqueta="KPI del período"
+        valor={String(kpis.length)}
+        detalle="Con los filtros aplicados"
+        clase={CIFRAS_TABULARES}
+      />
+    </div>
+    <div data-tile="cumplen-meta">
+      <TileMetrica
+        etiqueta="Cumplen meta"
+        valor={String(cumplen)}
+        detalle="Estado «Cumple meta»"
+        clase={CIFRAS_TABULARES}
+      />
+    </div>
+    <div data-tile="sin-linea-base-informativo">
+      <TileMetrica
+        etiqueta="Sin línea base / informativo"
+        valor={String(sinVeredicto)}
+        detalle="Estados «Sin línea base» e «Informativo»"
+        clase={CIFRAS_TABULARES}
+      />
+    </div>
+    <div data-tile="fuente-externa">
+      <TileMetrica
+        etiqueta="Fuente externa"
+        valor={String(externa)}
+        detalle="Medición fuera de la tabla evento"
+        clase={CIFRAS_TABULARES}
+      />
+    </div>
+  </div>
+  <p class="text-label text-body">
+    «Fuente externa» señala KPI medidos fuera de la tabla evento; el detalle de cada fila indica el método.
+  </p>
+</div>

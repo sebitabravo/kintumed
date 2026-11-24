@@ -20,8 +20,9 @@ const enlace = (destino: number): string => {
     {pagina > 1 && (
       <a
         href={enlace(pagina - 1)}
-        class="inline-flex min-h-11 items-center rounded-control border border-input-border bg-canvas px-4 text-base
-            font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        class="inline-flex min-h-11 items-center rounded-pill border border-input-border bg-canvas px-5 text-base
+            font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
       >
         Página anterior
       </a>
@@ -29,8 +30,9 @@ const enlace = (destino: number): string => {
     {pagina < totalPaginas && (
       <a
         href={enlace(pagina + 1)}
-        class="inline-flex min-h-11 items-center rounded-control border border-input-border bg-canvas px-4 text-base
-            font-medium text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        class="inline-flex min-h-11 items-center rounded-pill border border-input-border bg-canvas px-5 text-base
+            font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
       >
         Página siguiente
       </a>

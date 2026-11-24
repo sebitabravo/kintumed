@@ -13,12 +13,16 @@ interface Props {
 const { titulo, descripcion, icono = "documento", ilustracion = false } = Astro.props;
 ---
 
-<div class="flex flex-col items-center gap-3 rounded-surface border border-dashed border-input-border bg-canvas px-6
-    py-10 text-center">
-  <span class="flex size-12 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+<div class="flex max-w-xl flex-col items-start gap-3 px-1 py-2 text-left sm:flex-row sm:items-start sm:gap-4">
+  <span
+    class="flex size-12 shrink-0 items-center justify-center rounded-control bg-fuji-background text-fuji-accent
+        border border-fuji-accent"
+  >
     {ilustracion ? <SimboloRuta variante="vacio" clase="size-8" /> : <Icono nombre={icono} clase="size-6" />}
   </span>
-  <p class="text-heading-small font-semibold text-ink">{titulo}</p>
-  {descripcion && <p class="max-w-md text-base text-body">{descripcion}</p>}
-  <slot />
+  <div class="min-w-0">
+    <p class="text-heading-small font-semibold text-ink">{titulo}</p>
+    {descripcion && <p class="mt-1 max-w-md text-base text-body">{descripcion}</p>}
+    <slot />
+  </div>
 </div>

@@ -9,6 +9,7 @@ const formateado = new Intl.NumberFormat("es-CL").format(valor);
 ---
 
 <span class={clase} data-contador data-valor={String(valor)}>
-  <span aria-hidden="true" data-contador-visible>{formateado}</span>
+  <!-- Cifra visible con cifras tabulares y jerarquía de tinta (DESIGN.md, Tiles de métrica; T10a/S2). -->
+  <span aria-hidden="true" data-contador-visible class="font-semibold text-ink tabular-nums">{formateado}</span>
   <span class="sr-only">{formateado}</span>
 </span>

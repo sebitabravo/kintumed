@@ -1,0 +1,110 @@
+---
+// Gráfico presentacional del desglose KPI-P5 (T6/S2). Repite exactamente el conteo ya publicado por
+// calcularKpis en la tabla; no agrega ni calcula nada. Una fila suprimida por RNF-12 no dibuja barra
+// ni cifra: solo aparece en la leyenda con su etiqueta de estado.
+import type { DesgloseDespachoClave } from "@/lib/kpi/indicadores";
+
+interface Props {
+  filas: readonly DesgloseDespachoClave[];
+}
+
+const { filas } = Astro.props;
+
+const ANCHO = 370;
+const BASE = 150;
+const BARRA_MAX = 132;
+const BARRA_ANCHO = 56;
+// Aire real bajo la línea base: con ALTO = 160 y etiquetas en ALTO - 2, el descensor de la fuente
+// quedaba recortado por el borde del viewBox y pegado a la leyenda (T6, defecto visual del gráfico).
+const ALTO = 176;
+const ETIQUETA_EJE_Y = ALTO - 10;
+
+const visibles = filas.filter((fila) => fila.estado === "visible");
+const maximo = Math.max(...visibles.map((fila) => fila.conteo ?? 0), 1);
+const paso = (ANCHO - 10) / filas.length;
+const centro = (indice: number): number => 10 + paso * (indice + 0.5);
+
+const codigoDe = (etiqueta: string): string => etiqueta.split(" · ")[0] ?? etiqueta;
+const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
+  estado === "suprimido_rnf12" ? "Suprimido (RNF-12)" : "Sin datos";
+---
+
+{visibles.length > 0 && (
+  <figure class="space-y-3">
+    <svg
+      viewBox={`0 0 ${ANCHO} ${ALTO}`}
+      role="img"
+      aria-label="Solicitudes despachadas por clave de traslado en el período"
+      class="h-auto w-full max-w-2xl"
+    >
+      <line x1="10" x2={ANCHO - 10} y1={BASE} y2={BASE} stroke="var(--color-hairline)" />
+      {filas.map((fila, indice) => {
+        const x = centro(indice);
+        if (fila.estado !== "visible") {
+          return (
+            <g>
+              <line
+                x1={x - 4}
+                x2={x + 4}
+                y1={BASE - 1}
+                y2={BASE - 1}
+                stroke="var(--color-muted)"
+                stroke-width="2"
+              />
+              <text x={x} y={BASE - 8} text-anchor="middle" font-size="11" fill="var(--color-muted)">
+                {textoEstado(fila.estado)}
+              </text>
+            </g>
+          );
+        }
+        const conteo = fila.conteo ?? 0;
+        const altura = (conteo / maximo) * BARRA_MAX;
+        return (
+          <g>
+            <rect
+              x={x - BARRA_ANCHO / 2}
+              y={BASE - altura}
+              width={BARRA_ANCHO}
+              height={altura}
+              fill="var(--color-brand-soft)"
+              stroke="var(--color-brand)"
+              stroke-width="1.5"
+              rx="4"
+            />
+            <text
+              x={x}
+              y={BASE - altura - 8}
+              text-anchor="middle"
+              font-size="12"
+              fill="var(--color-ink)"
+              class="tabular-nums"
+            >
+              {conteo}
+            </text>
+          </g>
+        );
+      })}
+      {filas.map((fila, indice) => (
+        <text x={centro(indice)} y={ETIQUETA_EJE_Y} text-anchor="middle" font-size="12" fill="var(--color-muted)">
+          {codigoDe(fila.etiquetaClave)}
+        </text>
+      ))}
+    </svg>
+    <figcaption class="text-label text-body">
+      <span class="font-medium text-ink">Leyenda:</span> solicitudes despachadas por clave de traslado en el
+      período.
+      <ul class="mt-1 space-y-0.5">
+        {filas.map((fila) => (
+          <li>
+            {fila.etiquetaClave}:{" "}
+            {fila.estado === "visible" ? (
+              <span class="tabular-nums text-ink">{fila.conteo}</span>
+            ) : (
+              <span>{textoEstado(fila.estado)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </figcaption>
+  </figure>
+)}

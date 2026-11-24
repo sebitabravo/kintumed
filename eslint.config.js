@@ -101,7 +101,18 @@ const domainAdapterImportsRule = {
 };
 
 export default defineConfig(
-  { ignores: ["dist/", ".astro/", ".vercel/", "node_modules/", "drizzle/", "coverage/"] },
+  {
+    ignores: [
+      "dist/",
+      ".astro/",
+      ".vercel/",
+      "node_modules/",
+      "drizzle/",
+      "coverage/",
+      "test-results/",
+      "playwright-report/",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...astro.configs.recommended,

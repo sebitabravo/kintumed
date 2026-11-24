@@ -1,0 +1,52 @@
+---
+// Franja de cifras resumen de la bandeja (port Hanami, D-112): tiles de métrica antes de la
+// tabla. Los valores se derivan solo de los datos que la bandeja ya tiene (total del servidor y
+// filas de la página visible); los conteos por estado declaran su alcance y no se agrega ninguna
+// consulta nueva.
+import TileMetrica from "@/components/ui/TileMetrica.astro";
+import { CIFRAS_TABULARES } from "@/components/ui/clases";
+import {
+  GRUPO_ESTADO,
+  type FilaBandeja,
+  type GrupoEstado,
+} from "@/lib/solicitud/bandeja";
+
+interface Props {
+  filas: FilaBandeja[];
+  total: number;
+}
+
+const { filas, total } = Astro.props;
+const porGrupo = (grupo: GrupoEstado): number =>
+  filas.filter((fila) => GRUPO_ESTADO[fila.estado] === grupo).length;
+const pendientes = porGrupo("pendiente");
+const programadas = filas.filter((fila) => fila.estado === "programada").length;
+const suspendidas = porGrupo("alerta");
+---
+
+<div class="grid grid-cols-2 gap-3 min-[1280px]:grid-cols-4" role="group" aria-label="Cifras de la bandeja">
+  <TileMetrica
+    etiqueta="Solicitudes"
+    valor={String(total)}
+    detalle="Con los filtros aplicados"
+    clase={CIFRAS_TABULARES}
+  />
+  <TileMetrica
+    etiqueta="Pendientes"
+    valor={String(pendientes)}
+    detalle="En esta página"
+    clase={CIFRAS_TABULARES}
+  />
+  <TileMetrica
+    etiqueta="Programadas"
+    valor={String(programadas)}
+    detalle="En esta página"
+    clase={CIFRAS_TABULARES}
+  />
+  <TileMetrica
+    etiqueta="Suspendidas o rechazadas"
+    valor={String(suspendidas)}
+    detalle="En esta página"
+    clase={CIFRAS_TABULARES}
+  />
+</div>

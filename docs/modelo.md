@@ -279,6 +279,7 @@ separada de la hora de cada hito, sin copiar campos a la atención (RF-25/RF-39,
   al auditor y el recorte vive en middleware, API y navegación. Expone solo metadatos de acceso (`usuario_id`,
   `accion`, `recurso`, `resultado`, `ocurrido_en`), nunca el payload de los eventos, y ordena por `ocurrido_en` con
   desempate por `id` sobre el índice `auditoria_acceso_ocurrido_en_id_idx` (`drizzle/0019_loose_lionheart.sql`).
+- `cierre_periodo` (D-118): RLS habilitada y forzada; jefatura y admin leen; solo el cron (`service_role`) inserta.
 - En la Tabla 20, Operadora lee y crea solicitudes, actualiza su estado y crea despachos; Gestor de cama
   lee y registra intentos; Tripulación lee y actualiza atenciones asignadas, registra sus propios
   eventos y crea hitos en esas atenciones. Jefatura y `auditor` leen las tablas operativas y la

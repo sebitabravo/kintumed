@@ -75,7 +75,8 @@ El trabajo está en los issues `KIN-000` a `KIN-047` (#6–#50 son KIN-N−6; #5
 
 ```
 src/lib/        dominio sin framework (estados, rbac, kpi, sync, export)
-src/actions/    puertos de entrada · src/pages/api/  endpoints Zod delgados
+src/actions/    casos de uso (puertos de entrada, no Astro Actions)
+src/pages/api/  endpoints Zod delgados
 src/db/         schema.ts única fuente de verdad · src/components/  consola/PWA/ui
 src/middleware.ts   cookie JWT + RBAC por ruta
 ```

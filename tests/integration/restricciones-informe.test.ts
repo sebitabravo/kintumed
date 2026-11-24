@@ -120,6 +120,9 @@ const ALLOWED_EXTRA_PRIMARY_KEYS = [
   // PK técnica CU-01: src/db/schema.ts:551; drizzle/0008_famous_ozymandias.sql:1-2; lógica Supabase 00017 (D-38).
   // Figuras 18–22 omiten la tabla; pendiente de revisión del owner.
   "bloqueo_login(recurso)",
+  // Tabla agregada por el repositorio para el corte mensual (D-117/KIN-030), no declarada en el Informe 2.
+  // Solo tiene PK; no declara UK ni FK.
+  "cierre_periodo(periodo)",
 ] as const;
 
 const ALLOWED_EXTRA_UNIQUE_KEYS = [
@@ -226,7 +229,7 @@ test("matches Informe 2 primary, unique, and foreign-key constraints exactly", a
   };
 
   expect(actual).toEqual({
-    primaryKeys: { expectedCount: 33, actualCount: 33, missing: [], extra: [] },
+    primaryKeys: { expectedCount: 34, actualCount: 34, missing: [], extra: [] },
     uniqueKeys: { expectedCount: 23, actualCount: 23, missing: [], extra: [] },
     foreignKeys: { expectedCount: 45, actualCount: 45, missing: [], extra: [] },
   });

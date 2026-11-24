@@ -296,12 +296,12 @@ describe("esquema drizzle contra Postgres real", () => {
     }
   });
 
-  it("crea las tablas del modelo, motivo_rechazo y preparación FAT", () => {
+  it("crea las tablas del modelo, motivo_rechazo, preparación FAT y cierre_periodo", () => {
     assertSetupReady(setupError);
     const r = ejecutarSql(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';",
     );
-    expect(r.stdout.trim()).toBe("33");
+    expect(r.stdout.trim()).toBe("34");
   });
 
   it("permite NULL en solicitante_telefono y define la columna como nullable", () => {

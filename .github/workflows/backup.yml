@@ -19,12 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Explicar qué falta
+      - name: Resumir los requisitos pendientes
+        shell: bash
         run: |
+          set -euo pipefail
           printf '%s\n' \
-            'Respaldo deshabilitado: falta un destino de almacenamiento privado y duradero.' \
-            'Falta un proyecto desechable para el ensayo de restauración (KIN-034).' \
-            'Tras resolver ambos, configurar DATABASE_URL y habilitar KIN_BACKUP_ENABLED.'
+            '### Respaldo deshabilitado (KIN-034)' \
+            '- Configurar el secreto `DATABASE_URL` para un origen con datos sintéticos.' \
+            '- Habilitar un destino privado y duradero, con cifrado y transferencia verificados.' \
+            '- Validar la restauración en un proyecto de staging aislado.' \
+            '- Solo después, fijar la variable del repositorio `KIN_BACKUP_ENABLED` a `true`.' \
+            >> "$GITHUB_STEP_SUMMARY"
 
   backup:
     name: Generar respaldo sintético
@@ -45,6 +50,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          set -euo pipefail
           mkdir -m 700 -- "$RUNNER_TEMP/kintumed-backups"
           bash scripts/db/backup.sh "$RUNNER_TEMP/kintumed-backups"
       - name: Conservar artefacto temporal para transferencia

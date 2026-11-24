@@ -421,8 +421,11 @@ const META_S4: MetaDescriptorKpi = {
   grupo: "servicio",
   nombre: "Sincronización sin pérdida",
   meta: "100 % sincronizados, 0 duplicados, ≤ 60 s tras reconectar",
-  formula: "Eventos sincronizados ÷ generados; p95 (recibido_en − ocurrido_en)",
+  formula: "Duplicados y p95 de captura a servidor (recibido_en − ocurrido_en) en eventos PWA persistidos",
 };
+
+const NOTA_META_S4 =
+  "La meta del Informe 2 (≤ 60 s tras reconectar) no es comparable: el sistema no registra un evento de reconexión.";
 
 function calcularKpiP6(entrada: DatosKpiEntrada, filtros: FiltrosIndicadores): IndicadorKpi {
   const filtradas = entrada.exportaciones.filter(
@@ -461,7 +464,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
       ...META_S4,
       estado: "informativo",
       valorTexto: "Sin datos",
-      detalle: "No hay eventos PWA registrados en el período.",
+      detalle: `No hay eventos PWA registrados en el período. ${NOTA_META_S4}`,
       muestra: 0,
       cumpleMeta: null,
     };
@@ -498,7 +501,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
       valorTexto: "Sin datos",
       detalle:
         `Sin latencias válidas: ${descartadasReloj} evento(s) descartado(s) ` +
-        "por reloj adelantado o fecha inválida.",
+        `por reloj adelantado o fecha inválida. ${NOTA_META_S4}`,
       muestra: null,
       cumpleMeta: null,
     };
@@ -508,11 +511,7 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
 
   const p95Seg = calcularPercentil(latenciasSeg, 95)!;
   const conteoDuplicados = duplicados > 0 && duplicados < UMBRAL_CELDA_BAJA ? `< ${UMBRAL_CELDA_BAJA}` : duplicados;
-  const fallas: string[] = [];
-  if (duplicados > 0) fallas.push("hay duplicados");
-  if (p95Seg > 60) fallas.push("p95 supera 60 s");
-  const razon = `${conteoDuplicados} duplicados, p95 ${FORMATO_P95_DETALLE.format(p95Seg)} s`;
-  const notaFallas = fallas.length > 0 ? ` (${fallas.join(" y ")})` : "";
+  const metricas = `${conteoDuplicados} duplicados, p95 ${FORMATO_P95_DETALLE.format(p95Seg)} s`;
   const notaDescartes =
     descartadasReloj >= UMBRAL_CELDA_BAJA
       ? ` (${descartadasReloj} descartadas por reloj adelantado)`
@@ -521,14 +520,13 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
         : "";
   return {
     ...META_S4,
-    estado: "medido",
+    estado: "informativo",
     valorTexto: `p95 ${formatearNumero(p95Seg)} s · ${conteoDuplicados} dup.`,
     detalle:
       `${pwa.length} eventos PWA persistidos; p95 mide captura-a-servidor ` +
-      `(recibido_en - ocurrido_en)${notaDescartes}. ${razon}${notaFallas}. ` +
-      "La proporción sincronizada tras reconectar se verifica en CP-08.",
+      `(recibido_en - ocurrido_en)${notaDescartes}. ${metricas}. ${NOTA_META_S4}`,
     muestra: pwa.length,
-    cumpleMeta: fallas.length === 0,
+    cumpleMeta: null,
   };
 }
 

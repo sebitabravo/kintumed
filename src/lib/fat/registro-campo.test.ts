@@ -75,6 +75,20 @@ describe("construirIncidente (KIN-019, CU-19)", () => {
     });
   });
 
+  it("recorta la descripción antes de validar el límite de 200 caracteres", () => {
+    const descripcion = "a".repeat(200);
+    const campos = { tipoIncidenteId: "3", impideContinuar: false };
+
+    expect(construirIncidente({ ...campos, descripcion: `${descripcion}   ` })).toEqual({
+      ok: true,
+      datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion },
+    });
+    expect(construirIncidente({ ...campos, descripcion: `${descripcion}a   ` })).toEqual({
+      ok: false,
+      errores: { descripcion: "La descripción no puede superar 200 caracteres." },
+    });
+  });
+
   it("exige la descripción y rechaza un RUN en ella", () => {
     expect(construirIncidente({ tipoIncidenteId: "3", impideContinuar: false, descripcion: "  " })).toEqual({
       ok: false,

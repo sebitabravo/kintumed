@@ -1,0 +1,2 @@
+ALTER TABLE "incidente" DROP CONSTRAINT "incidente_descripcion_largo";--> statement-breakpoint
+ALTER TABLE "incidente" ADD CONSTRAINT "incidente_descripcion_largo" CHECK (char_length(descripcion) <= 200);

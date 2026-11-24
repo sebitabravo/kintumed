@@ -151,7 +151,7 @@ describe("kpi/indicadores (KIN-026)", () => {
     ]);
   });
 
-  it("calcula KPI-P1, KPI-P4, KPI-P5, KPI-P6 y KPI-S4 con sus metas exactas", () => {
+  it("evalúa KPI-P1, KPI-P4, KPI-P5 y KPI-P6 e informa KPI-S4 sin veredicto", () => {
     const resultado = calcularKpis(construirFixtureBase(), {});
     const porCodigo = new Map(resultado.kpis.map((k) => [k.codigo, k]));
 
@@ -179,9 +179,9 @@ describe("kpi/indicadores (KIN-026)", () => {
       muestra: 5,
     });
     expect(porCodigo.get("KPI-S4")).toMatchObject({
-      estado: "medido",
+      estado: "informativo",
       valorTexto: "p95 20,0 s · 0 dup.",
-      cumpleMeta: true,
+      cumpleMeta: null,
     });
     expect(porCodigo.get("KPI-S4")?.detalle).toContain("0 duplicados, p95 20 s");
     expect(porCodigo.get("KPI-S5")).toMatchObject({
@@ -298,9 +298,10 @@ describe("kpi/indicadores (KIN-026)", () => {
   });
 
   it.each([
-    { segundos: 60, pasa: true, razon: "0 duplicados, p95 60 s" },
-    { segundos: 60.001, pasa: false, razon: "p95 supera 60 s" },
-  ])("KPI-S4 con p95 de $segundos s: cumpleMeta = $pasa", ({ segundos, pasa, razon }) => {
+    { segundos: 60, detalle: "0 duplicados, p95 60 s" },
+    { segundos: 60.001, detalle: "0 duplicados, p95 60,001 s" },
+    { segundos: 600, detalle: "0 duplicados, p95 600 s" },
+  ])("KPI-S4 informa p95 de $segundos s sin compararlo con la meta", ({ segundos, detalle }) => {
     const ocurridoEn = "2026-11-02T12:00:00.000Z";
     const recibidoEn = new Date(Date.parse(ocurridoEn) + segundos * 1000).toISOString();
     const eventos = Array.from({ length: 5 }, (_, i): EventoKpi => ({
@@ -316,8 +317,11 @@ describe("kpi/indicadores (KIN-026)", () => {
     const base = { claves: [], solicitudes: [], atenciones: [], eventos, exportaciones: [] };
     const s4 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
 
-    expect(s4).toMatchObject({ estado: "medido", muestra: 5, cumpleMeta: pasa });
-    expect(s4?.detalle).toContain(razon);
+    expect(s4).toMatchObject({ estado: "informativo", muestra: 5, cumpleMeta: null });
+    expect(s4?.detalle).toContain(detalle);
+    expect(s4?.detalle).toContain("captura-a-servidor");
+    expect(s4?.detalle).toContain("el sistema no registra un evento de reconexión");
+    expect(s4?.detalle).not.toContain("p95 supera 60 s");
   });
 
   it("KPI-S4 queda informativo e indica descartes si todas las latencias son negativas", () => {
@@ -561,11 +565,11 @@ describe("kpi/indicadores (KIN-026)", () => {
         recibidoEn: "2026-11-02T12:00:10.000Z",
       });
     }
-    const s4Medido = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
-    expect(s4Medido).toMatchObject({ estado: "medido", cumpleMeta: true });
-    expect(s4Medido?.detalle).toContain("captura-a-servidor");
-    expect(s4Medido?.detalle).toContain("con descartes por reloj adelantado");
-    expect(s4Medido?.detalle).not.toContain("3 descartadas");
+    const s4 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
+    expect(s4).toMatchObject({ estado: "informativo", cumpleMeta: null });
+    expect(s4?.detalle).toContain("captura-a-servidor");
+    expect(s4?.detalle).toContain("con descartes por reloj adelantado");
+    expect(s4?.detalle).not.toContain("3 descartadas");
   });
 
   describe("RNF-12 en conteos auxiliares", () => {
@@ -663,16 +667,14 @@ describe("kpi/indicadores (KIN-026)", () => {
       }
     }
 
-    it("KPI-S4 queda bajo meta por duplicados sin revelar conteos entre 1 y 4", () => {
+    it("KPI-S4 informa duplicados sin veredicto ni conteos exactos entre 1 y 4", () => {
       for (const cantidad of [1, 4]) {
         const base = construirFixtureBase();
         duplicarHitosPwa(base, cantidad);
         const s4 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
-        expect(s4).toMatchObject({ estado: "medido", valorTexto: "p95 20,0 s · < 5 dup.", cumpleMeta: false });
+        expect(s4).toMatchObject({ estado: "informativo", valorTexto: "p95 20,0 s · < 5 dup.", cumpleMeta: null });
         expect(s4?.detalle).toContain("< 5 duplicados, p95 20 s");
-        expect(s4?.detalle).toContain("hay duplicados");
         expect(s4?.detalle).not.toMatch(/\b[1-4] duplicados?/);
-        expect(s4?.detalle).not.toContain("p95 supera 60 s");
       }
     });
 
@@ -684,6 +686,7 @@ describe("kpi/indicadores (KIN-026)", () => {
       duplicarHitosPwa(base, 5);
       const con = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-S4");
       expect(con?.valorTexto).toContain("5 dup.");
+      expect(con?.detalle).toContain("5 duplicados, p95 20 s");
     });
   });
 });

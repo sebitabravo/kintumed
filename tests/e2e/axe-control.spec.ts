@@ -21,6 +21,26 @@ test("control: axe reporta una imagen sin texto alternativo", async ({ page }) =
   expect(ids).toContain("image-alt");
 });
 
+test("control: axe reporta texto con contraste inferior a 4.5:1", async ({ page }) => {
+  await page.setContent(
+    '<!doctype html><html lang="es"><head><title>Contraste</title></head>' +
+      '<body style="background: rgb(255, 255, 255)">' +
+      '<main><p style="color: rgb(153, 153, 153); font-size: 16px">Texto con bajo contraste</p></main>' +
+      "</body></html>",
+  );
+  await page.addScriptTag({ content: AXE_SOURCE });
+  const ids = await page.evaluate(async () => {
+    const axe = (window as unknown as {
+      axe: { run: (contexto: Document, opciones: unknown) => Promise<{ violations: { id: string }[] }> };
+    }).axe;
+    const resultado = await axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] },
+    });
+    return resultado.violations.map((violacion) => violacion.id);
+  });
+  expect(ids).toContain("color-contrast");
+});
+
 test("control: espera una entrada de opacidad registrada después del snapshot", async ({ page }) => {
   await page.setContent(`
     <!doctype html>

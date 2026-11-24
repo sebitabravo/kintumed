@@ -6,6 +6,7 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
 import BarraFiltrosBandeja from "@/components/consola/bandeja/BarraFiltrosBandeja.astro";
 import FranjaCifrasBandeja from "@/components/consola/bandeja/FranjaCifrasBandeja.astro";
+import { ANILLO_FOCO } from "@/components/ui/clases";
 import { type UserRole } from "@/db/enums";
 import {
   MENSAJES_ERROR_BANDEJA,
@@ -109,7 +110,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
                   <li>
                     <a
                       href={error.campo === "pagina" ? "/consola/solicitudes" : `#filtro-${error.campo}`}
-                      class="inline-flex min-h-11 items-center underline underline-offset-4"
+                      class={`inline-flex min-h-11 items-center rounded-control underline underline-offset-4 ${ANILLO_FOCO}`}
                     >
                       {error.mensaje}
                     </a>
@@ -126,7 +127,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
               <p>{MENSAJES_ERROR_BANDEJA.error_interno}</p>
               <a
                 href={reintentar}
-                class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                class={`inline-flex min-h-11 items-center rounded-control font-semibold underline underline-offset-4 ${ANILLO_FOCO}`}
               >
                 Reintentar
               </a>
@@ -159,7 +160,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
         <p>Su rol no tiene acceso a la bandeja de solicitudes.</p>
         <a
           href="/pwa"
-          class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          class={`inline-flex min-h-11 items-center rounded-control font-semibold underline underline-offset-4 ${ANILLO_FOCO}`}
         >
           Ir a la PWA
         </a>

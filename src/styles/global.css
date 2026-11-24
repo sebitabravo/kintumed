@@ -152,6 +152,20 @@ a {
   scroll-margin-block: 5rem 2rem;
 }
 
+/* En Chromium de escritorio, el foco de date/datetime-local recae en sus subcampos internos (Shadow DOM). */
+input[type="date"]:focus-within:not(:focus-visible),
+input[type="datetime-local"]:focus-within:not(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* El radio de tarjetas (p. ej. /consola/exportacion) es sr-only y pinta su anillo real en la
+   etiqueta vía peer-focus-visible. La sonda e2e lee el estilo del input activo, así que se declara
+   aquí el mismo anillo: sr-only recorta con clip-path y el input no pinta nada visible. */
+input.peer:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
 .boton-presion {
   transition:
     background-color var(--motion-press) ease,

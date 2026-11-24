@@ -15,7 +15,7 @@ import {
 } from "@/lib/solicitud/bandeja";
 import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
-import { CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
 import { crearClienteRealtime } from "@/lib/supabase/client";
 
 interface Props {
@@ -132,17 +132,20 @@ const EnlaceDetalle = ({
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
   const etiqueta = enlace === historial ? "Ver historial" : "Ver detalle";
   return (
-    // En la tabla de escritorio los dos enlaces se apilan en dos líneas del mismo ancho; sin el
-    // alto mínimo de 44 px la fila de 48 px se mantiene. En tarjetas comparten línea y cabe sin
-    // desborde: medido en el DOM real, la celda mide 254 px a 320 y 324 px a 390, mientras el
-    // contenido nowrap fijo ocupa 163 px («Ver detalle» 73 + gap 8 + «Ver historial» 82); un
-    // flex-wrap aquí rompería la pareja de enlaces sin necesidad.
-    <div class={apilado ? "flex flex-col items-start" : "flex flex-nowrap gap-2"}>
+    // KIN-032 exige objetivo táctil de 44×44: debajo de 1408 los dos enlaces comparten línea con
+    // su min-h-11 intacto (celda ≈ 175 px, ver colgroup). Desde 1408 el maqueta devuelve una línea
+    // a Tiempo, Estado, Propietario y Próxima acción y el ancho no alcanza para ambos seguidos: se apilan en dos
+    // renglones dentro de la fila de 48 px (recorte de alto heredado del rediseño, Tablas).
+    <div
+      class={apilado
+        ? "flex flex-nowrap gap-2 min-[1408px]:flex-col min-[1408px]:items-start"
+        : "flex flex-nowrap gap-2"}
+    >
       {enlace ? (
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-h-0!" : ""}`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-[1408px]:min-h-0!" : ""}`}
         >
           {etiqueta}
         </a>
@@ -153,7 +156,7 @@ const EnlaceDetalle = ({
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-h-0!" : ""}`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-[1408px]:min-h-0!" : ""}`}
         >
           Ver historial
         </a>
@@ -370,7 +373,8 @@ export default function BandejaSolicitudes({
           {pagina > 1 ? (
             <a
               href={enlacePagina(1, consulta)}
-              class="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4"
+              class={`inline-flex min-h-11 items-center rounded-control font-semibold text-ink underline
+                underline-offset-4 ${ANILLO_FOCO}`}
             >
               Volver a la primera página
             </a>
@@ -381,32 +385,32 @@ export default function BandejaSolicitudes({
           <div class={`hidden overflow-hidden xl:block ${TARJETA}`}>
             {/* Layout fijo (maqueta Hanami: tabla al 100 % del contenedor). Mínimos de una línea
               medidos con la fuente real del producto (sonda offline, Source Sans 3 Variable):
-              clave 230, fecha 72, «Menos de 1 min» 113, píldora de estado 157, propietario 116,
-              «Cierre por la tripulación» 163, «Ver detalle» 94 y solicitud 80 px. A 1280 px medidos
-              en el DOM real «Suspendida» y «Operadora» no pueden partirse por palabra: Estado y
-              Propietario reciben 9,5 % y 8,3 %. El contenedor
-              mide 944 px a 1280 (barra 256) y queda fijo en 1072 px desde 1408. Por eso dos
-              rangos: hasta 1407 las columnas estrechas reciben sus mínimos de dos líneas y nada
-              se recorta; desde 1408 Tiempo, Estado, Propietario y Próxima acción vuelven a una
-              línea. Traslado conserva el mínimo de la clave nowrap en ambos rangos. Los porcentajes
-              no llegan al 100 % (suman 89,1 % en el rango base y 98,1 % desde 1408): en table-fixed
-              el sobrante se reparte proporcionalmente entre las col con width fijado, así que
-              ninguna columna baja de su mínimo. Medido en el DOM real: cada col recibe ×1,122 a
-              1280 px (contenedor de 944 px) y ×1,019 desde 1408 (1072 px), y la tabla no se
-              desborda (scrollWidth == clientWidth en ambos anchos). */}
+              clave 230, fecha 72, píldora de estado ≈ 101, propietario 116, «Cierre por la
+              tripulación» 163 y solicitud 80 px. A 1280 px medidos en el DOM real «Suspendida» y
+              «Operadora» no pueden partirse por palabra. El contenedor mide 944 px a 1280 (barra
+              256) y queda fijo en 1072 px desde 1408. KIN-032 exige objetivo táctil 44×44 en «Ver
+              detalle» e «Historial»: debajo de 1408 comparten línea (celda ≈ 175 px: 73 + 8 + 82
+              + paddings, KIN-032) y Tiempo vuelve a dos líneas; desde 1408 se apilan como antes
+              (dos renglones en la fila de 48 px) y Tiempo, Estado, Propietario y Próxima acción
+              vuelven a una línea. Traslado conserva el mínimo de la clave nowrap en ambos rangos.
+              Los porcentajes no llegan al 100 % (suman 86,2 % en el rango base y 98,1 % desde
+              1408): en table-fixed el sobrante se reparte proporcionalmente entre las col con
+              width fijado, así que ninguna columna baja de su mínimo. Medido en el DOM real: cada
+              col recibe ×1,16 a 1280 px (contenedor de 944 px) y ×1,019 desde 1408 (1072 px), y la
+              tabla no se desborda (scrollWidth == clientWidth en ambos anchos). */}
             <table class="w-full table-fixed border-collapse text-left text-base">
               <caption class="sr-only">
                 Solicitudes de traslado, ordenadas por fecha de recepción, más antiguas primero
               </caption>
               <colgroup>
-                <col class="w-[8.6%]" />
-                <col class="w-[24.4%] min-[1408px]:w-[21.5%]" />
-                <col class="w-[7.7%] min-[1408px]:w-[7%]" />
-                <col class="w-[11.6%] min-[1408px]:w-[10.7%]" />
-                <col class="w-[9.5%] min-[1408px]:w-[14.9%]" />
-                <col class="w-[8.3%] min-[1408px]:w-[11%]" />
-                <col class="w-[9%] min-[1408px]:w-[15.4%]" />
-                <col class="w-[10%] min-[1408px]:w-[9%]" />
+                <col class="w-[7.4%]" />
+                <col class="w-[21.3%] min-[1408px]:w-[21.5%]" />
+                <col class="w-[6.7%] min-[1408px]:w-[7%]" />
+                <col class="w-[8.3%] min-[1408px]:w-[10.7%]" />
+                <col class="w-[9.3%] min-[1408px]:w-[14.9%]" />
+                <col class="w-[8.1%] min-[1408px]:w-[11%]" />
+                <col class="w-[8.8%] min-[1408px]:w-[15.4%]" />
+                <col class="w-[16.3%] min-[1408px]:w-[9%]" />
               </colgroup>
               <thead>
                 <tr class="border-b border-hairline bg-surface-soft text-label text-body">

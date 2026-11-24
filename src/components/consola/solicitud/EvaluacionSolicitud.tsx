@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
-import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   ETIQUETA_ACCION_EVALUACION,
   MENSAJES_ERROR_EVALUACION,
@@ -116,7 +116,8 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
             {resumenErrores.map((item) => (
               <li key={item.campo}>
                 <a
-                  class="underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                  class={`inline-flex min-h-11 min-w-11 items-center rounded-control underline underline-offset-4
+                    ${ANILLO_FOCO}`}
                   href={`#${item.campo}`}
                 >
                   {item.etiqueta}: {errores[item.campo]}

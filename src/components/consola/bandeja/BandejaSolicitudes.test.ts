@@ -167,15 +167,17 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(lineas[1]).toContain("12:30");
   });
 
-  // Los dos enlaces de detalle se apilan en dos líneas del mismo ancho (palabras
-  // cortas, nunca elipsis); sin el alto mínimo de 44 px para que la fila siga siendo de 48 px.
-  it("apila los enlaces de detalle en dos líneas del mismo ancho", async () => {
+  // KIN-032 exige objetivo táctil 44×44: debajo de 1408 los dos enlaces comparten línea con su
+  // min-h-11 intacto; desde 1408 se apilan en dos líneas del mismo ancho y el alto se recorta a
+  // min-h-0! para que la fila siga siendo de 48 px (rediseño Hanami, Tablas).
+  it("comparte línea los enlaces de detalle y los apila en dos líneas desde 1408 px", async () => {
     const html = await render();
     const fila = filaEscritorio(html);
     const detalle = celdasDeFila(fila)[7] ?? "";
 
-    expect(detalle).toMatch(/<div class="flex flex-col[^"]*">\s*<a/);
-    expect(detalle).toContain("min-h-0!");
+    expect(detalle).toMatch(/<div class="flex flex-nowrap gap-2 min-\[1408px\]:flex-col min-\[1408px\]:items-start">\s*<a/);
+    expect(detalle).toContain("min-h-11");
+    expect(detalle).toContain("min-[1408px]:min-h-0!");
     expect(detalle).toMatch(/<a[^>]*class="[^"]*whitespace-nowrap[^"]*"[^>]*>\s*Ver detalle/);
   });
 

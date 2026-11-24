@@ -3,8 +3,8 @@ import { USER_ROLES, type UserRole } from "@/db/enums";
 
 export { USER_ROLES, type UserRole };
 
-// Salvaguarda de #9 mientras KIN-044 (#50) no decida la cola sin conexión: el cierre de sesión avisa y exige
-// una confirmación explícita.
+// Política de cierre con eventos sin conexión, implementada en KIN-044 (#50): el cierre de sesión avisa con el
+// conteo de la cola (`src/components/pwa/sync/AvisoCierreSesion.tsx`) y exige una confirmación explícita.
 export const AVISO_CIERRE_SESION =
   "Si este dispositivo tiene registros sin sincronizar, cerrar sesión puede impedir enviarlos. " +
   "Confirme solo si no tiene registros pendientes.";

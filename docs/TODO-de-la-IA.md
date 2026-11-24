@@ -27,6 +27,22 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
 - Pruebas: CP-17 contra la base y no contra la función probada, paginación de cuentas determinista, regresiones para
   cada defecto corregido.
 
+## Auditoría de issues (24-nov-2026)
+
+Ninguna issue cerrada quedó sin trabajo en el repo: las 35 cerradas con código tienen implementación y prueba. Huecos
+parciales detectados y su estado:
+
+- #22: falta la instalación física en Android (humano).
+- #25: CP-05 sin ejecutar y P-1/P-2 de D-104 por confirmar.
+- #26: CP-05 y CU-23 con conflicto de mapeo.
+- #29: la corrida en CI quedó bloqueada por la cuota de Actions (D-114).
+- #124: causa del flake sin confirmar sin artifacts de CI; en local 445 verdes.
+- #125: E2E del retorno desde el fallback agregado hoy.
+
+#20 (criterios del issue sin tildar al cerrarlo) y #12 (huella md5 desactualizada frente a
+`tests/integration/seed.test.ts`) son brechas de registro, no de código: quedan anotadas para corregir en el issue, no
+en el repo. #7: el banner de RF-21 ya no existe por D-26; es un criterio obsoleto, no un faltante.
+
 ## Pendientes humanos (no se cierran con código)
 
 Cada uno tiene dueño y no se inventa una resolución.

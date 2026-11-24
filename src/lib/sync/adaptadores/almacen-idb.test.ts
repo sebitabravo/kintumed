@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BLOQUEO_APERTURA_MS } from "../constantes";
+import { crearEventoCola, type EventoCola } from "../cola";
+import { BLOQUEO_APERTURA_MS, MAX_LOTE_SYNC } from "../constantes";
+import { crearSincronizador } from "../sincronizador";
+import type { ResultadoEnvio } from "../transporte";
 
 interface CallbacksAbrirDb {
   blocked?: () => void;
@@ -60,6 +63,72 @@ describe("crearAlmacenIdb", () => {
     expect(error).toMatchObject({ codigo: "usuario_invalido" });
     expect(abrirDB).not.toHaveBeenCalled();
     expect(bd.put).not.toHaveBeenCalled();
+  });
+
+  it("RNF-13: almacena 500 eventos íntegros y los sincroniza en orden por lotes", async () => {
+    const now = Date.UTC(2026, 0, 1);
+    const count = 500;
+    const userId = "00000000-0000-4000-8000-000000000001";
+    const events = Array.from({ length: count }, (_, index) => crearEventoCola({
+      agregado: "atencion",
+      agregadoId: "00000000-0000-4000-8000-000000000002",
+      tipo: "hito_salida",
+      datos: { tipoHito: "salida" },
+    }, {
+      usuarioId: userId,
+      ahoraMs: now - count + index,
+      generarUuid: () => `10000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    }));
+
+    // Vitest corre en Node sin IndexedDB. Solo se simula idb; el adaptador y el sincronizador son reales.
+    const rows = new Map<string, EventoCola>();
+    const store = {
+      async get(id: string) { return structuredClone(rows.get(id)); },
+      async put(event: EventoCola) { rows.set(event.id, structuredClone(event)); },
+      async delete(id: string) { rows.delete(id); },
+    };
+    abrirDB.mockResolvedValueOnce({
+      ...crearBdFalsa(),
+      transaction: () => ({ objectStore: () => store, done: Promise.resolve() }),
+      async getAllFromIndex(_store: string, _index: string, owner: string) {
+        // En un índice con la misma clave de usuario, IndexedDB devuelve las filas por clave primaria.
+        return Array.from(rows.keys()).sort().flatMap((id) => {
+          const row = rows.get(id);
+          return row?.usuarioId === owner ? [structuredClone(row)] : [];
+        });
+      },
+    });
+    const { crearAlmacenIdb } = await import("./almacen-idb");
+    const almacen = await crearAlmacenIdb({ usuarioId: userId, versionManifiesto: "v1" });
+    const send = vi.fn(async (batch: readonly EventoCola[]): Promise<ResultadoEnvio[]> =>
+      batch.map(({ id }) => ({ id, estado: "aceptado" })),
+    );
+    vi.useFakeTimers({ now });
+    const sync = crearSincronizador({ almacen, transporte: { enviar: send } });
+
+    try {
+      // Insertar al revés distingue el orden de lectura del orden de encolado.
+      for (const event of [...events].reverse()) {
+        expect((await almacen.encolar(event)).resultado).toBe("agregado");
+      }
+      expect(rows.size).toBe(count);
+      expect(await almacen.listar()).toStrictEqual(events);
+
+      await sync.intentar();
+      await vi.runAllTimersAsync();
+
+      const batches = send.mock.calls.map(([batch]) => batch);
+      const expectedSizes = Array.from({ length: Math.ceil(count / MAX_LOTE_SYNC) }, (_, index) =>
+        Math.min(MAX_LOTE_SYNC, count - index * MAX_LOTE_SYNC),
+      );
+      expect(batches.map((batch) => batch.length)).toEqual(expectedSizes);
+      expect(batches.flat()).toStrictEqual(events);
+      expect(await almacen.listar()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      sync.detener();
+      rows.clear();
+    }
   });
 
   it("reabre la conexión tras terminación", async () => {

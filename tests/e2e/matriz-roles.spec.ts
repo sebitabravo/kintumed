@@ -151,12 +151,15 @@ const ROLES = [
 type Role = (typeof ROLES)[number];
 type HttpMethod = "GET" | "POST" | "DELETE";
 
-interface ApiEndpoint {
+const ROLES_AUDITORIA: readonly Role[] = ["jefatura", "admin"];
+
+type ApiEndpoint = {
   route: string;
-  method: HttpMethod;
   path: () => string;
-  allowedRoles: readonly Role[];
-}
+} & (
+  | { method: HttpMethod; allowedRoles: readonly Role[] }
+  | { method: "GET"; auth: "public" | "cron-secret" }
+);
 
 const API_ENDPOINTS: readonly ApiEndpoint[] = [
   {
@@ -244,6 +247,12 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     allowedRoles: ["operadora"],
   },
   {
+    route: "/api/admin/auditoria",
+    method: "GET",
+    path: () => "/api/admin/auditoria",
+    allowedRoles: ROLES_AUDITORIA,
+  },
+  {
     route: "/api/admin/usuarios",
     method: "POST",
     path: () => "/api/admin/usuarios",
@@ -298,6 +307,24 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     method: "GET",
     path: () => "/api/exportacion",
     allowedRoles: ["jefatura", "admin", "auditor"],
+  },
+  {
+    route: "/api/health",
+    method: "GET",
+    path: () => "/api/health",
+    auth: "public",
+  },
+  {
+    route: "/api/cron/keep-alive",
+    method: "GET",
+    path: () => "/api/cron/keep-alive",
+    auth: "cron-secret",
+  },
+  {
+    route: "/api/cron/cierre-mes",
+    method: "GET",
+    path: () => "/api/cron/cierre-mes",
+    auth: "cron-secret",
   },
 ];
 
@@ -499,10 +526,29 @@ test.afterAll(async () => {
 });
 
 for (const endpoint of API_ENDPOINTS) {
-  roleMatrix(
-    endpoint,
-    ROLES.filter((role) => !endpoint.allowedRoles.includes(role)),
-  );
+  if ("allowedRoles" in endpoint) {
+    roleMatrix(
+      endpoint,
+      ROLES.filter((role) => !endpoint.allowedRoles.includes(role)),
+    );
+  } else if (endpoint.auth === "public") {
+    test(`${endpoint.method} ${endpoint.route} responde sin sesión`, async ({ request }) => {
+      const respuesta = await request.get(endpoint.path(), { maxRedirects: 0 });
+      expect(respuesta.status()).toBe(200);
+      expect(await respuesta.json()).toEqual({ estado: "ok", componentes: { base: "ok", auth: "ok" } });
+    });
+  } else {
+    for (const [caso, headers] of [
+      ["sin cabecera Authorization", {}],
+      ["con secreto incorrecto", { Authorization: "Bearer deliberately-invalid-e2e-cron-secret" }],
+    ] as const) {
+      test(`${endpoint.method} ${endpoint.route} deniega ${caso}`, async ({ request }) => {
+        const respuesta = await request.get(endpoint.path(), { headers, maxRedirects: 0 });
+        expect(respuesta.status()).toBe(401);
+        expect(await respuesta.json()).toEqual({ error: "cron_no_autorizado" });
+      });
+    }
+  }
 }
 
 test("fixture reproduce el estado que deja despachar_solicitud", async () => {
@@ -527,7 +573,8 @@ test("fixture reproduce el estado que deja despachar_solicitud", async () => {
             (SELECT array_agg(e.tipo ORDER BY e.ocurrido_en)
                FROM public.evento e WHERE e.agregado = 'atencion' AND e.agregado_id = a.id) AS eventos_atencion,
             (SELECT array_agg(e.tipo || ':' || e.estado_anterior || '>' || e.estado_nuevo ORDER BY e.ocurrido_en)
-               FROM public.evento e WHERE e.agregado = 'solicitud_traslado' AND e.agregado_id = s.id) AS eventos_solicitud,
+               FROM public.evento e
+              WHERE e.agregado = 'solicitud_traslado' AND e.agregado_id = s.id) AS eventos_solicitud,
             (SELECT count(*)::int
                FROM public.hito_atencion h JOIN public.evento e ON e.id = h.evento_id
               WHERE h.atencion_id = a.id AND e.tipo = 'hito_despacho') AS hitos_con_evento
@@ -573,7 +620,7 @@ test("configura emulación móvil en el proyecto movil y escritorio en chromium"
 test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", async ({ page }) => {
   const eventosAntes = await snapshotEventosFixture();
 
-  for (const ruta of ["/consola", "/consola/solicitudes", "/admin", "/pwa/atenciones"]) {
+  for (const ruta of ["/consola", "/consola/solicitudes", "/admin", "/admin/auditoria", "/pwa/atenciones"]) {
     await page.goto(ruta);
     await expect(page).toHaveURL(/\/login$/);
   }
@@ -944,6 +991,11 @@ const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
   { route: "/admin", path: () => "/admin", denegaciones: soloRedireccion(NO_ADMIN) },
   { route: "/admin/usuarios", path: () => "/admin/usuarios", denegaciones: soloRedireccion(NO_ADMIN) },
   { route: "/admin/catalogos", path: () => "/admin/catalogos", denegaciones: soloRedireccion(NO_ADMIN) },
+  {
+    route: "/admin/auditoria",
+    path: () => "/admin/auditoria",
+    denegaciones: soloRedireccion(ROLES.filter((role) => !ROLES_AUDITORIA.includes(role))),
+  },
   { route: "/consola", path: () => "/consola", denegaciones: soloRedireccion(["tripulacion"]) },
   {
     route: "/consola/indicadores",
@@ -1045,8 +1097,7 @@ const inventarioVistas = (): string[] =>
 
 const RAIZ_API = join(RAIZ_PAGINAS, "api");
 const METODOS_HTTP = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-// src/middleware.ts: rutas públicas (`/api/auth/login`, `/api/auth/logout`) o que solo exigen sesión (`/api/auth/token`).
-// No tienen rol que negar.
+// Los endpoints de autenticación quedan fuera de esta matriz. Salud y cron tienen filas propias sin sesión.
 const API_SIN_ROL = new Set([
   "POST /api/auth/login",
   "GET /api/auth/logout",
@@ -1067,7 +1118,7 @@ const inventarioApi = (): string[] =>
     .filter((clave) => !API_SIN_ROL.has(clave))
     .sort();
 
-test("la matriz API tiene una fila por cada endpoint con rol de src/pages/api", () => {
+test("la matriz API cubre el inventario de src/pages/api", () => {
   expect(API_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.route}`).sort()).toEqual(inventarioApi());
 });
 
@@ -1093,6 +1144,18 @@ const verificarAvisoDenegado = async (opciones: {
   // La guarda vive en la página: no pasa por el middleware y no audita.
   expect(await contarDenegaciones(usuarioId, ruta)).toBe(antes);
 };
+
+for (const role of ROLES_AUDITORIA) {
+  test(`vista /admin/auditoria permite ${role}`, async ({ page }) => {
+    const cuenta = cuentas[role]!;
+    await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+    const respuesta = await page.goto("/admin/auditoria");
+    expect(respuesta?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/admin\/auditoria$/);
+    await expect(page.getByRole("heading", { name: "Registros de acceso" })).toBeVisible();
+  });
+}
 
 for (const vista of VISTAS_PROTEGIDAS) {
   for (const [role, denegacion] of Object.entries(vista.denegaciones) as [Role, Denegacion][]) {

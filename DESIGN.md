@@ -226,6 +226,12 @@ viven en `global.css`. El vocabulario compartido entre páginas e islas es:
   `{colors.fuji.background}` y texto `{colors.ink}`; nunca es un control pulsable (para controles, las `BOTON_*`).
 - `CIFRAS_TABULARES`: cifras tabulares explícitas donde la base del documento no aplique.
 - `FILA_TABLA`: fila de tabla de 48 px (Tablas e inbox).
+- `BotonEnviando` (`src/components/ui/BotonEnviando.tsx`): el botón de envío de los formularios asíncronos. Con
+  `enviando` en verdadero deshabilita el botón conservando su objetivo táctil y su contraste (`disabled:bg-muted` de
+  las `BOTON_*`), muestra el `Spinner` junto al texto, marca `aria-busy` en el botón, anuncia «Enviando…» por una
+  región `aria-live="polite"` accesible y activa la barra fina del shell (`.barra-carga`, vía `activarBarraCarga`).
+  Aplicada en el alta de solicitud, la evaluación, el intento de cama y el cierre de atención de la PWA; una vista
+  asíncrona nueva la adopta en vez de improvisar su propio estado de carga.
 
 Clases auxiliares de `global.css` que usan las vistas: `boton-presion`, `boton-eleva`, `tarjeta-interactiva`,
 `sombra-suave`, `bloque` con `bloque-1` a `bloque-5` (entrada escalonada), `fila-escalonada` (filas de la bandeja con
@@ -391,8 +397,6 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
   camas, indicadores, exportación, administración y PWA usan el vocabulario de `src/components/ui/clases.ts`.
 - Duraciones de la celebración (1,1 s y 1,4 s) viven literales en `global.css` sin token de movimiento; quedan
   fijadas como decisión en D-113.
-- Indicador de carga: el login muestra el estado en el botón al enviar y el filtrado de la bandeja anuncia la región
-  ocupada (`aria-busy`) con la barra fina de 2 px; el resto de las vistas asíncronas sigue PENDIENTE.
 - Sin `<link rel="preload">` dedicado para Source Sans 3: la fuente se sirve con la aplicación y su disponibilidad
   sin conexión en la PWA depende del precache del build (D-95).
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).

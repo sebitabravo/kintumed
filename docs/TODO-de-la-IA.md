@@ -68,9 +68,11 @@ Cada uno tiene dueño y no se inventa una resolución.
     de GitHub no lo permite.
 13. **Planificación.** Replanificar el cronograma con el dueño (Figura 26 del Informe 2) y confirmar con el docente la
     rotación del rol de jefe de proyecto en un equipo de dos.
-14. **Reset local de la semilla.** Operación del dueño tras respaldo, con confirmación contra la base local correcta
-    (`docs/configuracion-supabase.md`). Los E2E dejan filas que el siguiente chequeo de semilla rechaza: correr
-    integración primero o reconstruir la base local.
+14. **Reset local de la semilla.** Resuelto el 24-nov-2026 con la reconstrucción de la base local. El procedimiento
+    para el próximo caso (los E2E dejan filas que el chequeo de semilla rechaza): `supabase db reset` deja la base
+    vacía y después siguen los pasos 3 a 5 de `docs/configuracion-supabase.md` (`pnpm db:migrate`,
+    `pnpm exec supabase migration up --db-url "$DATABASE_URL"` y `pnpm db:seed`). Toda reconstrucción destruye datos
+    locales: exige confirmación contra la base local correcta; nunca contra una base remota.
 15. **Videos de KIN-024.** Los tres videos (≈50 MB, `docs/media/`) ya están en el historial de git; quitarlos del árbol no
     reduce el repositorio y reescribir historia no se justifica en un repositorio privado. Publicarlos fuera del repo
     es una decisión de difusión del dueño.
@@ -119,4 +121,5 @@ Cada uno tiene dueño y no se inventa una resolución.
 
 Los issues abiertos KIN-026 a KIN-047 (KPI, exportación, auditoría paginada, health check, k6, axe en todas las páginas,
 backup, despliegue, evaluación, documentación final, tag v1.0.0, política de logout offline) son trabajo futuro del
-plan; el repo pide un issue a la vez y sin inventar alcance.
+plan; el repo pide un issue a la vez y sin inventar alcance. Excepción: KIN-029 (auditoría paginada) quedó
+implementado en esta rama (24-nov-2026); el issue sigue abierto y se cierra con su revisión y PR.

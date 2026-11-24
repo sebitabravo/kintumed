@@ -50,13 +50,11 @@ correspondiente. El predeterminado es `http://localhost:4321`.
 
 ## Staging (pendiente de KIN-034)
 
-1. Tras KIN-034, usa el [despliegue Preview de Vercel](despliegue.md#ramas-y-entornos-main--prod-previews--staging)
-   con su origen HTTPS exclusivo y una base de staging aislada. La plataforma debe construir con `pnpm build`
-   y servir el SSR del build de producción, no el servidor de desarrollo. Verifica que el checkout del runner
-   coincida con el commit desplegado. **No ejecutes la prueba contra producción ni con datos reales.**
-2. Carga los mismos 200 casos de KIN-006 (semilla `20260302`) por el procedimiento aprobado para staging y
-   habilita una cuenta `operadora` sintética activa. `pnpm db:seed` solo acepta Supabase local; no lo apuntes
-   a una base remota ni cambies esa protección.
+1. Usa el [despliegue de `develop`](configuracion-staging.md) con su origen HTTPS exclusivo y una base
+   aislada. Vercel debe servir el SSR compilado con `pnpm build`, no el servidor de desarrollo. Verifica que
+   el checkout del runner coincida con el commit desplegado. **Nunca ejecutes contra producción ni con datos reales.**
+2. Requiere los 200 casos de KIN-006 (semilla `20260302`) y una cuenta `operadora` sintética activa. La carga
+   remota del fixture está pendiente: `pnpm db:seed` solo acepta Supabase local. No cambies esa protección.
 3. Inicia sesión en `/login` del origen de staging. Copia el valor completo de la cabecera de solicitud `Cookie`
    de una petición autenticada en ese origen, como en la preparación local. Usa la misma cookie de esa sesión
    fresca para los 50 VUs; no reutilices la cookie de dev ni la guardes en el reporte.
@@ -201,3 +199,22 @@ Antes de acreditar cualquier presupuesto de Lighthouse, repite las dos corridas 
 de producción desplegado en staging, no en producción ni en el servidor de desarrollo. Ejecuta
 `pnpm test:lighthouse https://staging.example.invalid/login` sustituyendo el origen de ejemplo por el de
 staging aprobado y conserva ambos reportes. Las mediciones de desarrollo no acreditan los presupuestos ni el SLA.
+
+## Archivo de evidencia de staging
+
+Conserva los archivos depurados en el espacio privado del equipo. Agrega aquí el resumen, el veredicto y el
+vínculo a los archivos; incluye fecha UTC, commit desplegado, origen sin parámetros, entorno y código de salida.
+
+- **k6 (CP-14 / KPI-S2):** guarda el resumen Markdown de k6 (semilla, escenario, p95, errores, checks e
+  iteraciones) y la salida depurada. Exige `p(95)<2000` ms, cero errores HTTP y el resto de los umbrales.
+- **Lighthouse (RNF-08):** guarda `report.html` y `report.json` de ambas corridas en `lighthouse-report/` y
+  archívalos fuera de Git. Registra las seis métricas, sus presupuestos, la URL final y la versión de Chromium.
+- **SLA-01:** conserva el reporte mensual del monitor de 5 min (≥ 99,0 %), las marcas de tiempo del ensayo de
+  frescura de bandeja (≤ 5 s) y el registro CP-15 de restauración (< 4 h, checksum y conteos coincidentes).
+- **SLA-02:** conserva el ensayo sin conexión y reconexión (CP-08/CP-09): eventos generados, sincronizados y
+  duplicados, y tiempos desde la reconexión. Exige 100 % sincronizado, cero duplicados y ≤ 60 s.
+- **SLA-03:** conserva el período, fecha de cierre, `exportacion_estadistica.generado_en`, cálculo de días
+  hábiles y evidencia de la exportación agregada, sin datos identificables. Exige ≤ 1 día hábil.
+
+Registra el baseline pasivo y las verificaciones de roles y RLS en [seguridad](seguridad.md#evidencia-de-staging),
+por separado. Los presupuestos de Lighthouse y el KPI-S2 no sustituyen las mediciones operativas de los SLA.

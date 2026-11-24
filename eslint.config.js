@@ -120,6 +120,10 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    files: ["scripts/k6/**/*.js"],
+    languageOptions: { globals: { __ENV: "readonly" } },
+  },
+  {
     files: DOMAIN_FILES,
     ignores: DOMAIN_EXEMPT,
     plugins: {

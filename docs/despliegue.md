@@ -41,8 +41,90 @@ Pendiente humano de KIN-030, una vez disponible el despliegue (KIN-034):
 
 ## Respaldo y restauración
 
-- Respaldo: `pg_dump` nocturno desde GitHub Actions (`backup.yml`, KIN-033).
-- Restauración: se ensaya en un proyecto de staging desechable y se verifica con `scripts/verify-restore.sh` (CP-15: operativo en menos de 4 h y conteos coincidentes). Un respaldo que nunca se restauró no es evidencia.
+KIN-033 (CP-15, SLA-01) apunta a recuperar el respaldo de la noche anterior: **RPO objetivo de hasta 24 h**,
+si el respaldo diario termina y queda disponible, y **RTO menor que 4 h** hasta que el sistema vuelva a operar.
+Los conteos son una comprobación necesaria, no una prueba de que la aplicación ya está operativa.
+
+El workflow `backup.yml` tiene ejecución manual y cron a las 04:17 UTC. Queda deshabilitado mientras falten
+un destino privado y duradero para los respaldos y un proyecto desechable para el ensayo de staging (KIN-034).
+Una vez resueltos, configurar el secreto `DATABASE_URL` y la variable `KIN_BACKUP_ENABLED=true`.
+El artefacto temporal de Actions dura 3 días y no reemplaza el almacenamiento definitivo. No habilitar el workflow
+si el acceso a los artefactos no está restringido. Respaldar solo datos sintéticos y mantener los dumps en
+almacenamiento privado; `backups/` está ignorado en Git. No subir dumps al repositorio desde ninguna ruta.
+
+El respaldo lógico incluye **solo `public`**, el esquema del producto: definiciones, filas y secuencias con sus
+valores. No exporta roles globales ni ACL y el ensayo no restaura los propietarios del origen. No incluye
+`auth` ni `storage` (usuarios, sesiones, buckets y archivos son responsabilidad de la plataforma), ni `vault`,
+`realtime`, `supabase_migrations`, `supabase_functions`, suscripciones ni publicaciones de Realtime. Si un dump
+anterior contiene esos esquemas, no usarlo para este ensayo ni compartirlo; puede contener secretos.
+
+**Limitación:** es un respaldo de la base de la app, no una recuperación integral de Supabase. Para el ensayo
+portátil, `verify-restore.sh` omite las definiciones de políticas RLS que referencian roles y funciones de Auth;
+las funciones de la app que llaman a Auth no se prueban al restaurar. No usar el resultado como base operativa:
+recuperar Auth y Storage por separado y reponer permisos, políticas y Realtime antes de probar la app.
+
+### Ensayo con destino PostgreSQL local desechable
+
+**Está prohibido restaurar sobre producción, staging compartido o la base de desarrollo.** No usar túneles ni
+redirecciones a servidores externos. Usar Bash, Node, `awk` y los mismos clientes PostgreSQL 17 (`pg_dump`,
+`pg_restore`, `psql`) para Supabase y Postgres local; usar un cliente al menos tan nuevo como el servidor origen.
+La cuenta de origen debe poder leer todas las filas, incluso con RLS forzada. En el destino usar una cuenta
+local con permisos de creación en `public` y `BYPASSRLS` (p. ej. el superusuario local de PostgreSQL), no
+`supabase_admin`.
+
+1. Exportar `DATABASE_URL` con la URL de Postgres local o la conexión directa o pooler de sesión de Supabase
+   (TLS obligatorio para orígenes remotos; el único parámetro admitido es `sslmode`). Para el stack local de
+   Supabase, obtenerla sin mostrarla ni guardarla en un archivo (requiere `jq`):
+
+   ```bash
+   export DATABASE_URL="$(pnpm exec supabase status -o json | jq -er '.DB_URL')"
+   BACKUP_DIR="$(mktemp -d)"
+   scripts/db/backup.sh "$BACKUP_DIR"
+   ```
+
+   Con `DATABASE_URL` ya configurada para otro origen, ejecutar solo las líneas `BACKUP_DIR=…` y `backup.sh`.
+   El script imprime `Dump:` con la ruta del archivo fechado y el SHA-256. Guardar el `.dump` y el `.dump.sha256`
+   juntos. Si un respaldo falla, no usar el archivo parcial ni un dump que no tenga su checksum.
+
+2. Crear una base nueva y vacía desde `template0` en un Postgres local. Ajustar el puerto y usuario al clúster
+   local (p. ej. puerto `54322` para el de Supabase local). Si el nombre ya existe, elegir otro con prefijo
+   `kintumed_restore_`; no reutilizar ni borrar la base preexistente. Ingresar la URL local del destino sin eco:
+
+   ```bash
+   RESTORE_DB=kintumed_restore_check
+   RESTORE_PORT=5432
+   RESTORE_USER=postgres
+   createdb -h 127.0.0.1 -p "$RESTORE_PORT" -U "$RESTORE_USER" -W --maintenance-db=postgres -T template0 "$RESTORE_DB"
+   read -r -s -p 'URL PostgreSQL de la base desechable local: ' RESTORE_DATABASE_URL
+   printf '\n'
+   export RESTORE_DATABASE_URL
+   ```
+
+3. Copiar en `DUMP` la ruta mostrada tras `Dump:` y ejecutar la verificación, solo con un dump de confianza:
+
+   ```bash
+   read -r -p 'Ruta del .dump: ' DUMP
+   APPEND_ONLY_MAX_GROWTH=0 scripts/db/verify-restore.sh "$DUMP"
+   ```
+
+   Se valida el SHA-256 y que el índice incluya todas las tablas esperadas con sus datos, incluso las vacías.
+   Se exige que `pg_restore` termine con código 0 en una sola transacción antes de comparar los conteos de
+   todas las tablas de la app contra el origen. Suspender escrituras durante el dump y el ensayo para exigir
+   igualdad exacta. Solo `evento` y
+   `hito_atencion` permiten que el origen tenga más filas: fijar `APPEND_ONLY_MAX_GROWTH` a un máximo explícito
+   por tabla si se esperan nuevas inserciones. Un destino con más filas nunca pasa. La comparación de conteos no
+   valida la igualdad del contenido; el ensayo de staging debe además verificar que la aplicación arranque.
+
+4. Registrar las salidas de dump, restore y conteos y el tiempo transcurrido. Confirmar el nombre de la base que
+   se creó en el paso 2, y recién entonces eliminar **solo** esa base local desechable:
+
+   ```bash
+   dropdb -h 127.0.0.1 -p "$RESTORE_PORT" -U "$RESTORE_USER" -W --maintenance-db=postgres --interactive "$RESTORE_DB"
+   unset DATABASE_URL RESTORE_DATABASE_URL
+   ```
+
+El verificador acepta solo destinos en `127.0.0.1` o `::1`, con nombre desechable distinto del origen y sin esquema
+cargado. No quitar estas protecciones para usar un destino remoto: el ensayo en staging queda pendiente con KIN-034.
 
 ## Protección de ramas y CI obligatoria (D-40, D-41 y D-45)
 

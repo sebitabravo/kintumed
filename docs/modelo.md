@@ -144,7 +144,8 @@ sobre `cerrada` y `cerrada_en`.
 - `sincronizar_eventos` (`00054`) acepta `dispositivoId` por evento, registra la fila de `dispositivo` (un dispositivo es
   de una sola cuenta) y el trigger `evento_anotar_dispositivo` lo copia a `evento.dispositivo_id` durante el sync.
 - `entrega_paciente.observacion` (obligatoria si `conforme` es falso) e `incidente.descripcion` (RF-37) pasan el filtro
-  PII de la base; los validadores están en `00052`.
+  PII de la base; los validadores están en `00052`. `incidente.descripcion` es `NOT NULL` y admite hasta 200 caracteres
+  (D-107.5).
 
 ### Función de los triggers de checklist: `registrar_checklist_evento`
 

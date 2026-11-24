@@ -56,6 +56,36 @@ describe("tabla de auditoría (KIN-029)", () => {
     expect(moviles.length).toBe(2);
   });
 
+  it.each([
+    ["resultado", "finalizado", "Correcto"],
+    ["resultado", "alerta", "Rechazado"],
+    ["accion", "neutro", "Inicio de sesión"],
+    ["accion", "neutro", "Acceso denegado"],
+  ])("muestra la insignia de %s (%s) con el texto %s en ambas vistas", async (_columna, grupo, texto) => {
+    const html = await container.renderToString(TablaAuditoria, { props: { filas } });
+    const insignia = new RegExp(`<span[^>]*class="[^"]*insignia--${grupo}\\b[^"]*"[^>]*>\\s*${texto}\\s*</span>`, "g");
+    expect(html.match(insignia)).toHaveLength(2);
+  });
+
+  it("marca ambas vistas con la fecha legible para máquinas y cifras tabulares", async () => {
+    const html = await container.renderToString(TablaAuditoria, { props: { filas } });
+
+    for (const fila of filas) {
+      const fechas = html.match(/<time\b[^>]*>[^<]+<\/time>/g) ?? [];
+      const coincidencias = fechas.filter((fecha) => fecha.includes(`datetime="${fila.ocurridoEn}"`));
+      expect(coincidencias).toHaveLength(2);
+      expect(coincidencias.every((fecha) => fecha.includes("tabular-nums"))).toBe(true);
+    }
+  });
+
+  it("alinea a la derecha el encabezado y las celdas de la fecha en la tabla", async () => {
+    const html = await container.renderToString(TablaAuditoria, { props: { filas } });
+
+    expect(html).toMatch(/<th[^>]*class="[^"]*\btext-right\b[^"]*"[^>]*>Fecha<\/th>/);
+    const celdas = html.match(/<td[^>]*class="[^"]*\btext-right\b[^"]*"[^>]*>\s*<time\b/g);
+    expect(celdas).toHaveLength(filas.length);
+  });
+
   it("convierte la región con scroll horizontal en enfocable y con nombre accesible", async () => {
     const html = await container.renderToString(TablaAuditoria, { props: { filas } });
     const escritorio = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";

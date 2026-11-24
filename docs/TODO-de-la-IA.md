@@ -68,8 +68,10 @@ Cada uno tiene dueño y no se inventa una resolución.
 5. **Datos reales.** Ninguna planilla ni fila real entra al repositorio. Cargar agregados reales exige excepción escrita
    del dueño y acuerdo del HHHA; la especificación de columnas del Excel de la unidad (KIN-027) la entrega quien tenga la
    planilla, sin filas.
-6. **Signos vitales: base legal.** Ley 21.719, arts. 16 bis y 16 quinquies, con el texto literal de la BCN (KIN-045).
-   Lo valida el docente o un asesor jurídico. Los formularios existen; activarlos en el piloto requiere esa base.
+6. **Sustentabilidad y base legal (KIN-045).** [Evaluación y fuentes](sustentabilidad.md). Pendiente de validación con
+   la unidad / el docente: el docente o asesor jurídico debe cotejar el texto literal de la BCN de los arts. 16 bis
+   (inciso 2, letra c) y 16 quinquies, confirmar la vigencia tras la Ley 21.855 y revisar anonimización y seguridad.
+   La excepción no sustituye G0. El docente debe registrar la revisión de las cinco evaluaciones y su fecha.
 7. **Cuenta E2E de tripulación para CP-05** (`E2E_TRIPULACION_CLAVE`, dueño; `docs/configuracion-supabase.md`, «Cuenta
    E2E de tripulación»). Sin ella `tests/e2e/fat.spec.ts` falla a propósito.
 8. **Acceso demo a la consola.** La semilla crea las 9 filas de `usuario` pero no las cuentas de Supabase Auth; el dueño

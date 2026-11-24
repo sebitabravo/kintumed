@@ -167,6 +167,27 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("envía a la RPC un incidente con descripción válida", async () => {
+    const incidente = eventoSync(1, {
+      tipo: "incidente",
+      datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion: "Vía cortada sintética" },
+    });
+    const { respuesta, rpc } = await llamarSync({ cuerpo: { eventos: [incidente] } });
+    expect(respuesta.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("sincronizar_eventos", { p_eventos: [incidente] });
+  });
+
+  it.each(["", "  "])("rechaza la descripción vacía %j sin llamar a la RPC", async (descripcion) => {
+    const incidente = eventoSync(1, {
+      tipo: "incidente",
+      datos: { tipoIncidenteId: 3, impideContinuar: false, descripcion },
+    });
+    const { respuesta, rpc } = await llamarSync({ cuerpo: { eventos: [incidente] } });
+    expect(respuesta.status).toBe(422);
+    expect(await respuesta.json()).toEqual({ error: "dato_invalido" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("rechaza datos con claves ajenas al evento con 400 datos_invalidos", async () => {
     const { respuesta, rpc } = await llamarSync({
       cuerpo: {

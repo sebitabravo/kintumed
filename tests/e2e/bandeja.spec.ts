@@ -31,11 +31,11 @@ const consultar = async <T extends pg.QueryResultRow>(
   valores: unknown[] = [],
 ): Promise<T[]> => (await db.query<T>(sql, valores)).rows;
 
-const crearPaciente = async (): Promise<string> => {
+const crearPaciente = async (codigo = `PAC-9${randomInt(10_000, 99_999)}`): Promise<string> => {
   const [paciente] = await consultar<{ id: string }>(
     `INSERT INTO public.paciente (codigo_sintetico, es_sintetico, prevision, edad)
      VALUES ($1, TRUE, 'sintética', 40) RETURNING id`,
-    [`PAC-9${randomInt(10_000, 99_999)}`],
+    [codigo],
   );
   const id = paciente?.id ?? "";
   pacientes.push(id);
@@ -411,8 +411,10 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
   expect(transformsActivos).toBe(0);
 });
 
-test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ page }) => {
+test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", async ({ page }) => {
   const { id } = await crearSolicitud();
+  const codigoPaciente = `PAC-9${randomInt(10_000, 99_999)}`;
+  await crearPaciente(codigoPaciente);
   await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page, "/consola/solicitudes");
 
@@ -433,7 +435,8 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
     await expect(paginacion).toContainText(`Página ${paginaActual} de ${paginas}`);
   }
   const textoUltimaPagina = (await paginacion.textContent()) ?? "";
-  const [, , paginasFinalesTexto] = textoUltimaPagina.match(/Página (\d+) de (\d+) · (?:\d+) solicitudes?/) ?? [];
+  const [, , paginasFinalesTexto] =
+    textoUltimaPagina.match(/Página (\d+) de (\d+) · (?:\d+) solicitudes?/) ?? [];
   expect(paginaActual).toBe(Number(paginasFinalesTexto));
   // Lo que importa: la solicitud recién creada aparece en la bandeja, sin depender del total acumulado.
   await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
@@ -444,7 +447,6 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
   const formulario = await page.context().newPage();
   await formulario.goto("/consola/solicitudes/nueva");
   await expect(formulario.locator("astro-island[ssr]")).toHaveCount(0);
-  const codigoPaciente = "PAC-9999";
   await formulario.getByLabel(/Código sintético del paciente/).fill(codigoPaciente);
   await formulario.getByLabel("Clave de traslado").selectOption("6");
   await formulario.getByLabel("Vía de ingreso").selectOption({ index: 1 });
@@ -458,7 +460,7 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
     form.addEventListener(
       "submit",
       () => {
-        document.documentElement.dataset.t4SubmitAt = String(performance.now());
+        document.documentElement.dataset.cp01SubmitAt = String(performance.now());
       },
       { once: true },
     );
@@ -474,24 +476,29 @@ test("KPI-S3: el alta por formulario aparece en la bandeja en 5 s", async ({ pag
   const idAlta = hrefEvaluar?.split("/").at(-1) ?? "";
   expect(idAlta).toMatch(/^[0-9a-f-]{36}$/i);
   solicitudes.push(idAlta);
-  const [registro] = await consultar<{ paciente_id: string }>(
-    "SELECT paciente_id FROM public.solicitud_traslado WHERE id = $1",
-    [idAlta],
-  );
-  if (registro) pacientes.push(registro.paciente_id);
 
   const fila = page.locator(`[data-testid="bandeja-fila-${idAlta}"]:visible`);
-  await expect(fila).toBeVisible({ timeout: 5000 });
+  await expect(fila.getByText("Registrada", { exact: true })).toBeVisible({ timeout: 5000 });
+  await expect(fila.getByText(new RegExp(`^(?:Solicitud )?${folio}$`))).toBeVisible({ timeout: 5000 });
   const transcurridoMs = await formulario.evaluate(() =>
-    performance.now() - Number(document.documentElement.dataset.t4SubmitAt),
+    performance.now() - Number(document.documentElement.dataset.cp01SubmitAt),
   );
   expect(transcurridoMs).toBeLessThanOrEqual(5000);
-  await expect(fila).toContainText("Registrada");
+
+  const [registro] = await consultar(
+    `SELECT s.clave_id, s.estado, s.folio, EXISTS (
+       SELECT 1 FROM public.evento e
+       WHERE e.agregado = 'solicitud_traslado' AND e.agregado_id = s.id
+         AND e.tipo = 'registrar' AND e.estado_nuevo = 'registrada'
+     ) AS evento_registrar
+     FROM public.solicitud_traslado s WHERE s.id = $1`,
+    [idAlta],
+  );
+  expect(registro).toEqual({ clave_id: 6, estado: "registrada", folio, evento_registrar: true });
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
     "1 solicitudes nuevas o cambiadas",
     { timeout: 5000 },
   );
-  await expect(fila).toContainText(String(folio));
 
   const cambio = await page.evaluate(async (solicitudId) => {
     const inicio = performance.now();

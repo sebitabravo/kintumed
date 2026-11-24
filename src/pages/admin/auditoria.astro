@@ -1,6 +1,5 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
-import Contador from "@/components/ui/Contador.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -36,6 +35,12 @@ if (autorizado) {
 const filas = listado.ok ? listado.filas : [];
 const total = listado.ok ? listado.total : 0;
 const totalPaginas = Math.max(1, Math.ceil(total / tamano));
+const desplazamiento = (pagina - 1) * tamano;
+const desde = filas.length > 0 ? desplazamiento + 1 : 0;
+const hasta = filas.length > 0 ? desplazamiento + filas.length : 0;
+const formato = new Intl.NumberFormat("es-CL");
+const rango = `${formato.format(desde)}–${formato.format(hasta)} de ${formato.format(total)}`;
+const filasReservadas = Math.min(tamano, total);
 ---
 
 <ConsolaLayout title="Auditoría de accesos">
@@ -43,7 +48,8 @@ const totalPaginas = Math.max(1, Math.ceil(total / tamano));
     <section class="bloque bloque-3">
       <EncabezadoPagina
         titulo="Auditoría de accesos"
-        descripcion="Revise quién accedió, cuándo y con qué resultado. Los registros no incluyen el contenido de los eventos."
+        descripcion={"Revise quién accedió, cuándo y con qué resultado. " +
+          "Los registros no incluyen el contenido de los eventos."}
       />
     </section>
 
@@ -64,9 +70,8 @@ const totalPaginas = Math.max(1, Math.ceil(total / tamano));
           <h2 id="registros-auditoria" class="text-heading-medium font-semibold text-ink">
             Registros de acceso
           </h2>
-          <p class="text-label text-body">
-            <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}><Contador valor={total} /></span>{" "}
-            {total === 1 ? "registro de acceso" : "registros de acceso"}
+          <p aria-live="polite" class={`text-label text-body ${CIFRAS_TABULARES}`}>
+            {`Mostrando ${rango} registros`}
           </p>
         </div>
 
@@ -79,11 +84,16 @@ const totalPaginas = Math.max(1, Math.ceil(total / tamano));
             />
           )}
 
-          {filas.length > 0 && <TablaAuditoria filas={filas} />}
+          {filas.length > 0 && <TablaAuditoria filas={filas} filasReservadas={filasReservadas} />}
         </div>
 
         {filas.length > 0 && totalPaginas > 1 && (
-          <Paginacion pagina={pagina} totalPaginas={totalPaginas} ruta="/admin/auditoria" parametros={{ tamano: String(tamano) }} />
+          <Paginacion
+            pagina={pagina}
+            totalPaginas={totalPaginas}
+            ruta="/admin/auditoria"
+            parametros={{ tamano: String(tamano) }}
+          />
         )}
       </section>
     )}

@@ -169,7 +169,7 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(html).not.toContain("Clave (KPI-P5)");
   });
 
-  it("muestra insignia 'Informativo' en KPI-S4 medido, sin veredicto de meta", async () => {
+  it("muestra insignia 'Cumple meta' en KPI-S4 con seis hitos distintos de 10 s", async () => {
     const solicitudes = [
       { id: "00000000-0000-4000-8000-000000000001", claveId: 4, recibidaEn: "2026-10-10T10:00:00.000Z" },
     ];
@@ -200,10 +200,8 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(resp.status).toBe(200);
     const filaS4 = html.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*?>KPI-S4<[\s\S]*?<\/tr>/);
     expect(filaS4).not.toBeNull();
-    expect(filaS4![0]).toContain("Informativo");
-    expect(filaS4![0]).not.toContain("Sin línea base");
-    expect(filaS4![0]).not.toContain("Cumple meta");
-    expect(filaS4![0]).not.toContain("Bajo meta");
+    expect(filaS4![0]).toContain("Cumple meta");
+    expect(filaS4![0]).toContain("0 duplicados, p95 10 s");
   });
 
   it("responde 500 con enlace Reintentar si falla cargarDatosKpi o cargarClavesKpi", async () => {
@@ -324,11 +322,10 @@ describe("página /consola/indicadores (KIN-026)", () => {
     const html = await resp.text();
     expect(resp.status).toBe(200);
 
-    // 7 KPI externos (P2, P3, S1, S2, S3, S5, S6); el resto queda sin medición o suprimido
-    // con este solo despacho.
+    // El único evento es un despacho web: S4 queda informativo porque no hay muestra PWA.
     expect(extraer(html, "total")).toBe("12");
     expect(extraer(html, "cumplen-meta")).toBe("0");
-    expect(extraer(html, "sin-linea-base-informativo")).toBe("0");
+    expect(extraer(html, "sin-linea-base-informativo")).toBe("1");
     expect(extraer(html, "fuente-externa")).toBe("7");
   });
 

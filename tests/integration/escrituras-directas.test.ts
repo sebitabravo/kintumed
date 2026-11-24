@@ -137,10 +137,16 @@ describe("escrituras directas del cliente (auditoría KIN-025)", () => {
       expect(respuesta.error).toMatchObject({ code: "P0001", message: "posible_pii" });
     }));
 
-  it("acepta un incidente directo sin texto libre o con texto sintético en ruta", () =>
+  it("rechaza un incidente directo con descripción NULL (D-107.5)", () =>
     transaccion(async (client) => {
       await poner(client, "en_curso");
-      expect((await incidente(client, null)).error).toBeUndefined();
+      expect((await incidente(client, null)).error).toMatchObject({ code: "23502" });
+    }));
+
+  it("acepta un incidente directo con descripción sintética en ruta", () =>
+    transaccion(async (client) => {
+      await poner(client, "en_curso");
+      expect((await incidente(client, "Vía cortada sintética")).error).toBeUndefined();
     }));
 
   it("rechaza un incidente directo con la atención entregada, como el sync", () =>

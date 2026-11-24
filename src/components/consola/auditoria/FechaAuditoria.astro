@@ -1,0 +1,16 @@
+---
+import { CIFRAS_TABULARES } from "@/components/ui/clases";
+import { formatearFechaHora } from "@/lib/solicitud/historial";
+
+interface Props {
+  instante: string;
+}
+
+const { instante } = Astro.props;
+const fecha = new Date(instante);
+const texto = formatearFechaHora(instante);
+---
+
+{Number.isFinite(fecha.getTime()) ? (
+  <time datetime={fecha.toISOString()} class={CIFRAS_TABULARES}>{texto}</time>
+) : texto}

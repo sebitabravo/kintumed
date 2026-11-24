@@ -1,0 +1,26 @@
+---
+interface Props {
+  grupo?: "finalizado" | "alerta" | "neutro";
+  texto: string;
+}
+
+const { grupo = "neutro", texto } = Astro.props;
+const colores = {
+  finalizado: "bg-finished-background",
+  alerta: "border-alert-accent bg-alert-background",
+  neutro: "border-fuji-accent bg-fuji-background",
+};
+---
+
+<span class:list={[
+  "inline-block max-w-full rounded-pill border px-2 py-1 text-label leading-tight font-semibold text-ink wrap-anywhere",
+  `insignia--${grupo}`,
+  colores[grupo],
+]}>{texto}</span>
+
+<style>
+  /* El acento finalizado puro no llega a 3:1; se oscurece con tinta del sistema. */
+  .insignia--finalizado {
+    border-color: color-mix(in srgb, var(--color-finished-accent) 75%, var(--color-ink));
+  }
+</style>

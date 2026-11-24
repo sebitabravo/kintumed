@@ -58,7 +58,12 @@ test("jefatura calcula los 12 KPI desde los eventos reales de la semilla sin PII
   expect(porCodigo.get("KPI-P4")?.estado).toBe("medido");
   expect(porCodigo.get("KPI-P4")?.muestra).toBeGreaterThanOrEqual(5);
   expect(porCodigo.get("KPI-P5")?.estado).toBe("medido");
-  expect(porCodigo.get("KPI-S4")?.estado).toBe("informativo");
+  // Los hitos PWA de la semilla no se repiten y se reciben 60 s después de ocurrir.
+  expect(porCodigo.get("KPI-S4")).toMatchObject({
+    estado: "medido",
+    valorTexto: "p95 60,0 s · 0 dup.",
+    cumpleMeta: true,
+  });
   expect(porCodigo.get("KPI-S5")?.estado).toBe("fuente_externa");
   expect(JSON.stringify(resumen)).not.toMatch(/PAC-\d+/);
 });

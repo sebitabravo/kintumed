@@ -547,8 +547,8 @@ export const incidente = pgTable(
       .notNull()
       .references(() => tipoIncidente.id, { onDelete: "restrict" }),
     ocurridoEn: timestamp("ocurrido_en", { withTimezone: true }).notNull(),
-    // RF-37: descripción del incidente, con filtro anti-RUT y anti-nombre (Tabla 56). Nulable solo para filas previas.
-    descripcion: text("descripcion"),
+    // RF-37 y D-107.5: descripción obligatoria, con filtro anti-RUN y anti-nombre.
+    descripcion: text("descripcion").notNull(),
     impideContinuar: boolean("impide_continuar").notNull(),
   },
   (t) => [

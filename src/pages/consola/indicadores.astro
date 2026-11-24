@@ -6,6 +6,7 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import GraficoDesgloseDespacho from "@/components/consola/indicadores/GraficoDesgloseDespacho.astro";
+import FranjaResumenIndicadores from "@/components/consola/indicadores/FranjaResumenIndicadores.astro";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, CIFRAS_TABULARES, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
   puedeVerIndicadores,
@@ -64,26 +65,31 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
 const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
   errores.find((e) => e.campo === campo)?.mensaje;
 
-const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string } => {
+const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string; compacto: boolean } => {
   if (kpi.estado === "suprimido_rnf12") {
-    return { clase: "bg-pending-background text-ink", texto: "Suprimido (RNF-12)" };
+    return { clase: "bg-pending-background text-ink", texto: "Suprimido (RNF-12)", compacto: false };
   }
   if (kpi.estado === "fuente_externa") {
-    return { clase: "bg-brand-soft text-ink", texto: "Fuente externa" };
+    // Marca discreta sin caja: la píldora repetida en cada fila convertía el aviso en ruido.
+    // La explicación del significado vive una sola vez en la franja de resumen.
+    return { clase: "", texto: "Fuente externa", compacto: true };
   }
   if (kpi.estado === "informativo") {
-    return { clase: "bg-surface-soft text-ink", texto: "Informativo" };
+    return { clase: "bg-surface-soft text-ink", texto: "Informativo", compacto: false };
   }
   if (kpi.estado === "sin_datos") {
-    return { clase: "bg-surface-soft text-ink", texto: "Sin medición" };
+    return { clase: "bg-surface-soft text-ink", texto: "Sin medición", compacto: false };
   }
   if (kpi.cumpleMeta === null) {
-    return { clase: "bg-surface-soft text-ink", texto: "Sin línea base" };
+    return { clase: "bg-surface-soft text-ink", texto: "Sin línea base", compacto: false };
   }
   return kpi.cumpleMeta
-    ? { clase: "bg-finished-background text-ink", texto: "Cumple meta" }
-    : { clase: "bg-alert-background text-ink", texto: "Bajo meta" };
+    ? { clase: "bg-finished-background text-ink", texto: "Cumple meta", compacto: false }
+    : { clase: "bg-alert-background text-ink", texto: "Bajo meta", compacto: false };
 };
+
+const insigniaCompacta =
+  'inline-flex items-center gap-1.5 text-label font-medium text-muted';
 
 const grupos: { id: string; titulo: string; lista: IndicadorKpi[] }[] = resumen
   ? [
@@ -228,6 +234,8 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               </p>
             </Aviso>
 
+            <FranjaResumenIndicadores kpis={resumen.kpis} />
+
             {grupos.map((grupo, indice) => (
               <section aria-labelledby={grupo.id} class={`bloque bloque-${indice + 4} ${TARJETA} overflow-hidden`}>
                 <h2 id={grupo.id} class="border-b border-hairline px-4 py-3 text-heading-small font-semibold text-ink">
@@ -267,13 +275,20 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               </td>
                               <td class="px-4 py-3 align-top text-body">{kpi.meta}</td>
                               <td class="px-4 py-3 align-top">
-                                <span
-                                  class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
-                                    font-medium ${badge.clase}`}
-                                >
-                                  {badge.texto}
-                                </span>
-                              </td>
+                {badge.compacto ? (
+                  <span class={insigniaCompacta}>
+                    <span class="size-1.5 rounded-full bg-fuji-accent" aria-hidden="true"></span>
+                    {badge.texto}
+                  </span>
+                ) : (
+                  <span
+                    class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                      font-medium ${badge.clase}`}
+                  >
+                    {badge.texto}
+                  </span>
+                )}
+              </td>
                               <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
                             </tr>
                           );
@@ -291,12 +306,19 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                               <p class="font-semibold text-ink">{kpi.codigo}</p>
                               <p class="text-base text-body">{kpi.nombre}</p>
                             </div>
-                            <span
-                              class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
-                                font-medium ${badge.clase}`}
-                            >
-                              {badge.texto}
-                            </span>
+                            {badge.compacto ? (
+                              <span class={insigniaCompacta}>
+                                <span class="size-1.5 rounded-full bg-fuji-accent" aria-hidden="true"></span>
+                                {badge.texto}
+                              </span>
+                            ) : (
+                              <span
+                                class={`inline-flex rounded-control border border-hairline px-2 py-1 text-label
+                                  font-medium ${badge.clase}`}
+                              >
+                                {badge.texto}
+                              </span>
+                            )}
                           </div>
                           <dl class="divide-y divide-hairline text-base">
                             <div class="grid grid-cols-12 items-start gap-x-3 py-2 first:pt-0">

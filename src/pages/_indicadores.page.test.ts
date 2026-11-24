@@ -315,5 +315,52 @@ describe("página /consola/indicadores (KIN-026)", () => {
 
     expect(listasMovil.length).toBeGreaterThanOrEqual(3);
   });
+
+  it("abre con la franja de resumen derivada de los KPI ya calculados", async () => {
+    const extraer = (html: string, tile: string): string =>
+      html.match(new RegExp(`data-tile="${tile}"[\\s\\S]*?text-heading-large[^>]*>([^<]+)<`))![1]!;
+
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    expect(resp.status).toBe(200);
+
+    // 7 KPI externos (P2, P3, S1, S2, S3, S5, S6); el resto queda sin medición o suprimido
+    // con este solo despacho.
+    expect(extraer(html, "total")).toBe("12");
+    expect(extraer(html, "cumplen-meta")).toBe("0");
+    expect(extraer(html, "sin-linea-base-informativo")).toBe("0");
+    expect(extraer(html, "fuente-externa")).toBe("7");
+  });
+
+  it("no repite la píldora «Fuente externa»: marca discreta en cada fila y explicación una sola vez", async () => {
+    const resp = await render("jefatura");
+    const html = await resp.text();
+
+    // La píldora vieja (bg-brand-soft + píldora cuadrada) ya no pinta la marca de fuente externa.
+    expect(html).not.toContain("bg-brand-soft text-ink");
+    expect(html.split("«Fuente externa» señala KPI")).toHaveLength(2);
+
+    const marcas = html.match(/<span class="[^"]*text-muted[^"]*"[^>]*>[\s\S]{0,200}?Fuente externa<\/span>/g) ?? [];
+    // 7 KPI externos × 2 vistas (escritorio y móvil).
+    expect(marcas.length).toBe(14);
+    for (const marca of marcas) {
+      expect(marca).not.toContain("border");
+      expect(marca).not.toContain("rounded-control");
+    }
+  });
+
+  it("ordena la lectura: resumen, proceso, servicio y desglose KPI-P5", async () => {
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    const marcacadores = [
+      "Resumen de los indicadores",
+      "grupo-kpi-proceso",
+      "grupo-kpi-servicio",
+      "desglose-kpi-p5",
+    ].map((marca) => html.indexOf(marca));
+
+    expect(marcacadores.every((posicion) => posicion >= 0)).toBe(true);
+    expect(marcacadores).toEqual([...marcacadores].sort((a, b) => a - b));
+  });
 });
 

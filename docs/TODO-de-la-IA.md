@@ -33,9 +33,9 @@ Cada uno tiene dueño y no se inventa una resolución.
 
 1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Cada job muere al segundo sin ejecutar pasos y el
    check-run declara: «The job was not started because recent account payments have failed or your spending limit needs
-   to be increased». El CI quedó en modo manual (D-114): `ci.yml` hoy solo corre por `workflow_dispatch`; los disparos
-   de `push` y `pull_request` se retiraron con los siete jobs intactos y los pasos para volver atrás están en el
-   comentario inicial del propio archivo.
+   to be increased». El CI quedó en modo manual (D-114, commit `de729dc`): `ci.yml` hoy solo corre por
+   `workflow_dispatch`; los disparos de `push` y `pull_request` se retiraron con los siete jobs intactos y los pasos
+   para volver atrás están en el comentario inicial del propio archivo.
    - Pendiente concreto: revisar «Billing & plans» (pagos fallidos o subir el spending limit) y reactivar el CI con los
      disparos automáticos según ese comentario.
    - Mientras tanto el gate es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites e2e; los PR se
@@ -103,7 +103,9 @@ Cada uno tiene dueño y no se inventa una resolución.
   directo no sirve porque aplica las migraciones antes que Drizzle. Los ids de catálogo del dataset usan 9001+.
 - **Orden de verificación local.** `pnpm check`, `pnpm lint`, `pnpm test:coverage`, `pnpm test:pwa-icons`,
   `pnpm test:sw-build`, `pnpm build`, después `pnpm test:integration` y por último `pnpm test:e2e` (los E2E escriben
-  sobre filas sembradas).
+  sobre filas sembradas, pero desde `62059ab` cada spec aísla sus datos de lo acumulado en la base local y ya no
+  falla por corridas previas; el selector muerto de la hamburguesa en `matriz-roles.spec.ts` se corrigió en esta
+  misma ronda (24-nov-2026) hacia la franja móvil del rediseño, con la verificación y el umbral de 44 px intactos).
 - **Regla de imports del dominio.** El guard local no emite diagnóstico propio para `import x = require(...)` hacia un
   adaptador; el ESLint predeterminado ya rechaza `require`, así que no es un escape real. Agregar una prueba explícita
   si se amplía la regla.

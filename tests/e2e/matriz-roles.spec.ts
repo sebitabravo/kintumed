@@ -69,8 +69,18 @@ const assertMobileTargets = async (page: Page): Promise<void> => {
   expect(cssPixel(skipLinkTarget!.width)).toBeGreaterThanOrEqual(44);
   expect(cssPixel(skipLinkTarget!.height)).toBeGreaterThanOrEqual(44);
 
+  // El rediseño Hanami (D-65) reemplazó la hamburguesa `details` por la franja con desplazamiento horizontal;
+  // el equivalente real del objetivo previo es el enlace activo de esa franja en móvil.
+  const franjaActivo = page.locator('header nav[aria-label="Navegación móvil"] a[aria-current="page"]');
+  await franjaActivo.focus();
+  await expect(franjaActivo).toBeVisible();
+  const franjaActivoCaja = await franjaActivo.boundingBox();
+  expect(franjaActivoCaja).not.toBeNull();
+  expect(cssPixel(franjaActivoCaja!.width)).toBeGreaterThanOrEqual(44);
+  expect(cssPixel(franjaActivoCaja!.height)).toBeGreaterThanOrEqual(44);
+
   const targets = await page
-    .locator("main a[href], main button, main summary, header [data-menu-movil] > summary")
+    .locator("main a[href], main button, main summary, header nav[aria-label='Navegación móvil'] a[href]")
     .evaluateAll((elements) =>
       elements
         .filter((element) => {

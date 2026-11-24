@@ -9,6 +9,7 @@ import {
   prepararEnvioEvaluacion,
 } from "@/lib/solicitud/presentacion";
 import type { AccionEvaluacion } from "@/lib/solicitud/evaluacion";
+import { codigoErrorCuerpo } from "./cuerpo-error";
 
 interface MotivoRechazo {
   id: number;
@@ -88,9 +89,9 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
         window.location.reload();
         return;
       }
-      const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string } | null;
+      const cuerpo = await respuesta.json().catch(() => null);
       setError(
-        mensajeErrorEvaluacion(cuerpo?.error ?? "") ?? MENSAJES_ERROR_EVALUACION.error_interno,
+        mensajeErrorEvaluacion(codigoErrorCuerpo(cuerpo) ?? "") ?? MENSAJES_ERROR_EVALUACION.error_interno,
       );
     } catch {
       setError(MENSAJES_ERROR_EVALUACION.error_interno);

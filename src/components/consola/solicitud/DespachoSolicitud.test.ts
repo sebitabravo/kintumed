@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DespachoSolicitud from "./DespachoSolicitud";
 
-const entorno = vi.hoisted(() => ({ forzados: {} as Record<number, unknown>, indice: 0, efectos: [] as Array<() => unknown> }));
+const entorno = vi.hoisted(() => ({
+  forzados: {} as Record<number, unknown>,
+  indice: 0,
+  efectos: [] as Array<() => unknown>,
+  definido: {} as Record<number, unknown[]>,
+}));
 
 // Orden de los useState: moviles, tripulantes, errorCarga, movilId, filas, error, enviando.
 vi.mock("preact/hooks", () => ({
   useState: (valor: unknown) => {
     const posicion = entorno.indice++;
-    return [posicion in entorno.forzados ? entorno.forzados[posicion] : valor, vi.fn()];
+    const fijar = (nuevo: unknown) => {
+      (entorno.definido[posicion] ??= []).push(nuevo);
+    };
+    return [posicion in entorno.forzados ? entorno.forzados[posicion] : valor, fijar];
   },
   useEffect: (efecto: () => unknown) => {
     entorno.efectos.push(efecto);
@@ -35,8 +43,28 @@ const TRIPULANTE = { usuarioId: "00000000-0050-4000-8000-000000000001", nombre: 
 function mostrar(forzados: Record<number, unknown> = {}) {
   entorno.indice = 0;
   entorno.efectos = [];
+  entorno.definido = {};
   entorno.forzados = forzados;
   return DespachoSolicitud({ solicitudId: SOLICITUD });
+}
+
+// Envía el formulario de despacho con `fetch` respondiendo `cuerpo` con un estado de error.
+async function confirmarCon(cuerpo: string) {
+  const forzados = {
+    0: [MOVIL],
+    1: [TRIPULANTE],
+    3: "7",
+    4: [
+      { usuarioId: "00000000-0050-4000-8000-0000000000b1", funcion: "tango" },
+      { usuarioId: "00000000-0050-4000-8000-0000000000b2", funcion: "charly" },
+    ],
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(cuerpo, { status: 500 })));
+  const arbol = mostrar(forzados);
+  const formulario = buscar(arbol, ({ type }) => type === "form")[0]!;
+  await (formulario.props!.onSubmit as (evento: Event) => Promise<void>)({
+    preventDefault: () => undefined,
+  } as Event);
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -101,5 +129,19 @@ describe("DespachoSolicitud (CU-07, KIN-014)", () => {
       `/api/solicitudes/despacho/moviles?solicitudId=${SOLICITUD}`,
       "/api/solicitudes/despacho/tripulantes",
     ]);
+  });
+
+  // Cuerpos de error inesperados del backend: la isla debe tolerarlos sin romper y caer en el mensaje interno.
+  it.each(["{}", "null", "<html></html>", '{"error":5}'])(
+    "cae en el error interno ante el cuerpo de error %s",
+    async (cuerpo) => {
+      await confirmarCon(cuerpo);
+      expect(entorno.definido[5]?.at(-1)).toBe("No se pudo completar el despacho. Intente nuevamente.");
+    },
+  );
+
+  it("mantiene el mensaje del código de error conocido del backend", async () => {
+    await confirmarCon('{"error":"movil_no_disponible"}');
+    expect(entorno.definido[5]?.at(-1)).toBe("Otro usuario despachó ese móvil hace un momento. Elija otro móvil.");
   });
 });

@@ -1,10 +1,25 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SuspensionSolicitud from "./SuspensionSolicitud";
 import {
   puedeSuspenderSolicitud, prepararSuspension, mensajeErrorSuspension,
 } from "@/lib/solicitud/suspension-presentacion";
 
-vi.mock("preact/hooks", () => ({ useState: (valor: unknown) => [valor, () => undefined] }));
+const entorno = vi.hoisted(() => ({
+  forzados: {} as Record<number, unknown>,
+  indice: 0,
+  definido: {} as Record<number, unknown[]>,
+}));
+
+// Orden de los useState: motivo, observacion, enviando, error, errorObservacion.
+vi.mock("preact/hooks", () => ({
+  useState: (valor: unknown) => {
+    const posicion = entorno.indice++;
+    const fijar = (nuevo: unknown) => {
+      (entorno.definido[posicion] ??= []).push(nuevo);
+    };
+    return [posicion in entorno.forzados ? entorno.forzados[posicion] : valor, fijar];
+  },
+}));
 
 const ID = "00000000-0021-4000-8000-000000000101";
 type Nodo = { type?: string; props?: Record<string, unknown> };
@@ -14,6 +29,13 @@ function buscar(nodo: unknown, predicate: (elemento: Nodo) => boolean): Nodo[] {
   const elemento = nodo as Nodo;
   return [...(predicate(elemento) ? [elemento] : []), ...buscar(elemento.props?.children, predicate)];
 }
+
+beforeEach(() => {
+  entorno.forzados = {};
+  entorno.indice = 0;
+  entorno.definido = {};
+});
+afterEach(() => vi.unstubAllGlobals());
 
 it("muestra el motivo y deshabilita la acción con una razón textual", () => {
   const vista = SuspensionSolicitud({ solicitudId: ID, motivos: [{ id: 9005, nombre: "móvil" }] });
@@ -46,4 +68,32 @@ it("ofrece suspensión solo en los cuatro estados de la máquina", () => {
 it("explica la guarda de cupo y no revela errores desconocidos", () => {
   expect(mensajeErrorSuspension("sin_intentos")).toContain("intento");
   expect(mensajeErrorSuspension("detalle interno")).toContain("Intente nuevamente");
+});
+
+// Cuerpos de error inesperados del backend: la isla debe tolerarlos sin romper y caer en el mensaje interno.
+const CUERPOS_MALOS = ["{}", "null", "<html></html>", '{"error":5}'];
+
+it.each(CUERPOS_MALOS)("cae en el error interno ante el cuerpo de error %s", async (cuerpo) => {
+  entorno.forzados = { 0: 9005 };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(cuerpo, { status: 500 })));
+  const vista = SuspensionSolicitud({ solicitudId: ID, motivos: [{ id: 9005, nombre: "móvil" }] });
+  const formulario = buscar(vista, ({ type }) => type === "form")[0]!;
+  await (formulario.props!.onSubmit as (evento: Event) => Promise<void>)({
+    preventDefault: () => undefined,
+  } as Event);
+  expect(entorno.definido[3]?.at(-1)).toBe("No se pudo actualizar la solicitud. Intente nuevamente.");
+});
+
+it("mantiene el mensaje del código de error conocido del backend", async () => {
+  entorno.forzados = { 0: 9005 };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response('{"error":"estado_invalido"}', { status: 500 })),
+  );
+  const vista = SuspensionSolicitud({ solicitudId: ID, motivos: [{ id: 9005, nombre: "móvil" }] });
+  const formulario = buscar(vista, ({ type }) => type === "form")[0]!;
+  await (formulario.props!.onSubmit as (evento: Event) => Promise<void>)({
+    preventDefault: () => undefined,
+  } as Event);
+  expect(entorno.definido[3]?.at(-1)).toBe("La solicitud ya no permite esta acción. Recargue la página.");
 });

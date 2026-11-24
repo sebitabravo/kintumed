@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { z } from "zod";
-import Spinner from "@/components/ui/Spinner";
+import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   construirPayloadIntento,
@@ -103,7 +103,7 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
   const visibles = resultado ? camposVisiblesIntento(resultado) : { receptorCargo: false, servicioSalaCama: false };
 
   return (
-    <form class="space-y-5" onSubmit={enviar} noValidate>
+    <form class="space-y-5" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {Object.keys(errores).length > 0 && (
         <section
           id="resumenErrores"
@@ -220,10 +220,9 @@ export default function FormularioIntentoCama({ solicitudId, recintos }: Props) 
         </p>
       )}
 
-      <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-        {enviando && <Spinner />}
+      <BotonEnviando type="submit" enviando={enviando} class={BOTON_PRIMARIO}>
         <span>{enviando ? "Registrando intento…" : "Registrar intento"}</span>
-      </button>
+      </BotonEnviando>
     </form>
   );
 }

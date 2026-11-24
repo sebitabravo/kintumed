@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import Spinner from "@/components/ui/Spinner";
+import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   ETIQUETA_ACCION_EVALUACION,
@@ -108,7 +108,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
   const fechaPasada = elegida === "programar" && esFechaPasada(programadaPara, new Date());
 
   return (
-    <form class="space-y-5" onSubmit={enviar} noValidate>
+    <form class="space-y-5" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {resumenErrores.length > 0 && (
         <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
             text-ink">
@@ -266,8 +266,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
 
       <div class="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-label text-body">La acción resuelve la solicitud y no se puede deshacer.</p>
-        <button type="submit" disabled={enviando} class={BOTON_PRIMARIO}>
-          {enviando && <Spinner />}
+        <BotonEnviando type="submit" enviando={enviando} class={BOTON_PRIMARIO}>
           <span>
             {enviando
               ? "Guardando la evaluación…"
@@ -275,7 +274,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
                 ? ETIQUETA_ACCION_EVALUACION[elegida]
                 : "Guardar evaluación"}
           </span>
-        </button>
+        </BotonEnviando>
       </div>
     </form>
   );

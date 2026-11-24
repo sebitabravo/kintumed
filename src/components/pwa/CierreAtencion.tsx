@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { z } from "zod";
-import Spinner from "@/components/ui/Spinner";
+import BotonEnviando from "@/components/ui/BotonEnviando";
 import {
   AVISO_BASE,
   BOTON_PRIMARIO,
@@ -240,7 +240,12 @@ export default function CierreAtencion({
   }
 
   return (
-    <section aria-labelledby="cierre-titulo" class={`${TARJETA} p-4 sm:p-6`} data-testid="cierre-atencion">
+    <section
+      aria-labelledby="cierre-titulo"
+      aria-busy={enviando || undefined}
+      class={`${TARJETA} p-4 sm:p-6`}
+      data-testid="cierre-atencion"
+    >
       <h2 id="cierre-titulo" class="text-heading-small font-semibold text-ink">
         Cierre de la atención
       </h2>
@@ -327,16 +332,16 @@ export default function CierreAtencion({
                 ¿Desea cerrar la atención? El cierre queda registrado y no se puede deshacer.
               </p>
               <div class="flex flex-wrap gap-3">
-                <button
+                <BotonEnviando
                   id="cierre-confirmar-si"
                   type="button"
                   class={BOTON_PRIMARIO}
                   disabled={!puedeCerrar}
+                  enviando={enviando}
                   onClick={cerrarAtencion}
                 >
-                  {enviando && <Spinner />}
                   <span>{enviando ? "Guardando cierre…" : "Confirmar cierre"}</span>
-                </button>
+                </BotonEnviando>
                 <button
                   id="cierre-confirmar-no"
                   type="button"

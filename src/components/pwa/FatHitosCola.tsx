@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Fat } from "@/lib/supabase/fat";
 import { esquemaResumenCierre } from "@/lib/supabase/cierre";
-import FatHitos, { registrarHito, type RegistradorHito } from "./FatHitos";
+import FatHitos, { registrarHito, type EstadoColaHitos, type RegistradorHito } from "./FatHitos";
 import { aplicarHitosEnCola, reconciliarHitosConCola } from "./hitos-cola";
 import { abrirStoreCola } from "./sync/abrirStoreCola";
 
@@ -15,7 +15,7 @@ interface Props {
 // los que siguen pendientes, para que el orden de la secuencia no dependa de haberla recargado.
 export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Props) {
   const [efectiva, setEfectiva] = useState<Fat>(fat);
-  const [version, setVersion] = useState(0);
+  const [estadoCola, setEstadoCola] = useState<EstadoColaHitos>("abriendo");
   const [aviso, setAviso] = useState<string | null>(null);
   // Última FAT que la isla de hitos conoce: incluye lo registrado en esta sesión, para que una reconciliación o un
   // montaje nuevo no lo pierda (un segundo toque generaría hito_duplicado).
@@ -23,6 +23,7 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
 
   useEffect(() => {
     let activo = true;
+    setEstadoCola("abriendo");
     // Al abrir la cola ya pudo enviar lo pendiente. Si el servidor tiene hitos que el HTML no, la ficha se recarga
     // para no ofrecer de nuevo un hito aceptado (se duplicaría con otro UUID).
     const hayDesfase = async (): Promise<boolean> => {
@@ -43,17 +44,19 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
 
     abrirStoreCola(usuarioId, versionManifiesto)
       .then(async (store) => {
+        if (!activo) return;
         const eventos = await store.leerEventos();
         if (!activo) return;
-        if (await hayDesfase()) {
-          if (activo) window.location.reload();
+        const desfase = await hayDesfase();
+        if (!activo) return;
+        if (desfase) {
+          window.location.reload();
           return;
         }
         const aplicada = aplicarHitosEnCola(memoria.actual, eventos);
         if (aplicada !== memoria.actual) {
           memoria.actual = aplicada;
           setEfectiva(aplicada);
-          setVersion((v) => v + 1);
         }
         // Cada cambio de la cola actualiza el texto de los hitos: aceptado deja de ser «pendiente» y uno que el
         // servidor no aceptó vuelve a mostrarse sin registrar, con un aviso. Se suscribe después de aplicar la
@@ -73,12 +76,16 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
               if (reconciliada === memoria.actual) return;
               memoria.actual = reconciliada;
               setEfectiva(reconciliada);
-              setVersion((v) => v + 1);
             })
             .catch(() => undefined);
         });
+        setEstadoCola("lista");
+      }, () => {
+        if (activo) setEstadoCola("fallida");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (activo) setEstadoCola("sin_lectura");
+      });
     return () => {
       activo = false;
       desuscribir();
@@ -99,15 +106,12 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
       tipo: `hito_${codigo}`,
       datos: { tipoHito: codigo },
     });
-    memoria.actual = {
-      ...memoria.actual,
-      hitos: memoria.actual.hitos.map((hito) =>
-        hito.codigo === codigo
-          ? { ...hito, registrado: { id: evento.id, ocurridoEn: evento.ocurridoEn, pendiente: true } }
-          : hito,
-      ),
-    };
     return { id: evento.id, tipoHito: codigo, ocurridoEn: evento.ocurridoEn, pendiente: true };
+  };
+
+  const actualizarFat = (actualizar: (actual: Fat) => Fat): void => {
+    memoria.actual = actualizar(memoria.actual);
+    setEfectiva(memoria.actual);
   };
 
   return (
@@ -117,7 +121,8 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
           {aviso}
         </p>
       )}
-      <FatHitos key={version} fat={efectiva} registrar={registrar} />
+      {/* La reconciliación no debe desmontar la isla y perder un envío en curso o su confirmación. */}
+      <FatHitos fat={efectiva} registrar={registrar} estadoCola={estadoCola} alRegistrar={actualizarFat} />
     </>
   );
 }

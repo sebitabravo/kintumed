@@ -213,9 +213,21 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
 
 type Mensaje = { tipo: "error" | "exito"; texto: string } | null;
 
-export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat; registrar?: RegistradorHito }) {
-  const [estado, setEstado] = useState(fat.estado as CareState);
-  const [hitos, setHitos] = useState(fat.hitos);
+export type EstadoColaHitos = "abriendo" | "lista" | "fallida" | "sin_lectura";
+
+interface FatHitosProps {
+  fat: Fat;
+  registrar?: RegistradorHito;
+  estadoCola?: EstadoColaHitos;
+  alRegistrar?: (actualizar: (actual: Fat) => Fat) => void;
+}
+
+export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, alRegistrar }: FatHitosProps) {
+  const [fatLocal, setFatLocal] = useState(fat);
+  const fuente = alRegistrar ? fat : fatLocal;
+  const estado = fuente.estado as CareState;
+  const { hitos } = fuente;
+  const registroBloqueado = estadoCola === "abriendo" || estadoCola === "sin_lectura";
   const [documentos, setDocumentos] = useState(fat.documentos);
   const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -254,6 +266,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
   };
 
   const registrar = async (codigo: MilestoneType, orden: number): Promise<void> => {
+    if (registroBloqueado || ocupado !== null) return;
     const hito = hitosVisibles.find((item) => item.codigo === codigo && item.orden === orden);
     if (!hito) return;
     const registrados = hitosVisibles
@@ -271,17 +284,21 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
         ? await registrarEnCola({ codigo, id, ocurridoEn })
         : await registrarHito(fetch, fat.id, codigo, id, ocurridoEn);
       if (respuesta.tipoHito !== codigo) throw new Error(errorHito);
-      setHitos((actuales) => actuales.map((item) => item.codigo === codigo
-        ? {
-            ...item,
-            registrado: {
-              id: respuesta.id,
-              ocurridoEn: respuesta.ocurridoEn,
-              ...(respuesta.pendiente ? { pendiente: true } : {}),
-            },
-          }
-        : item));
-      setEstado(transicion.estadoNuevo);
+      const actualizarFat = alRegistrar ?? setFatLocal;
+      actualizarFat((actual) => ({
+        ...actual,
+        estado: transicion.estadoNuevo,
+        hitos: actual.hitos.map((item) => item.codigo === codigo
+          ? {
+              ...item,
+              registrado: {
+                id: respuesta.id,
+                ocurridoEn: respuesta.ocurridoEn,
+                ...(respuesta.pendiente ? { pendiente: true } : {}),
+              },
+            }
+          : item),
+      }));
       setMensaje({
         tipo: "exito",
         texto: respuesta.pendiente
@@ -311,6 +328,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
             Traslado suspendido: solo se permite la secuencia de regreso, en base y disponible.
           </p>
         )}
+        {registroBloqueado && estado !== "cerrada" && (
+          <p id="hitos-cola-estado" role={estadoCola === "abriendo" ? "status" : "alert"}
+            class="mt-1 text-label text-body">
+            {estadoCola === "abriendo"
+              ? "Abriendo cola local…"
+              : "No se pudo leer la cola local. Recargue la ficha para registrar hitos."}
+          </p>
+        )}
         {!catalogoValido ? (
           <p role="alert" class="mt-3 text-body">
             No se pudo cargar el catálogo de hitos. Recargue la ficha para intentarlo nuevamente.
@@ -325,7 +350,8 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
                 orden: hito.orden,
               }, solicitudSuspendida);
               // La entrega se registra solo desde «Entrega y receptor» (D-105, P-3): aquí no hay botón.
-              const puedeRegistrar = !hito.registrado && transicion.ok && ocupado === null && codigo !== "entrega";
+              const siguienteHito = !hito.registrado && transicion.ok && codigo !== "entrega";
+              const puedeRegistrar = siguienteHito && !registroBloqueado && ocupado === null;
               const codigoSiguiente = hitosVisibles.find(
                 (anterior) => anterior.orden === ultimoOrden + 1,
               )?.codigo ?? "despacho";
@@ -336,7 +362,9 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
                   : transicion.ok
                     ? codigo === "entrega"
                       ? "Se registra en «Entrega y receptor»."
-                      : "Siguiente hito disponible."
+                      : registroBloqueado
+                        ? "Registro no disponible."
+                        : "Siguiente hito disponible."
                     : solicitudSuspendida
                       ? "Registro no disponible."
                       : transicion.razon === "hito_duplicado"
@@ -345,6 +373,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
                           ? `Registre primero «${ETIQUETAS_HITO[codigoSiguiente as MilestoneType]}».`
                           : "No se puede registrar este hito.";
               const razonId = `hito-${hito.orden}-estado`;
+              const descripcionId = siguienteHito && registroBloqueado ? "hitos-cola-estado" : razonId;
               return (
                 <li
                   key={hito.codigo}
@@ -365,7 +394,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola }: { fat: Fat
                     <button
                       type="button"
                       aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
-                      aria-describedby={solicitudSuspendida ? `${razonId} hitos-suspension-aviso` : razonId}
+                      aria-describedby={solicitudSuspendida ? `${descripcionId} hitos-suspension-aviso` : descripcionId}
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}

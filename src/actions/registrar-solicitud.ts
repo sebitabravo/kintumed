@@ -1,0 +1,69 @@
+import { revisarPiiAlta, type AltaSolicitud } from "@/lib/solicitud/alta";
+import type { HallazgoPii } from "@/lib/solicitud/pii";
+import type { PuertoRpc } from "./puerto-rpc";
+
+type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
+  p_clave_id: number;
+  p_via_ingreso_id: number;
+  p_servicio_origen_id: number;
+  p_destino_solicitado_id: number;
+  p_tipo_movil_req_id: number;
+  p_paciente_codigo: string;
+  p_sala_cama_origen: string | null;
+  p_observaciones: string | null;
+  p_requerimientos: number[];
+}>;
+
+type ResultadoRegistrarSolicitud =
+  | { ok: true; id: unknown; folio: number }
+  | {
+      ok: false;
+      estado: number;
+      codigo: "posible_pii" | "rol_no_autorizado" | "dato_invalido" | "error_interno";
+      hallazgos?: HallazgoPii[];
+    };
+
+// P0001 y las violaciones de CHECK/FK son datos inválidos; la RPC vuelve a exigir el rol (D-44).
+const ESTADOS_RPC: Record<string, number> = {
+  "42501": 403,
+  P0001: 422,
+  "23503": 422,
+  "23514": 422,
+};
+
+export async function registrarSolicitud(
+  datos: AltaSolicitud,
+  registro: RegistroSolicitud,
+): Promise<ResultadoRegistrarSolicitud> {
+  // Bloqueo estricto (D-42): un texto con apariencia de RUN/RUT o nombre no se guarda jamás.
+  const hallazgos = revisarPiiAlta(datos);
+  if (hallazgos.length > 0) {
+    return { ok: false, estado: 422, codigo: "posible_pii", hallazgos };
+  }
+
+  const { data, error } = await registro.rpc("registrar_solicitud", {
+    p_clave_id: datos.claveId,
+    p_via_ingreso_id: datos.viaIngresoId,
+    p_servicio_origen_id: datos.servicioOrigenId,
+    p_destino_solicitado_id: datos.destinoSolicitadoId,
+    p_tipo_movil_req_id: datos.tipoMovilReqId,
+    p_paciente_codigo: datos.pacienteCodigo,
+    p_sala_cama_origen: datos.salaCamaOrigen ?? null,
+    p_observaciones: datos.observaciones ?? null,
+    p_requerimientos: datos.requerimientoIds,
+  });
+
+  if (error) {
+    const estado = ESTADOS_RPC[error.code ?? ""] ?? 500;
+    const codigo = estado === 403 ? "rol_no_autorizado" : estado === 422 ? "dato_invalido" : "error_interno";
+    return { ok: false, estado, codigo };
+  }
+
+  // La función devuelve TABLE (id, folio); PostgREST lo serializa como arreglo de una fila.
+  const fila = (Array.isArray(data) ? data[0] : data) as { id?: unknown; folio?: unknown } | null;
+  if (!fila || typeof fila.folio !== "number") {
+    return { ok: false, estado: 500, codigo: "error_interno" };
+  }
+
+  return { ok: true, id: fila.id, folio: fila.folio };
+}

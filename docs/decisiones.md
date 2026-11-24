@@ -129,6 +129,8 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-114 | El CI pasa a modo manual mientras la cuenta no tenga minutos de GitHub Actions: `.github/workflows/ci.yml` queda solo con el disparo `workflow_dispatch` (se retiran los de `push` y `pull_request`, conservando los siete jobs y sus pasos intactos para reactivarlos sin reescribirlos) y un comentario inicial con la causa y los pasos exactos para volver atrás. La verificación válida pasa a ser local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites e2e. La reactivación exige revisar «Billing & plans» (pagos o subir el límite de gasto) y restituir los disparos automáticos (el comentario del archivo lo detalla); el bloque `concurrency` con `cancel-in-progress` se conserva para no quemar minutos en pushes seguidos cuando se reactive. Consecuencias: los required status checks de `develop` (`typecheck`, `lint`, `test`, `build` e `integration`) dejan de reportarse y el merge va por administrador hasta reactivar el CI (D-45); el job `windows` (`windows-latest`, el doble de minutos) por ahora tampoco corre. | Cada job moría al segundo sin ejecutar pasos; la evidencia oficial es la anotación del check-run: «The job was not started because recent account payments have failed or your spending limit needs to be increased». Con el disparo automático cada PR quedaba de rojo sin causa real en el código; mientras tanto el gate es local. | Autorización del dueño (2026-11-24, en el chat); pendiente humano n.º 1 en `docs/TODO-de-la-IA.md`. Queda pendiente retirar el reintento del flake de `playwright.config.ts` solo después de varias corridas verdes del CI reactivado.
 | D-115 | Decidida con la implementación de KIN-029 (24-nov-2026, rama `develop`). La auditoría de accesos es consultable solo por jefatura y administrador: el middleware restringe `/admin/auditoria` y `/api/admin/auditoria`, el endpoint revalida el rol con `puedeVerAuditoria` y la navegación muestra el enlace solo a esos dos roles. La RLS de `auditoria_acceso` ya permitía lectura al auditor (D-15) y no cambia: el recorte de la consulta vive en la capa de aplicación (middleware, API y navegación). | D-15 concede al auditor la lectura RLS de la tabla, pero la vista de consulta paginada se acota a los roles con potestad de supervisión; recortar en aplicación no altera las políticas de la base ni el acceso directo de solo lectura existente. | KIN-029 / #35 |
 | D-116 | KPI-S4 informativo, sin veredicto. | Falta el evento de reconexión. | [Informe 2 y D-108.4](#d-116) |
+| D-117 | `src/actions/` son los puertos de entrada. | Evita una API experimental. | [Informe 2](#d-117) |
+| D-118 | RLS forzada en el corte mensual. | El cron inserta; jefatura y admin leen. | [KIN-030](#d-118) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -341,6 +343,20 @@ El Informe 2 fija una meta de sincronización de ≤ 60 s tras reconectar. El si
 al servidor (`recibido_en − ocurrido_en`), que incluye la espera sin conexión y no es comparable con esa meta.
 Hasta que exista un evento de reconexión, KPI-S4 muestra el p95 y los duplicados sin emitir un veredicto ni
 acreditar el cumplimiento de esa meta.
+
+### D-117
+
+Los casos de uso de `src/actions/` cumplen el rol de puerto de entrada que el diagrama del Informe 2
+llama «Astro Actions», sin usar esa primitiva ni depender de una API experimental. Los endpoints validan con Zod
+y delegan el alta de solicitudes, el registro de intentos de cama y la sincronización de eventos. La sincronización
+es también un puerto de entrada: el cierre de atención sigue procesándose dentro del mismo lote.
+
+### D-118
+
+`cierre_periodo` es una tabla del repositorio para el corte mensual de KIN-030, fuera del Informe 2.
+La migración `00056_cierre_periodo_rls.sql` habilita y fuerza RLS. Solo jefatura y administrador pueden
+leer el corte como usuarios de la aplicación; se excluye al auditor. El cron usa `service_role`, con
+permisos de lectura e inserción: un reintento no sobrescribe el corte existente.
 
 ## Aclaraciones por resolver
 

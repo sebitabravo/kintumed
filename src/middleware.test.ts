@@ -24,6 +24,13 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/api/auth/logout")).toBe(true);
     });
 
+    it("reconoce solo las variantes exactas de la ruta pública de salud", () => {
+      expect(esRutaPublica("/api/health")).toBe(true);
+      expect(esRutaPublica("/api/health/")).toBe(true);
+      expect(esRutaPublica("/api/health/extra")).toBe(false);
+      expect(esRutaPublica("/api/healthcheck")).toBe(false);
+    });
+
     it("reconoce activos estáticos y rutas internas de Astro", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
@@ -340,6 +347,29 @@ describe("onRequest middleware", () => {
       expect(respuesta.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(respuesta.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     }
+  });
+
+  it.each(["/api/health", "/api/health/"])("deja pasar a un anónimo en %s sin consultar Auth", async (ruta) => {
+    const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+
+    expect(res.status).toBe(200);
+    expect(mockNext).toHaveBeenCalledTimes(1);
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(serverSupabase.crearClienteServidor).not.toHaveBeenCalled();
+    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(res.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it.each(["/api/bandeja", "/api/health/extra"])("mantiene el 401 sin sesión para %s", async (ruta) => {
+    const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "sesion_requerida" });
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    expect(mockNext).not.toHaveBeenCalled();
   });
 
   it("no consulta Supabase Auth para activos estáticos", async () => {

@@ -34,6 +34,8 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/admin": ["admin"],
 };
 
+const HEALTH_PATH = "/api/health";
+
 // Rutas que solo exigen sesión, sin rol específico.
 const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/auth/token"]);
 
@@ -106,6 +108,7 @@ export function esRutaPublica(pathname: string): boolean {
     "/login",
     "/api/auth/login",
     "/api/auth/logout",
+    HEALTH_PATH,
   ];
 
   return rutasPublicas.includes(normalizada);
@@ -201,6 +204,11 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   return next();
 }
 
+function withSecurityHeaders(response: Response): Response {
+  Object.entries(CABECERAS_SEGURIDAD).forEach(([nombre, valor]) => response.headers.set(nombre, valor));
+  return response;
+}
+
 /**
  * Middleware central de Astro para autenticación Supabase SSR,
  * inyección de sesión en locals y control de acceso basado en roles (RBAC).
@@ -208,6 +216,9 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
 export const onRequest = defineMiddleware(async (context, next) => {
   if (esRecursoEstatico(context.url.pathname)) {
     return next();
+  }
+  if (normalizarRuta(context.url.pathname) === HEALTH_PATH) {
+    return withSecurityHeaders(await next());
   }
 
   const cabeceras = new Headers();
@@ -240,6 +251,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const respuesta = await resolverAcceso(context, next);
   cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
-  Object.entries(CABECERAS_SEGURIDAD).forEach(([nombre, valor]) => respuesta.headers.set(nombre, valor));
-  return respuesta;
+  return withSecurityHeaders(respuesta);
 });

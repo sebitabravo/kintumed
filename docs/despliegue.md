@@ -24,9 +24,20 @@ El CI (`typecheck`, `lint`, `test`, `build`) debe estar en verde para mergear. A
 
 ## Monitoreo con UptimeRobot (/api/health cada 5 min)
 
-1. Crear un monitor HTTP contra `/api/health` cada 5 minutos, con alerta por correo.
-2. Sirve de alerta temprana y de keep-alive contra la pausa de Supabase Free.
-3. El endpoint `/api/health` se implementa en KIN-030; hasta entonces el monitor no tiene destino.
+El endpoint de KIN-030 es `GET https://<dominio-del-piloto>/api/health` (en local: `http://localhost:4321/api/health`).
+No requiere sesión y sus respuestas no se almacenan en caché (`Cache-Control: no-store`).
+
+- **200:** `{"estado":"ok","componentes":{"base":"ok","auth":"ok"}}`. La aplicación, Postgres y Auth respondieron.
+- **503:** `{"estado":"degradado","componentes":{"base":"degradado","auth":"ok"}}`, por ejemplo. La aplicación
+  respondió, pero cada componente marcado `degradado` falló o agotó su tiempo de espera. Si ambos fallan,
+  ambos se marcan `degradado`. El cuerpo no incluye detalles internos.
+
+Pendiente humano de KIN-030, una vez disponible el despliegue (KIN-034):
+
+1. Crear un monitor HTTP en UptimeRobot que consulte esta URL cada 5 minutos y trate un 503 o la falta de
+   respuesta como caída. Las consultas también sirven de keep-alive para el piloto en Supabase Free.
+2. Configurar una alerta por correo y verificar que el equipo la reciba.
+3. Registrar la disponibilidad mensual del piloto; objetivo: ≥ 99,0 % (KPI-S1, SLA-01).
 
 ## Respaldo y restauración
 

@@ -281,6 +281,14 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     path: () => "/api/indicadores",
     allowedRoles: ["jefatura"],
   },
+  {
+    // KIN-027 (CU-12): el middleware niega a operadora, gestor_cama y tripulación; generar archivos queda
+    // reservado a jefatura dentro del propio handler (src/lib/exportacion/roles.ts).
+    route: "/api/exportacion",
+    method: "GET",
+    path: () => "/api/exportacion",
+    allowedRoles: ["jefatura", "admin", "auditor"],
+  },
 ];
 
 const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void => {
@@ -768,6 +776,9 @@ test("jefatura: consulta bandeja e historial en solo lectura; se le niegan escri
   await page.goto("/consola/cama");
   await expect(page.getByText("Esta pantalla es para la gestión de camas.")).toBeVisible();
 
+  await page.goto("/consola/exportacion");
+  await expect(page.getByRole("heading", { name: "Exportación estadística" })).toBeVisible();
+
   await verificarRedireccionDenegada({
     page,
     usuarioId: cuenta.id,
@@ -966,6 +977,19 @@ const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
     route: "/consola/historial/{id}",
     path: () => `/consola/historial/${solicitudId}`,
     denegaciones: soloRedireccion(["tripulacion"]),
+  },
+  {
+    // KIN-027 (CU-12): el middleware niega solo a tripulación; la guarda de la página (403 + aviso, sin
+    // auditar) excluye a operadora y gestor_cama (src/lib/exportacion/roles.ts: puedeAccederExportacion).
+    route: "/consola/exportacion",
+    path: () => "/consola/exportacion",
+    denegaciones: {
+      ...soloRedireccion(["tripulacion"]),
+      ...conAviso(
+        ["operadora", "gestor_cama"],
+        "Esta pantalla está disponible para jefatura, administración y auditoría.",
+      ),
+    },
   },
   { route: "/pwa", path: () => "/pwa", denegaciones: soloRedireccion(CONSOLA_SIN_PWA) },
   {

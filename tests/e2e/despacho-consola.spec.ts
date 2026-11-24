@@ -13,7 +13,11 @@ let tipoMovilId: number;
 let claveId: number;
 let contadorPaciente = 0;
 
-async function programarSolicitud(page: Page): Promise<string> {
+// CU-07 2a necesita una bandeja de móviles compatibles vacía. `listar_moviles_compatibles`
+// (supabase/migrations/00036) no filtra por recinto ni base: su único ámbito de descarte es
+// `nivel_tipo_movil(movil) >= nivel(requerido)`. Requerir el tipo de nivel máximo (AVA, D-69) acota el
+// fixture a los móviles de ese tipo y saca al spec de la acumulación de móviles ATS disponibles.
+async function programarSolicitud(page: Page, tipoRequeridoId = tipoMovilId): Promise<string> {
   contadorPaciente += 1;
   await page.goto("/consola/solicitudes/nueva");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
@@ -22,7 +26,7 @@ async function programarSolicitud(page: Page): Promise<string> {
   await page.getByLabel("Vía de ingreso").selectOption({ index: 1 });
   await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
   await page.getByLabel("Recinto de destino").selectOption({ index: 1 });
-  await page.getByLabel("Tipo de móvil requerido").selectOption(String(tipoMovilId));
+  await page.getByLabel("Tipo de móvil requerido").selectOption(String(tipoRequeridoId));
   await page.getByRole("button", { name: "Registrar solicitud" }).click();
   await expect(page.getByRole("status")).toContainText("Solicitud registrada. Folio N.º");
   const href = await page.getByRole("link", { name: "Evaluar la solicitud" }).getAttribute("href");
@@ -38,7 +42,7 @@ async function programarSolicitud(page: Page): Promise<string> {
 test.beforeAll(async () => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
-  const tipo = await db.query<{ id: number }>("SELECT id FROM public.tipo_movil WHERE codigo = 'ATS'");
+  const tipo = await db.query<{ id: number }>("SELECT id FROM public.tipo_movil WHERE codigo = 'AVA'");
   tipoMovilId = tipo.rows[0]!.id;
   const clave = await db.query<{ id: number }>(
     "SELECT id FROM public.clave_traslado WHERE vigente AND NOT requiere_cama ORDER BY id LIMIT 1",

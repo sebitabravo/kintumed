@@ -169,7 +169,7 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(html).not.toContain("Clave (KPI-P5)");
   });
 
-  it("muestra insignia 'Cumple meta' en KPI-S4 con seis hitos distintos de 10 s", async () => {
+  it("muestra KPI-S4 como informativo, sin insignia de cumplimiento, con seis hitos de 10 s", async () => {
     const solicitudes = [
       { id: "00000000-0000-4000-8000-000000000001", claveId: 4, recibidaEn: "2026-10-10T10:00:00.000Z" },
     ];
@@ -200,8 +200,10 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(resp.status).toBe(200);
     const filaS4 = html.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*?>KPI-S4<[\s\S]*?<\/tr>/);
     expect(filaS4).not.toBeNull();
-    expect(filaS4![0]).toContain("Cumple meta");
+    expect(filaS4![0]).toContain("Informativo");
+    expect(filaS4![0]).not.toMatch(/Cumple meta|Bajo meta/);
     expect(filaS4![0]).toContain("0 duplicados, p95 10 s");
+    expect(filaS4![0]).toContain("el sistema no registra un evento de reconexión");
   });
 
   it("responde 500 con enlace Reintentar si falla cargarDatosKpi o cargarClavesKpi", async () => {

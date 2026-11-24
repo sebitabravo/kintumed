@@ -23,6 +23,8 @@ describe("primitivas compartidas", () => {
     expect(html).toContain("Solicitudes pendientes.");
     expect(html).toContain('href="/consola/solicitudes/nueva"');
     expect(html).toContain("data-revelar");
+    // Un solo banner por página: el encabezado de página no emite un segundo <header> (landmark único).
+    expect(html).not.toContain("<header");
   });
 
   it("asigna regiones de estado según el tono del aviso", async () => {

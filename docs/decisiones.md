@@ -131,6 +131,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-116 | KPI-S4 informativo, sin veredicto. | Falta el evento de reconexión. | [Informe 2 y D-108.4](#d-116) |
 | D-117 | `src/actions/` son los puertos de entrada. | Evita una API experimental. | [Informe 2](#d-117) |
 | D-118 | RLS forzada en el corte mensual. | El cron inserta; jefatura y admin leen. | [KIN-030](#d-118) |
+| D-119 | `lighthouse` + `chrome-launcher` (dev). | RNF-08 e Informe 2. | [Dueño, 2026-11-24](#d-119) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -357,6 +358,18 @@ es también un puerto de entrada: el cierre de atención sigue procesándose den
 La migración `00056_cierre_periodo_rls.sql` habilita y fuerza RLS. Solo jefatura y administrador pueden
 leer el corte como usuarios de la aplicación; se excluye al auditor. El cron usa `service_role`, con
 permisos de lectura e inserción: un reintento no sobrescribe el corte existente.
+
+### D-119
+
+El dueño aprobó en el chat del 2026-11-24 agregar las devDependencies exactas `lighthouse@13.6.0` y
+`chrome-launcher@1.2.3` para RNF-08 y el plan de pruebas del Informe 2. Ese día pnpm 12.5.1 resolvió e instaló
+ambas con `minimumReleaseAge: 4320` (3 días); no bloqueó ninguna versión solicitada ni se añadieron exenciones.
+Lighthouse reutiliza Chromium de Playwright mediante `CHROME_PATH`; el script no descarga un navegador.
+Se incorpora el runner local, no Lighthouse CI ni una medición válida de producción (D-98, D-100).
+
+OWASP ZAP se ejecuta como contenedor `ghcr.io/zaproxy/zap-stable`: el baseline viene en la imagen de Docker
+junto con su runtime, por lo que no requiere una dependencia npm. Ver [rendimiento](rendimiento.md#lighthouse-rnf-08)
+y [seguridad](seguridad.md).
 
 ## Aclaraciones por resolver
 

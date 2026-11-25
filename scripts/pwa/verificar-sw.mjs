@@ -14,7 +14,8 @@ const entradas = [...bloquePrecache.matchAll(/\{url:"([^"]+)",revision:(?:null|"
 assert.ok(entradas.length > 0, "El precache debe contener archivos.");
 const urls = entradas.map(([, url]) => url);
 const rutasHtml = urls.filter((url) => !/\.[a-z0-9]+$/i.test(url));
-assert.deepEqual(rutasHtml, ["pwa/sin-conexion"]);
+assert.deepEqual(rutasHtml, ["manual", "pwa/sin-conexion"]);
+assert.ok(urls.includes("manual"), "El manual debe estar precacheado.");
 assert.ok(urls.includes("pwa/sin-conexion"), "El fallback offline debe estar precacheado.");
 assert.ok(!urls.some((url) => url.startsWith("api/")), "La API no debe entrar al precache.");
 

@@ -50,18 +50,28 @@ describe("port visual Hanami de / y /consola (T3)", () => {
     expect(html).toContain('href="/login"');
   });
 
+  it("la portada anónima ofrece la ayuda con una segunda tarjeta hacia /manual", async () => {
+    const html = await renderInicio();
+    expect(html).toContain("Ayuda / Manual");
+    expect(html).toContain("Consultar el manual de uso del sistema.");
+    expect(html).toContain('href="/manual"');
+    expect(html.match(/tarjeta-interactiva/g)).toHaveLength(2);
+  });
+
   it("la portada pública no reserva la columna de la navegación autenticada", async () => {
     const html = await renderInicio();
     expect(html).not.toMatch(/<div class="[^"]*min-h-screen[^"]*consola-shell/);
   });
 
-  it("la portada autenticada no vuelve a ofrecer el acceso a /login", async () => {
+  it("la portada autenticada no vuelve a ofrecer el acceso a /login pero conserva la ayuda", async () => {
     const html = await container.renderToString(InicioPage, {
       request: new Request("http://localhost:4321/"),
       locals: { user: AUDITOR } as unknown as App.Locals,
     });
     expect(html).toContain("Coordinación y trazabilidad de traslados de pacientes.");
     expect(html).not.toContain('href="/login"');
+    expect(html).toContain("Ayuda / Manual");
+    expect(html).toContain('href="/manual"');
   });
 
   it("el arranque de consola revela el título y escalona el encabezado y los accesos", async () => {

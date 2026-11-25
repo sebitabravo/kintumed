@@ -54,6 +54,19 @@ describe("BarraSuperior", () => {
     expect(html).not.toContain("<details");
   });
 
+  it("muestra la entrada de Ayuda con su icono para un rol con navegación mínima", async () => {
+    const html = await container.renderToString(BarraSuperior, {
+      props: {
+        usuario: { email: "tripulacion@example.test", rol: "tripulacion" },
+        enlaces: enlacesDeNavegacion("tripulacion"),
+      },
+      request: new Request("http://localhost:4321/pwa"),
+    });
+
+    expect(html).toContain('data-nav-href="/manual"');
+    expect(html).toContain("Ayuda");
+  });
+
   it("reserva el nombre del rol para lectores de pantalla y mantiene el cierre de sesión de 44 px", async () => {
     const html = await container.renderToString(BarraSuperior, {
       props: {
@@ -89,6 +102,19 @@ describe("BarraLateral", () => {
 
   beforeAll(async () => {
     container = await AstroContainer.create();
+  });
+
+  it("muestra la entrada de Ayuda con su icono para un rol con navegación mínima", async () => {
+    const html = await container.renderToString(BarraLateral, {
+      props: {
+        usuario: { email: "tripulacion@example.test", rol: "tripulacion" },
+        enlaces: enlacesDeNavegacion("tripulacion"),
+      },
+      request: new Request("http://localhost:4321/pwa"),
+    });
+
+    expect(html).toContain('data-nav-href="/manual"');
+    expect(html).toContain("Ayuda");
   });
 
   it("renderiza navegación accesible, marca activa, perfil y cierre de sesión con objetivo de 44 px", async () => {

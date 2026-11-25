@@ -1,5 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it } from "vitest";
+import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
 import BarraLateral from "./BarraLateral.astro";
 import BarraSuperior from "./BarraSuperior.astro";
 
@@ -28,33 +29,42 @@ describe("BarraSuperior", () => {
     expect(html).not.toContain("Gestión de cama");
   });
 
-  it("presenta la navegación como franja horizontal con desplazamiento y objetivos de 44 px", async () => {
+  it.each([
+    ["operadora", "/consola/solicitudes/nueva"],
+    ["jefatura", "/consola/indicadores"],
+  ] as const)("conserva los enlaces completos, en orden y con desplazamiento para %s", async (rol, ruta) => {
+    const enlaces = enlacesDeNavegacion(rol);
     const html = await container.renderToString(BarraSuperior, {
-      props: {
-        usuario: { email: "operadora@example.test", rol: "operadora" },
-        enlaces: [{ href: "/consola", texto: "Inicio" }],
-      },
+      props: { usuario: { email: `${rol}@example.test`, rol }, enlaces },
+      request: new Request(`http://localhost:4321${ruta}`),
     });
 
-    expect(html).toContain('aria-label="Navegación móvil"');
-    expect(html).toMatch(
-      /<nav[^>]*(?:overflow-x-auto[^>]*aria-label="Navegación móvil"|aria-label="Navegación móvil"[^>]*overflow-x-auto)/,
-    );
-    expect(html).toMatch(/<a[^>]*data-nav-href="\/consola"[^>]*min-h-11/);
-    expect(html).toContain("whitespace-nowrap");
+    const nav = html.match(/<nav\b[^>]*aria-label="Navegación móvil"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(nav.match(/^<nav[^>]*>/)?.[0]).toContain("overflow-x-auto");
+    const links = Array.from(nav.matchAll(/<a\b[^>]*data-nav-href="([^"]+)"[^>]*>/g));
+    const visibleHrefs = enlaces.filter(({ href }) => href !== "/logout").map(({ href }) => href);
+    expect(links.map(([, href]) => href)).toEqual(visibleHrefs);
+    for (const [tag] of links) {
+      const classes = tag.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(["min-h-11", "shrink-0", "whitespace-nowrap", "snap-center"]));
+      expect(classes).toContain("focus-visible:ring-2");
+    }
+    expect(links.filter(([tag]) => tag.includes('aria-current="page"')).map(([, href]) => href)).toEqual([ruta]);
     expect(html).not.toContain("<summary");
     expect(html).not.toContain("<details");
   });
 
-  it("mantiene el rol visible y el cierre de sesión accesible como control de solo icono de 44 px", async () => {
+  it("reserva el nombre del rol para lectores de pantalla y mantiene el cierre de sesión de 44 px", async () => {
     const html = await container.renderToString(BarraSuperior, {
       props: {
         usuario: { email: "operadora@example.test", rol: "operadora" },
-        enlaces: [{ href: "/consola", texto: "Inicio" }],
+        enlaces: enlacesDeNavegacion("operadora"),
       },
     });
 
-    expect(html).toContain("Operadora");
+    expect(html).toMatch(/<span class="sr-only">\s*Operadora\s*<\/span>/);
+    expect(html.match(/Operadora/g)).toHaveLength(1);
+    expect(html.match(/<a[^>]*href="\/logout"/g)).toHaveLength(1);
     expect(html).toMatch(/<a[^>]*href="\/logout"[^>]*size-11/);
     expect(html).toContain('title="Cerrar sesión"');
     expect(html).toContain('<span class="sr-only">Cerrar sesión</span>');

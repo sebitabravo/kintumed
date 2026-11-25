@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AstroCookies } from "astro";
 import { obtenerConfiguracionSupabase } from "./client";
 
+// Sin window: la URL y la clave anon aceptan el respaldo de Vercel si falta el nombre PUBLIC_.
+
 export interface EntornoCookies {
   request: Request;
   cookies: Pick<AstroCookies, "set">;

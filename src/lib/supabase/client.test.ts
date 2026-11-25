@@ -11,6 +11,9 @@ const ANON_SINTETICA = "<anon-key-de-prueba>";
 beforeEach(() => {
   vi.stubEnv("PUBLIC_SUPABASE_URL", URL_SINTETICA);
   vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", ANON_SINTETICA);
+  // El respaldo de Vercel no debe satisfacer estas pruebas del modo local.
+  vi.stubEnv("SUPABASE_URL", "");
+  vi.stubEnv("SUPABASE_ANON_KEY", "");
 });
 
 afterEach(() => {
@@ -30,6 +33,72 @@ describe("obtenerConfiguracionSupabase", () => {
   it("falla con un mensaje explícito si falta PUBLIC_SUPABASE_ANON_KEY en vez de usar un valor por defecto", () => {
     vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", "");
     expect(() => obtenerConfiguracionSupabase()).toThrow("PUBLIC_SUPABASE_ANON_KEY");
+  });
+
+  it("en servidor usa SUPABASE_URL si falta PUBLIC_SUPABASE_URL", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_URL", "https://proyecto.supabase.co");
+    expect(obtenerConfiguracionSupabase().url).toBe("https://proyecto.supabase.co");
+  });
+
+  it("en servidor usa SUPABASE_ANON_KEY si falta PUBLIC_SUPABASE_ANON_KEY", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("SUPABASE_ANON_KEY", "<anon-de-vercel>");
+    expect(obtenerConfiguracionSupabase().anonKey).toBe("<anon-de-vercel>");
+  });
+
+  it("prefiere el nombre local aunque el de Vercel también esté definido", () => {
+    vi.stubEnv("SUPABASE_URL", "https://proyecto.supabase.co");
+    vi.stubEnv("SUPABASE_ANON_KEY", "<anon-de-vercel>");
+    expect(obtenerConfiguracionSupabase()).toEqual({ url: URL_SINTETICA, anonKey: ANON_SINTETICA });
+  });
+
+  it("falla nombrando ambos orígenes si no hay URL", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_URL", "");
+    expect(() => obtenerConfiguracionSupabase()).toThrow(
+      "Falta la variable de entorno PUBLIC_SUPABASE_URL o SUPABASE_URL; ver docs/configuracion-entornos.md.",
+    );
+  });
+
+  it("falla nombrando ambos orígenes si no hay clave anónima", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("SUPABASE_ANON_KEY", "");
+    expect(() => obtenerConfiguracionSupabase()).toThrow(
+      "Falta la variable de entorno PUBLIC_SUPABASE_ANON_KEY o SUPABASE_ANON_KEY; ver docs/configuracion-entornos.md.",
+    );
+  });
+
+  it("en el navegador no intenta el respaldo de la clave anónima", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("SUPABASE_ANON_KEY", "<anon-de-vercel>");
+    const ambito = globalThis as { window?: unknown };
+    const anterior = ambito.window;
+    ambito.window = {};
+    try {
+      expect(() => obtenerConfiguracionSupabase()).toThrow(
+        "Falta la variable de entorno PUBLIC_SUPABASE_ANON_KEY; ver docs/configuracion-entornos.md.",
+      );
+    } finally {
+      if (anterior === undefined) delete ambito.window;
+      else ambito.window = anterior;
+    }
+  });
+
+  it("en el navegador no intenta el respaldo de servidor", () => {
+    vi.stubEnv("PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_URL", "https://proyecto.supabase.co");
+    const ambito = globalThis as { window?: unknown };
+    const anterior = ambito.window;
+    ambito.window = {};
+    try {
+      expect(() => obtenerConfiguracionSupabase()).toThrow(
+        "Falta la variable de entorno PUBLIC_SUPABASE_URL; ver docs/configuracion-entornos.md.",
+      );
+    } finally {
+      if (anterior === undefined) delete ambito.window;
+      else ambito.window = anterior;
+    }
   });
 });
 

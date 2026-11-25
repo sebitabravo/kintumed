@@ -10,10 +10,32 @@ Los nombres exactos están en `.env.example`, que lleva solo nombres y valores v
 |---|---|---|
 | URL pública del proyecto Supabase | Navegador y servidor | Puede llevar el prefijo `PUBLIC_` de Astro. |
 | Clave `anon` de Supabase | Navegador y servidor | Pública; la protección real es RLS. |
-| Clave `service_role` de Supabase | Solo servidor | Nunca con prefijo `PUBLIC_`; solo se importa desde `src/lib/supabase/admin.ts`. |
+| Clave `service_role` de Supabase | Solo servidor | Nunca con prefijo `PUBLIC_`; la lee `src/lib/env.ts` y solo la usa `src/lib/supabase/admin.ts`. |
 | Cadena de conexión a PostgreSQL (`DATABASE_URL`) | Solo servidor y `drizzle-kit` | Hoy la usa solo `drizzle-kit`: debe apuntar a la conexión directa (puerto 5432, IPv6) o, si la red es solo IPv4, al pooler de Supavisor en modo sesión (5432). No carga `.env` solo: exporta la variable antes de `pnpm db:migrate`. |
 
 Todo lo que no es público se trata como secreto: no se imprime, no se commitea y no lleva prefijo `PUBLIC_`.
+
+## Nombres que inyecta Vercel
+
+Los nombres de `.env.example` siguen siendo los del desarrollo local. La integración de Supabase en Vercel
+injecta otros; no hace falta duplicar el secreto. El servidor acepta el nombre local y, si falta, el de la
+integración. Si el nombre local está definido, ese valor gana: el arranque local no cambia.
+
+| Uso | Nombre local | Respaldo solo de servidor |
+|---|---|---|
+| URL de Supabase | `PUBLIC_SUPABASE_URL` | `SUPABASE_URL` |
+| Clave `anon` | `PUBLIC_SUPABASE_ANON_KEY` | `SUPABASE_ANON_KEY` |
+| Clave `service_role` | `SUPABASE_SERVICE_ROLE_KEY` | El mismo nombre |
+| Consultas de servidor | `DATABASE_URL` | `POSTGRES_URL` |
+| Migraciones | `DATABASE_URL` | `POSTGRES_URL_NON_POOLING` |
+
+Astro solo incluye en el bundle del navegador las variables `PUBLIC_`, en tiempo de build. Las islas no
+intentan el respaldo: sin `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY` en el build, el cliente no ve
+`SUPABASE_URL` ni `SUPABASE_ANON_KEY`.
+
+`pnpm db:migrate` sigue leyendo `DATABASE_URL` en `drizzle.config.ts`; drizzle-kit no usa la resolución de la
+app. En un host que solo tenga la integración, hay que exportar `DATABASE_URL` con el valor de
+`POSTGRES_URL_NON_POOLING` antes de migrar. La conexión con pooler (`POSTGRES_URL`) no sirve para migrar.
 
 ## Entornos: local, staging y producción
 

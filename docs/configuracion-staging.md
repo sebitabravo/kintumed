@@ -48,6 +48,13 @@ Nunca copies claves de otro proyecto, imprimas variables ni las guardes en Git.
 
 ## Aplicar Drizzle, RLS y semilla
 
+Usa el mismo script del despliegue, `scripts/db/aplicar-esquema.sh`, con la URI directa de **este** proyecto
+(`db.<referencia-staging>.supabase.co`), nunca la de `kintumed-prod`. El comando y las comprobaciones
+posteriores están en [despliegue](despliegue.md#aplicar-el-esquema-a-la-base-del-despliegue). No lo encadenes
+con `supabase db push`: el script ya aplicó `supabase/migrations/`. La semilla, si `KIN_SEMILLA_DEMO=si`,
+sigue siendo la de KIN-006 y no restablece una base con datos operativos. Los pasos de abajo son la secuencia
+manual equivalente si necesitas el `--dry-run`.
+
 Desde el checkout de `develop` que vas a desplegar, con Node.js 22, pnpm y la CLI incluida en las dependencias:
 
 1. **Drizzle:** aplica el SQL ya versionado en `drizzle/`; no hace falta `pnpm db:generate` para desplegar.

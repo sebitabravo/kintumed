@@ -50,11 +50,15 @@ test("CU-02: registra la solicitud con requerimientos y condiciones elegidos", a
   await page.getByRole("button", { name: "Registrar solicitud" }).click();
   await expect(page.getByRole("status")).toContainText("Solicitud registrada. Folio N.º");
 
+  const enlace = await page.getByRole("link", { name: "Evaluar la solicitud" }).getAttribute("href");
+  const solicitudId = enlace?.split("/").at(-1);
+  expect(solicitudId).toMatch(/^[a-f0-9-]{36}$/i);
   const { rows } = await db.query<{ total: number }>(
     `SELECT count(*)::int AS total FROM public.solicitud_requerimiento sr
      JOIN public.solicitud_traslado s ON s.id = sr.solicitud_id
      JOIN public.paciente p ON p.id = s.paciente_id
-     WHERE p.codigo_sintetico = 'PAC-820001'`,
+     WHERE s.id = $1 AND p.codigo_sintetico = 'PAC-820001'`,
+    [solicitudId],
   );
   expect(rows[0]!.total).toBe(2);
 });

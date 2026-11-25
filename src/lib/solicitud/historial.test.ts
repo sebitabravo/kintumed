@@ -84,6 +84,15 @@ describe("reconstruirHistorial", () => {
     });
   });
 
+  it("distingue el hito de salida de la transición de la solicitud", () => {
+    const entradas = reconstruirHistorial([
+      evento({ id: "a", tipo: "hito_salida", agregado: "atencion" }),
+      evento({ id: "b", tipo: "hito_salida" }),
+    ], CATALOGOS);
+
+    expect(entradas.map((entrada) => entrada.hito)).toEqual(["Salida del móvil", "Inicio del traslado"]);
+  });
+
   it("usa el resultado del intento de cama y el recinto", () => {
     const [entrada] = reconstruirHistorial(
       [

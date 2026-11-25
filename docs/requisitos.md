@@ -54,7 +54,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RF-31 · Requerimientos del alta | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
 | RF-32 · Checklist documental | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
 | RF-33 · Hitos de la FAT | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
-| RF-34 · PWA instalable y táctil | Parcial | `pwa-kin016.spec.ts`; `fat.spec.ts`; `accesibilidad-kin032.spec.ts` |
+| RF-34 · PWA instalable y táctil | Parcial | [Instalable en lo técnico; sin prueba física][prueba-móvil]. |
 | RF-35 · Cola de la PWA sin conexión | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` |
 | RF-36 · Control de signos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
 | RF-37 · Incidente con descripción | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` |
@@ -83,17 +83,16 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RNF-13 · Cola ordenada | Cumple | `almacen-idb.test.ts` (unitaria, 500 eventos); `sync-kin023.spec.ts` (E2E) |
 | RNF-14 · Historial inmutable (ADR-04) | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
 | RNF-15 · UUID y reenvío idempotente (ADR-04) | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
-| RNF-16 · Accesibilidad móvil | Parcial | `accesibilidad-kin032.spec.ts` (360 px emulados; sin dispositivo físico) |
+| RNF-16 · Accesibilidad móvil | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
 
-**Revisión RF y RNF (25-nov-2026):** 50 Cumple · 3 Parcial · 3 No aplica · 2 Falta.
+**Revisión RF y RNF (25-nov-2026):** 51 Cumple · 2 Parcial · 3 No aplica · 2 Falta.
 
 ### Alcance de la evidencia atribuida
 
 - **RF-07:** el alta comprueba las marcas de ocurrencia y recepción; el despacho comprueba el orden por ocurrencia.
   La migración `00038_marcas_de_tiempo_evento.sql` usa `clock_timestamp()`; no es una prueba.
-- **RF-34:** se comprueban el manifiesto, los íconos y el service worker; la FAT se navega a 360 px y se miden
-  objetivos táctiles de 44 × 44 px. Instalación y uso táctil reales: **sin prueba ejecutable**. Falta un caso que
-  instale y abra la PWA desde el inicio del dispositivo y recorra la FAT con toques.
+- **RF-34:** `pwa-kin016.spec.ts` y `fat.spec.ts` cubren el manifiesto, los íconos, el service worker y la FAT a 360 px.
+  Sigue Parcial: falta añadir la PWA a inicio, abrirla y recorrer la FAT con toques en un iPhone físico.
 - **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
   `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
 - **RNF-04:** la verificación en producción consta al inicio de este documento.
@@ -108,6 +107,25 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
   Lighthouse en producción: rendimiento 1,00, accesibilidad 1,00, buenas prácticas 0,92, LCP 1.608 ms, CLS 0 y TBT 0.
   El [informe de rendimiento](rendimiento.md#resultados-en-producción) documenta las corridas y el criterio nominal.
 - **RNF-09:** se comprueba que ESLint rechaza imports de frameworks y adaptadores en el dominio.
+- **RNF-16:** `accesibilidad-kin032.spec.ts` cubre reflujo y objetivos táctiles a 360 px. La prueba en Safari iOS
+  respalda el cumplimiento para el alcance móvil sintético; no certifica WCAG integral ni valida hardware físico.
+
+### Prueba móvil en producción
+
+[prueba-móvil]: #prueba-móvil-en-producción
+
+En <https://kintumed.vercel.app> la app se renderizó correctamente en Safari del simulador oficial de iPhone 15 Pro
+(iOS 27.2) y en WebKit con el perfil exacto de ese modelo. En WebKit se inició sesión con la operadora demo y se llegó
+a `/consola/solicitudes`.
+
+- `/consola`, `/consola/solicitudes`, `/consola/cama`, `/pwa/atenciones` y `/estado` respondieron HTTP 200 sin desborde
+  horizontal y con el service worker controlando la página en cada ruta.
+- El único control medido por debajo de 44 px fue «Saltar al contenido» (1 px), enlace que aparece al recibir foco.
+- Safari ignoraba `min-height` en los `<select>` nativos, que medían 27 px en WebKit. El PR #167 fijó en 44 px el alto
+  de `select:not([multiple])`; la corrección se verificó en producción.
+- La consola solo mostró errores del widget de feedback de Vercel, bloqueado por la CSP y ajeno a la aplicación.
+
+No se usó un iPhone físico ni se probó añadir la PWA a su pantalla de inicio.
 
 ### Cómo localizar los casos de rechazo y reversión
 

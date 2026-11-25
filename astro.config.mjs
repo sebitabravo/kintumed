@@ -41,6 +41,7 @@ export function createSecurityHeaders(url) {
       "default-src 'self'",
       // Astro emite el arranque inline de las islas y ClientRouter vuelve a ejecutar scripts inline al navegar.
       "script-src 'self' 'unsafe-inline'",
+      "script-src-attr 'none'",
       // Astro/Vite inyectan hojas inline y las vistas definen propiedades CSS mediante atributos style.
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",

@@ -68,7 +68,8 @@ y su equivalente `ws:` o `wss:` para Supabase Realtime; no admite dominios comod
 `script-src` conserva `'unsafe-inline'` porque las islas de Astro arrancan con scripts inline y `ClientRouter`
 vuelve a ejecutar scripts inline al navegar; quitarlo sin reemplazar estos mecanismos bloquea la hidratación o
 los controles. `style-src` lo necesita para estilos inline de Astro/Vite y propiedades CSS en atributos `style`.
-La política no habilita `'unsafe-eval'`. Para retirar `'unsafe-inline'`, primero hay que migrar esos usos o
+La política bloquea los manejadores HTML en atributos con `script-src-attr 'none'` y omite `'unsafe-eval'`.
+Para retirar `'unsafe-inline'`, primero hay que migrar esos usos o
 cubrirlos con hashes o nonces compatibles con la navegación y volver a verificar los flujos en el navegador.
 
 ## Mutaciones y CSRF

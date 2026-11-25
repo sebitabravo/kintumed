@@ -22,7 +22,7 @@ function expectSecurityHeaders(headers: Headers): void {
   expect(csp?.split("; ")).toEqual(expect.arrayContaining([
     "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "frame-ancestors 'none'",
     "base-uri 'self'", "object-src 'none'", "form-action 'self'",
-    "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'", "script-src-attr 'none'", "style-src 'self' 'unsafe-inline'",
   ]));
   expect(csp).not.toContain("unsafe-eval");
 }
@@ -408,6 +408,13 @@ describe("onRequest middleware", () => {
     expect(serverSupabase.crearClienteServidor).toHaveBeenCalledWith(
       expect.objectContaining({ request: context.request, cookies: context.cookies }),
     );
+  });
+
+  it("impide la caché HTTP de una vista PWA autenticada aunque no refresque la sesión", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("u", "tripulacion") }, error: null });
+    const respuesta = await onRequest(crearContexto("/pwa/atenciones"), mockNext) as Response;
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it.each([

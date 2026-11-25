@@ -1,6 +1,19 @@
 /// <reference types="astro/client" />
 /// <reference types="vite-plugin-pwa/client" />
 
+// Cliente (islas, en el build): solo PUBLIC_SUPABASE_URL y PUBLIC_SUPABASE_ANON_KEY.
+// Servidor: el resto. SUPABASE_URL y SUPABASE_ANON_KEY son respaldo de los PUBLIC_; no leerlos en islas.
+interface ImportMetaEnv {
+  readonly PUBLIC_SUPABASE_URL?: string;
+  readonly PUBLIC_SUPABASE_ANON_KEY?: string;
+  readonly SUPABASE_URL?: string;
+  readonly SUPABASE_ANON_KEY?: string;
+  readonly SUPABASE_SERVICE_ROLE_KEY?: string;
+  readonly DATABASE_URL?: string;
+  readonly POSTGRES_URL?: string;
+  readonly POSTGRES_URL_NON_POOLING?: string;
+}
+
 type SesionUsuario = import("@/lib/auth").SesionUsuario;
 type SupabaseClient = import("@supabase/supabase-js").SupabaseClient;
 

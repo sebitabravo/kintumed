@@ -1,21 +1,13 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { leerClaveAnonSupabase, leerUrlSupabase } from "../env";
 
-function leerVariablePublica(nombre: "PUBLIC_SUPABASE_URL" | "PUBLIC_SUPABASE_ANON_KEY"): string {
-  const valor =
-    (typeof import.meta !== "undefined" && import.meta.env?.[nombre]) ||
-    (typeof process !== "undefined" && process.env?.[nombre]) ||
-    "";
-  if (!valor) {
-    throw new Error(`Falta la variable de entorno ${nombre}; ver docs/configuracion-entornos.md.`);
-  }
-  return valor;
-}
-
+// Islas y servidor. En el navegador solo entran PUBLIC_SUPABASE_URL y PUBLIC_SUPABASE_ANON_KEY
+// (Astro las incluye en el build). El respaldo SUPABASE_URL / SUPABASE_ANON_KEY no se intenta en islas.
 export function obtenerConfiguracionSupabase(): { url: string; anonKey: string } {
   return {
-    url: leerVariablePublica("PUBLIC_SUPABASE_URL"),
-    anonKey: leerVariablePublica("PUBLIC_SUPABASE_ANON_KEY"),
+    url: leerUrlSupabase(),
+    anonKey: leerClaveAnonSupabase(),
   };
 }
 

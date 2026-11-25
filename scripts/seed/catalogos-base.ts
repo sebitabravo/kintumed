@@ -3,8 +3,7 @@
 // Contenido según D-31, D-120 (`docs/decisiones.md`) y el criterio de aceptación de KIN-008:
 // - Claves 4, 6, 11, 15 y 16 vigentes. El nombre de la 11 sigue pendiente de KIN-042. Las claves 3, 5 y 8
 //   se cargan inactivas hasta confirmación. `7/1` no cabe en el id smallint y no se convierte en 7.
-// - Móviles ATS, BAS y AVA, según el Informe 2. La digitación usa AVIÓN y AEROTAC (aeromédico), pero
-//   ninguno tiene equivalencia confirmada en VEHICLE_TYPES; `AEM` sigue siendo solo una propuesta.
+// - Móviles ATS, BAS y AVA según el Informe 2; AEM según la digitación y las fuentes citadas abajo.
 // - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre expandido.
 // - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
 //   que el nombre técnico es el código.
@@ -12,7 +11,7 @@
 //   canoniza porque el alta las necesita en un entorno sin semilla.
 //
 // El `id` de `clave_traslado` es el número de clave que usa la unidad.
-// Las migraciones `00018` y `00020` cargan las filas iniciales; `00058` aplica los cambios de D-120.
+// Las migraciones `00018` y `00020` cargan las filas iniciales; `00058` aplica D-120 y `00059` incorpora AEM.
 // Las pruebas contrastan el módulo con el SQL y con la base real.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
 import { ID_CATALOGO_BASE } from "./semilla.ts";
@@ -89,13 +88,16 @@ const BASE: readonly BaseFila[] = ["3", "9", "13", "15", "18", "20", "ASA"].map(
   vigente: false,
 }));
 
-// D-69: orden de capacidad del catálogo. Lo lee `nivel_tipo_movil` (00037), no un CASE en SQL.
-const NIVEL_TIPO_MOVIL: Record<(typeof VEHICLE_TYPES)[number], number> = { ATS: 1, BAS: 2, AVA: 3 };
+// D-69: `nivel_tipo_movil` (00037) lee el orden de capacidad del catálogo.
+// BAS y AVA siguen la clasificación del RIS SAMU 2026 y la Norma General Técnica N° 17 del MINSAL.
+// AEM se respalda en la licitación de avión ambulancia del HHHA (1380-216-LR26) y el Decreto 83 del MINSAL.
+// La dotación mínima de 2 es un valor del producto, no una exigencia legal.
+const NIVEL_TIPO_MOVIL: Record<(typeof VEHICLE_TYPES)[number], number> = { ATS: 1, BAS: 2, AVA: 3, AEM: 4 };
 
 const TIPO_MOVIL: readonly TipoMovilFila[] = VEHICLE_TYPES.map((codigo, indice) => ({
   id: id(indice),
   codigo,
-  nombre: ({ ATS: "Transporte simple", BAS: "Básico", AVA: "Avanzado" })[codigo],
+  nombre: ({ ATS: "Transporte simple", BAS: "Básico", AVA: "Avanzado", AEM: "Aeromédico" })[codigo],
   dotacionMinima: "2",
   nivel: NIVEL_TIPO_MOVIL[codigo],
 }));

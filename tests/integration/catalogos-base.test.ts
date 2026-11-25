@@ -7,6 +7,7 @@ import { aplicarMigraciones, pool } from "./_bootstrap";
 const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
 const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
+const MIGRACION_AEROMEDICO = new URL("../../supabase/migrations/00059_tipo_movil_aeromedico.sql", import.meta.url);
 const CATALOGOS = catalogosBase();
 
 let cliente: PoolClient;
@@ -146,8 +147,26 @@ describe("catálogos base de KIN-008", () => {
     expect(await huellaCatalogos()).toEqual(antes);
   });
 
+  it("00059 instala AEM sin semilla y su reaplicación deja intacto el catálogo", async () => {
+    expect(await filasDe("tipo_movil", [9004])).toEqual([
+      { id: 9004, codigo: "AEM", nombre: "Aeromédico", dotacion_minima: "2", nivel: 4 },
+    ]);
+    const antes = await huellaCatalogos();
+    await cliente.query(sinTransaccion(MIGRACION_AEROMEDICO));
+    expect(await huellaCatalogos()).toEqual(antes);
+  });
+
+  it("conserva el CHECK de nivel al ampliar el máximo a 4", async () => {
+    await cliente.query("SAVEPOINT nivel_tipo_movil");
+    await expect(cliente.query("UPDATE public.tipo_movil SET nivel = 5 WHERE codigo = 'AEM'"))
+      .rejects.toThrow(/tipo_movil_nivel/);
+    await cliente.query("ROLLBACK TO SAVEPOINT nivel_tipo_movil");
+    await cliente.query("RELEASE SAVEPOINT nivel_tipo_movil");
+    expect(await filasDe("tipo_movil", [9004])).toEqual([expect.objectContaining({ nivel: 4 })]);
+  });
+
   it("carga todo el catálogo dentro de una transacción", () => {
-    for (const migracion of [MIGRACION, MIGRACION_VIA, MIGRACION_DIGITACION]) {
+    for (const migracion of [MIGRACION, MIGRACION_VIA, MIGRACION_DIGITACION, MIGRACION_AEROMEDICO]) {
       const archivo = contenido(migracion);
 
       expect(archivo).toMatch(/^\s*BEGIN;/m);

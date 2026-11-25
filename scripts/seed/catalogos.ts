@@ -31,6 +31,9 @@ export const IDS_TIPO_MOVIL: Record<TipoMovil, number> = Object.fromEntries(
   catalogosBase().tipoMovil.map((tipo) => [tipo.codigo, tipo.id]),
 ) as Record<TipoMovil, number>;
 
+// Orden histórico de flota y solicitudes: sumar tipos al catálogo no cambia el dataset.
+export const TIPOS_MOVIL_SINTETICOS = ["ATS", "BAS", "AVA"] as const satisfies readonly TipoMovil[];
+
 export const IDS_TIPO_HITO: Record<Hito, number> = Object.fromEntries(
   MILESTONE_TYPES.map((codigo, indice) => [codigo, ID_CATALOGO_BASE + indice]),
 ) as Record<Hito, number>;
@@ -51,7 +54,7 @@ export type CatalogosSeed = {
 };
 
 // Catálogos mínimos del dataset de demostración para cumplir FK. Los catálogos base vienen de
-// `catalogos-base.ts`, que refleja la carga de `00018`, `00020` y la actualización de `00058`.
+// `catalogos-base.ts`, que refleja las filas canónicas de las migraciones.
 const nombreCatalogo = (sufijo: string): string => `${sufijo} sintético ${MARCA_SINTETICA}`;
 
 export function catalogosSinteticos(): CatalogosSeed {
@@ -85,7 +88,7 @@ export function catalogosSinteticos(): CatalogosSeed {
     movil: [0, 1, 2, 3, 4, 5].map((indice) => ({
       id: ID_CATALOGO_BASE + indice,
       numero: `KIN006-${String(indice + 1).padStart(2, "0")}`,
-      tipoMovilId: IDS_TIPO_MOVIL[VEHICLE_TYPES[indice % VEHICLE_TYPES.length]!],
+      tipoMovilId: IDS_TIPO_MOVIL[TIPOS_MOVIL_SINTETICOS[indice % TIPOS_MOVIL_SINTETICOS.length]!],
       baseId: ID_CATALOGO_BASE,
       estado: (["despachado", "en_ruta", "disponible", "disponible", "fuera_servicio", "disponible"] as const)[
         indice

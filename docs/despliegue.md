@@ -152,10 +152,10 @@ El piloto opera con datos sintéticos. La operación real requiere una decisión
 y cambios de software aprobados. Condiciones de entrada, en este orden:
 
 1. **Autorización escrita del HHHA** (gate G0, KIN-043) y designación de la contraparte técnica.
-2. **Base de licitud y medidas de seguridad** para datos de salud bajo la Ley N.º 21.719, cuya
-   vigencia está fijada para el 1 de diciembre de 2026. Existe un proyecto de ley en trámite
-   (Boletín 18.623-07) que propone postergarla al 1 de diciembre de 2027; no es ley y su estado
-   debe revisarse antes de decidir fechas. Incluye evaluación de impacto y política de retención.
+2. **Base de licitud y medidas de seguridad** para datos de salud bajo la Ley N.º 21.719.
+   La [Ley N.º 21.855](https://datos.bcn.cl/recurso/cl/ley/21855), publicada en el Diario Oficial el
+   23 de noviembre de 2026, postergó la vigencia de la Ley N.º 21.719 al **15 de octubre de 2027**.
+   Se requieren una evaluación de impacto y una política de retención.
    La excepción para fines históricos, estadísticos o científicos (art. 16 bis, inciso 2, letra c,
    y art. 16 quinquies) debe evaluarse con el texto literal de la BCN en KIN-045; no sustituye la
    autorización escrita del HHHA.

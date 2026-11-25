@@ -55,8 +55,10 @@ Catálogos según el Informe 2 y las decisiones D-31 y D-120:
   La 11 fue activada por D-120; conserva «Domicilio a control hospital o procedimiento hospital» mientras KIN-042
   confirma el nombre. Las claves 3, 5 y 8 quedan en el catálogo con descripción provisoria e inactivas, fuera del
   alta hasta que se confirmen sus reglas. `7/1` no se carga ni se reduce a 7: el id es `smallint` (Tabla 63).
-- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AVIÓN y AEROTAC
-  (aeromédico) aparecen en la digitación, pero no tienen una equivalencia confirmada en el producto.
+- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67; AEM (Aeromédico)
+  corresponde a AEROTAC en la planilla. AVIÓN es una modalidad de AEM, no un tipo distinto. AEM tiene nivel 4,
+  por encima de AVA (3), y dotación mínima 2 como valor del producto, no como exigencia legal. Ver las
+  [fuentes públicas](digitacion-unidad.md#fuentes-públicas-para-los-tipos-de-móvil).
 - `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; los siete los carga `00018` y todos están inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
 - `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
 - `via_ingreso`: «correo», «teléfono» y «presencial» (ids 9001–9003), catálogo base desde `00020` (KIN-007); el
@@ -74,9 +76,11 @@ Catálogos según el Informe 2 y las decisiones D-31 y D-120:
 Los catálogos base los cargan `supabase/migrations/00018_catalogos_base.sql` (seis) y
 `00020_via_ingreso_catalogo.sql` (`via_ingreso`, KIN-007): filas canónicas en migraciones versionadas e idempotentes.
 `00058_catalogos_digitacion.sql` actualiza la vigencia de la 11 e incorpora las claves provisorias de D-120.
+`00059_tipo_movil_aeromedico.sql` instala AEM después de que Drizzle habilita el nivel 4.
 `scripts/seed/catalogos-base.ts` refleja el resultado. El test unitario contrasta los literales con las migraciones
 sin Docker y `tests/integration/catalogos-base.test.ts` compara las filas con la base real. El seed de demostración
-solo rellena filas faltantes: nunca sobrescribe las existentes.
+solo rellena filas faltantes: nunca sobrescribe las existentes. La flota y las solicitudes sintéticas siguen
+usando únicamente ATS, BAS y AVA.
 
 ## FAT, hitos y checklists (KIN-015)
 

@@ -13,7 +13,14 @@ import {
   type RequestState,
 } from "../../src/db/enums.ts";
 import { crearRng, crearUuid, elegir, enteroEnRango, type Rng } from "./aleatorio.ts";
-import { catalogosSinteticos, ID_ROLES, IDS_TIPO_HITO, type CatalogosSeed } from "./catalogos.ts";
+import {
+  catalogosSinteticos,
+  ID_ROLES,
+  IDS_TIPO_HITO,
+  IDS_TIPO_MOVIL,
+  TIPOS_MOVIL_SINTETICOS,
+  type CatalogosSeed,
+} from "./catalogos.ts";
 import {
   FAT_BASE,
   FOLIO_BASE,
@@ -406,7 +413,7 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
         ? Math.floor((Date.parse(programadaPara) - Date.parse(recibidaEn)) / (1440 * 60000))
         : 0,
       programadaPara,
-      tipoMovilReqId: elegir(rng, catalogos.tipoMovil).id,
+      tipoMovilReqId: IDS_TIPO_MOVIL[elegir(rng, TIPOS_MOVIL_SINTETICOS)],
       estado,
       // D-106: un traslado completado cierra con la misma clave de la solicitud; la clave 16 es solo de suspendidas.
       // El sorteo se conserva para no desplazar el resto de la semilla (ids, eventos, intentos de cama).

@@ -7,6 +7,7 @@ const MIGRACION_BASE = new URL("../../supabase/migrations/00018_catalogos_base.s
 const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 
 const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
+const MIGRACION_AEROMEDICO = new URL("../../supabase/migrations/00059_tipo_movil_aeromedico.sql", import.meta.url);
 const TIPOS_CLAVE = ["destino", "resultado"];
 const CLAVES_PROVISORIAS = [3, 5, 8];
 const DESCRIPCION_PROVISORIA = "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)";
@@ -68,8 +69,8 @@ const fuentesDe = (directorio: URL): URL[] =>
 // (detecta y no detecta) para que el guard no se vuelva verde por no mirar nada.
 //
 // Dos decisiones para que el guard no señale de más ni de menos:
-// - Quedan fuera los valores que el esquema ya declara por sí mismo: los códigos de `VEHICLE_TYPES` viven en
-//   `src/db/enums.ts` como conjunto acotado del CHECK, y los de `base` son numéricos.
+// - Los códigos de `VEHICLE_TYPES` ya forman un conjunto de filtros en `src/db/enums.ts`; los de `base`
+//   son numéricos. Solo se controlan los nombres de tipos de móvil.
 // - Exigimos dos o más valores distintos del mismo catálogo. Una palabra suelta como «paciente» es también
 //   el nombre de una tabla, pero una lista de recintos o de motivos sí es un catálogo hardcodeado.
 const CATALOGOS_TEXTO = (catalogos: CatalogosBase): [string, string[]][] => [
@@ -219,8 +220,13 @@ describe("catalogosBase", () => {
     }
   });
 
-  it("los tipos de móvil usan los códigos del Informe 2 (RF-30, fig. 21)", () => {
-    expect(catalogosBase().tipoMovil.map((tipo) => tipo.codigo)).toEqual(["ATS", "BAS", "AVA"]);
+  it("conserva los tipos del Informe 2 (RF-30) y carga AEM con nivel 4 y dotación mínima 2", () => {
+    expect(catalogosBase().tipoMovil).toEqual([
+      { id: 9001, codigo: "ATS", nombre: "Transporte simple", dotacionMinima: "2", nivel: 1 },
+      { id: 9002, codigo: "BAS", nombre: "Básico", dotacionMinima: "2", nivel: 2 },
+      { id: 9003, codigo: "AVA", nombre: "Avanzado", dotacionMinima: "2", nivel: 3 },
+      { id: 9004, codigo: "AEM", nombre: "Aeromédico", dotacionMinima: "2", nivel: 4 },
+    ]);
   });
 
   it("carga los requerimientos logísticos de los formularios", () => {
@@ -257,9 +263,10 @@ describe("catalogosBase", () => {
   });
 
   it("la migración 00018 conserva las filas históricas que preceden a D-120", () => {
-    // Las migraciones son forward-only: 00058 agrega las claves provisorias y activa la 11.
+    // Las migraciones son forward-only: 00058 actualiza las claves y 00059 incorpora AEM.
     const sql = readFileSync(MIGRACION_BASE, "utf8");
     const catalogos = catalogosBase();
+    catalogos.tipoMovil = catalogos.tipoMovil.filter(({ codigo }) => codigo !== "AEM");
     catalogos.claveTraslado = catalogos.claveTraslado.filter((fila) => !CLAVES_PROVISORIAS.includes(fila.id))
       .map((fila) => fila.id === 11 ? { ...fila, vigente: false } : fila);
 
@@ -281,6 +288,17 @@ describe("catalogosBase", () => {
     expect(provisorias.map((fila) => fila.id)).toEqual(CLAVES_PROVISORIAS);
     for (const fila of provisorias) expect(sql).toContain(tuplaClave(fila));
     expect(sql).toMatch(/UPDATE public\.clave_traslado SET vigente = true WHERE id = 11\b/i);
+  });
+
+  it("la migración 00059 carga el mismo aeromédico que el módulo", () => {
+    const fila = catalogosBase().tipoMovil.find(({ codigo }) => codigo === "AEM");
+    expect(fila).toBeDefined();
+    if (!fila) throw new Error("Falta AEM en el catálogo base.");
+
+    const sql = readFileSync(MIGRACION_AEROMEDICO, "utf8").replace(/\s+/g, " ");
+    expect(sql).toContain("INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES");
+    const textos = [fila.codigo, fila.nombre, fila.dotacionMinima].map(sqlTexto).join(", ");
+    expect(sql).toContain(`(${fila.id}, ${textos}, ${fila.nivel})`);
   });
 
   it("la migración 00020 lleva las mismas vías de ingreso que el módulo", () => {

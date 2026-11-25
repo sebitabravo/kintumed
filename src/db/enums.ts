@@ -27,7 +27,7 @@ export const USER_ROLES = [
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
-export const VEHICLE_TYPES = ["ATS", "BAS", "AVA"] as const;
+export const VEHICLE_TYPES = ["ATS", "BAS", "AVA", "AEM"] as const;
 
 export const MILESTONE_TYPES = [
   "despacho",

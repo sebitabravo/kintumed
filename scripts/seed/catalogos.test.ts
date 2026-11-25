@@ -23,11 +23,12 @@ describe("catalogosSinteticos", () => {
     ]);
   });
 
-  it("uses the report vehicle, base, recinto, intake, suspension, and requirement catalogs", () => {
+  it("uses the base vehicle, recinto, intake, suspension, and requirement catalogs", () => {
     expect(catalogos.tipoMovil.map(({ codigo, nombre }) => ({ codigo, nombre }))).toEqual([
       { codigo: "ATS", nombre: "Transporte simple" },
       { codigo: "BAS", nombre: "Básico" },
       { codigo: "AVA", nombre: "Avanzado" },
+      { codigo: "AEM", nombre: "Aeromédico" },
     ]);
 
     const bases = catalogos.base as Array<{ codigo: string; nombre: string; vigente?: boolean }>;

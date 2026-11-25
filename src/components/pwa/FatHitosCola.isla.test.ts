@@ -107,7 +107,7 @@ const drenar = async (): Promise<void> => {
   for (let i = 0; i < 4; i += 1) await new Promise((resolver) => setTimeout(resolver, 0));
 };
 
-function fatDe(arbol: unknown): Fat {
+function propsHitosDe(arbol: unknown): { fat: Fat; estadoCola: string } {
   const vnode = arbol as { props: { children: unknown } };
   const hijos = ([] as unknown[]).concat(vnode.props.children).flat();
   const isla = hijos.find(
@@ -116,9 +116,11 @@ function fatDe(arbol: unknown): Fat {
       hijo !== null &&
       "props" in hijo &&
       "fat" in (hijo as { props: object }).props,
-  ) as { props: { fat: Fat } };
-  return isla.props.fat;
+  ) as { props: { fat: Fat; estadoCola: string } };
+  return isla.props;
 }
+
+const fatDe = (arbol: unknown): Fat => propsHitosDe(arbol).fat;
 
 describe("FatHitosCola entre islas (issue 156)", () => {
   const recarga = vi.fn();
@@ -202,6 +204,28 @@ describe("FatHitosCola entre islas (issue 156)", () => {
     const efectiva = await abrir(fatBase(1, "despachada"));
     expect(efectiva.estado).toBe("en_curso");
     expect(recibidos).toContain("en_curso");
+  });
+
+  it("mantiene los hitos bloqueados hasta terminar la conciliación con el servidor", async () => {
+    let liberarResumen!: () => void;
+    const respuestaPendiente = new Promise<void>((resolver) => { liberarResumen = resolver; });
+    vi.mocked(fetch).mockImplementationOnce(async () => {
+      await respuestaPendiente;
+      return new Response(JSON.stringify(resumen));
+    });
+    const fat = fatBase(5, "en_curso");
+
+    montar(fat);
+    void entorno.efectos[0]?.();
+    await drenar();
+
+    entorno.reiniciarIndice();
+    expect(propsHitosDe(montar(fat)).estadoCola).toBe("abriendo");
+
+    liberarResumen();
+    await drenar();
+    entorno.reiniciarIndice();
+    expect(propsHitosDe(montar(fat)).estadoCola).toBe("lista");
   });
 
   it("no reactiva un hito en revisión que el cierre ya muestra persistido", async () => {

@@ -93,9 +93,17 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
             })
             .catch(() => undefined);
         });
-        setEstadoCola("lista");
         if (navigator.onLine !== false) {
-          void hayDesfase().then((desfase) => { if (activo && desfase) window.location.reload(); });
+          void hayDesfase().then((desfase) => {
+            if (!activo) return;
+            if (desfase) {
+              window.location.reload();
+              return;
+            }
+            setEstadoCola("lista");
+          });
+        } else {
+          setEstadoCola("lista");
         }
       }, () => {
         if (activo) setEstadoCola("fallida");

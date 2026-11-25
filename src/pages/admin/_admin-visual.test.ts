@@ -200,4 +200,20 @@ describe("port visual Hanami de administración (T7)", () => {
     expect(html).toContain("Desactivar Traslado a otro centro hospitalario");
     expect(html).toContain("Reactivar Traslado programado");
   });
+
+  it("explica por qué no se puede agregar un móvil sin bases vigentes", async () => {
+    puertos.catalogos.listarOpciones.mockImplementation(async (tabla: "tipo_movil" | "base") =>
+      tabla === "base" ? [] : [{ id: 1, etiqueta: "ATS · Transporte simple" }],
+    );
+
+    const html = await render(CatalogosPage, "/admin/catalogos?catalogo=movil");
+    const selectorBase = html.match(/<select[^>]*id="alta-base_id"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? "";
+    const botonAgregar = html.match(/<button type="submit"[^>]*>[\s\S]*?Agregar elemento[\s\S]*?<\/button>/)?.[0] ?? "";
+
+    expect(html).toContain("No se puede agregar un móvil hasta que haya una base vigente.");
+    expect(html).toContain('href="/admin/catalogos?catalogo=base"');
+    expect(selectorBase).toContain("disabled");
+    expect(selectorBase).toContain("No hay bases vigentes");
+    expect(botonAgregar).toContain("disabled");
+  });
 });

@@ -102,23 +102,29 @@ export default function RegistroSignosIncidente({
       ids: string[] | null,
       clase: ClaseAvisoRegistro,
       lista: { id: string; estado: "pendiente" | "en_revision" }[],
-      fijar: (aviso: Aviso) => void,
+      resultado: { fijar: (aviso: Aviso) => void; acuses: ReadonlySet<string> },
     ): void => {
       if (!ids) return;
-      const fase = faseAvisoSync(ids, lista);
+      const fase = faseAvisoSync(ids, lista, resultado.acuses);
       if (!fase || fase === "pendiente") return;
-      fijar(avisoRegistro(clase, fase));
+      resultado.fijar(avisoRegistro(clase, fase));
     };
     abrirStoreCola(usuarioId, versionManifiesto)
       .then((nuevo) => {
         if (!activo) return;
         setStore(nuevo);
         desuscribir = nuevo.suscribirse(() => {
-          void nuevo.leerEventos().then((lista) => {
+          const control = seguimientoControl.current;
+          const incidente = seguimientoIncidente.current;
+          const ids = [...(control ?? []), ...(incidente ?? [])];
+          if (ids.length === 0) return;
+          void Promise.all([nuevo.leerEventos(), nuevo.leerAcuses(ids)]).then(([lista, acuses]) => {
             if (!activo) return;
-            reflejar(seguimientoControl.current, "control", lista, setAvisoControl);
-            reflejar(seguimientoIncidente.current, "incidente", lista, setAvisoIncidente);
-          });
+            if (control === seguimientoControl.current) reflejar(control, "control", lista, { fijar: setAvisoControl, acuses });
+            if (incidente === seguimientoIncidente.current) {
+              reflejar(incidente, "incidente", lista, { fijar: setAvisoIncidente, acuses });
+            }
+          }).catch(() => undefined);
         });
       })
       .catch(() => {
@@ -156,7 +162,8 @@ export default function RegistroSignosIncidente({
 
   async function reflejarTrasEncolar(clase: ClaseAvisoRegistro, ids: string[]): Promise<void> {
     if (!store) return;
-    const fase = faseAvisoSync(ids, await store.leerEventos());
+    const [lista, acuses] = await Promise.all([store.leerEventos(), store.leerAcuses(ids)]);
+    const fase = faseAvisoSync(ids, lista, acuses);
     if (!fase || fase === "pendiente") return;
     const aviso = avisoRegistro(clase, fase);
     if (clase === "control") setAvisoControl(aviso);

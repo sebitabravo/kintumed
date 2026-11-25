@@ -170,6 +170,8 @@ export default defineConfig({
               precacheFallback: { fallbackURL: "/pwa/sin-conexion" },
               plugins: [
                 {
+                  requestWillFetch: async ({ request }) =>
+                    new Request(request, { signal: AbortSignal.timeout(3000) }),
                   cacheWillUpdate: async ({ response }) =>
                     (response.redirected ? null : response),
                   cacheKeyWillBeUsed: async ({ request }) => {

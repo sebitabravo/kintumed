@@ -82,6 +82,7 @@ describe("efectos de CierreAtencion (KIN-025, RF-38)", () => {
 
     expect(solicitar).toHaveBeenCalledTimes(1);
     expect(solicitar.mock.calls[0]?.[0]).toBe(`/api/atenciones/${ATENCION_ID}/cierre`);
+    expect(solicitar.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it("vuelve a pedir el resumen cuando la cola termina de enviar", async () => {

@@ -71,7 +71,7 @@ export const TEXTO_SYNC_ENVIADO = "Enviado al servidor.";
 export const TEXTO_SYNC_REVISION = "En revisión por el servidor.";
 
 export type ClaseAvisoRegistro = "recepcion" | "entrega" | "control" | "incidente";
-export type FaseAvisoSync = "pendiente" | "enviado" | "en_revision";
+export type FaseAvisoSync = "pendiente" | "enviado" | "en_revision" | "sin_acuse";
 export type TonoAvisoRegistro = "exito" | "neutro";
 
 const AVISO_PENDIENTE: Record<ClaseAvisoRegistro, string> = {
@@ -90,6 +90,7 @@ const PREFIJO_AVISO: Record<ClaseAvisoRegistro, string> = {
 
 export function textoAvisoRegistro(clase: ClaseAvisoRegistro, fase: FaseAvisoSync): string {
   if (fase === "pendiente") return AVISO_PENDIENTE[clase];
+  if (fase === "sin_acuse") return "Sin acuse del servidor. Verifique el registro antes de continuar.";
   const cierre = fase === "enviado" ? TEXTO_SYNC_ENVIADO : TEXTO_SYNC_REVISION;
   return `${PREFIJO_AVISO[clase]} ${cierre}`;
 }
@@ -99,21 +100,22 @@ export function avisoRegistro(
   fase: FaseAvisoSync,
 ): { tono: TonoAvisoRegistro; texto: string } {
   return {
-    tono: fase !== "en_revision" && clase !== "entrega" ? "exito" : "neutro",
+    tono: (fase === "pendiente" || fase === "enviado") && clase !== "entrega" ? "exito" : "neutro",
     texto: textoAvisoRegistro(clase, fase),
   };
 }
 
-// Un id que ya no está en la cola fue aceptado. Si alguno sigue pendiente o en revisión, ese estado manda.
+// La ausencia de un evento no prueba que el servidor lo recibió.
 export function faseAvisoSync(
   ids: readonly string[],
   eventos: readonly { id: string; estado: "pendiente" | "en_revision" }[],
+  acuses: ReadonlySet<string> = new Set(),
 ): FaseAvisoSync | null {
   if (ids.length === 0) return null;
   const porId = new Map(eventos.map((evento) => [evento.id, evento.estado]));
   const estados = ids.map((id) => porId.get(id));
   if (estados.some((estado) => estado === "en_revision")) return "en_revision";
   if (estados.some((estado) => estado === "pendiente")) return "pendiente";
-  return "enviado";
+  return ids.every((id) => acuses.has(id)) ? "enviado" : "sin_acuse";
 }
 

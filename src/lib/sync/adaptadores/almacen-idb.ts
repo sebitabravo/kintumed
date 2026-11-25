@@ -155,6 +155,33 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
     throw new ErrorAlmacen("apertura_fallida", error);
   }
 
+  const claveAcuses = `acuses:${usuarioId}`;
+  const parsearAcuses = (valor: string | undefined): string[] => (valor ?? "").split(",").filter(Boolean);
+  async function encolarLote(nuevos: readonly EventoCola[]): Promise<ResultadoEncolar[]> {
+    if (nuevos.some((evento) => evento.usuarioId !== usuarioId)) throw new ErrorAlmacen("usuario_invalido");
+    try {
+      const bd = await abrirBase(versionManifiesto);
+      const tx = bd.transaction(ALMACEN_EVENTOS, "readwrite");
+      const store = tx.objectStore(ALMACEN_EVENTOS);
+      const resultados: ResultadoEncolar[] = [];
+      try {
+        for (const evento of nuevos) {
+          const resultado = resolverEncolado(await store.get(evento.id), evento);
+          if (resultado.resultado !== "replay") await store.put(resultado.evento);
+          resultados.push(resultado);
+        }
+        await tx.done;
+        return resultados;
+      } catch (error) {
+        try { tx.abort(); } catch { /* La transacción ya terminó. */ }
+        await tx.done.catch(() => undefined);
+        throw error;
+      }
+    } catch (error) {
+      throw new ErrorAlmacen("operacion_fallida", error);
+    }
+  }
+
   return {
     async listar(): Promise<EventoCola[]> {
       try {
@@ -166,25 +193,16 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
       }
     },
 
-    async encolar(nuevo: EventoCola): Promise<ResultadoEncolar> {
-      if (nuevo.usuarioId !== usuarioId) {
-        throw new ErrorAlmacen("usuario_invalido");
-      }
-      try {
-        const bd = await abrirBase(versionManifiesto);
-        const tx = bd.transaction(ALMACEN_EVENTOS, "readwrite");
-        const store = tx.objectStore(ALMACEN_EVENTOS);
-        const existente = await store.get(nuevo.id);
-        const res = resolverEncolado(existente, nuevo);
-        if (res.resultado === "agregado" || res.resultado === "revision") {
-          await store.put(res.evento);
-        }
-        await tx.done;
-        return res;
-      } catch (error) {
-        if (error instanceof ErrorAlmacen) throw error;
-        throw new ErrorAlmacen("operacion_fallida", error);
-      }
+    async encolar(nuevo) {
+      return (await encolarLote([nuevo]))[0]!;
+    },
+
+    encolarLote,
+
+    async leerAcuses(ids) {
+      const bd = await abrirBase(versionManifiesto);
+      const guardados = new Set(parsearAcuses(await bd.get(ALMACEN_META, claveAcuses)));
+      return new Set(ids.filter((id) => guardados.has(id)));
     },
 
     async liquidar(
@@ -194,8 +212,10 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
     ): Promise<ResultadoLiquidacion> {
       try {
         const bd = await abrirBase(versionManifiesto);
-        const tx = bd.transaction(ALMACEN_EVENTOS, "readwrite");
+        const tx = bd.transaction([ALMACEN_EVENTOS, ALMACEN_META], "readwrite");
         const store = tx.objectStore(ALMACEN_EVENTOS);
+        const meta = tx.objectStore(ALMACEN_META);
+        const acusesNuevos: string[] = [];
         const aplicados: string[] = [];
         const omitidos: Array<{ id: string; motivo: "ausente" | "cambio" }> = [];
         const resPorId = new Map(resultados.map((r) => [r.id, r.estado]));
@@ -205,6 +225,7 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
           const accion = resolverLiquidacion(actual, enviado, resPorId.get(enviado.id), ahoraMs);
           if (accion.accion === "eliminar") {
             await store.delete(enviado.id);
+            acusesNuevos.push(enviado.id);
             aplicados.push(enviado.id);
           } else if (accion.accion === "guardar") {
             await store.put(accion.evento);
@@ -212,6 +233,10 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
           } else {
             omitidos.push({ id: enviado.id, motivo: accion.motivo });
           }
+        }
+        if (acusesNuevos.length > 0) {
+          const anteriores = parsearAcuses(await meta.get(claveAcuses));
+          await meta.put([...new Set([...anteriores, ...acusesNuevos])].slice(-256).join(","), claveAcuses);
         }
         await tx.done;
         return { aplicados, omitidos };

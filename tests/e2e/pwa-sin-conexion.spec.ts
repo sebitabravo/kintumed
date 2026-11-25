@@ -39,6 +39,7 @@ let db: pg.Client;
 let servidor: Server;
 let tripulacion: UsuarioSintetico;
 let atencion: { id: string; numero_fat: number };
+let rutaSinRespuesta: string | null = null;
 
 test.use({ baseURL: ORIGEN_PRODUCCION });
 
@@ -55,6 +56,11 @@ function archivoEstatico(ruta: string): string | null {
 async function servirBuild(): Promise<Server> {
   const creado = createServer((solicitud, respuesta) => {
     const url = new URL(solicitud.url ?? "/", ORIGEN_PRODUCCION);
+    if (url.pathname === rutaSinRespuesta) {
+      const espera = setTimeout(() => respuesta.writeHead(504).end(), 10_000);
+      respuesta.once("close", () => clearTimeout(espera));
+      return;
+    }
     // vite-pwa registra `/dev-sw.js?dev-sw` en desarrollo; acá ese registro carga el SW del build.
     const rutaBuild = url.pathname === "/dev-sw.js" ? `/${RUTA_SW}` : url.pathname;
     const archivo = archivoEstatico(rutaBuild);
@@ -223,6 +229,20 @@ test("al volver la red, el fallback regresa sola a la ruta pedida", async ({ pag
 
   await esperarEncabezado(page, new RegExp(`FAT N.º ${atencion.numero_fat}`));
   expect(new URL(page.url()).pathname).toBe(rutaPedida);
+});
+
+test("una FAT sin copia cae al respaldo si la red existe pero no responde", async ({ page }) => {
+  const ruta = `/pwa/atenciones/${atencion.id}`;
+  await prepararPwa(page);
+  rutaSinRespuesta = ruta;
+  try {
+    await page.goto(ruta, { timeout: 7_000 });
+    await esperarEncabezado(page, "Sin conexión");
+    expect(new URL(page.url()).pathname).toBe(ruta);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+  } finally {
+    rutaSinRespuesta = null;
+  }
 });
 
 test("abierta directo al fallback sin red, vuelve sola al inicio de la PWA", async ({

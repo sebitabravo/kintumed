@@ -392,6 +392,7 @@ describe("acciones de la FAT", () => {
     );
 
     expect(solicitar).toHaveBeenCalledWith(`/api/atenciones/${ATENCION_ID}/hitos`, {
+      signal: expect.any(AbortSignal),
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -411,6 +412,7 @@ describe("acciones de la FAT", () => {
     await cambiarChecklist(solicitar as typeof fetch, ATENCION_ID, "documento", 7, marcado);
 
     expect(solicitar).toHaveBeenCalledWith(`/api/atenciones/${ATENCION_ID}/checklist`, {
+      signal: expect.any(AbortSignal),
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tipo: "documento", itemId: 7, marcado }),

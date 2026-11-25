@@ -1,3 +1,4 @@
+import { TIEMPO_MAXIMO_SYNC_MS } from "@/lib/sync/constantes";
 import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
@@ -42,6 +43,7 @@ export async function registrarHito(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id, tipoHito, ocurridoEn }),
+    signal: AbortSignal.timeout(TIEMPO_MAXIMO_SYNC_MS),
   });
   if (!respuesta.ok) throw new Error(errorHito);
   const resultado = await respuesta.json() as {
@@ -74,6 +76,7 @@ export async function cambiarChecklist(
     method: marcado ? "POST" : "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tipo, itemId, marcado }),
+    signal: AbortSignal.timeout(TIEMPO_MAXIMO_SYNC_MS),
   });
   if (!respuesta.ok) throw new Error(errorChecklist);
 }
@@ -265,8 +268,9 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
     }
   };
 
+  const [envioHito] = useState({ bloqueado: false });
   const registrar = async (codigo: MilestoneType, orden: number): Promise<void> => {
-    if (registroBloqueado || ocupado !== null) return;
+    if (registroBloqueado || ocupado !== null || envioHito.bloqueado) return;
     const hito = hitosVisibles.find((item) => item.codigo === codigo && item.orden === orden);
     if (!hito) return;
     const registrados = hitosVisibles
@@ -275,11 +279,18 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
     const transicion = transicionarHito(estado, registrados, { codigo, orden }, solicitudSuspendida);
     if (!transicion.ok) return;
 
+    const ocurridoEn = new Date().toISOString();
+    const horaIncoherente = hitosVisibles.some((item) => item.codigo !== "despacho" &&
+      item.registrado && Date.parse(ocurridoEn) < Date.parse(item.registrado.ocurridoEn));
+    if (horaIncoherente) {
+      setMensaje({ tipo: "error", texto: "La hora del teléfono es anterior al último hito. Verifique el reloj e intente nuevamente." });
+      return;
+    }
+    envioHito.bloqueado = true;
     setOcupado(`hito-${codigo}`);
     setMensaje(null);
     try {
       const id = crypto.randomUUID();
-      const ocurridoEn = new Date().toISOString();
       const respuesta = registrarEnCola
         ? await registrarEnCola({ codigo, id, ocurridoEn })
         : await registrarHito(fetch, fat.id, codigo, id, ocurridoEn);
@@ -310,6 +321,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
     } catch {
       setMensaje({ tipo: "error", texto: errorHito });
     } finally {
+      envioHito.bloqueado = false;
       setOcupado(null);
     }
   };

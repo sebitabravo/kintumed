@@ -104,7 +104,7 @@ async function transaction(action: (context: Context) => Promise<void>, coherent
   } finally { await client.query("ROLLBACK"); client.release(); }
 }
 
-function insert(context: Context, input: { code: string; id?: string; user?: string; event?: string }) {
+function insert(context: Context, input: { code: string; id?: string; user?: string; event?: string; fecha?: string }) {
   return asUser(context.client, {
     user: input.user ?? fixtures.users.tripulacion,
     sql: `INSERT INTO public.hito_atencion
@@ -112,7 +112,7 @@ function insert(context: Context, input: { code: string; id?: string; user?: str
       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     values: [input.id ?? hitoId, context.attention,
       context.milestones.find(({ codigo }) => codigo === input.code)?.id ?? 32767,
-      timestamp, input.user ?? fixtures.users.tripulacion, input.event ?? null],
+      input.fecha ?? timestamp, input.user ?? fixtures.users.tripulacion, input.event ?? null],
   });
 }
 
@@ -126,6 +126,16 @@ async function snapshot({ client, attention }: Context) {
   );
   return rows[0];
 }
+
+test("rechaza una recepción anterior a la salida sin escribir un hito ni su evento", () =>
+  transaction(async (context) => {
+    expect((await insert(context, { code: "salida" })).error).toBeUndefined();
+    const antes = await snapshot(context);
+    const fecha = new Date(Date.parse(timestamp) - 60_000).toISOString();
+    const resultado = await insert(context, { code: "recepcion", fecha, id: secondId });
+    expect(resultado.error).toMatchObject({ code: "P0001", message: "hito_hora_incoherente" });
+    expect(await snapshot(context)).toEqual(antes);
+  }));
 
 test("crew records the eight remaining hitos with server events and the device timestamp", () =>
   transaction(async (context) => {

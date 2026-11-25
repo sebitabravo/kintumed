@@ -1,3 +1,4 @@
+import { TIEMPO_LECTURA_PWA_MS, TIEMPO_MAXIMO_SYNC_MS } from "@/lib/sync/constantes";
 import { useEffect, useState } from "preact/hooks";
 import { z } from "zod";
 import BotonEnviando from "@/components/ui/BotonEnviando";
@@ -90,7 +91,9 @@ export default function CierreAtencion({
   const [refrescoFallido, setRefrescoFallido] = useState(false);
   const [foco, setFoco] = useState<"confirmar" | "razon" | null>(null);
   // Un solo UUID por intento de cierre directo: si la respuesta se pierde, el reintento responde «duplicado».
-  const [directo] = useState<{ id: string | null }>({ id: null });
+  const [directo] = useState<{ evento: { id: string; ocurridoEn: string } | null; ocupado: boolean }>({
+    evento: null, ocupado: false,
+  });
 
   useEffect(() => {
     let activo = true;
@@ -101,7 +104,9 @@ export default function CierreAtencion({
 
     const refrescar = async (): Promise<void> => {
       try {
-        const respuesta = await fetch(`/api/atenciones/${encodeURIComponent(atencionId)}/cierre`);
+        const respuesta = await fetch(`/api/atenciones/${encodeURIComponent(atencionId)}/cierre`, {
+          signal: AbortSignal.timeout(TIEMPO_LECTURA_PWA_MS),
+        });
         const validado = respuesta.ok ? esquemaResumenCierre.safeParse(await respuesta.json()) : null;
         if (!activo) return;
         if (!validado?.success) {
@@ -186,22 +191,22 @@ export default function CierreAtencion({
 
   // Sin cola local (almacenamiento bloqueado) el cierre viaja directo por el mismo endpoint de sync.
   async function enviarDirecto(): Promise<void> {
-    directo.id ??= crypto.randomUUID();
+    directo.evento ??= { id: crypto.randomUUID(), ocurridoEn: new Date().toISOString() };
     const dispositivoId = obtenerDispositivoId(usuarioId);
     const respuesta = await fetch("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(TIEMPO_MAXIMO_SYNC_MS),
       body: JSON.stringify({
         eventos: [
           {
-            id: directo.id,
+            id: directo.evento.id,
             ...(dispositivoId ? { dispositivoId } : {}),
             usuarioId,
             agregado: "atencion",
             agregadoId: atencionId,
             tipo: "cerrar_atencion",
-            ocurridoEn: new Date().toISOString(),
+            ocurridoEn: directo.evento.ocurridoEn,
             datos: {},
           },
         ],
@@ -214,7 +219,8 @@ export default function CierreAtencion({
   }
 
   async function cerrarAtencion(): Promise<void> {
-    if (!store && !colaFallida) return;
+    if ((!store && !colaFallida) || directo.ocupado) return;
+    directo.ocupado = true;
     setEnviando(true);
     setAviso(null);
     try {
@@ -235,6 +241,7 @@ export default function CierreAtencion({
         : MENSAJE_GUARDADO;
       setAviso({ tono: "error", texto });
     } finally {
+      directo.ocupado = false;
       setEnviando(false);
     }
   }

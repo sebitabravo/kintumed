@@ -62,70 +62,72 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
   data-filtros-bandeja
   class={`bloque bloque-1 ${TARJETA} p-4`}
 >
-  <div class="flex flex-wrap items-end gap-2">
-    <div class="min-w-44 flex-1 space-y-1">
-      <label for="filtro-q" class={`block ${ETIQUETA_CAMPO}`}>Buscar</label>
-      <input
-        id="filtro-q"
-        name="q"
-        type="search"
-        maxlength="12"
-        value={valorQ}
-        autocomplete="off"
-        spellcheck="false"
-        autofocus={primerError === "q"}
-        aria-invalid={errorDe("q") ? "true" : undefined}
-        aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
-        class={`${CAMPO} aria-invalid:border-alert-accent`}
-      />
-      {errorDe("q") ? <p id="error-q" class="text-base text-ink">{errorDe("q")}</p> : null}
+  <div class="grid gap-3">
+    <div class="grid gap-3 md:grid-cols-3">
+      <div class="min-w-0 space-y-1">
+        <label for="filtro-q" class={`block ${ETIQUETA_CAMPO}`}>Buscar</label>
+        <input
+          id="filtro-q"
+          name="q"
+          type="search"
+          maxlength="12"
+          value={valorQ}
+          autocomplete="off"
+          spellcheck="false"
+          autofocus={primerError === "q"}
+          aria-invalid={errorDe("q") ? "true" : undefined}
+          aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
+          class={`${CAMPO} aria-invalid:border-alert-accent`}
+        />
+        {errorDe("q") ? <p id="error-q" class="text-base text-ink">{errorDe("q")}</p> : null}
+      </div>
+
+      <div class="min-w-0 space-y-1">
+        <label for="filtro-estado" class={`block ${ETIQUETA_CAMPO}`}>Estado</label>
+        <select
+          id="filtro-estado"
+          name="estado"
+          autofocus={primerError === "estado"}
+          aria-invalid={errorDe("estado") ? "true" : undefined}
+          aria-describedby={errorDe("estado") ? "error-estado" : undefined}
+          class={`${CAMPO} aria-invalid:border-alert-accent`}
+        >
+          <option value="">Todos los estados</option>
+          {REQUEST_STATES.map((estado) => (
+            <option value={estado} selected={filtros?.estado === estado}>
+              {ETIQUETA_ESTADO_SOLICITUD[estado]}
+            </option>
+          ))}
+        </select>
+        {errorDe("estado") ? (
+          <p id="error-estado" class="text-base text-ink">{errorDe("estado")}</p>
+        ) : null}
+      </div>
+
+      <div class="min-w-0 space-y-1">
+        <label for="filtro-clave" class={`block ${ETIQUETA_CAMPO}`}>Clave</label>
+        <select
+          id="filtro-clave"
+          name="clave"
+          autofocus={primerError === "clave"}
+          aria-invalid={errorDe("clave") ? "true" : undefined}
+          aria-describedby={errorDe("clave") ? "error-clave" : undefined}
+          class={`${CAMPO} aria-invalid:border-alert-accent`}
+        >
+          <option value="">Todas las claves</option>
+          {claves.map((clave) => (
+            <option value={clave.id} selected={filtros?.claveId === clave.id}>
+              {clave.descripcion}
+            </option>
+          ))}
+        </select>
+        {errorDe("clave") ? (
+          <p id="error-clave" class="text-base text-ink">{errorDe("clave")}</p>
+        ) : null}
+      </div>
     </div>
 
-    <div class="w-40 space-y-1">
-      <label for="filtro-estado" class={`block ${ETIQUETA_CAMPO}`}>Estado</label>
-      <select
-        id="filtro-estado"
-        name="estado"
-        autofocus={primerError === "estado"}
-        aria-invalid={errorDe("estado") ? "true" : undefined}
-        aria-describedby={errorDe("estado") ? "error-estado" : undefined}
-        class={`${CAMPO} aria-invalid:border-alert-accent`}
-      >
-        <option value="">Todos los estados</option>
-        {REQUEST_STATES.map((estado) => (
-          <option value={estado} selected={filtros?.estado === estado}>
-            {ETIQUETA_ESTADO_SOLICITUD[estado]}
-          </option>
-        ))}
-      </select>
-      {errorDe("estado") ? (
-        <p id="error-estado" class="text-base text-ink">{errorDe("estado")}</p>
-      ) : null}
-    </div>
-
-    <div class="w-44 space-y-1">
-      <label for="filtro-clave" class={`block ${ETIQUETA_CAMPO}`}>Clave</label>
-      <select
-        id="filtro-clave"
-        name="clave"
-        autofocus={primerError === "clave"}
-        aria-invalid={errorDe("clave") ? "true" : undefined}
-        aria-describedby={errorDe("clave") ? "error-clave" : undefined}
-        class={`${CAMPO} aria-invalid:border-alert-accent`}
-      >
-        <option value="">Todas las claves</option>
-        {claves.map((clave) => (
-          <option value={clave.id} selected={filtros?.claveId === clave.id}>
-            {clave.descripcion}
-          </option>
-        ))}
-      </select>
-      {errorDe("clave") ? (
-        <p id="error-clave" class="text-base text-ink">{errorDe("clave")}</p>
-      ) : null}
-    </div>
-
-    <details class="detalle-animado md:w-max" open={abrirAvanzados ? true : undefined}>
+    <details class="detalle-animado group/filtros" open={abrirAvanzados ? true : undefined}>
       <summary
         aria-controls="filtros-avanzados"
         class={`inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1
@@ -135,14 +137,14 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
         <span>Más filtros</span>
         {etiquetaPropietario && <span class="text-caption font-medium text-body">Propietario: {etiquetaPropietario}</span>}
         <span aria-hidden="true" class="text-muted">
-          <Icono nombre="flecha-derecha" clase="size-5 rotate-90 indicador-detalle" />
+          <Icono nombre="flecha-derecha" clase="size-5 rotate-90 group-open/filtros:-rotate-90" />
         </span>
       </summary>
       <div
         id="filtros-avanzados"
         class="mt-3 grid gap-3 sm:grid-cols-2"
       >
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <label for="filtro-tipoMovil" class={`block ${ETIQUETA_CAMPO}`}>
             Tipo de móvil requerido
           </label>
@@ -168,7 +170,7 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
           ) : null}
         </div>
 
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <label for="filtro-propietario" class={`block ${ETIQUETA_CAMPO}`}>Propietario</label>
           <select
             id="filtro-propietario"
@@ -189,7 +191,7 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
           ) : null}
         </div>
 
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Recibida desde</label>
           <input
             id="filtro-desde"
@@ -206,7 +208,7 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
           ) : null}
         </div>
 
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Recibida hasta</label>
           <input
             id="filtro-hasta"
@@ -231,13 +233,15 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
       </div>
     </details>
 
-    <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
-      <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
-    </button>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+        <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
+      </button>
+      <p id="ayuda-q" class="text-caption text-body">
+        Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
+      </p>
+    </div>
   </div>
-  <p id="ayuda-q" class="mt-2 text-caption text-body">
-    Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
-  </p>
 </form>
 
 <script>

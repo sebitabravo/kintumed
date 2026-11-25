@@ -64,14 +64,19 @@ Cada uno tiene dueño y no se inventa una resolución.
 3. **Claves y catálogos (KIN-042, D-31).** Claves 3, 5, 7/1 y 8, la expansión de «S. T» y CAT, la equivalencia del tipo
    de móvil AEROMÉDICO y la activación de la clave 11. No se cargan hasta que la unidad las confirme.
 4. **Gate G0 (KIN-043) y RFC-001 (KIN-041).** Autorización para evaluar con funcionarios del HHHA y resolución con el
-   docente y la contraparte. Sin G0 no hay uso clínico ni conexión al hospital.
+   docente y la contraparte. Sin G0 no se convoca a funcionarios del HHHA; no hay uso clínico ni conexión al hospital.
+   - **Protocolo y consentimiento (KIN-035, #41):** [Versión para firma](protocolo-evaluacion.md). G0 sigue sin
+     aprobación; en su ausencia corresponde el respaldo con estudiantes de la carrera, revisión heurística y
+     escenarios sintéticos completos. Antes de convocar, registrar la decisión de #47, completar los campos
+     aplicables y obtener la firma docente (también la de la unidad del HHHA si se habilita A). No se ha ejecutado.
 5. **Datos reales.** Ninguna planilla ni fila real entra al repositorio. Cargar agregados reales exige excepción escrita
    del dueño y acuerdo del HHHA; la especificación de columnas del Excel de la unidad (KIN-027) la entrega quien tenga la
    planilla, sin filas.
-6. **Sustentabilidad y base legal (KIN-045).** [Evaluación y fuentes](sustentabilidad.md). Pendiente de validación con
-   la unidad / el docente: el docente o asesor jurídico debe cotejar el texto literal de la BCN de los arts. 16 bis
-   (inciso 2, letra c) y 16 quinquies, confirmar la vigencia tras la Ley 21.855 y revisar anonimización y seguridad.
-   La excepción no sustituye G0. El docente debe registrar la revisión de las cinco evaluaciones y su fecha.
+6. **Sustentabilidad y base legal (KIN-045).** [Evaluación y fuentes](sustentabilidad.md). Resuelto el 24-nov-2026:
+   se incorporó la cita del artículo 16 bis y se actualizó la vigencia de la Ley N.º 21.719 tras la Ley N.º 21.855.
+   El docente o asesor jurídico aún debe cotejar el inciso 2, letra c), del artículo 16 bis y el artículo 16
+   quinquies, y revisar anonimización y seguridad. La eventual excepción no sustituye G0. El docente debe registrar
+   la revisión de las cinco evaluaciones y su fecha.
 7. **Cuenta E2E de tripulación para CP-05** (`E2E_TRIPULACION_CLAVE`, dueño; `docs/configuracion-supabase.md`, «Cuenta
    E2E de tripulación»). Sin ella `tests/e2e/fat.spec.ts` falla a propósito.
 8. **Acceso demo a la consola.** La semilla crea las 9 filas de `usuario` pero no las cuentas de Supabase Auth; el dueño

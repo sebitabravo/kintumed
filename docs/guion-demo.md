@@ -46,16 +46,19 @@ la operadora deja abierto el login. Cortar cada bloque en su marca, incluso si s
 ### 03:00–04:00 · FAT e hitos sin señal
 
 - **Muestra (tripulación, PWA):** recarga «Atenciones asignadas», abre la FAT nueva y verifica que tiene el caso
-  correcto y que el Service Worker controla la página. Con red registra Salida y Recepción. Corta solo la conexión
-  de la PWA, registra Transporte y Llegada en ese orden y señala el contador de pendientes.
+  correcto y que el Service Worker controla la página. Con red registra Salida y Recepción y espera que ambos
+  hitos queden aceptados. Corta solo la conexión de la PWA, registra Transporte y Llegada en ese orden y señala
+  el contador de pendientes.
 - **Dice:** «Esta es la Ficha de Atención de Traslado. Sin señal, los hitos quedan en este dispositivo. Pendiente
   no significa que el servidor los haya recibido.»
 
 ### 04:00–05:00 · Reconexión, control y entrega
 
 - **Muestra (tripulación, PWA):** vuelve a conectar, espera el acuse y comprueba que no quedan pendientes ni registros
-  en revisión. Recarga la FAT en línea si hace falta. Registra un control con Glasgow sintético y la entrega con
-  recinto, nombre y cargo sintéticos y recepción conforme. Comprueba «Entregada» antes de seguir.
+  en revisión. Recarga la FAT en línea para habilitar «Control de signos» y «Entrega y receptor» si la ficha
+  todavía muestra «Despachada». Registra un control con Glasgow sintético y la entrega con recinto, nombre y cargo
+  sintéticos y recepción conforme. Espera que la cola quede sin pendientes ni eventos en revisión, recarga la FAT
+  y comprueba «Entregada» antes de seguir.
 - **Dice:** «Al volver la red vemos cuáles hitos fueron aceptados. Se registra el control de prueba y se documenta
   la entrega. No es una firma electrónica ni una validación clínica.»
 
@@ -76,9 +79,10 @@ la operadora deja abierto el login. Cortar cada bloque en su marca, incluso si s
 
 ### 07:00–08:00 · XLSX y auditoría de accesos
 
-- **Muestra (jefatura, proyección):** descarga el «XLSX agregado» del período de la semilla y abre `RESUMEN` y una
-  hoja mensual. Si hay tiempo, señala el hash en el registro de exportación. Abre «Auditoría de accesos» y muestra
-  un inicio de sesión sintético, sin desplegar detalles técnicos.
+- **Muestra (jefatura, proyección):** en «Exportación», carga el período de la semilla, selecciona «XLSX agregado»
+  (por defecto está marcado CSV) y pulsa «Descargar exportación». Abre `RESUMEN` y una hoja mensual en el visor.
+  Si hay tiempo, recarga «Exportación» y señala el hash del nuevo registro. Abre el enlace «Auditoría» y muestra
+  un inicio de sesión sintético en «Auditoría de accesos», sin desplegar detalles técnicos.
 - **Dice:** «El Excel cuenta solicitudes por mes, clave, tipo de móvil, base y recinto; no enumera pacientes.
   La auditoría registra accesos. El historial del folio, en cambio, reconstruye lo que ocurrió en el traslado.»
 

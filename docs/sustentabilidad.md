@@ -96,28 +96,25 @@ soporte, almacenamiento de respaldos y operación. No se asignan montos a esos r
 **Argumento.** El piloto sintético no habilita el tratamiento de datos de salud reales. Una eventual excepción legal
 para fines históricos, estadísticos o científicos **no reemplaza la autorización escrita del Hospital Dr. Hernán
 Henríquez Aravena (HHHA), gate G0 (KIN-043)**. G0 no consta como aprobado; tampoco equivale por sí solo a una base de
-licitud (`docs/requisitos.md:122-126`, `docs/despliegue.md:146-158`; ADR-06,
+licitud (`docs/requisitos.md:122-126`, `docs/despliegue.md:146-149`; ADR-06,
 `docs/adr/0006-sin-integracion-hhha.md:5-19`).
 
 **Evidencia y asuntos que requieren revisión jurídica.**
 
-- **Ley N.º 21.719**, «Regula la protección y el tratamiento de los datos personales y crea la Agencia de Protección
-  de Datos Personales»: el **artículo primero transitorio** es la referencia para la entrada en vigencia originalmente
-  fijada al **1 de diciembre de 2026** (`docs/despliegue.md:152-158`; [LeyChile][ley-21719], [ficha BCN][datos-21719]).
-  El repositorio registra que el **Boletín 18.623-07** propuso postergar esa fecha al **1 de diciembre de 2027**. En la
-  consulta del **24 de noviembre de 2026**, el [Senado][boletin-18623] lo listaba como **Publicado**, vinculado a la
-  Ley N.º 21.855, y la [ficha BCN de esa ley][datos-21855] registra publicación el **23 de noviembre de 2026**.
-  Eso actualiza el estado del boletín respecto de `docs/despliegue.md:153-155`, pero no basta para confirmar que
-  la fecha propuesta quedó en el texto publicado. No se presenta el 1 de diciembre de 2026 como vigencia efectiva
-  confirmada después de esa modificación.
-- **Art. 16 bis, inciso 2, letra c), y art. 16 quinquies.** Son las disposiciones del régimen de la Ley N.º 21.719 que
-  #55 pide transcribir para examinar el uso de datos de salud para fines históricos, estadísticos o científicos.
-  El 24 de noviembre de 2026, LeyChile respondió HTTP 401 para el texto; la ficha de la BCN recuperada solo acredita
-  metadatos. **No se reproduce una cita literal sin cotejo.** La revisión debe verificar la redacción de ambos
-  artículos, las condiciones de seguridad del tratamiento, cuándo se exige anonimización y qué se puede publicar o
-  difundir sin identificar a los titulares. Usar un código en vez de un nombre no acredita por sí solo anonimización.
-  RBAC y RLS son controles del prototipo, no prueba de cumplimiento legal
-  (`docs/adr/0005-autorizacion-doble-rbac-rls.md:9-17`).
+- **Vigencia de la Ley N.º 21.719.** La **Ley N.º 21.855** ([Boletín 18.623-07][boletin-18623]), publicada en el
+  Diario Oficial el **23 de noviembre de 2026** ([ficha BCN][datos-21855]), posterga la entrada en vigencia de la
+  Ley N.º 21.719 al **15 de octubre de 2027**. La postergación reemplaza la fecha original del artículo primero
+  transitorio. La Ley N.º 21.855 también amplía de tres a cinco consejeros el Consejo Directivo de la Agencia de
+  Protección de Datos Personales. No modifica derechos, deberes ni multas.
+- **Artículo 16 bis (texto fijado por la Ley N.º 21.719).** Los datos personales relativos a la salud y al perfil
+  biológico sólo pueden tratarse para los fines previstos por las leyes especiales en materia sanitaria, cumpliendo
+  lo dispuesto en el inciso primero del artículo 16. Fuente: [Diario Oficial][do-21719], edición 44.023 del
+  13 de diciembre de 2024, CVE 2583630.
+- **Fines históricos, estadísticos o científicos.** Para evaluar la eventual excepción, queda pendiente cotejar
+  el inciso 2, letra c), del artículo 16 bis y el artículo 16 quinquies, y revisar las condiciones de seguridad,
+  cuándo se exige anonimización y qué se puede publicar o difundir sin identificar a los titulares. Usar un código
+  en vez de un nombre no acredita por sí solo anonimización. RBAC y RLS son controles del prototipo, no prueba de
+  cumplimiento legal (`docs/adr/0005-autorizacion-doble-rbac-rls.md:9-17`).
 - **Ley N.º 20.584**, «Regula los derechos y deberes que tienen las personas en relación con acciones vinculadas a su
   atención en salud»: revisar arts. 12 y 13 sobre ficha clínica, custodia, confidencialidad y acceso
   ([LeyChile][ley-20584]). La FAT sintética no sustituye una ficha institucional; corresponde al asesor jurídico
@@ -128,11 +125,10 @@ licitud (`docs/requisitos.md:122-126`, `docs/despliegue.md:146-158`; ADR-06,
   uso clínico. D-16 registra Apache-2.0 y deja pendiente la comunicación a la Dirección de Transferencia
   Tecnológica. El registro enlaza las fuentes oficiales (`docs/decisiones.md:407-419`, `docs/decisiones.md:434-462`).
 
-**Pendiente de validación con la unidad / el docente:** el docente o un asesor jurídico debe aportar y cotejar el
-texto literal de la BCN de ambos artículos y el texto de la Ley N.º 21.855 para confirmar la vigencia efectiva.
-Antes de considerar un alcance real, se debe registrar la revisión de la base de licitud, anonimización, seguridad
- y retención. El HHHA debe aportar la autorización escrita G0. El docente y la Dirección de Transferencia
-Tecnológica deben confirmar los requisitos académicos y de transferencia pendientes.
+**Pendiente de validación con la unidad / el docente:** el docente o un asesor jurídico debe revisar la eventual
+excepción y, antes de considerar un alcance real, se debe registrar la revisión de la base de licitud,
+anonimización, seguridad y retención. El HHHA debe aportar la autorización escrita G0. El docente y la Dirección
+de Transferencia Tecnológica deben confirmar los requisitos académicos y de transferencia pendientes.
 
 ## 5. Ambiental
 
@@ -165,9 +161,11 @@ flujo, fuera del repositorio y sin compartir registros reales. El equipo técnic
 consumo local, y solicitar al proveedor datos atribuibles al alojamiento. El docente debe validar el método y la
 comparabilidad antes de declarar ahorros o estimar emisiones.
 
+**Nota de alcance.** Este documento es una lectura documental de fuentes oficiales, **no un dictamen jurídico**,
+y requiere validación del docente o asesor legal.
+
 [issue-55]: https://github.com/sebitabravo/kintumed/issues/55
-[ley-21719]: https://www.bcn.cl/leychile/navegar?idNorma=1209272
-[datos-21719]: https://datos.bcn.cl/recurso/cl/ley/21719
+[do-21719]: https://www.diariooficial.interior.gob.cl/publicaciones/2024/12/13/44023/01/2583630.pdf
 [boletin-18623]: https://www.senado.cl/appsenado/templates/tramitacion/index.php?boletin_ini=18623-07
 [datos-21855]: https://datos.bcn.cl/recurso/cl/ley/21855
 [ley-20584]: https://www.bcn.cl/leychile/navegar?idNorma=1039348

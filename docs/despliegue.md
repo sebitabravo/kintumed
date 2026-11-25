@@ -61,6 +61,8 @@ postgresql://postgres:<PASSWORD>@db.<referencia>.supabase.co:5432/postgres?sslmo
 
 Codificar la contraseña para URL. El único parámetro admitido es `sslmode=require` o `sslmode=verify-full`.
 El plan Free exige IPv6 para el host directo. No usar el pooler de transacción (puerto 6543) ni una URI local.
+Si la red no tiene IPv6, el esquema puede ir por el pooler de sesión y la semilla va aparte:
+[Red sin IPv6](#red-sin-ipv6).
 
 Desde el checkout del commit desplegado (hoy, `develop`), un solo comando. Las barras continúan la misma
 línea. El script imprime solo el host y no aplica nada si falta `KIN_ESQUEMA_CONFIRMAR=si`.
@@ -76,6 +78,28 @@ read -r -s -p 'URI PostgreSQL directa: ' DATABASE_URL; printf '\n'; \
 No guardar la URI. No activar el trazado de la shell (`set -x`). El `|| true` no oculta el error: solo
 permite retirar la URI aunque el script falle. Si falla, detenerse: no hay reset remoto.
 Repetir el comando no borra la base; omite migraciones ya registradas.
+
+### Red sin IPv6
+
+En el plan Free, `db.<referencia>.supabase.co` es solo IPv6. Sin IPv6 la conexión falla con
+`connect EHOSTUNREACH`. El esquema puede aplicarse con la URI del pooler de sesión (puerto 5432) si omites
+`KIN_SEMILLA_DEMO`: ese script sigue exigiendo el host directo para cargar la semilla. No uses el puerto
+6543 (modo transacción). Después, carga la semilla aparte. Sustituye el host si **Connect → Session pooler**
+muestra otro. Hacen falta las dos habilitaciones: `KIN_SEMILLA_POOLER=si` y ese host en
+`KIN_SEED_HOSTS_PERMITIDOS`. El host del pooler es regional: confirma que el usuario de la URI sea
+`postgres.<referencia>` de este proyecto, no de producción.
+
+```bash
+(
+  read -r -s -p 'URI del pooler de sesión (5432): ' DATABASE_URL || exit 1
+  printf '\n'
+  export DATABASE_URL
+  KIN_SEMILLA_POOLER=si \
+    KIN_SEED_HOSTS_PERMITIDOS=aws-0-sa-east-1.pooler.supabase.com \
+    KIN_SEED_CONFIRMAR=si \
+    pnpm db:seed --permitir-remoto
+)
+```
 
 Al terminar, el script cuenta las tablas de `public`, comprueba `tipo_movil`, `clave_traslado` y
 `solicitud_traslado`, y exige RLS habilitada y forzada en todas. Después, contra el dominio del piloto:

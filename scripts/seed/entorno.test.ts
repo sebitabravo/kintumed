@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { esUrlLocal, exigirUrlLocal, resolverDatabaseUrl, type ResultadoPnpm, type RunnerPnpm } from "./entorno";
+import {
+  esUrlLocal,
+  exigirEntornoRemoto,
+  exigirUrlLocal,
+  resolverDatabaseUrl,
+  type ResultadoPnpm,
+  type RunnerPnpm,
+} from "./entorno";
 
 const URL_REMOTA = "postgresql://u:<clave>@db.abc.supabase.co:5432/postgres";
 const URL_LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -73,6 +80,95 @@ describe("guarda de base local", () => {
 
     expect(mensaje).toMatch(/db\.abc\.supabase\.co/);
     expect(mensaje).not.toContain("<clave>");
+  });
+});
+
+const RECHAZO_POOLER =
+  "La semilla remota solo admite el host directo de Supabase; no admite poolers. " +
+  "En el plan Free ese host es solo IPv6 y una red sin IPv6 no puede alcanzarlo (connect EHOSTUNREACH). " +
+  "Para el pooler de sesión en el puerto 5432 exporta KIN_SEMILLA_POOLER=si " +
+  "y agrega ese host a KIN_SEED_HOSTS_PERMITIDOS.";
+const RECHAZO_6543 =
+  "El puerto 6543 es el pooler en modo transacción. Las inserciones de la semilla necesitan una sesión: " +
+  "usa el modo sesión en el puerto 5432.";
+const HOST_POOLER = "aws-0-sa-east-1.pooler.supabase.com";
+const URL_DIRECTA = "postgresql://postgres:clave@db.abc.supabase.co:5432/postgres?sslmode=require";
+const URL_POOLER_5432 =
+  `postgresql://postgres.abc:clave@${HOST_POOLER}:5432/postgres?sslmode=require`;
+const URL_POOLER_6543 =
+  `postgresql://postgres.abc:clave@${HOST_POOLER}:6543/postgres?sslmode=require`;
+
+describe("exigirEntornoRemoto", () => {
+  it("sin KIN_SEMILLA_POOLER rechaza el pooler y explica el límite IPv6", () => {
+    const mensaje = mensajeDe(() =>
+      exigirEntornoRemoto({
+        KIN_SEED_CONFIRMAR: "si",
+        KIN_SEED_HOSTS_PERMITIDOS: HOST_POOLER,
+        DATABASE_URL: URL_POOLER_5432,
+      }),
+    );
+
+    expect(mensaje).toBe(RECHAZO_POOLER);
+    expect(mensaje).not.toContain("clave");
+  });
+
+  it("con bandera y allowlist acepta el pooler de sesión en el puerto 5432", () => {
+    const config = exigirEntornoRemoto({
+      KIN_SEED_CONFIRMAR: "si",
+      KIN_SEMILLA_POOLER: "si",
+      KIN_SEED_HOSTS_PERMITIDOS: HOST_POOLER,
+      DATABASE_URL: URL_POOLER_5432,
+    });
+
+    expect(config).toEqual({
+      host: HOST_POOLER,
+      port: 5432,
+      user: "postgres.abc",
+      password: "clave",
+      database: "postgres",
+      ssl: { rejectUnauthorized: true },
+    });
+  });
+
+  it("con bandera y allowlist rechaza el puerto 6543", () => {
+    const mensaje = mensajeDe(() =>
+      exigirEntornoRemoto({
+        KIN_SEED_CONFIRMAR: "si",
+        KIN_SEMILLA_POOLER: "si",
+        KIN_SEED_HOSTS_PERMITIDOS: HOST_POOLER,
+        DATABASE_URL: URL_POOLER_6543,
+      }),
+    );
+
+    expect(mensaje).toBe(RECHAZO_6543);
+    expect(mensaje).not.toContain("clave");
+  });
+
+  it("con bandera y sin allowlist rechaza el pooler", () => {
+    const mensaje = mensajeDe(() =>
+      exigirEntornoRemoto({
+        KIN_SEED_CONFIRMAR: "si",
+        KIN_SEMILLA_POOLER: "si",
+        DATABASE_URL: URL_POOLER_5432,
+      }),
+    );
+
+    expect(mensaje).toBe(
+      `Host ${HOST_POOLER} no autorizado en KIN_SEED_HOSTS_PERMITIDOS. Nunca uses producción.`,
+    );
+    expect(mensaje).not.toContain("clave");
+  });
+
+  it("sigue aceptando el host directo sin la bandera del pooler", () => {
+    const config = exigirEntornoRemoto({
+      KIN_SEED_CONFIRMAR: "si",
+      KIN_SEED_HOSTS_PERMITIDOS: "db.abc.supabase.co",
+      DATABASE_URL: URL_DIRECTA,
+    });
+
+    expect(config.host).toBe("db.abc.supabase.co");
+    expect(config.port).toBe(5432);
+    expect(config.user).toBe("postgres");
   });
 });
 

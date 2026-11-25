@@ -84,12 +84,13 @@ Desde el checkout de `develop` que vas a desplegar, con Node.js 22, pnpm y la CL
    dedicado, recién migrado y sin datos operativos. La semilla transaccional puede actualizar filas del fixture
    si ya existen; no la uses para restablecer una base ni para sobrescribir una corrida previa.
 
-   Para esta carga usa **Connect → Direct connection** (puerto 5432, base `postgres`), no el pooler: el host
-   directo identifica un único proyecto. En el plan Free requiere conectividad IPv6. Verifica el host
+   Para esta carga usa **Connect → Direct connection** (puerto 5432, base `postgres`): el host directo
+   identifica un único proyecto. En el plan Free requiere conectividad IPv6. Verifica el host
    `db.<referencia>.supabase.co` en el panel de staging, compáralo con producción y pon **solo staging** en
    `KIN_SEED_HOSTS_PERMITIDOS` (host exacto, sin puerto; admite varios separados por comas). La conexión valida
    el certificado TLS; si falta la CA, usa `NODE_EXTRA_CA_CERTS` con el certificado oficial de Supabase, nunca
    desactives la validación. La URI admite `sslmode=require` o `sslmode=verify-full` como único parámetro.
+   Si la red no tiene IPv6, no uses este host: sigue el caso de abajo.
 
    Desde Bash, sin trazado y con el host de ejemplo sustituido por el del panel:
 
@@ -99,6 +100,27 @@ Desde el checkout de `develop` que vas a desplegar, con Node.js 22, pnpm y la CL
      printf '\n'
      export DATABASE_URL
      KIN_SEED_HOSTS_PERMITIDOS=db.referenciastaging.supabase.co KIN_SEED_CONFIRMAR=si \
+       pnpm db:seed --permitir-remoto
+   )
+   ```
+
+   **Red sin IPv6.** En el plan Free el host directo es solo IPv6. Sin IPv6 la conexión falla con
+   `connect EHOSTUNREACH`. No uses el puerto 6543: es modo transacción y las inserciones necesitan sesión.
+   En **Connect → Session pooler** copia la URI del puerto 5432. El host (`*.pooler.supabase.com`) es
+   regional y puede servir otros proyectos: el usuario debe ser `postgres.<referencia>` de staging, no de
+   producción. La semilla solo lo acepta con las dos habilitaciones, `KIN_SEMILLA_POOLER=si` y ese host en
+   `KIN_SEED_HOSTS_PERMITIDOS`. Sin una de las dos, mantiene el rechazo. `KIN_SEMILLA_DEMO=si` en
+   `scripts/db/aplicar-esquema.sh` sigue exigiendo el host directo; en esta red aplica el esquema sin esa
+   variable y carga la semilla con este comando (sustituye el host si el panel muestra otro):
+
+   ```bash
+   (
+     read -r -s -p 'URI del pooler de sesión (5432) de staging: ' DATABASE_URL || exit 1
+     printf '\n'
+     export DATABASE_URL
+     KIN_SEMILLA_POOLER=si \
+       KIN_SEED_HOSTS_PERMITIDOS=aws-0-sa-east-1.pooler.supabase.com \
+       KIN_SEED_CONFIRMAR=si \
        pnpm db:seed --permitir-remoto
    )
    ```

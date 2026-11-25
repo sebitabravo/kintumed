@@ -104,13 +104,27 @@ export function exigirEntornoRemoto(env = process.env): PoolConfig & { host: str
   }
 
   const host = url.hostname.toLowerCase();
-  // Un host de Supavisor puede servir varios proyectos; el host directo identifica a uno solo.
-  if (!/^db\.[a-z0-9]+\.supabase\.co$/.test(host)) {
-    throw new Error("La semilla remota solo admite el host directo de Supabase; no admite poolers.");
+  const directo = /^db\.[a-z0-9]+\.supabase\.co$/.test(host);
+  // El host directo identifica un proyecto. Supavisor es regional: en Free el directo es solo
+  // IPv6, así que el pooler de sesión se admite solo con las dos habilitaciones explícitas.
+  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(host);
+  if (!directo && !(pooler && env.KIN_SEMILLA_POOLER === "si")) {
+    throw new Error(
+      "La semilla remota solo admite el host directo de Supabase; no admite poolers. " +
+        "En el plan Free ese host es solo IPv6 y una red sin IPv6 no puede alcanzarlo (connect EHOSTUNREACH). " +
+        "Para el pooler de sesión en el puerto 5432 exporta KIN_SEMILLA_POOLER=si " +
+        "y agrega ese host a KIN_SEED_HOSTS_PERMITIDOS.",
+    );
   }
   const allowed = (env.KIN_SEED_HOSTS_PERMITIDOS ?? "").split(",").map((entry) => entry.trim().toLowerCase());
   if (!allowed.includes(host)) {
     throw new Error(`Host ${host} no autorizado en KIN_SEED_HOSTS_PERMITIDOS. Nunca uses producción.`);
+  }
+  if (pooler && url.port === "6543") {
+    throw new Error(
+      "El puerto 6543 es el pooler en modo transacción. Las inserciones de la semilla necesitan una sesión: " +
+        "usa el modo sesión en el puerto 5432.",
+    );
   }
 
   // Pasar campos explícitos evita que el driver interprete parámetros de la URI como otro destino.

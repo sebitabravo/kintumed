@@ -11,6 +11,7 @@ import {
   BOTON_SECUNDARIO,
   CAMPO,
   CIFRAS_TABULARES,
+  ENLACE,
   ETIQUETA_CAMPO,
   TARJETA,
 } from "@/components/ui/clases";
@@ -116,6 +117,7 @@ if (Astro.locals.user) {
 
 const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tamanoPagina)) : 1;
 const columnasVisibles = definicion.columnas.filter((columna) => columna !== "id" || catalogo === "clave_traslado");
+const basesNoDisponibles = catalogo === "movil" && opciones.base.length === 0;
 
 const valorCelda = (valor: unknown): string => {
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
@@ -187,6 +189,14 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
             </div>
           </div>
 
+          {basesNoDisponibles && (
+            <Aviso tono="info">
+              <p id="base-sin-opciones">No se puede agregar un móvil hasta que haya una base vigente.</p>
+              <p>Las bases actuales están inactivas mientras la unidad confirma sus datos.</p>
+              <a class={ENLACE} href="/admin/catalogos?catalogo=base">Ver catálogo de bases</a>
+            </Aviso>
+          )}
+
           <form method="post" action="/api/admin/catalogos" data-astro-reload class="mt-5 grid gap-4 md:grid-cols-2">
             <input type="hidden" name="catalogo" value={catalogo} />
             {definicion.campos.map((campo) => (
@@ -198,7 +208,17 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                   </select>
                 )}
                 {campo.tipo === "referencia" && (
-                  <select id={`alta-${campo.nombre}`} name={campo.nombre} required class={CAMPO}>
+                  <select
+                    id={`alta-${campo.nombre}`}
+                    name={campo.nombre}
+                    required={!(campo.referencia === "base" && basesNoDisponibles)}
+                    disabled={campo.referencia === "base" && basesNoDisponibles}
+                    aria-describedby={campo.referencia === "base" && basesNoDisponibles ? "base-sin-opciones" : undefined}
+                    class={CAMPO}
+                  >
+                    {campo.referencia === "base" && basesNoDisponibles && (
+                      <option value="" selected disabled>No hay bases vigentes</option>
+                    )}
                     {(campo.referencia === "tipo_movil" ? opciones.tipo_movil : opciones.base).map((opcion) => (
                       <option value={opcion.id}>{opcion.etiqueta}</option>
                     ))}
@@ -224,7 +244,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
               </div>
             ))}
             <div class="sm:col-span-2">
-              <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+              <button type="submit" data-envio-spinner disabled={basesNoDisponibles} class={BOTON_PRIMARIO}>
                 <ContenidoEnvio textoCarga="Agregando elemento…">Agregar elemento</ContenidoEnvio>
               </button>
             </div>

@@ -137,6 +137,7 @@ export default defineConfig({
         globPatterns: [
           "_astro/**/*.{js,css,woff2}",
           "icons/**/*.{svg,png}",
+          "manual/index.html",
           "pwa/sin-conexion/index.html",
         ],
         // Sin exclusiones: 323186 bytes gzip. Esta lista mantiene el precache por debajo de 300000 bytes.

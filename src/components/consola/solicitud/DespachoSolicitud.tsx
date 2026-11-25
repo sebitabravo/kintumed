@@ -120,8 +120,8 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
   if (moviles.length === 0) {
     return (
       <p role="status" class="text-base text-ink">
-        No hay móviles disponibles del tipo requerido. La solicitud permanece programada; vuelva a intentarlo cuando
-        se libere un móvil.
+        No hay móviles disponibles del tipo requerido. La solicitud permanece programada. Administración debe
+        verificar que haya un móvil disponible asignado a una base vigente.
       </p>
     );
   }

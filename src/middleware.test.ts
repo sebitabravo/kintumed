@@ -59,6 +59,14 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/api/healthcheck")).toBe(false);
     });
 
+    it("abre /manual sin sesión, con y sin barra final, sin abrir rutas protegidas", () => {
+      expect(esRutaPublica("/manual")).toBe(true);
+      expect(esRutaPublica("/manual/")).toBe(true);
+      expect(esRutaPublica("/consola")).toBe(false);
+      expect(esRutaPublica("/pwa")).toBe(false);
+      expect(esRutaPublica("/admin")).toBe(false);
+    });
+
     it("reconoce activos estáticos y rutas internas de Astro", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
@@ -378,7 +386,7 @@ describe("onRequest middleware", () => {
     expectSecurityHeaders(res.headers);
   });
 
-  it.each(["/api/health", "/api/health/", "/estado", "/estado/"])(
+  it.each(["/api/health", "/api/health/", "/estado", "/estado/", "/manual", "/manual/"])(
     "deja pasar a un anónimo en %s sin consultar Auth", async (ruta) => {
       const res = (await onRequest(crearContexto(ruta), mockNext)) as Response;
 
@@ -451,6 +459,23 @@ describe("onRequest middleware", () => {
     expect(res).toBeInstanceOf(Response);
     expect((res as Response).status).toBe(302);
     expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("sirve /manual sin sesión y mantiene /consola protegida", async () => {
+    for (const ruta of ["/manual", "/manual/"]) {
+      const contextoManual = crearContexto(ruta);
+      const resManual = (await onRequest(contextoManual, mockNext)) as Response;
+      expect(resManual.status).toBe(200);
+      expect(mockNext).toHaveBeenCalled();
+      expect(contextoManual.redirect).not.toHaveBeenCalled();
+      vi.mocked(mockNext).mockClear();
+    }
+
+    const contextoConsola = crearContexto("/consola");
+    const resConsola = (await onRequest(contextoConsola, mockNext)) as Response;
+    expect(resConsola.status).toBe(302);
+    expect(contextoConsola.redirect).toHaveBeenCalledWith("/login");
     expect(mockNext).not.toHaveBeenCalled();
   });
 

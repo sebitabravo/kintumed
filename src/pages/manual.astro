@@ -1,0 +1,333 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
+import {
+  ETIQUETA_ROL_MANUAL,
+  PROPOSITO_MANUAL,
+  SECCIONES_MANUAL,
+  TITULO_MANUAL,
+} from "@/manual/contenido";
+
+export const prerender = true;
+
+// T2/S6: el índice agrupa las 18 secciones por área de trabajo (cada entrada muestra sus roles
+// exactos con PILDORA). Los títulos y cuerpos salen del módulo; aquí solo viven las etiquetas
+// de navegación y las opciones del filtro por rol (etiquetas de ETIQUETA_ROL_MANUAL).
+const GRUPOS_INDICE: readonly { titulo: string; ids: readonly string[] }[] = [
+  { titulo: "Acceso", ids: ["iniciar-sesion", "portada"] },
+  {
+    titulo: "Consola de solicitudes",
+    ids: ["bandeja-solicitudes", "nueva-solicitud", "detalle-solicitud", "gestion-cama", "historial-solicitud"],
+  },
+  {
+    titulo: "Gestión y administración",
+    ids: [
+      "indicadores-gestion",
+      "exportacion-estadistica",
+      "administracion-usuarios",
+      "administracion-catalogos",
+      "administracion-auditoria",
+    ],
+  },
+  {
+    titulo: "PWA de tripulación",
+    ids: ["pwa-atenciones", "pwa-hitos", "pwa-signos-incidentes", "pwa-entrega", "pwa-cierre"],
+  },
+  { titulo: "Modo sin conexión", ids: ["conexion-sin-internet"] },
+];
+
+const porId = new Map(SECCIONES_MANUAL.map((seccion) => [seccion.id, seccion]));
+const grupos = GRUPOS_INDICE.map((grupo) => ({
+  titulo: grupo.titulo,
+  secciones: grupo.ids.flatMap((id) => {
+    const seccion = porId.get(id);
+    return seccion ? [seccion] : [];
+  }),
+}));
+
+const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
+  { valor: "", etiqueta: "Todos los roles" },
+  ...Object.entries(ETIQUETA_ROL_MANUAL).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+];
+---
+
+<ConsolaLayout title={TITULO_MANUAL}>
+  <a
+    href="#contenido-manual"
+    class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex
+      focus:min-h-11 focus:items-center focus:rounded-control focus:bg-canvas focus:px-4 focus:text-base
+      focus:font-medium focus:text-ink focus:ring-2 focus:ring-focus"
+  >
+    Saltar al contenido del manual
+  </a>
+  <div data-entrar class="space-y-6 py-6">
+    <EncabezadoPagina titulo={TITULO_MANUAL} descripcion={PROPOSITO_MANUAL} />
+    <p>
+      <a class={ENLACE} href="/">Volver al inicio</a>
+    </p>
+
+    <details class={`${TARJETA} p-4 lg:hidden`}>
+      <summary class="flex min-h-11 cursor-pointer items-center text-base font-semibold text-ink">
+        Índice del manual
+      </summary>
+      <nav aria-label="Índice del manual">
+        <div class="space-y-2">
+          <label class={ETIQUETA_CAMPO} for="filtro-rol-manual-movil">Ver secciones de</label>
+          <select id="filtro-rol-manual-movil" class={`${CAMPO} ${ANILLO_FOCO}`} data-filtro-rol-manual>
+            {
+              OPCIONES_ROL.map((opcion) => (
+                <option value={opcion.valor} selected={opcion.valor === ""}>
+                  {opcion.etiqueta}
+                </option>
+              ))
+            }
+          </select>
+        </div>
+        {
+          grupos.map((grupo) => (
+            <div data-grupo-manual class="mt-4">
+              <h2 class="text-label font-semibold text-body">{grupo.titulo}</h2>
+              <ul class="mt-1 space-y-2">
+                {grupo.secciones.map((seccion) => (
+                  <li data-indice-manual={seccion.id}>
+                    <a class={ENLACE} href={`#${seccion.id}`} data-titulo-manual={seccion.id}>
+                      {seccion.titulo}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </details>
+
+    <div class="lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <nav aria-label="Índice del manual" class="hidden lg:block">
+        <div class={`${TARJETA} sticky top-6 max-h-[calc(100vh-3rem)] space-y-5 overflow-y-auto p-4`}>
+          <div class="space-y-2">
+            <label class={ETIQUETA_CAMPO} for="filtro-rol-manual">Ver secciones de</label>
+            <select id="filtro-rol-manual" class={`${CAMPO} ${ANILLO_FOCO}`} data-filtro-rol-manual>
+              {
+                OPCIONES_ROL.map((opcion) => (
+                  <option value={opcion.valor} selected={opcion.valor === ""}>
+                    {opcion.etiqueta}
+                  </option>
+                ))
+              }
+            </select>
+          </div>
+          {
+            grupos.map((grupo) => (
+              <div data-grupo-manual>
+                <h2 class="text-label font-semibold text-body">{grupo.titulo}</h2>
+                <ul class="mt-1 space-y-2">
+                  {grupo.secciones.map((seccion) => (
+                    <li data-indice-manual={seccion.id}>
+                      <a class={ENLACE} href={`#${seccion.id}`} data-titulo-manual={seccion.id}>
+                        {seccion.titulo}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </nav>
+
+      <div class="space-y-6">
+        <section class={`${TARJETA} space-y-2 p-4 sm:p-5`} aria-labelledby="titulo-busqueda-manual">
+          <h2 id="titulo-busqueda-manual" class="text-label font-semibold text-body">Búsqueda rápida</h2>
+          <label class={ETIQUETA_CAMPO} for="busqueda-manual">Buscar en el manual</label>
+          <input
+            id="busqueda-manual"
+            class={CAMPO}
+            type="search"
+            autocomplete="off"
+            placeholder="Por ejemplo: llegada, contraseña o sincronizar"
+          />
+          <p id="resultado-busqueda-manual" role="status" aria-live="polite" class="text-label text-body">
+            {SECCIONES_MANUAL.length} secciones en total.
+          </p>
+        </section>
+
+        <div id="contenido-manual" tabindex="-1" class="space-y-6 focus-visible:outline-none">
+          {
+            SECCIONES_MANUAL.map((seccion) => (
+              <section
+                id={seccion.id}
+                data-seccion-manual
+                data-roles-manual={seccion.roles.join(" ")}
+                aria-labelledby={`titulo-${seccion.id}`}
+                class={`${TARJETA} scroll-mt-6 space-y-4 p-5 sm:p-6`}
+              >
+                <div class="space-y-2">
+                  <h2
+                    id={`titulo-${seccion.id}`}
+                    data-titulo-manual={seccion.id}
+                    class="text-heading-small font-semibold text-ink"
+                  >
+                    {seccion.titulo}
+                  </h2>
+                  <p class="flex flex-wrap gap-2">
+                    {seccion.roles.map((rol) => (
+                      <span class={PILDORA}>{ETIQUETA_ROL_MANUAL[rol]}</span>
+                    ))}
+                  </p>
+                </div>
+                <div class="space-y-1">
+                  <h3 class="text-base font-semibold text-ink">Para qué sirve</h3>
+                  <p class="text-base text-body">{seccion.parrafo}</p>
+                </div>
+                <div class="space-y-1">
+                  <h3 class="text-base font-semibold text-ink">Paso a paso</h3>
+                  <ol class="list-decimal space-y-1 pl-6 text-base text-body">
+                    {seccion.pasos.map((paso) => (
+                      <li>{paso}</li>
+                    ))}
+                  </ol>
+                </div>
+                {seccion.offline && (
+                  <div class="space-y-1">
+                    <h3 class="text-base font-semibold text-ink">¿Qué hacer si se va el internet?</h3>
+                    <p class="text-base text-body">{seccion.offline}</p>
+                  </div>
+                )}
+                <div class="space-y-2">
+                  <h3 class="text-base font-semibold text-ink">Errores comunes</h3>
+                  <dl class="space-y-3">
+                    {seccion.errores.map((error) => (
+                      <div class="space-y-1">
+                        <dt class="text-base font-medium text-ink">{error.situacion}</dt>
+                        <dd class="text-base text-body">{error.salida}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </section>
+            ))
+          }
+        </div>
+
+        <section class={`${TARJETA} p-5`} aria-label="Versión para imprimir">
+          <p class="text-base text-body">
+            Este mismo contenido está en el archivo
+            <span class="font-semibold text-ink">MANUAL_USUARIO.md</span>
+            de la raíz del proyecto, listo para imprimir o exportar a PDF.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // T2/S6: filtros del manual (texto + rol) con resaltado. La lógica pura vive en
+    // @/manual/busqueda y se prueba en node; este pegamento solo toca el DOM con nodos de
+    // texto y createElement("mark"): la consulta nunca se interpreta como código de la página.
+    // Sin este script todo queda visible y el aviso conserva el total.
+    import {
+      normalizarBusqueda,
+      rangosEnTexto,
+      seccionVisible,
+      textoAvisoConteo,
+    } from "@/manual/busqueda";
+
+    const CLASE_MARCA = "bg-brand-soft text-ink";
+    const campo = document.getElementById("busqueda-manual");
+    const aviso = document.getElementById("resultado-busqueda-manual");
+    const cajas = Array.from(document.querySelectorAll("[data-seccion-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const entradas = Array.from(document.querySelectorAll("[data-indice-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const grupos = Array.from(document.querySelectorAll("[data-grupo-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const enlacesIndice = Array.from(document.querySelectorAll("a[data-titulo-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const filtrosRol = Array.from(document.querySelectorAll("[data-filtro-rol-manual]")).filter(
+      (nodo): nodo is HTMLSelectElement => nodo instanceof HTMLSelectElement,
+    );
+    // Desenvuelve las marcas anteriores y fusiona los nodos de texto divididos.
+    const restaurarMarcas = (raiz: Element): void => {
+      raiz.querySelectorAll("mark").forEach((marca) => {
+        marca.replaceWith(document.createTextNode(marca.textContent ?? ""));
+      });
+      raiz.normalize();
+    };
+    // Envuelve cada ocurrencia dentro de un nodo de texto, desde la última para no mover offsets.
+    const resaltarNodo = (nodo: Text, consulta: string): void => {
+      const rangos = rangosEnTexto(nodo.data, consulta);
+      for (let i = rangos.length - 1; i >= 0; i -= 1) {
+        const rango = rangos[i];
+        if (!rango) continue;
+        const resto = nodo.splitText(rango.fin);
+        const medio = nodo.splitText(rango.inicio);
+        const marca = document.createElement("mark");
+        marca.className = CLASE_MARCA;
+        marca.appendChild(medio);
+        nodo.parentNode?.insertBefore(marca, resto);
+      }
+    };
+    const resaltarRaiz = (raiz: Element, consulta: string): void => {
+      const caminante = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+      const nodos: Text[] = [];
+      let actual = caminante.nextNode();
+      while (actual) {
+        if (actual instanceof Text) nodos.push(actual);
+        actual = caminante.nextNode();
+      }
+      nodos.forEach((nodo) => resaltarNodo(nodo, consulta));
+    };
+    if (campo instanceof HTMLInputElement && aviso instanceof HTMLElement && cajas.length > 0) {
+      let rolElegido = "";
+      const aplicarFiltros = (): void => {
+        const consulta = normalizarBusqueda((campo.value ?? "").trim());
+        const hayFiltro = consulta !== "" || rolElegido !== "";
+        const visibles = new Set<string>();
+        cajas.forEach((caja) => {
+          const roles = (caja.dataset.rolesManual ?? "").split(" ").filter((rol) => rol !== "");
+          const visible = seccionVisible(roles, rolElegido, caja.textContent ?? "", consulta);
+          caja.hidden = !visible;
+          if (visible && caja.id) visibles.add(caja.id);
+        });
+        entradas.forEach((entrada) => {
+          const destino = entrada.dataset.indiceManual;
+          entrada.hidden = Boolean(destino) && !visibles.has(destino ?? "");
+        });
+        grupos.forEach((grupo) => {
+          const alguna = Array.from(grupo.querySelectorAll("[data-indice-manual]")).some(
+            (entrada) => entrada instanceof HTMLElement && !entrada.hidden,
+          );
+          grupo.hidden = !alguna;
+        });
+        cajas.forEach((caja) => restaurarMarcas(caja));
+        enlacesIndice.forEach((enlace) => restaurarMarcas(enlace));
+        if (consulta !== "") {
+          cajas.forEach((caja) => {
+            if (!caja.hidden) resaltarRaiz(caja, consulta);
+          });
+          enlacesIndice.forEach((enlace) => {
+            const id = enlace.dataset.tituloManual;
+            if (id && visibles.has(id)) resaltarRaiz(enlace, consulta);
+          });
+        }
+        aviso.textContent = textoAvisoConteo(cajas.length, visibles.size, hayFiltro);
+      };
+      campo.addEventListener("input", aplicarFiltros);
+      filtrosRol.forEach((filtro) => {
+        filtro.addEventListener("change", () => {
+          rolElegido = filtro.value ?? "";
+          filtrosRol.forEach((otro) => {
+            if (otro !== filtro) otro.value = rolElegido;
+          });
+          aplicarFiltros();
+        });
+      });
+    }
+  </script>
+</ConsolaLayout>

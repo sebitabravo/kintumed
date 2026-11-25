@@ -77,6 +77,9 @@ describe("DespachoSolicitud (CU-07, KIN-014)", () => {
   it("informa que no hay móviles compatibles y deja la solicitud programada (2a)", () => {
     const arbol = mostrar({ 0: [], 1: [TRIPULANTE] });
     expect(texto(arbol)).toContain("No hay móviles disponibles del tipo requerido");
+    expect(texto(arbol)).toContain(
+      "Administración debe verificar que haya un móvil disponible asignado a una base vigente.",
+    );
     expect(buscar(arbol, ({ type }) => type === "form")).toHaveLength(0);
   });
 

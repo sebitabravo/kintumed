@@ -39,7 +39,7 @@ export const REGLAS_METODOS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "POST /api/exportacion": ["jefatura"], // KIN-027 (CU-12): solo Jefatura genera archivos.
 };
 
-const RUTAS_SIN_SESION = new Set(["/estado", "/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
+const RUTAS_SIN_SESION = new Set(["/estado", "/manual", "/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
 
 // Rutas que solo exigen sesión, sin rol específico.
 const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/auth/token"]);

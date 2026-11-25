@@ -22,21 +22,29 @@ const usuario = Astro.locals.user;
       />
     </section>
 
-    {
-      !usuario && (
-        <section class="bloque bloque-2" aria-label="Acceso a la consola">
-          <a
-            href="/login"
-            class={`${TARJETA_INTERACTIVA} flex w-full max-w-sm items-center justify-between gap-4 p-5`}
-          >
-            <span class="min-w-0">
-              <span class="block text-heading-small font-semibold text-ink">Iniciar sesión</span>
-              <span class="mt-1 block text-base text-body">Ingrese con su cuenta para continuar.</span>
-            </span>
-            <Icono nombre="flecha-derecha" clase="size-5 shrink-0 text-brand" />
-          </a>
-        </section>
-      )
-    }
+    <section class="bloque bloque-2 space-y-4" aria-label="Acceso y ayuda">
+      {!usuario && (
+        <a
+          href="/login"
+          class={`${TARJETA_INTERACTIVA} flex w-full max-w-sm items-center justify-between gap-4 p-5`}
+        >
+          <span class="min-w-0">
+            <span class="block text-heading-small font-semibold text-ink">Iniciar sesión</span>
+            <span class="mt-1 block text-base text-body">Ingrese con su cuenta para continuar.</span>
+          </span>
+          <Icono nombre="flecha-derecha" clase="size-5 shrink-0 text-brand" />
+        </a>
+      )}
+      <a
+        href="/manual"
+        class={`${TARJETA_INTERACTIVA} flex w-full max-w-sm items-center justify-between gap-4 p-5`}
+      >
+        <span class="min-w-0">
+          <span class="block text-heading-small font-semibold text-ink">Ayuda / Manual</span>
+          <span class="mt-1 block text-base text-body">Consultar el manual de uso del sistema.</span>
+        </span>
+        <Icono nombre="flecha-derecha" clase="size-5 shrink-0 text-brand" />
+      </a>
+    </section>
   </div>
 </ConsolaLayout>

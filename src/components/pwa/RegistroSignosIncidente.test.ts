@@ -56,6 +56,13 @@ function buscar(nodo: unknown, coincide: (elemento: Nodo) => boolean): Nodo[] {
   ];
 }
 
+function texto(nodo: unknown): string {
+  if (typeof nodo === "string" || typeof nodo === "number") return String(nodo);
+  if (Array.isArray(nodo)) return nodo.map(texto).join("");
+  if (!nodo || typeof nodo !== "object") return "";
+  return texto((nodo as Nodo).props?.children);
+}
+
 const propsCerrada = {
   atencionId: "00000000-0156-4000-8000-000000000020",
   usuarioId: "00000000-0156-4000-8000-000000000021",
@@ -65,19 +72,15 @@ const propsCerrada = {
 };
 
 describe("RegistroSignosIncidente en cerrada (issue 156)", () => {
-  it("no valida ni encola control ni incidente", async () => {
+  it("no muestra formularios vacíos ni permite registros después del cierre", async () => {
     fijar.mockClear();
     const arbol = RegistroSignosIncidente(propsCerrada);
     const formularios = buscar(arbol, (elemento) => elemento.type === "form");
     for (const formulario of formularios) await formulario.props?.onSubmit?.(new Event("submit"));
+    expect(formularios).toHaveLength(0);
+    expect(texto(arbol)).toContain("La atención está cerrada. No se pueden registrar controles de signos.");
+    expect(texto(arbol)).toContain("La atención está cerrada. No se pueden registrar incidentes en ruta.");
     expect(fijar).not.toHaveBeenCalled();
-  });
-
-  it("impide que el navegador restaure los dos formularios", () => {
-    const arbol = RegistroSignosIncidente(propsCerrada);
-    const formularios = buscar(arbol, (elemento) => elemento.type === "form");
-    expect(formularios.map((formulario) => formulario.props?.id)).toEqual(["form-control", "form-incidente"]);
-    expect(formularios.every((formulario) => formulario.props?.autoComplete === "off")).toBe(true);
   });
 
   it("sigue mostrando el control mientras la atención está entregada (D-106.3)", () => {

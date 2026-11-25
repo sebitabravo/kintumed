@@ -75,4 +75,26 @@ describe("marcarEnvio", () => {
     expect(texto.hidden).toBe(false);
     expect(spinner.hidden).toBe(true);
   });
+
+  it("conserva deshabilitado un botón que viene bloqueado desde el HTML", () => {
+    const texto = { hidden: true };
+    const spinner = { hidden: false };
+    const boton = {
+      disabled: true,
+      textContent: "Agregar elemento",
+      dataset: {},
+      hasAttribute: (nombre: string) => nombre === "disabled",
+      querySelector: (selector: string) => {
+        if (selector === "[data-texto-envio]") return texto;
+        if (selector === "[data-spinner-envio]") return spinner;
+        return null;
+      },
+    };
+
+    restaurarEnvio(boton);
+
+    expect(boton.disabled).toBe(true);
+    expect(texto.hidden).toBe(false);
+    expect(spinner.hidden).toBe(true);
+  });
 });

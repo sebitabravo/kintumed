@@ -96,6 +96,7 @@ export default function RegistroSignosIncidente({
   useEffect(() => suscribirEstadoFicha(atencionId, setEstado), [atencionId]);
 
   useEffect(() => {
+    if (estado === "cerrada") return;
     let activo = true;
     let desuscribir = (): void => undefined;
     const reflejar = (
@@ -134,7 +135,7 @@ export default function RegistroSignosIncidente({
       activo = false;
       desuscribir();
     };
-  }, [usuarioId, versionManifiesto]);
+  }, [usuarioId, versionManifiesto, estado]);
 
   useEffect(() => {
     if (!puedeEnviarControl || enviandoControl) reforzarFormularioBloqueado("form-control");
@@ -226,6 +227,29 @@ export default function RegistroSignosIncidente({
     } finally {
       setEnviandoIncidente(false);
     }
+  }
+
+  if (estado === "cerrada") {
+    return (
+      <div class="space-y-6">
+        <section aria-labelledby="control-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+          <h2 id="control-titulo" class="text-heading-small font-semibold text-ink">
+            Control de signos
+          </h2>
+          <p role="status" class={`mt-4 ${claseAviso("neutro")}`}>
+            La atención está cerrada. No se pueden registrar controles de signos.
+          </p>
+        </section>
+        <section aria-labelledby="incidente-titulo" class={`${TARJETA} p-4 sm:p-6`}>
+          <h2 id="incidente-titulo" class="text-heading-small font-semibold text-ink">
+            Incidente en ruta
+          </h2>
+          <p role="status" class={`mt-4 ${claseAviso("neutro")}`}>
+            La atención está cerrada. No se pueden registrar incidentes en ruta.
+          </p>
+        </section>
+      </div>
+    );
   }
 
   return (

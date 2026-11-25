@@ -15,6 +15,7 @@ export const ETIQUETA_ROL: Record<UserRole, string> = {
 };
 
 const CERRAR_SESION: EnlaceNavegacion = { texto: "Cerrar sesión", href: "/logout" };
+const AYUDA_MANUAL: EnlaceNavegacion = { texto: "Ayuda", href: "/manual" };
 
 // Enlaces de la cabecera por rol. Los placeholders de vistas pendientes apuntan a su pantalla de inicio.
 export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
@@ -27,18 +28,21 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Usuarios", href: "/admin/usuarios" },
         { texto: "Auditoría", href: "/admin/auditoria" },
         { texto: "Catálogos", href: "/admin/catalogos" },
+        AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "operadora":
       return [
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" },
+        AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "gestor_cama":
       return [
         { texto: "Gestión de cama", href: "/consola/cama" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
+        AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "jefatura":
@@ -47,6 +51,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
         { texto: "Auditoría", href: "/admin/auditoria" },
+        AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "auditor":
@@ -54,9 +59,10 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Inicio", href: "/consola" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
+        AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "tripulacion":
-      return [{ texto: "Inicio", href: "/pwa" }, CERRAR_SESION];
+      return [{ texto: "Inicio", href: "/pwa" }, AYUDA_MANUAL, CERRAR_SESION];
   }
 }

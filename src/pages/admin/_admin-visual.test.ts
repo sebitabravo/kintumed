@@ -101,6 +101,13 @@ describe("port visual Hanami de administración (T7)", () => {
     expect(html).toContain("sombra-suave");
   });
 
+  it("las tarjetas del inicio ocupan la misma altura aunque cambie la descripción", async () => {
+    const html = await render(AdminIndexPage);
+    const tarjetas = html.match(/<a[^>]*tarjeta-interactiva[^>]*>/g) ?? [];
+    expect(tarjetas).toHaveLength(2);
+    for (const tarjeta of tarjetas) expect(tarjeta).toContain("h-full");
+  });
+
   it("la tabla de cuentas de usuarios es densa de 48 px con sombra suave y fila remarcada (S2)", async () => {
     const html = await render(UsuariosPage, "/admin/usuarios");
     const escritorio = (html.split('data-vista-adaptable="escritorio"')[1] ?? "").split(

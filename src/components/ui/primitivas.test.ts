@@ -161,6 +161,8 @@ describe("primitivas compartidas", () => {
     expect(apertura).toContain('role="region"');
     expect(apertura).toContain('tabindex="0"');
     expect(apertura).toContain('aria-label="Registros de auditoría de accesos"');
+    expect(apertura).toContain("focus-visible:outline-2");
+    expect(apertura).toContain("focus-visible:outline-focus");
   });
 
   it("sin scroll horizontal no agrega región ni tabindex al envoltorio", async () => {
@@ -172,6 +174,15 @@ describe("primitivas compartidas", () => {
     expect(apertura).not.toContain("tabindex");
     expect(apertura).not.toContain('role="region"');
     expect(apertura).not.toContain("aria-label");
+  });
+
+  it("permite conservar las tarjetas en tableta cuando la tabla requiere más espacio", async () => {
+    const html = await container.renderToString(VistaAdaptable, {
+      props: { escritorioDesde: "lg" },
+      slots: { escritorio: "<table></table>", movil: "<ul><li>Tarjeta</li></ul>" },
+    });
+    expect(html).toMatch(/data-vista-adaptable="escritorio" class="hidden lg:block/);
+    expect(html).toMatch(/data-vista-adaptable="movil" class="lg:hidden/);
   });
 
   it("mantiene intacta la transformación a tarjetas en móvil (T10a/S2)", async () => {

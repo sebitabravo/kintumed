@@ -37,6 +37,7 @@ interface Props {
 const { valorQ, filtros, errores, claves, opciones, propietarioElegido, propietarioBase } =
   Astro.props;
 const primerError = errores[0]?.campo;
+const etiquetaPropietario = opciones.find(({ valor }) => valor === propietarioElegido)?.etiqueta;
 const errorDe = (campo: CampoBandeja): string | undefined =>
   errores.find((error) => error.campo === campo)?.mensaje;
 // El default del rol no cuenta como filtro avanzado activo: sin cambios en la consulta el
@@ -77,9 +78,6 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
         aria-describedby={`ayuda-q${errorDe("q") ? " error-q" : ""}`}
         class={`${CAMPO} aria-invalid:border-alert-accent`}
       />
-      <p id="ayuda-q" class="text-caption text-body">
-        Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
-      </p>
       {errorDe("q") ? <p id="error-q" class="text-base text-ink">{errorDe("q")}</p> : null}
     </div>
 
@@ -130,11 +128,12 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
     <details class="detalle-animado md:w-max" open={abrirAvanzados ? true : undefined}>
       <summary
         aria-controls="filtros-avanzados"
-        class={`inline-flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap
+        class={`inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1
           rounded-pill px-4 text-base font-semibold text-brand boton-presion hover:bg-brand-soft
           hover:text-ink ${ANILLO_FOCO}`}
       >
-        Más filtros
+        <span>Más filtros</span>
+        {etiquetaPropietario && <span class="text-caption font-medium text-body">Propietario: {etiquetaPropietario}</span>}
         <span aria-hidden="true" class="text-muted">
           <Icono nombre="flecha-derecha" clase="size-5 rotate-90 indicador-detalle" />
         </span>
@@ -236,6 +235,9 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
       <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
     </button>
   </div>
+  <p id="ayuda-q" class="mt-2 text-caption text-body">
+    Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
+  </p>
 </form>
 
 <script>

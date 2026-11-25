@@ -91,7 +91,11 @@ const fechaHora = (valor: unknown): string => {
           {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
         </p>
 
-        <VistaAdaptable claseEscritorio="sombra-suave overflow-hidden rounded-surface border border-hairline bg-canvas">
+        <VistaAdaptable
+          escritorioDesde="lg"
+          claseEscritorio="sombra-suave overflow-x-auto rounded-surface border border-hairline bg-canvas"
+          nombreRegion="Tabla de solicitudes en gestión de cama"
+        >
           <table slot="escritorio" class="w-full text-left">
             <caption class="sr-only">Solicitudes en gestión de cama</caption>
             <thead class="border-b border-hairline bg-surface-soft">

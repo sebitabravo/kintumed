@@ -59,6 +59,7 @@ describe("/consola/exportacion (KIN-027)", () => {
     ]);
     const respuesta = await render("jefatura");
     const html = await respuesta.text();
+    expect(html).toMatch(/role="region" tabindex="0" aria-label="Tabla del registro de exportaciones"/);
     const movil = html.split('data-vista-adaptable="movil"')[1] ?? "";
 
     expect(movil).toMatch(/<dl[^>]*divide-y divide-hairline/);

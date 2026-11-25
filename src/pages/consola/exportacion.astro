@@ -127,7 +127,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
           {registros && registros.length === 0 ? (
             <p class="text-base text-body">Aún no hay exportaciones registradas en el piloto.</p>
           ) : (
-            <VistaAdaptable claseEscritorio="overflow-x-auto">
+            <VistaAdaptable claseEscritorio="overflow-x-auto" nombreRegion="Tabla del registro de exportaciones">
               <table slot="escritorio" class="w-full border-collapse text-left text-base">
                 <caption class="sr-only">Registro de exportaciones</caption>
                 <thead>

@@ -228,6 +228,11 @@ test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) =
     fullPage: false,
   });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const accion of await filaDesktop.getByRole("link").all()) {
+    expect((await accion.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+
   await page.setViewportSize({ width: 1024, height: 800 });
   const filaTablet = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
   await expect(page.locator("table")).toBeHidden();
@@ -235,7 +240,7 @@ test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) =
   const trasladoTablet = filaTablet.locator("dd").nth(1);
   const claveTablet = trasladoTablet.locator("span").nth(0);
   const recintoTablet = trasladoTablet.locator("span").nth(1);
-  await expect(claveTablet).toHaveCSS("white-space", "nowrap");
+  await expect(claveTablet).toHaveCSS("white-space", "normal");
   await expect(recintoTablet).toHaveClass(/(?:^|\s)text-caption(?:\s|$)/);
   await expect(recintoTablet).toHaveClass(/(?:^|\s)text-muted(?:\s|$)/);
   const anchoMaximoTablet = await trasladoTablet.locator("div").evaluate((element) =>

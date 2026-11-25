@@ -167,9 +167,12 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
     expect(lineas[1]).toContain("12:30");
   });
 
-  // KIN-032 exige objetivo táctil 44×44: debajo de 1408 los dos enlaces comparten línea con su
-  // min-h-11 intacto; desde 1408 se apilan en dos líneas del mismo ancho y el alto se recorta a
-  // min-h-0! para que la fila siga siendo de 48 px (rediseño Hanami, Tablas).
+  it("permite que la clave larga se envuelva dentro de la tarjeta", async () => {
+    const html = await render([{ ...FILA, clave: "Traslado a otro centro hospitalario" }]);
+    const tarjeta = html.split('<ul class="grid gap-3 md:grid-cols-2 xl:hidden">')[1] ?? "";
+    expect(tarjeta).toMatch(/class="block break-words text-ink">Traslado a otro centro hospitalario/);
+  });
+
   it("comparte línea los enlaces de detalle y los apila en dos líneas desde 1408 px", async () => {
     const html = await render();
     const fila = filaEscritorio(html);
@@ -177,7 +180,7 @@ describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
 
     expect(detalle).toMatch(/<div class="flex flex-nowrap gap-2 min-\[1408px\]:flex-col min-\[1408px\]:items-start">\s*<a/);
     expect(detalle).toContain("min-h-11");
-    expect(detalle).toContain("min-[1408px]:min-h-0!");
+    expect(detalle).not.toContain("min-[1408px]:min-h-0!");
     expect(detalle).toMatch(/<a[^>]*class="[^"]*whitespace-nowrap[^"]*"[^>]*>\s*Ver detalle/);
   });
 

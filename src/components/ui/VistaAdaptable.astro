@@ -3,15 +3,19 @@ interface Props {
   claseEscritorio?: string;
   claseMovil?: string;
   nombreRegion?: string;
+  escritorioDesde?: "md" | "lg";
 }
 
-const { claseEscritorio = "", claseMovil = "", nombreRegion = "Tabla" } = Astro.props;
+const { claseEscritorio = "", claseMovil = "", nombreRegion = "Tabla", escritorioDesde = "md" } = Astro.props;
+const claseVisibleEscritorio = escritorioDesde === "lg" ? "hidden lg:block" : "hidden md:block";
+const claseVisibleMovil = escritorioDesde === "lg" ? "lg:hidden" : "md:hidden";
 
 // La región con scroll horizontal (clase overflow-x-auto) no es alcanzable por teclado por sí sola
 // (regla scrollable-region-focusable): se vuelve role="region" con nombre accesible y tabindex="0"
 // para que el foco entre y el uso con flechas alcance el contenido desplazado. Consumidores sin
 // scroll no reciben atributos. La transformación a tarjetas en móvil permanece intacta.
 const conScrollHorizontal = claseEscritorio.split(/\s+/).includes("overflow-x-auto");
+const FOCO_REGION = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 // Entorno Hanami de la tabla densa (DESIGN.md, Tablas e inbox; T10a/S2): filas de 48 px, filetes
 // verticales de hairline entre columnas, cifras tabulares y hover de fila en brand-soft, aplicados
@@ -23,13 +27,18 @@ const TABLA_ESCRITORIO =
 
 <div
   data-vista-adaptable="escritorio"
-  class:list={["hidden md:block", TABLA_ESCRITORIO, claseEscritorio]}
+  class:list={[
+    claseVisibleEscritorio,
+    TABLA_ESCRITORIO,
+    claseEscritorio,
+    conScrollHorizontal && FOCO_REGION,
+  ]}
   role={conScrollHorizontal ? "region" : undefined}
   tabindex={conScrollHorizontal ? "0" : undefined}
   aria-label={conScrollHorizontal ? nombreRegion : undefined}
 >
   <slot name="escritorio" />
 </div>
-<div data-vista-adaptable="movil" class:list={["md:hidden", claseMovil]}>
+<div data-vista-adaptable="movil" class:list={[claseVisibleMovil, claseMovil]}>
   <slot name="movil" />
 </div>

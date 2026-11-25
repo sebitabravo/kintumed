@@ -94,6 +94,11 @@ describe("BarraFiltrosBandeja", () => {
     expect(html).not.toMatch(/<details[^>]*\sopen[\s>]/);
   });
 
+  it("muestra el responsable aplicado en el resumen de los filtros avanzados", async () => {
+    const html = await montar();
+    expect(html.match(/<summary[^>]*>[\s\S]*?<\/summary>/)?.[0]).toContain("Propietario: Operadora");
+  });
+
   it("abre el disclosure cuando un filtro avanzado trae valor (tipo de móvil, desde o hasta)", async () => {
     const conTipo = await montar({
       filtros: { ...FILTROS_BASE, tipoMovil: "BAS" },
@@ -139,6 +144,13 @@ describe("BarraFiltrosBandeja", () => {
     expect(limpiar).toBeGreaterThan(detalle);
     expect(filtrar).toBeTruthy();
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>/);
+  });
+
+  it("coloca la ayuda de búsqueda después de las acciones para alinear los campos", async () => {
+    const html = await montar();
+    const ayuda = html.indexOf('id="ayuda-q"');
+    expect(ayuda).toBeGreaterThan(html.indexOf('type="submit"'));
+    expect(html).toContain('aria-describedby="ayuda-q"');
   });
 
   it("asocia los errores de campo con aria-invalid y aria-describedby", async () => {

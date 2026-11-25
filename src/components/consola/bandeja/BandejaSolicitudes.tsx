@@ -132,10 +132,7 @@ const EnlaceDetalle = ({
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
   const etiqueta = enlace === historial ? "Ver historial" : "Ver detalle";
   return (
-    // KIN-032 exige objetivo táctil de 44×44: debajo de 1408 los dos enlaces comparten línea con
-    // su min-h-11 intacto (celda ≈ 175 px, ver colgroup). Desde 1408 el maqueta devuelve una línea
-    // a Tiempo, Estado, Propietario y Próxima acción y el ancho no alcanza para ambos seguidos: se apilan en dos
-    // renglones dentro de la fila de 48 px (recorte de alto heredado del rediseño, Tablas).
+    // En la tabla ancha las acciones se apilan dentro de la última columna y conservan su área táctil.
     <div
       class={apilado
         ? "flex flex-nowrap gap-2 min-[1408px]:flex-col min-[1408px]:items-start"
@@ -145,7 +142,7 @@ const EnlaceDetalle = ({
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-[1408px]:min-h-0!" : ""}`}
+          class={`${ENLACE} whitespace-nowrap font-semibold`}
         >
           {etiqueta}
         </a>
@@ -156,7 +153,7 @@ const EnlaceDetalle = ({
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold${apilado ? " min-[1408px]:min-h-0!" : ""}`}
+          class={`${ENLACE} whitespace-nowrap font-semibold`}
         >
           Ver historial
         </a>
@@ -532,7 +529,7 @@ export default function BandejaSolicitudes({
                       <dt class="col-span-5 font-medium text-muted">Traslado</dt>
                       <dd class="col-span-7 min-w-0 break-words text-ink">
                         <div class="max-w-xs">
-                          <span class="block md:whitespace-nowrap text-ink">{fila.clave}</span>
+                          <span class="block break-words text-ink">{fila.clave}</span>
                           <span class="block break-words text-caption text-muted">{fila.destino}</span>
                         </div>
                       </dd>

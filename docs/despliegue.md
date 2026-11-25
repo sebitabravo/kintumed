@@ -1,12 +1,16 @@
 # Despliegue
 
-**Pendiente de KIN-034:** no hay staging dedicado ni evidencia archivada del piloto. El proyecto Vercel
-`sebitabravo-projects/kintumed` ya responde; la base nueva sigue vacía hasta
-[aplicar el esquema](#aplicar-el-esquema-a-la-base-del-despliegue). La preparación de servicios externos
-corresponde al dueño del repositorio.
+**KIN-034 cerrada.** El piloto sintético opera en el proyecto Vercel `sebitabravo-projects/kintumed`, con el alias
+<https://kintumed.vercel.app> y Supabase `kintumed-prod`. Se descartó staging y se eliminó su proyecto.
+La [guía de staging](configuracion-staging.md) queda como referencia, no como paso obligatorio.
 
-- Para usar la aplicación sin desplegar: [entorno local del README](../README.md#entorno-local).
-- Para preparar staging: [guía de staging](configuracion-staging.md). Usa el mismo script de esquema.
+**Verificación en producción (25-nov-2026, v1.0.0):** `/api/health` en `ok`, inicio de sesión con la cuenta de
+operadora demo (HTTP 200), acceso a `/consola` y bandeja con sesión (HTTP 200). La [prueba móvil][prueba-móvil]
+también verificó el render en Safari iOS, el inicio de sesión en WebKit y el control del service worker.
+
+[prueba-móvil]: requisitos.md#prueba-móvil-en-producción
+
+Para usar la aplicación sin desplegar, consulta el [entorno local del README](../README.md#entorno-local).
 
 ## Crear el proyecto en Vercel (región gru1)
 
@@ -14,20 +18,20 @@ corresponde al dueño del repositorio.
    Para la implementación institucional corresponde Vercel Pro.
 2. Preset: Astro. El adaptador `@astrojs/vercel` y `output: "server"` ya están en `astro.config.mjs`.
 3. Región de las funciones: `gru1` (São Paulo).
-4. Dominio: el `*.vercel.app` asignado.
+4. Dominio público del piloto: `kintumed.vercel.app`.
 
 ## Variables de entorno en la plataforma
 
-Cargar las variables según el proyecto y el entorno (ver [configuración de entornos](configuracion-entornos.md)
-y [variables de staging](configuracion-staging.md#crear-supabase-y-vercel)). No guardar valores en el repositorio.
+Las variables de Production están configuradas para `kintumed-prod`. Consulta los nombres y el alcance de cada
+variable en [configuración de entornos](configuracion-entornos.md). No guardes valores en el repositorio.
 
 ## Ramas y entornos
 
 | Rama | Despliegue | Base de datos |
 |---|---|---|
-| `main` | Production del proyecto de producción | `kintumed-prod` |
-| `develop` | Production del proyecto Vercel dedicado a staging | `kintumed-staging` |
-| `feat/` o `fix/` con PR | Preview, si se habilita; no es el staging canónico | Solo sintética, nunca producción |
+| `develop` | Producción del piloto por deploy hook | `kintumed-prod` |
+| `main` | No es la fuente del despliegue actual | — |
+| `feat/` o `fix/` con PR | Preview opcional, no requerido para desplegar | Solo sintética y aislada |
 
 Con D-114 el CI solo tiene disparo manual y no arranca sin cuota. Mientras tanto, la verificación se hace en local
 según [D-114](decisiones.md); eso no vuelve verdes los checks de GitHub. A `main` solo se llega tras la
@@ -35,10 +39,9 @@ validación docente.
 
 ## Deploy hook de `develop`
 
-Hoy el despliegue de `develop` en el proyecto Vercel `sebitabravo-projects/kintumed` se dispara con un
-**deploy hook**. Está en **Settings → Git → Deploy Hooks**, atado a la rama elegida al crearlo. La URL es un
-secreto: no copiarla al repositorio, a un issue ni al chat. Revocar el hook no aplica el esquema ni cambia
-las variables.
+El **deploy hook** de `develop` dispara el despliegue de producción que sirve el alias `kintumed.vercel.app`.
+Está en **Settings → Git → Deploy Hooks**, ligado a la rama elegida al crearlo. Su URL es un secreto, no es el alias
+público: no copiarla al repositorio, a un issue ni al chat. Revocar el hook no aplica el esquema ni cambia variables.
 
 - **Revocar:** en esa lista, borra el hook de `develop`. La URL deja de crear despliegues. Los despliegues ya
   publicados no se eliminan.
@@ -48,10 +51,10 @@ las variables.
 
 ## Aplicar el esquema a la base del despliegue
 
-La base nueva está vacía: `/api/health` marca `base: degradado` porque `tipo_movil` aún no existe. No aplicar
-el esquema desde el dashboard ni con `vercel env pull`. La integración marca sus valores como sensibles;
-`vercel env pull` los bajaría a un archivo local o no los incluiría, y `DATABASE_URL` no es una variable de
-Vercel. Copiar la cadena desde Supabase → **Settings → Database → Direct connection**.
+El esquema y la semilla sintética ya se aplicaron en `kintumed-prod`. Usa este procedimiento al inicializar una
+base o aplicar migraciones pendientes; no es necesario repetir la semilla después de cada despliegue. No aplicar
+el esquema desde el dashboard ni usar `vercel env pull` para obtener la conexión. Copiar la cadena desde
+Supabase → **Settings → Database → Direct connection**.
 
 Forma, con marcadores, nunca con la contraseña real:
 
@@ -64,8 +67,8 @@ El plan Free exige IPv6 para el host directo. No usar el pooler de transacción 
 Si la red no tiene IPv6, el esquema puede ir por el pooler de sesión y la semilla va aparte:
 [Red sin IPv6](#red-sin-ipv6).
 
-Desde el checkout del commit desplegado (hoy, `develop`), un solo comando. Las barras continúan la misma
-línea. El script imprime solo el host y no aplica nada si falta `KIN_ESQUEMA_CONFIRMAR=si`.
+Desde el checkout del commit que se va a desplegar, un solo comando. Las barras continúan la misma línea.
+El script imprime solo el host y no aplica nada si falta `KIN_ESQUEMA_CONFIRMAR=si`.
 `KIN_SEMILLA_DEMO=si` carga catálogos y la semilla sintética; omitirlo si solo se quiere el esquema.
 
 ```bash
@@ -87,7 +90,7 @@ En el plan Free, `db.<referencia>.supabase.co` es solo IPv6. Sin IPv6 la conexi�
 6543 (modo transacción). Después, carga la semilla aparte. Sustituye el host si **Connect → Session pooler**
 muestra otro. Hacen falta las dos habilitaciones: `KIN_SEMILLA_POOLER=si` y ese host en
 `KIN_SEED_HOSTS_PERMITIDOS`. El host del pooler es regional: confirma que el usuario de la URI sea
-`postgres.<referencia>` de este proyecto, no de producción.
+`postgres.<referencia>` del proyecto autorizado, no de otro proyecto.
 
 ```bash
 (
@@ -105,34 +108,30 @@ Al terminar, el script cuenta las tablas de `public`, comprueba `tipo_movil`, `c
 `solicitud_traslado`, y exige RLS habilitada y forzada en todas. Después, contra el dominio del piloto:
 
 ```bash
-curl -fsS -i "https://<dominio-del-piloto>/api/health"
-curl -fsS -i "https://<dominio-del-piloto>/login"
+curl -fsS -i https://kintumed.vercel.app/api/health
+curl -fsS -i https://kintumed.vercel.app/login
 ```
 
 - `/api/health`: HTTP 200 y `{"estado":"ok","componentes":{"base":"ok","auth":"ok"}}`. Un `base:
   degradado` indica que la sonda no pudo leer `tipo_movil`.
 - `/login`: HTTP 200.
-- Login sintético: la semilla crea perfiles en `public.usuario`, no cuentas de Auth. El dueño vincula una
-  cuenta sintética al UUID de la fila, como en
-  [staging](configuracion-staging.md#aplicar-drizzle-rls-y-semilla). Sin contraseñas en Git ni en este
-  documento. No usar un RUT ni un nombre real de paciente.
+- Inicio de sesión: la cuenta sintética `operadora@kintumed.demo` está habilitada en producción. Si se recrea la
+  base, el dueño vincula la cuenta de Auth al UUID del perfil en `public.usuario`; la semilla no crea cuentas de Auth.
+  No guardar contraseñas ni usar un RUT o un nombre real de paciente.
 
-## Monitoreo con UptimeRobot (/api/health cada 5 min)
+## Monitoreo en producción
 
-El endpoint de KIN-030 es `GET https://<dominio-del-piloto>/api/health` (en local: `http://localhost:4321/api/health`).
-No requiere sesión y sus respuestas no se almacenan en caché (`Cache-Control: no-store`).
+La [página pública de estado](https://kintumed.vercel.app/estado) muestra el estado y el historial de las sondas
+propias de base y Auth. Las muestras se registran con visitas a la página y con el cron diario de keep-alive.
+El porcentaje de muestras sanas no mide tiempo de disponibilidad ni acredita el SLA-01.
+
+La sonda de KIN-030, `GET https://kintumed.vercel.app/api/health`, no requiere sesión y sus respuestas no se
+almacenan en caché (`Cache-Control: no-store`).
 
 - **200:** `{"estado":"ok","componentes":{"base":"ok","auth":"ok"}}`. La aplicación, Postgres y Auth respondieron.
 - **503:** `{"estado":"degradado","componentes":{"base":"degradado","auth":"ok"}}`, por ejemplo. La aplicación
   respondió, pero cada componente marcado `degradado` falló o agotó su tiempo de espera. Si ambos fallan,
   ambos se marcan `degradado`. El cuerpo no incluye detalles internos.
-
-La configuración del monitor de KIN-030 requiere el despliegue: pendiente de KIN-034.
-
-1. Crear un monitor HTTP en UptimeRobot que consulte esta URL cada 5 minutos y trate un 503 o la falta de
-   respuesta como caída. Las consultas también sirven de keep-alive para el piloto en Supabase Free.
-2. Configurar una alerta por correo y verificar que el equipo la reciba.
-3. Registrar la disponibilidad mensual del piloto; objetivo: ≥ 99,0 % (KPI-S1, SLA-01).
 
 ## Tareas programadas (Vercel Cron)
 
@@ -144,12 +143,11 @@ La configuración del monitor de KIN-030 requiere el despliegue: pendiente de KI
 | `/api/cron/cierre-mes` | `0 5 1 * *` | Día 1 de cada mes en la hora de las 05:00 UTC |
 
 En Hobby la ejecución puede ocurrir en cualquier minuto de la hora indicada. El keep-alive usa las mismas sondas
-que `/api/health` (200 sano, 503 degradado). No sustituye el monitor de 5 minutos para medir SLA-01.
+que `/api/health` (200 sano, 503 degradado). No aporta el muestreo cada 5 minutos para medir SLA-01.
 
-Antes de desplegar, aplicar el esquema con el [comando único](#aplicar-el-esquema-a-la-base-del-despliegue)
-(`drizzle/` primero, después `supabase/migrations/`). En staging, el mismo script y las
-[comprobaciones de esa guía](configuracion-staging.md#aplicar-drizzle-rls-y-semilla).
-Configurar `CRON_SECRET` en Production como variable de servidor, con un valor aleatorio de al menos 32 caracteres.
+Si hay migraciones pendientes, aplicar el esquema con el [comando único](#aplicar-el-esquema-a-la-base-del-despliegue)
+(`drizzle/` primero, después `supabase/migrations/`). La variable de servidor `CRON_SECRET` va en Production;
+al configurarla o rotarla, usar un valor aleatorio de al menos 32 caracteres.
 Vercel envía `Authorization: Bearer <CRON_SECRET>`. Las rutas no usan cookies ni sesión; sin secreto configurado
 (o si el Bearer falta o no coincide) responden 401. No guardar el valor en Git ni imprimirlo en logs o terminal.
 
@@ -160,10 +158,9 @@ la exportación de jefatura sigue en `/api/exportacion`. Un reintento devuelve e
 `yaCerrado: true`. Si falla el registro de auditoría después de persistir el corte, responde 503; un reintento
 repara la auditoría sin recalcular. La base impide que dos invocaciones dupliquen el corte o su auditoría.
 
-Verificación de cron pendiente de KIN-034. En Vercel, comprobar ambas tareas en **Settings → Cron Jobs** y filtrar
-los **Runtime Logs** por ruta y ventana UTC. Buscar 200; si aparece 401, revisar el secreto sin inspeccionar la
-cabecera. Para
-el cierre también debe existir una fila del período en `cierre_periodo` y una en `auditoria_acceso`, con acción
+Para verificar las tareas programadas, revisar **Settings → Cron Jobs** en Vercel y filtrar los **Runtime Logs**
+por ruta y ventana UTC. Buscar 200; si aparece 401, revisar el secreto sin inspeccionar la cabecera. Para el cierre
+también debe existir una fila del período en `cierre_periodo` y una en `auditoria_acceso`, con acción
 `cierre_mes` y recurso `/api/cron/cierre-mes/AAAA-MM`. Revisar solo el período, el estado y la hora del registro.
 Si hay un 503 del cierre, reintentar mientras ese mes siga siendo el período anterior: no acepta fechas por URL.
 
@@ -210,8 +207,9 @@ predeterminada y comprobar ejecuciones reales. Hasta entonces no se acredita un 
   `pending` para explicar lo que falta. Descarga el artefacto desde el run y, junto al `.dump.sha256`, verifica
   el hash con `sha256sum -c archivo.dump.sha256` o `shasum -a 256 -c archivo.dump.sha256` en macOS.
 
-Los [runbooks de continuidad y respaldo](operacion/runbooks.md) describen los incidentes y el ensayo local. Para
-el disparo, el destino y la retención del workflow, aplica esta sección en lugar de la programación anterior.
+Se ensayó el respaldo y la restauración en un destino PostgreSQL local desechable, según los
+[runbooks de continuidad y respaldo](operacion/runbooks.md). Ese ensayo no acredita recuperación operativa (CP-15).
+Para el disparo, el destino y la retención del workflow, aplica esta sección en lugar de la programación anterior.
 
 ## Protección de ramas y CI obligatoria (D-40, D-41 y D-45)
 
@@ -229,8 +227,8 @@ cuando el job haya corrido al menos una vez en un PR.
 
 ## Checklist previa a demo (gate G6)
 
-Archivo y ejecución de la checklist: pendiente de KIN-034. Debe incluir como mínimo: sin secretos en el repositorio,
-`service_role` fuera del cliente y datos solo sintéticos.
+La checklist es parte del [protocolo de evaluación](protocolo-evaluacion.md), no un paso de KIN-034. Antes de la demo,
+verificar que `service_role` quede en el servidor, que los datos sean sintéticos y que el repositorio no tenga secretos.
 
 ## Ruta a la implementación institucional
 

@@ -1,8 +1,31 @@
 # TODO de la IA
 
-Estado al 13-nov-2026. Aquí quedan solo lo que **no se cierra con código** (pendientes humanos y bloqueos externos), las
-limitaciones aceptadas con su motivo y las notas técnicas vigentes. El historial de decisiones está en
-`docs/decisiones.md`; el de cada issue, en sus comentarios y PR.
+Estado al 25-nov-2026. La lista activa contiene solo bloqueos externos. El historial de decisiones está en
+[decisiones](decisiones.md); el de cada issue, en sus comentarios y PR.
+
+## Pendientes de terceros
+
+| Pendiente | Dueño | Qué falta |
+|---|---|---|
+| SUS (KIN-035, KIN-036) | Docente; unidad del HHHA si aplica | Aprobar el protocolo y la convocatoria. |
+| Gate G0 (KIN-043) | HHHA | Autorizar por escrito la evaluación con funcionarios. |
+| Claves 8 y 11 (KIN-042) | Operadora de la unidad | Confirmar significado y reglas de la 8 y nombre de la 11. |
+| RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
+
+El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el
+[protocolo y consentimiento](protocolo-evaluacion.md) al escenario aprobado. Sin G0 no se convoca a funcionarios
+ni hay uso clínico o conexión al hospital. El docente puede aprobar la alternativa con estudiantes tras el RFC-001.
+
+La clave 8 está inactiva. La 11 está activa por D-120 sin cambio de descripción; queda pendiente confirmar su nombre.
+
+## Resuelto con el despliegue (25-nov-2026)
+
+- **Variables de entorno:** configuradas en Vercel Production para Supabase `kintumed-prod`.
+- **Cuenta de operadora:** cuenta sintética habilitada; inicio de sesión y acceso a la bandeja verificados.
+- **Monitoreo:** sonda `/api/health` operativa y [página de estado propia](https://kintumed.vercel.app/estado).
+- **Respaldo:** ensayo de respaldo y restauración en PostgreSQL local desechable; no acredita CP-15 ni un RPO de 24 h.
+
+Ver [Despliegue](despliegue.md) para el estado de producción y el procedimiento operativo.
 
 ## Cerrado en la auditoría de deuda (13-nov-2026)
 
@@ -27,79 +50,6 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
 - Pruebas: CP-17 contra la base y no contra la función probada, paginación de cuentas determinista, regresiones para
   cada defecto corregido.
 
-## Auditoría de issues (24-nov-2026)
-
-Ninguna issue cerrada quedó sin trabajo en el repo: las 35 cerradas con código tienen implementación y prueba. Huecos
-parciales detectados y su estado:
-
-- #22: falta la instalación física en Android (humano).
-- #25: CP-05 sin ejecutar y P-1/P-2 de D-104 por confirmar.
-- #26: CP-05 y CU-23 con conflicto de mapeo.
-- #29: la corrida en CI quedó bloqueada por la cuota de Actions (D-114).
-- #124: causa del flake sin confirmar sin artifacts de CI; en local 445 verdes.
-- #125: E2E del retorno desde el fallback agregado hoy.
-
-#20 (criterios del issue sin tildar al cerrarlo) y #12 (huella md5 desactualizada frente a
-`tests/integration/seed.test.ts`) son brechas de registro, no de código: quedan anotadas para corregir en el issue, no
-en el repo. #7: el banner de RF-21 ya no existe por D-26; es un criterio obsoleto, no un faltante.
-
-## Pendientes humanos (no se cierran con código)
-
-Cada uno tiene dueño y no se inventa una resolución.
-
-1. **CI de GitHub Actions sin cuota** (titular de la cuenta GitHub). Cada job muere al segundo sin ejecutar pasos y el
-   check-run declara: «The job was not started because recent account payments have failed or your spending limit needs
-   to be increased». El CI quedó en modo manual (D-114, commit `de729dc`): `ci.yml` hoy solo corre por
-   `workflow_dispatch`; los disparos de `push` y `pull_request` se retiraron con los siete jobs intactos y los pasos
-   para volver atrás están en el comentario inicial del propio archivo.
-   - Pendiente concreto: revisar «Billing & plans» (pagos fallidos o subir el spending limit) y reactivar el CI con los
-     disparos automáticos según ese comentario.
-   - Mientras tanto el gate es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites e2e; los PR se
-     mergean con `--admin` declarando la evidencia.
-   - Con cuota: correr los jobs `integration` y `e2e` y retirar el reintento del flake de `playwright.config.ts` solo
-     después de varias corridas verdes.
-2. **Licencia (D-16).** Comunicación a la Dirección de Transferencia Tecnológica de INACAP **antes del 7-dic-2026**
-   (Política de PI, §5.4) y conformidad escrita de Luis Huiriqueo como coautor (Ley 17.336, art. 23; hoy consta por
-   WhatsApp). El repositorio no debe publicarse ni transferirse (KIN-040) antes.
-3. **Claves y catálogos (KIN-042, D-31).** Claves 3, 5, 7/1 y 8, la expansión de «S. T» y CAT, la equivalencia del tipo
-   de móvil AEROMÉDICO y la activación de la clave 11. No se cargan hasta que la unidad las confirme.
-4. **Gate G0 (KIN-043) y RFC-001 (KIN-041).** Autorización para evaluar con funcionarios del HHHA y resolución con el
-   docente y la contraparte. Sin G0 no se convoca a funcionarios del HHHA; no hay uso clínico ni conexión al hospital.
-   - **Protocolo y consentimiento (KIN-035, #41):** [Versión para firma](protocolo-evaluacion.md). G0 sigue sin
-     aprobación; en su ausencia corresponde el respaldo con estudiantes de la carrera, revisión heurística y
-     escenarios sintéticos completos. Antes de convocar, registrar la decisión de #47, completar los campos
-     aplicables y obtener la firma docente (también la de la unidad del HHHA si se habilita A). No se ha ejecutado.
-5. **Datos reales.** Ninguna planilla ni fila real entra al repositorio. Cargar agregados reales exige excepción escrita
-   del dueño y acuerdo del HHHA; la especificación de columnas del Excel de la unidad (KIN-027) la entrega quien tenga la
-   planilla, sin filas.
-6. **Sustentabilidad y base legal (KIN-045).** [Evaluación y fuentes](sustentabilidad.md). Resuelto el 24-nov-2026:
-   se incorporó la cita del artículo 16 bis y se actualizó la vigencia de la Ley N.º 21.719 tras la Ley N.º 21.855.
-   El docente o asesor jurídico aún debe cotejar el inciso 2, letra c), del artículo 16 bis y el artículo 16
-   quinquies, y revisar anonimización y seguridad. La eventual excepción no sustituye G0. El docente debe registrar
-   la revisión de las cinco evaluaciones y su fecha.
-7. **Cuenta E2E de tripulación para CP-05** (`E2E_TRIPULACION_CLAVE`, dueño; `docs/configuracion-supabase.md`, «Cuenta
-   E2E de tripulación»). Sin ella `tests/e2e/fat.spec.ts` falla a propósito.
-8. **Acceso demo a la consola.** La semilla crea las 9 filas de `usuario` pero no las cuentas de Supabase Auth; el dueño
-   elige el mecanismo de acceso sin contraseña en el repo.
-9. **Instrucción operativa a la unidad (D-57).** En el texto libre de alta, rechazo y cama usar solo códigos sintéticos
-   (`PAC-0001`), nunca nombres ni RUT reales. Responsable: dueño con la operadora.
-10. **Protección de ramas.** Aplicada el 18-oct-2026 (D-45); el dueño confirma en Settings que coincide: una aprobación de
-    otra persona y los checks `typecheck`, `lint`, `test`, `build` e `integration`. `windows` no es check requerido.
-11. **Windows 11.** Validación real de `db:start` y del flujo completo por una persona con Windows 11 (Luis). El job
-    `windows` de CI corre la suite unitaria; el stack de Supabase en Windows no está verificado.
-12. **Tablero.** Activar en Project → Workflows «Item added to project» → Backlog y «Pull request merged» → Hecho; la API
-    de GitHub no lo permite.
-13. **Planificación.** Replanificar el cronograma con el dueño (Figura 26 del Informe 2) y confirmar con el docente la
-    rotación del rol de jefe de proyecto en un equipo de dos.
-14. **Reset local de la semilla.** Resuelto el 24-nov-2026 con la reconstrucción de la base local. El procedimiento
-    para el próximo caso (los E2E dejan filas que el chequeo de semilla rechaza): `supabase db reset` deja la base
-    vacía y después siguen los pasos 3 a 5 de `docs/configuracion-supabase.md` (`pnpm db:migrate`,
-    `pnpm exec supabase migration up --db-url "$DATABASE_URL"` y `pnpm db:seed`). Toda reconstrucción destruye datos
-    locales: exige confirmación contra la base local correcta; nunca contra una base remota.
-15. **Videos de KIN-024.** Los tres videos (≈50 MB, `docs/media/`) ya están en el historial de git; quitarlos del árbol no
-    reduce el repositorio y reescribir historia no se justifica en un repositorio privado. Publicarlos fuera del repo
-    es una decisión de difusión del dueño.
-
 ## Limitaciones aceptadas, con su motivo
 
 - **Sin jitter en la espera de reintento ni corrección del reloj del dispositivo.** El Informe 2 fija la curva
@@ -112,7 +62,7 @@ Cada uno tiene dueño y no se inventa una resolución.
 - **Pruebas que exigen dos builds o dos pestañas reales:** IndexedDB con una conexión retenida durante una actualización
   de esquema y actualización del Service Worker (`waiting` → `activated`) con eventos pendientes. El código de
   `blocked`, `blocking` y `terminated` existe y el build verifica el precache (`pnpm test:sw-build`); la prueba E2E
-  completa necesita desplegar dos versiones y se hará en el piloto.
+  completa requiere desplegar dos versiones.
 - **Fallback `/pwa/sin-conexion` sin red en E2E.** El Service Worker de desarrollo no precachea la página; el build sí
   (`scripts/pwa/verificar-sw.mjs`) y el reintento tiene prueba de contrato.
 - **Tripulación sin cola local.** Si IndexedDB no abre, los hitos usan el endpoint en línea y el cierre se envía directo
@@ -132,17 +82,6 @@ Cada uno tiene dueño y no se inventa una resolución.
   falla por corridas previas; el selector muerto de la hamburguesa en `matriz-roles.spec.ts` se corrigió en esta
   misma ronda (24-nov-2026) hacia la franja móvil del rediseño, con la verificación y el umbral de 44 px intactos).
 - **Regla de imports del dominio.** El guard local no emite diagnóstico propio para `import x = require(...)` hacia un
-  adaptador; el ESLint predeterminado ya rechaza `require`, así que no es un escape real. Agregar una prueba explícita
-  si se amplía la regla.
-- **Monitoreo.** `src/repo-guardas.test.ts` tuvo una medición aislada de 20 s sin reproducir (13 corridas locales,
-  la más lenta 461 ms). Reabrir si aparece en CI con logs.
+  adaptador; el ESLint predeterminado ya rechaza `require`, así que no es un escape real.
 - **KPI-P6 / SLA-03 (KIN-027).** El cálculo de días hábiles para la entrega del registro estadístico usa solo
-  lunes–viernes en zona `America/Santiago`; no incluye feriados chilenos hasta que el dueño entregue un calendario
-  acordado con la unidad.
-
-## Fuera de alcance: trabajo futuro (no es deuda)
-
-Los issues abiertos KIN-026 a KIN-047 (KPI, exportación, auditoría paginada, health check, k6, axe en todas las páginas,
-backup, despliegue, evaluación, documentación final, tag v1.0.0, política de logout offline) son trabajo futuro del
-plan; el repo pide un issue a la vez y sin inventar alcance. Excepción: KIN-029 (auditoría paginada) quedó
-implementado en esta rama (24-nov-2026); el issue sigue abierto y se cierra con su revisión y PR.
+  lunes–viernes en zona `America/Santiago`; no incluye feriados chilenos.

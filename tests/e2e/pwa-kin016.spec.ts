@@ -241,7 +241,7 @@ test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", 
   await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
   await expect(
     page.getByText(
-      "Sin conexión y sin copia vigente. Conectate a la red para ver esta ficha.",
+      "Esta ficha no tiene una copia vigente. Conecte el dispositivo a una red e intente nuevamente.",
       { exact: true },
     ),
   ).toBeVisible();

@@ -9,6 +9,7 @@ import HistorialPage from "./consola/historial/[id].astro";
 
 const ID = "550e8400-e29b-41d4-a716-446655440000";
 const ACTOR_ID = "550e8400-e29b-41d4-a716-446655440001";
+const VIEWER_ID = "550e8400-e29b-41d4-a716-446655440002";
 const CARGADO = {
   solicitud: {
     id: ID,
@@ -51,7 +52,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
       params: { id },
       locals: {
         supabase: {},
-        user: { id: ACTOR_ID, rol, email: `${rol}@kintumed.local` },
+        user: { id: VIEWER_ID, rol, email: `${rol}@kintumed.local` },
       } as unknown as App.Locals,
     });
 
@@ -61,7 +62,8 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(respuesta.status).toBe(200);
     expect(html).toContain("N.º 6001");
-    expect(html).toContain(ACTOR_ID);
+    expect(html).not.toContain(ACTOR_ID);
+    expect(html).toContain("Participante 1");
     expect(html).toContain("Registro de la solicitud");
     expect(html).toContain("Ocurrido:");
     expect(html).toContain("Recibido:");
@@ -125,7 +127,28 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(html).toContain("Estado reconstruido");
     expect(html).toContain("El estado reconstruido no coincide");
-    expect(html).toContain(ACTOR_ID);
+    expect(html).not.toContain(ACTOR_ID);
+    expect(html).toContain("Participante 1");
+  });
+
+  it("identifica participantes de forma consistente y presenta los textos del evento como datos", async () => {
+    const entrada = CARGADO.entradas[0]!;
+    adaptador.cargarHistorialSolicitud.mockResolvedValue({
+      ok: true,
+      historial: { ...CARGADO, entradas: [
+        entrada,
+        { ...entrada, actor: "otro", detalle: "<strong>Recinto de prueba</strong>" },
+        entrada,
+        { ...entrada, actor: "—" },
+      ] },
+    });
+
+    const html = await (await render("operadora")).text();
+    expect(html.match(/Participante 1/g)).toHaveLength(2);
+    expect(html.match(/Participante 2/g)).toHaveLength(1);
+    expect(html).toContain("Sin participante registrado");
+    expect(html).toContain("&lt;strong&gt;Recinto de prueba&lt;/strong&gt;");
+    expect(html).not.toContain("<strong>Recinto de prueba</strong>");
   });
 
   it("muestra vacío cuando no hay entradas", async () => {

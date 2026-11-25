@@ -102,6 +102,20 @@ const activo = (href: string): boolean => href === hrefActivo;
     updateClipping();
   }
 
+  function mostrarAccesoActivo() {
+    const nav = currentNav;
+    const enlace = nav?.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+    if (!nav || !enlace || nav.clientWidth === 0) return;
+
+    const espacio = nav.getBoundingClientRect();
+    const acceso = enlace.getBoundingClientRect();
+    if (acceso.left < espacio.left - 1 || acceso.right > espacio.right + 1) {
+      enlace.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+    }
+  }
+
   initializeMobileNav();
+  mostrarAccesoActivo();
   document.addEventListener("astro:after-swap", initializeMobileNav);
+  document.addEventListener("astro:page-load", mostrarAccesoActivo);
 </script>

@@ -77,6 +77,9 @@ test("CP-17: el estado reconstruido de las 200 solicitudes sintéticas coincide 
       }],
       { recintos: new Map(), motivosRechazo: new Map() },
     );
-    expect(entrada?.hito, tipo).toBe(etiqueta);
+    const esperado = tipo === "hito_salida" && fila.agregado === "solicitud_traslado"
+      ? "Inicio del traslado"
+      : etiqueta;
+    expect(entrada?.hito, tipo).toBe(esperado);
   }
 });

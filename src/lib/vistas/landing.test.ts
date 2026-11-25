@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { USER_ROLES } from "@/db/enums";
-import { vistaInicial, type VistaInicial } from "./landing";
-
-const issuesDe = (vista: VistaInicial): readonly string[] => (vista.tipo === "pendiente" ? vista.issues : []);
+import { vistaInicial } from "./landing";
 
 describe("vistaInicial", () => {
   it("define una vista para cada rol", () => {
     for (const rol of USER_ROLES) {
-      expect(["ruta", "pendiente"], rol).toContain(vistaInicial(rol).tipo);
+      expect(["ruta", "inicio"], rol).toContain(vistaInicial(rol).tipo);
     }
   });
 
@@ -24,8 +22,8 @@ describe("vistaInicial", () => {
     expect(vistaInicial("jefatura")).toEqual({ tipo: "ruta", ruta: "/consola/indicadores" });
   });
 
-  it("nombra la auditoría pendiente y dirige la tripulación a sus atenciones", () => {
-    expect(issuesDe(vistaInicial("auditor"))).toContain("KIN-029 · #35 auditoría");
+  it("mantiene el inicio del auditor y dirige la tripulación a sus atenciones", () => {
+    expect(vistaInicial("auditor")).toEqual({ tipo: "inicio" });
     expect(vistaInicial("tripulacion")).toEqual({ tipo: "ruta", ruta: "/pwa/atenciones" });
   });
 });

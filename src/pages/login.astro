@@ -26,8 +26,9 @@ const MENSAJES_ERROR: Record<string, string> = {
 };
 
 const mensajeError = errorParam
-  ? (MENSAJES_ERROR[errorParam] ??
-    "Ha ocurrido un error al iniciar sesión. Inténtelo nuevamente.")
+  ? (Object.hasOwn(MENSAJES_ERROR, errorParam)
+    ? MENSAJES_ERROR[errorParam]
+    : "Ha ocurrido un error al iniciar sesión. Inténtelo nuevamente.")
   : null;
 
 // Asanoha Hanami: SVG propio, decorativo, solo en esta página (T2/S2). En currentColor con tokens;
@@ -84,7 +85,7 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
           border border-hairline bg-canvas lg:grid-cols-[var(--width-auth-brand)_minmax(0,1fr)]"
     >
       <section
-        class="relative flex flex-col justify-between gap-4 bg-navy p-6 text-center lg:gap-8 lg:p-10"
+        class="relative flex flex-col justify-between bg-navy p-4 text-center sm:p-6 lg:gap-8 lg:p-10"
         aria-label="Kintumed"
       >
         <svg
@@ -105,11 +106,11 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
           </defs>
           <rect width="100%" height="100%" fill="url(#asanoha-claro)"></rect>
         </svg>
-        <div class="relative flex flex-1 flex-col items-center justify-center gap-3">
-          <SimboloRuta variante="login" clase="mx-auto h-12 w-auto lg:h-20" />
+        <div class="relative flex flex-1 items-center justify-center gap-3 lg:flex-col">
+          <SimboloRuta variante="login" clase="h-8 w-auto lg:mx-auto lg:h-20" />
           <p class="text-heading-large font-bold leading-none tracking-tight text-canvas lg:text-display">Kintumed</p>
         </div>
-        <div class="relative space-y-6 text-left">
+        <div class="relative hidden space-y-6 text-left lg:block">
           <div class="space-y-2">
             <p class="text-heading-medium font-semibold leading-snug text-canvas">
               Cada traslado, con su trazabilidad completa.

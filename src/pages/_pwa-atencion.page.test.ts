@@ -133,7 +133,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     expect(htmlFicha).toContain("bg-fuji-background");
   });
 
-  it("la entrada /pwa usa bloques Hanami y píldoras fuji en el pendiente informado (T8/S2)", async () => {
+  it("la entrada /pwa devuelve al auditor a su inicio de consola", async () => {
     const respuesta = await container.renderToResponse(PwaIndexPage, {
       request: new Request("http://localhost:4321/pwa"),
       locals: {
@@ -141,11 +141,8 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
         user: { id: ACTOR_ID, rol: "auditor", email: "auditor@kintumed.local" },
       } as unknown as App.Locals,
     });
-    const html = await respuesta.text();
-
-    expect(html).toContain("bloque bloque-1");
-    expect(html).toContain("border-fuji-accent");
-    expect(html).toContain("bg-fuji-background");
+    expect(respuesta.status).toBe(302);
+    expect(respuesta.headers.get("Location")).toBe("/consola");
   });
 
   it("rechaza la vista de ficha para un rol distinto de tripulacion sin consultar la BD", async () => {

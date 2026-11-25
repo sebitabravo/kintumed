@@ -152,6 +152,61 @@ test("muestra propietario y próxima acción, busca por folio y rechaza identida
   await expect(page.locator("body")).not.toContainText("00.000.000-0");
 });
 
+test("los filtros avanzados se abren debajo sin mover los campos básicos", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await iniciarSesion(page, correoEfectivo, clave);
+  await abrirBandeja(page, "/consola/solicitudes");
+
+  const formulario = page.getByRole("form", { name: "Filtros de la bandeja" });
+  const resumen = formulario.locator("summary");
+  const basicos = formulario.getByRole("searchbox").or(formulario.getByLabel(/^(Estado|Clave)$/));
+  const posiciones = () => basicos.evaluateAll((campos) => campos.map((campo) => {
+    const { top, bottom } = campo.getBoundingClientRect();
+    return { top, bottom };
+  }));
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cerrado = await posiciones();
+    await resumen.click();
+    await expect(formulario.getByLabel("Propietario")).toBeVisible();
+    expect(await posiciones(), `campos básicos a ${width} px`).toEqual(cerrado);
+    const limiteBasicos = Math.max(...cerrado.map(({ bottom }) => bottom));
+    expect((await resumen.boundingBox())?.y).toBeGreaterThanOrEqual(limiteBasicos);
+    expect(await formulario.evaluate((form) => form.scrollWidth)).toBeLessThanOrEqual(
+      (await formulario.boundingBox())?.width ?? 0,
+    );
+    await resumen.press("Enter");
+    await expect(formulario.getByLabel("Propietario")).toBeHidden();
+  }
+});
+
+test("deja corregir un rango invertido sin volver a ingresar los filtros", async ({ page }) => {
+  await iniciarSesion(page, correoEfectivo, clave);
+  await abrirBandeja(page, "/consola/solicitudes");
+  await page.getByLabel("Estado", { exact: true }).selectOption("suspendida");
+  await page.locator("form summary").click();
+  await page.getByLabel("Tipo de móvil requerido").selectOption("ATS");
+  const desde = page.getByLabel("Recibida desde");
+  const hasta = page.getByLabel("Recibida hasta");
+  await desde.fill("2099-12-31");
+  await hasta.fill("2099-12-30");
+  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+
+  const error = page.getByRole("link", { name: "La fecha hasta debe ser igual o posterior a la fecha desde." });
+  await expect(error).toBeVisible();
+  await expect(desde).toHaveValue("2099-12-31");
+  await expect(hasta).toHaveValue("2099-12-30");
+  await expect(page.getByLabel("Estado", { exact: true })).toHaveValue("suspendida");
+  await expect(page.getByLabel("Tipo de móvil requerido")).toHaveValue("ATS");
+  await error.click();
+  await expect(hasta).toBeFocused();
+  await hasta.fill("2099-12-31");
+  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Solicitudes", exact: true })).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 test("pagina de a 20 y muestra tarjetas sin scroll horizontal a 320 px", async ({ page }) => {
   const pacienteId = await crearPaciente();
   for (let indice = 0; indice < 21; indice += 1) {
@@ -228,6 +283,11 @@ test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) =
     fullPage: false,
   });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const accion of await filaDesktop.getByRole("link").all()) {
+    expect((await accion.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+
   await page.setViewportSize({ width: 1024, height: 800 });
   const filaTablet = page.locator(`[data-testid="bandeja-fila-${id}"]:visible`);
   await expect(page.locator("table")).toBeHidden();
@@ -235,7 +295,7 @@ test("muestra clave y recinto compactos en desktop y tablet", async ({ page }) =
   const trasladoTablet = filaTablet.locator("dd").nth(1);
   const claveTablet = trasladoTablet.locator("span").nth(0);
   const recintoTablet = trasladoTablet.locator("span").nth(1);
-  await expect(claveTablet).toHaveCSS("white-space", "nowrap");
+  await expect(claveTablet).toHaveCSS("white-space", "normal");
   await expect(recintoTablet).toHaveClass(/(?:^|\s)text-caption(?:\s|$)/);
   await expect(recintoTablet).toHaveClass(/(?:^|\s)text-muted(?:\s|$)/);
   const anchoMaximoTablet = await trasladoTablet.locator("div").evaluate((element) =>

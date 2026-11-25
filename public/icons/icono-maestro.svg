@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="96" fill="rgb(15, 105, 180)" />
+  <rect width="512" height="512" rx="96" fill="rgb(44, 58, 138)" />
   <path
     d="M116 324L188 324L286 188L372 188"
-    stroke="rgb(255, 255, 255)"
+    stroke="rgb(255, 254, 251)"
     stroke-width="24"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
   <path
     d="M344 152L384 188L344 224"
-    stroke="rgb(255, 255, 255)"
+    stroke="rgb(255, 254, 251)"
     stroke-width="24"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <circle cx="116" cy="324" r="30" fill="rgb(255, 255, 255)" />
-  <circle cx="412" cy="188" r="36" fill="rgb(255, 255, 255)" />
+  <circle cx="116" cy="324" r="30" fill="rgb(255, 254, 251)" />
+  <circle cx="412" cy="188" r="36" fill="rgb(255, 254, 251)" />
 </svg>

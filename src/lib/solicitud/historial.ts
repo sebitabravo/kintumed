@@ -192,7 +192,9 @@ export function reconstruirHistorial(
     ocurridoEn: evento.ocurridoEn,
     recibidoEn: evento.recibidoEn,
     actor: evento.actorId === null || evento.actorId.trim() === "" ? "—" : evento.actorId,
-    hito: ETIQUETA_HITO[evento.tipo] ?? "Evento registrado",
+    hito: evento.tipo === "hito_salida" && evento.agregado === "solicitud_traslado"
+      ? "Inicio del traslado"
+      : ETIQUETA_HITO[evento.tipo] ?? "Evento registrado",
     resultado: resultadoDe(evento),
     detalle: detalleDe(evento, catalogos),
   }));

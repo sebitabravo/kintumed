@@ -50,6 +50,11 @@ describe("port visual Hanami de / y /consola (T3)", () => {
     expect(html).toContain('href="/login"');
   });
 
+  it("la portada pública no reserva la columna de la navegación autenticada", async () => {
+    const html = await renderInicio();
+    expect(html).not.toMatch(/<div class="[^"]*min-h-screen[^"]*consola-shell/);
+  });
+
   it("la portada autenticada no vuelve a ofrecer el acceso a /login", async () => {
     const html = await container.renderToString(InicioPage, {
       request: new Request("http://localhost:4321/"),
@@ -59,40 +64,24 @@ describe("port visual Hanami de / y /consola (T3)", () => {
     expect(html).not.toContain('href="/login"');
   });
 
-  it("el arranque de consola revela el título y escalona hero, estado vacío y accesos", async () => {
+  it("el arranque de consola revela el título y escalona el encabezado y los accesos", async () => {
     const html = await renderConsola(AUDITOR);
     expect(html).toContain("Coordinación de traslados");
     expect(html).toContain("titulo-revela");
     expect(html).toContain("data-revelar");
     expect(html).toContain('class="bloque bloque-3"');
     expect(html).toContain("bloque bloque-4");
-    expect(html).toContain("bloque bloque-5");
   });
 
-  it("el arranque de consola presenta la vista pendiente como estado vacío con píldoras", async () => {
-    const html = await renderConsola(AUDITOR);
-    expect(html).toContain("Esta vista aún no está disponible");
-    expect(html).toContain("Llega con:");
-    expect(html).toContain("KIN-029 · #35 auditoría");
-    expect(html).toContain("KIN-012 · #18 historial");
-    // PILDORA: chip neutro del grupo fuji, nunca control pulsable.
-    expect(html).toContain("rounded-pill border border-fuji-accent");
-  });
-
-  it("el resumen del arranque usa tiles de métrica con cifras tabulares", async () => {
-    const html = await renderConsola(AUDITOR);
-    expect(html).toContain("Accesos disponibles");
-    expect(html).toMatch(/tabular-nums[^>]*>2</);
-  });
-
-  it("cada acceso del auditor queda enlazado a su ruta con tabla densa y filetes verticales", async () => {
-    const html = await renderConsola(AUDITOR);
+  it("presenta al auditor sus dos accesos como acciones y omite el aviso obsoleto", async () => {
+    const html = contenidoPrincipal(await renderConsola(AUDITOR));
+    expect(html).toContain('aria-label="Accesos de su rol"');
     expect(html).toContain('href="/consola/solicitudes"');
     expect(html).toContain('href="/consola/exportacion"');
-    expect(html).toContain("tarjeta-interactiva");
-    // FILA_TABLA: filas de 48 px; divide-x: filetes verticales adoptados de rejilla-viva.
-    expect(html).toContain("h-12 align-middle");
-    expect(html).toContain("divide-x divide-hairline");
+    expect(html.match(/tarjeta-interactiva/g)).toHaveLength(2);
+    expect(html).not.toContain('href="/admin/auditoria"');
+    expect(html).not.toContain("Esta vista aún no está disponible");
+    expect(html).not.toContain("KIN-029");
   });
 
   it("ni la portada ni el arranque introducen hex en línea", async () => {

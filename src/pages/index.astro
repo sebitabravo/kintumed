@@ -2,6 +2,7 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
+import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 import { TARJETA_INTERACTIVA } from "@/components/ui/clases";
 
 // Portada pública (T3/S2): sin consultas ni redirecciones; el arranque por rol vive en /consola y
@@ -10,8 +11,11 @@ const usuario = Astro.locals.user;
 ---
 
 <ConsolaLayout title="Kintumed">
-  <div data-entrar class="space-y-6">
-    <section class="bloque bloque-1">
+  <div data-entrar class="mx-auto max-w-2xl space-y-6 py-6 sm:py-12">
+    <section class="bloque bloque-1 space-y-4">
+      <span class="inline-flex size-12 items-center justify-center rounded-control bg-brand">
+        <SimboloRuta clase="size-7" />
+      </span>
       <EncabezadoPagina
         titulo="Kintumed"
         descripcion="Coordinación y trazabilidad de traslados de pacientes."

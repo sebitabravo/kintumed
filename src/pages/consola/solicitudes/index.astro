@@ -11,6 +11,7 @@ import { type UserRole } from "@/db/enums";
 import {
   MENSAJES_ERROR_BANDEJA,
   consultaSinPagina,
+  interpretarBusqueda,
   opcionesPropietario,
   paginasBandeja,
   propietarioPorDefecto,
@@ -31,7 +32,12 @@ const parametros = Object.fromEntries(
 const validacion = rolBandeja ? validarConsultaBandeja(parametros, rolBandeja) : null;
 const filtros: FiltrosBandeja | null = validacion?.ok ? validacion.filtros : null;
 const errores: ErrorBandeja[] = validacion && !validacion.ok ? validacion.errores : [];
-const errorQ = errores.some((error) => error.campo === "q");
+const rangoInvertido = errores.some(({ mensaje }) => mensaje === MENSAJES_ERROR_BANDEJA.fecha_hasta_anterior);
+// El error de rango confirma que ambas fechas son válidas por separado. Solo se conservan en el formulario.
+const sinHasta = rolBandeja && rangoInvertido
+  ? validarConsultaBandeja({ ...parametros, hasta: undefined }, rolBandeja)
+  : null;
+const filtrosFormulario = sinHasta?.ok ? { ...sinHasta.filtros, hasta: parametros.hasta } : filtros;
 
 let claves: ClaveOpcion[] = [];
 let filas: FilaBandeja[] = [];
@@ -60,7 +66,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
 // Las claves inactivas se conservan para resolver metadatos de filas históricas, pero no se ofrecen
 // como filtro nuevo (D-31: la clave 11 se carga inactiva).
 const clavesVigentes = claves.filter((clave) => clave.vigente);
-const propietarioElegido = filtros?.propietario ?? (rolBandeja ? propietarioPorDefecto(rolBandeja) : "todas");
+const propietarioElegido = filtrosFormulario?.propietario ?? (rolBandeja ? propietarioPorDefecto(rolBandeja) : "todas");
 const opciones = rolBandeja ? opcionesPropietario(rolBandeja) : [];
 const paginas = paginasBandeja(total);
 // La isla recarga por API sin query string: se fija el propietario efectivo para que SSR y API no
@@ -71,7 +77,8 @@ if (rolBandeja && !parametrosConsulta.has("propietario")) {
 }
 const consulta = consultaSinPagina(parametrosConsulta);
 const soloLectura = rolBandeja === "jefatura" || rolBandeja === "admin" || rolBandeja === "auditor";
-const valorQ = errorQ ? "" : (filtros?.q ?? parametros.q ?? "");
+const busquedaEscrita = parametros.q?.trim() ?? "";
+const valorQ = filtrosFormulario?.q ?? (interpretarBusqueda(busquedaEscrita) ? busquedaEscrita : "");
 const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
 ---
 
@@ -93,7 +100,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
       <>
         <BarraFiltrosBandeja
           valorQ={valorQ}
-          filtros={filtros}
+          filtros={filtrosFormulario}
           errores={errores}
           claves={clavesVigentes}
           opciones={opciones}

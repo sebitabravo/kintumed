@@ -4,7 +4,7 @@ import type { UserRole } from "@/db/enums";
 
 export type VistaInicial =
   | { tipo: "ruta"; ruta: string }
-  | { tipo: "pendiente"; issues: readonly string[] };
+  | { tipo: "inicio" };
 
 export function vistaInicial(rol: UserRole): VistaInicial {
   switch (rol) {
@@ -18,7 +18,7 @@ export function vistaInicial(rol: UserRole): VistaInicial {
     case "jefatura":
       return { tipo: "ruta", ruta: "/consola/indicadores" };
     case "auditor":
-      return { tipo: "pendiente", issues: ["KIN-029 · #35 auditoría", "KIN-012 · #18 historial"] };
+      return { tipo: "inicio" };
     case "tripulacion":
       return { tipo: "ruta", ruta: "/pwa/atenciones" };
   }

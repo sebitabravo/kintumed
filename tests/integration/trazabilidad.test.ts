@@ -141,7 +141,9 @@ function proyectarEsperado(evento: EventoSeed, recintos: ReadonlyMap<number, str
     ocurridoEn: marcaIso(evento.ocurridoEn),
     recibidoEn: marcaIso(evento.recibidoEn),
     actor: evento.actorId,
-    hito: ETIQUETA_HITO_ESPERADA[evento.tipo] ?? "Evento registrado",
+    hito: evento.tipo === "hito_salida" && evento.agregado === "solicitud_traslado"
+      ? "Inicio del traslado"
+      : ETIQUETA_HITO_ESPERADA[evento.tipo] ?? "Evento registrado",
     resultado: resultadoEsperado(evento),
     detalle: detalleEsperado(evento, recintos),
   };

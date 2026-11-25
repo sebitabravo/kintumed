@@ -38,7 +38,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
 ---
 
 <BaseLayout title={title} transiciones sesionExpiraEn={pwa ? Astro.locals.sesionExpiraEn : undefined}>
-  <div class="min-h-screen bg-washi consola-shell">
+  <div class:list={["min-h-screen bg-washi", usuario && "consola-shell"]}>
     {usuario && (
       <a
         href="#contenido"

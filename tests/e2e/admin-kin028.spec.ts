@@ -292,6 +292,19 @@ test("la franja móvil omite marca textual y sección y navega por enlaces (equi
   await expect(franja.locator('a[data-nav-href="/admin"]')).not.toHaveAttribute("aria-current", "page");
 });
 
+test("la franja móvil muestra completo el acceso activo al abrir una ruta directa", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await iniciarSesion(page, cuentas.admin!.correo, cuentas.admin!.clave);
+  await page.goto("/admin/catalogos");
+  const enlaceActivo = page.locator('[data-mobile-nav] [aria-current="page"]');
+  await expect(enlaceActivo).toHaveText("Catálogos");
+  await expect.poll(() => enlaceActivo.evaluate((enlace) => {
+    const espacio = enlace.closest("nav")?.getBoundingClientRect();
+    const acceso = enlace.getBoundingClientRect();
+    return Boolean(espacio && acceso.left >= espacio.left - 1 && acceso.right <= espacio.right + 1);
+  })).toBe(true);
+});
+
 test("la navegación persistente actualiza el enlace activo y anima una sola entrada de contenido", async ({
   page,
 }) => {

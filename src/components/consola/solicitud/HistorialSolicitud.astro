@@ -6,25 +6,33 @@ interface Props {
 }
 
 const { entradas } = Astro.props;
+const participantes = new Map<string, number>();
+const filas = entradas.map((entrada) => {
+  if (entrada.actor === "—") return { ...entrada, participante: "Sin participante registrado" };
+  if (!participantes.has(entrada.actor)) participantes.set(entrada.actor, participantes.size + 1);
+  return { ...entrada, participante: `Participante ${participantes.get(entrada.actor)}` };
+});
 ---
 
 <ol aria-label="Eventos de la solicitud en orden cronológico" class="space-y-0">
-  {entradas.map((entrada) => (
+  {filas.map((entrada) => (
     <li class="relative border-l-2 border-hairline pb-6 pl-6 last:pb-0">
       <span
         aria-hidden="true"
         class="absolute left-0 top-1 size-3 -translate-x-1/2 rounded-full border-2 border-canvas bg-brand"
       ></span>
-      <p class="text-caption text-body">
-        Ocurrido: <time datetime={entrada.ocurridoEn}>{formatearFechaHora(entrada.ocurridoEn)}</time>
-      </p>
-      <h3 class="mt-1 text-base font-semibold text-ink">{entrada.hito}</h3>
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 class="text-heading-small font-semibold text-ink">{entrada.hito}</h3>
+        <p class="text-caption text-body">
+          Ocurrido: <time datetime={entrada.ocurridoEn}>{formatearFechaHora(entrada.ocurridoEn)}</time>
+        </p>
+      </div>
       <p class="text-base text-body">{entrada.resultado}</p>
       {entrada.detalle ? <p class="text-base text-body">{entrada.detalle}</p> : null}
-      <p class="break-all text-caption text-body">Actor: {entrada.actor}</p>
-      <p class="text-caption text-body">
-        Recibido: <time datetime={entrada.recibidoEn}>{formatearFechaHora(entrada.recibidoEn)}</time>
-      </p>
+      <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-caption text-body">
+        <p>{entrada.participante}</p>
+        <p>Recibido: <time datetime={entrada.recibidoEn}>{formatearFechaHora(entrada.recibidoEn)}</time></p>
+      </div>
     </li>
   ))}
 </ol>

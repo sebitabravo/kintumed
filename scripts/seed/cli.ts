@@ -6,7 +6,8 @@ import { aplicarEnTransaccion } from "./persistencia.ts";
 
 const usage = `Uso: pnpm db:seed [--permitir-remoto]
 Por defecto usa Supabase local. Para staging: DATABASE_URL directa, KIN_SEED_CONFIRMAR=si
- y KIN_SEED_HOSTS_PERMITIDOS con el host de staging. Nunca uses producción.`;
+ y KIN_SEED_HOSTS_PERMITIDOS con el host de staging. En una red sin IPv6, el pooler de
+ sesión (puerto 5432) exige KIN_SEMILLA_POOLER=si y ese host en la lista. Nunca uses producción.`;
 
 async function main(args: string[]): Promise<void> {
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {

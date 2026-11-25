@@ -1,112 +1,67 @@
 ---
-import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
-import TileMetrica from "@/components/ui/TileMetrica.astro";
-import Vacio from "@/components/ui/Vacio.astro";
-import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import {
-  CIFRAS_TABULARES,
-  ENLACE,
-  FILA_TABLA,
-  PILDORA,
-  TARJETA_INTERACTIVA,
-} from "@/components/ui/clases";
+import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { vistaInicial } from "@/lib/vistas/landing";
-import { enlacesDeNavegacion } from "@/lib/vistas/navegacion";
+import { enlacesDeNavegacion, type EnlaceNavegacion } from "@/lib/vistas/navegacion";
 
 const { user } = Astro.locals;
 const vista = user ? vistaInicial(user.rol) : null;
 if (vista?.tipo === "ruta") return Astro.redirect(vista.ruta);
 
-// Accesos reales del rol (misma fuente que la barra lateral), sin el inicio ni el cierre de sesión.
-// Sin consultas nuevas: la vista pendiente se resuelve con su estado vacío.
+type Acceso = EnlaceNavegacion & { icono: "solicitud" | "descargar"; descripcion: string };
+
 const accesos = user
-  ? enlacesDeNavegacion(user.rol).filter((enlace) => enlace.href !== "/consola" && enlace.href !== "/logout")
+  ? enlacesDeNavegacion(user.rol).flatMap<Acceso>(({ href, texto }) => {
+    if (href === "/consola/solicitudes") return [{
+      href,
+      texto,
+      icono: "solicitud",
+      descripcion: "Consulte solicitudes, estados e historial de traslados.",
+    }];
+    if (href === "/consola/exportacion") return [{
+      href,
+      texto,
+      icono: "descargar",
+      descripcion: "Consulte exportaciones estadísticas por período.",
+    }];
+    return [];
+  })
   : [];
 ---
 
 <ConsolaLayout title="Consola">
-  <div data-entrar class="space-y-6">
+  <div data-entrar class="space-y-8">
     <section class="bloque bloque-3">
       <EncabezadoPagina
         titulo="Coordinación de traslados"
-        descripcion="Siga el estado de las solicitudes, la gestión de camas y la operación de traslado."
+        descripcion={vista?.tipo === "inicio"
+          ? "Consulte solicitudes de traslado e informes estadísticos."
+          : "Siga el estado de las solicitudes, la gestión de camas y la operación de traslado."}
       />
     </section>
 
-    {
-      vista?.tipo === "pendiente" && (
-        <section class="bloque bloque-4">
-          <Vacio titulo="Esta vista aún no está disponible" icono="documento">
-            <p class="mt-1 text-base text-body">Llega con:</p>
-            <ul class="mt-3 flex flex-wrap gap-2">
-              {vista.issues.map((issue) => (
-                <li class={PILDORA}>{issue}</li>
-              ))}
-            </ul>
-          </Vacio>
-        </section>
-      )
-    }
-
-    {
-      vista?.tipo === "pendiente" && accesos.length > 0 && (
-        <section class="bloque bloque-5 space-y-3" aria-label="Accesos de su rol">
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <TileMetrica etiqueta="Accesos disponibles" valor={String(accesos.length)} />
-          </div>
-
-          <VistaAdaptable claseEscritorio="sombra-suave overflow-hidden rounded-surface border border-hairline bg-canvas">
-            <table slot="escritorio" class="w-full text-left">
-              <caption class="sr-only">Accesos de su rol</caption>
-              <thead class="border-b border-hairline bg-surface-soft">
-                <tr class={`${FILA_TABLA} divide-x divide-hairline text-label font-semibold text-body`}>
-                  <th scope="col" class="px-4 py-3">Acceso</th>
-                  <th scope="col" class="px-4 py-3">Ruta</th>
-                  <th scope="col" class="px-4 py-3 text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-hairline">
-                {accesos.map((acceso) => (
-                  <tr class={`${FILA_TABLA} divide-x divide-hairline transition-colors hover:bg-brand-soft`}>
-                    <th scope="row" class="px-4 py-3 font-semibold text-ink">{acceso.texto}</th>
-                    <td class={`px-4 py-3 text-base text-body ${CIFRAS_TABULARES}`}>{acceso.href}</td>
-                    <td class="px-4 py-3 text-right">
-                      <a
-                        href={acceso.href}
-                        aria-label={`Abrir ${acceso.texto}`}
-                        class={`${ENLACE} px-2 text-label font-medium`}
-                      >
-                        Abrir
-                        <Icono nombre="flecha-derecha" clase="size-4" />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <ul slot="movil" class="grid gap-3">
-              {accesos.map((acceso) => (
-                <li>
-                  <a
-                    href={acceso.href}
-                    class={`${TARJETA_INTERACTIVA} flex min-h-11 items-center justify-between gap-4 p-4`}
-                  >
-                    <span class="min-w-0">
-                      <span class="block text-heading-small font-semibold text-ink">{acceso.texto}</span>
-                      <span class={`mt-1 block truncate text-base text-body ${CIFRAS_TABULARES}`}>
-                        {acceso.href}
-                      </span>
-                    </span>
-                    <Icono nombre="flecha-derecha" clase="size-5 shrink-0 text-brand" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </VistaAdaptable>
-        </section>
-      )
-    }
+    {accesos.length > 0 && (
+      <ul aria-label="Accesos de su rol" class="bloque bloque-4 grid gap-4 sm:grid-cols-2">
+        {accesos.map((acceso) => (
+          <li>
+            <a href={acceso.href} class={`${TARJETA_INTERACTIVA} flex h-full min-w-0 flex-col gap-3 p-4 sm:p-5`}>
+              <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
+                <Icono nombre={acceso.icono} />
+              </span>
+              <span class="min-w-0">
+                <span class="block text-heading-small font-semibold text-ink">{acceso.texto}</span>
+                <span class="block text-base text-body">{acceso.descripcion}</span>
+              </span>
+              <span class={`mt-auto self-start px-0 ${ENLACE} text-label font-medium`}>
+                Abrir
+                <Icono nombre="flecha-derecha" clase="size-4" />
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
   </div>
 </ConsolaLayout>

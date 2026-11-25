@@ -160,6 +160,13 @@ describe("login.astro (página de login)", () => {
     expect(html).toContain("focus-visible:ring-focus");
   });
 
+  it("muestra una cabecera compacta y deja la presentación extensa para escritorio", async () => {
+    const html = await container.renderToString(LoginPage);
+
+    expect(html).toMatch(/<div[^>]*class="[^"]*lg:flex-col[^"]*"[^>]*>[\s\S]*?data-simbolo-ruta="login"/);
+    expect(html).toMatch(/<div[^>]*class="[^"]*hidden[^"]*lg:block[^"]*"[^>]*>[\s\S]*?Cada traslado/);
+  });
+
   it("permite que la tarjeta se reduzca al ancho disponible", async () => {
     const html = await container.renderToString(LoginPage);
 

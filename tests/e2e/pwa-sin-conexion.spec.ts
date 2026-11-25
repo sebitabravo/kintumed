@@ -206,6 +206,7 @@ test("sin red, una navegación PWA sin copia cae en el fallback y conserva la ru
     await page.goto(rutaPedida);
     await esperarEncabezado(page, "Sin conexión");
     expect(new URL(page.url()).pathname).toBe(rutaPedida);
+    await expect(page.getByRole("link", { name: "Reintentar" })).toHaveAttribute("href", page.url());
   } finally {
     await context.setOffline(false);
   }
@@ -235,6 +236,7 @@ test("abierta directo al fallback sin red, vuelve sola al inicio de la PWA", asy
     await page.goto(RUTA_FALLBACK);
     await esperarEncabezado(page, "Sin conexión");
     expect(new URL(page.url()).pathname).toBe(RUTA_FALLBACK);
+    await expect(page.getByRole("link", { name: "Reintentar" })).toHaveAttribute("href", RUTA_INICIO);
     await context.setOffline(false);
 
     await expect(page).toHaveURL(new RegExp(`${RUTA_INICIO}$`));

@@ -25,7 +25,7 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | RF-04 · Bandeja de solicitudes | Cumple | `bandeja.spec.ts` |
 | RF-05 · Actualización en tiempo real | Cumple | `bandeja.spec.ts`; `bandeja-realtime.test.ts` (integración) |
 | RF-06 · Despacho (KIN-014) | Cumple | `despacho-consola.spec.ts`; `despacho-atomico.test.ts` (integración) |
-| RF-07 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RF-07 · Marcas temporales de eventos | Cumple | `registrar-solicitud.test.ts`; `despacho-atomico.test.ts` |
 | RF-08 · Exclusividad en el despacho | Cumple | `despacho-concurrencia.test.ts` (integración, CP-04) |
 | RF-09 · Despacho (KIN-014) | Cumple | `despacho-atomico.test.ts` y `despacho-tripulantes.test.ts` (integración) |
 | RF-10 · Preparación en la FAT | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
@@ -52,7 +52,7 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | RF-31 · Requerimientos del alta | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
 | RF-32 · Checklist documental | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
 | RF-33 · Hitos de la FAT | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
-| RF-34 · Alcance ampliado (KIN-041) | Falta | Cotejar el enunciado del Informe 2 antes de asignar una prueba. |
+| RF-34 · PWA instalable y táctil | Parcial | `pwa-kin016.spec.ts`; `fat.spec.ts`; `accesibilidad-kin032.spec.ts` |
 | RF-35 · Cola de la PWA sin conexión | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` |
 | RF-36 · Control de signos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
 | RF-37 · Incidente con descripción | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` |
@@ -67,14 +67,14 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | Requisito (resumen, no normativo) | Estado | Evidencia ejecutable o brecha |
 |---|---|---|
 | RNF-01 · Datos sintéticos en el alta | Cumple | `registrar-solicitud.test.ts` (integración, filtro de PII) |
-| RNF-02 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
-| RNF-03 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RNF-02 · Inmutabilidad de eventos | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
+| RNF-03 · Actor, tiempo y resultado | Cumple | `trazabilidad.test.ts`; `auditoria-consulta.test.ts` (integración) |
 | RNF-04 · Documentación final | Parcial | `xmllint --noout docs/diagramas/*.svg`; despliegue pendiente de KIN-034. |
 | RNF-05 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
 | RNF-06 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
 | RNF-07 · Accesibilidad | Parcial | `accesibilidad-kin032.spec.ts` (axe en Chromium; no certifica WCAG integral) |
 | RNF-08 · Rendimiento | Parcial | `pnpm test:k6` y `pnpm test:lighthouse`: solo dev; p95 2239,83 ms supera 2 s. |
-| RNF-09 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RNF-09 · Mantenibilidad: dominio aislado | Cumple | `src/lib/dominio-imports.test.ts` (unitaria) |
 | RNF-10 · Alcance institucional | No aplica | Fuera del piloto sintético por G0; no hay autorización institucional. |
 | RNF-11 · Trazabilidad de todos los casos sintéticos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
 | RNF-12 · Suprimir celdas de 1 a 4 casos | Cumple | `kpi.test.ts` (integración); `indicadores-kin026.spec.ts` |
@@ -82,6 +82,17 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | RNF-14 · Historial inmutable (ADR-04) | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
 | RNF-15 · UUID y reenvío idempotente (ADR-04) | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
 | RNF-16 · Accesibilidad móvil | Parcial | `accesibilidad-kin032.spec.ts` (360 px emulados; sin dispositivo físico) |
+
+### Alcance de la evidencia atribuida
+
+- **RF-07:** el alta comprueba las marcas de ocurrencia y recepción; el despacho comprueba el orden por ocurrencia.
+  La migración `00038_marcas_de_tiempo_evento.sql` usa `clock_timestamp()`; no es una prueba.
+- **RF-34:** se comprueban el manifiesto, los íconos y el service worker; la FAT se navega a 360 px y se miden
+  objetivos táctiles de 44 × 44 px. Instalación y uso táctil reales: **sin prueba ejecutable**. Falta un caso que
+  instale y abra la PWA desde el inicio del dispositivo y recorra la FAT con toques.
+- **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
+  `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
+- **RNF-09:** se comprueba que ESLint rechaza imports de frameworks y adaptadores en el dominio.
 
 ### Cómo localizar los casos de rechazo y reversión
 

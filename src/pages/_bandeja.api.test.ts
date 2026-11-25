@@ -85,7 +85,7 @@ describe("GET /api/bandeja", () => {
 
   it("rechaza un tipo de móvil fuera del catálogo con el error de filtro", async () => {
     const respuesta = await bandejaGet(
-      crearContexto({ ruta: "/api/bandeja?tipoMovil=AEM" }),
+      crearContexto({ ruta: "/api/bandeja?tipoMovil=ZZZ" }),
     );
 
     expect(respuesta.status).toBe(400);

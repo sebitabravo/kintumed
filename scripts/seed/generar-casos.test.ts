@@ -135,16 +135,19 @@ describe("generarCasos", () => {
   it("no contiene PII: ni RUT ni textos fuera de la lista sintética", () => {
     const textos: [string, string][] = [];
     recolectarTextos(CASOS, "casos", textos);
+    const indiceAem = CASOS.catalogos.tipoMovil.findIndex(({ codigo }) => codigo === "AEM");
+    const rutaAem = `casos.catalogos.tipoMovil[${indiceAem}]`;
 
     expect(textos.length).toBeGreaterThan(0);
     for (const [ruta, valor] of textos) {
       expect(valor, `RUT en ${ruta}`).not.toMatch(RUT_PUNTO);
       expect(valor, `RUT en ${ruta}`).not.toMatch(RUT_GUION);
-      // Solo pasa un texto de las listas cerradas del generador o una forma estructural conocida:
-      // un nombre propio no está en ninguna de las dos, así que el guard lo rechaza.
+      // Los textos canónicos de AEM solo se permiten en sus campos del catálogo.
+      const esTextoAem = (ruta === `${rutaAem}.codigo` && valor === "AEM")
+        || (ruta === `${rutaAem}.nombre` && valor === "Aeromédico");
       const isReasonId = /^casos\.eventos\[\d+\]\.datos\.motivo$/.test(ruta)
         && CASOS.catalogos.motivoSuspension.some((reason) => String(reason.id) === valor);
-      const permitido = isReasonId || TEXTOS_NEGOCIO.has(valor)
+      const permitido = esTextoAem || isReasonId || TEXTOS_NEGOCIO.has(valor)
         || FORMAS_ESTRUCTURALES.some((forma) => forma.test(valor));
       expect(permitido, `texto no sintético en ${ruta}: ${valor}`).toBe(true);
     }

@@ -18,10 +18,12 @@ type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 // D-120 activó la clave 11 y agregó 3, 5 y 8 inactivas. La historia sintética no cambió: las tablas no
 // catalogales conservan los mismos conteos y registros. Si el hash cambia sin un cambio de catálogo,
 // es una regresión del generador.
-const HASH_BASELINE = "c413134f4dcc1de120d47145597057d22aa1978411221e39046ef47fe26a595c";
+// AEM suma una sola fila a `tipo_movil`. Al quitarla vuelve el hash anterior: la historia sintética es idéntica.
+const HASH_SIN_AEM = "c413134f4dcc1de120d47145597057d22aa1978411221e39046ef47fe26a595c";
+const HASH_BASELINE = "377ed24b0c577ed3f919cfbd7eff349717e57e0ca5841a74f57113f738f9f2e0";
 const COUNTS_BASELINE = {
   rol: 6,
-  tipo_movil: 3,
+  tipo_movil: 4,
   base: 7,
   recinto: 6,
   servicio: 3,
@@ -103,10 +105,25 @@ const resumir = (normalized: TablaNormalizada[]) => ({
 
 describe("caracterización de las sentencias del seed", () => {
   it("mantiene deterministas las inserciones normalizadas", async () => {
-    const first = resumir(normalizar(await capturar()));
+    const tablas = normalizar(await capturar());
+    const first = resumir(tablas);
     const second = resumir(normalizar(await capturar()));
     expect(second).toEqual(first);
-    expect(first.hash).toBe(HASH_BASELINE);
     expect(first.counts).toEqual(COUNTS_BASELINE);
+    expect(first.hash).toBe(HASH_BASELINE);
+  });
+
+  it("conserva el volcado anterior si se quita solo la fila de AEM", async () => {
+    const tablas = normalizar(await capturar());
+    const sinAem = tablas.map((tabla) => tabla.tabla === "tipo_movil"
+      ? {
+        ...tabla,
+        inserciones: tabla.inserciones.map((insercion) => ({
+          ...insercion,
+          filas: insercion.filas.filter(({ codigo }) => codigo !== "AEM"),
+        })),
+      }
+      : tabla);
+    expect(resumir(sinAem).hash).toBe(HASH_SIN_AEM);
   });
 });

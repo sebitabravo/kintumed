@@ -74,7 +74,7 @@ local de la unidad, no la hora de sincronización ni la hora programada. Si falt
 - `NRO. FAT`: ¿el número se asigna al despachar o proviene de un formulario ya numerado?
 - `HORA ACTIVACION MÓVIL`: ¿marca el aviso a la tripulación o la confirmación del despacho?
 - `HORA QUE SE EJECUTA EL TRASLADO`: ¿marca la salida del móvil o el inicio del viaje con el paciente?
-- `TIPO MOVIL`: ¿se anota el tipo solicitado o el asignado? ¿La sigla de traslado aéreo equivale a «aeromédico»?
+- `TIPO MOVIL`: ¿se anota el tipo solicitado o el asignado?
 - `BASE QUE EJECUTA TRASLADO`: ¿es la base del móvil asignado o la que coordinó la salida?
 - `HORA RECEPCION PACIENTE DESTINO`: ¿marca la llegada al recinto o la entrega efectiva al receptor?
 - `OBSERVACIONES`: ¿corresponden al alta, a la ejecución o a ambas etapas?
@@ -88,8 +88,8 @@ local de la unidad, no la hora de sincronización ni la hora programada. Si falt
 | --- | --- |
 | BÁSICO (también BASICO, BASICA y BSASICO) | `BAS` |
 | AVANZADO | `AVA` |
-| AVIÓN | Sin equivalente confirmado. |
-| AEROTAC (aeromédico) | Sin equivalente confirmado. |
+| AVIÓN | `AEM` (modalidad avión ambulancia; sin evidencia de que sea un tipo distinto). |
+| AEROTAC | `AEM` (Aeromédico). |
 
 | Vocabulario de suspensión | Motivo del producto |
 | --- | --- |
@@ -102,11 +102,23 @@ local de la unidad, no la hora de sincronización ni la hora programada. Si falt
 La traducción es documental: el producto no interpreta texto libre ni agrega motivos. El flujo del gestor de cama
 sigue usando el motivo `cupo`; para `paciente` corresponde el flujo de suspensión de la operadora.
 
+### Fuentes públicas para los tipos de móvil
+
+- El [Hospital Dr. Hernán Henríquez Aravena (HHHA)](https://www.hhha.cl/) depende del Servicio de Salud
+  Araucanía Sur y es el único establecimiento de alta complejidad de la red (HHHA y registro de la
+  Superintendencia de Salud).
+- Mercado Público: el HHHA licitó «Servicio de Traslado de Pacientes en Ambulancia Básica» (1380-3-LQ20 y
+  1380-140-LE24) y en 2026 «Contratación de Servicio de Transporte Aéreo de Pacientes en Avión Ambulancia»
+  (1380-216-LR26). Esta última licitación y el Decreto 83 respaldan el mapeo aeromédico.
+- La Norma General Técnica N° 17 del MINSAL y el RIS SAMU 2026 distinguen el móvil básico (sin riesgo vital,
+  cuidados mínimos) del avanzado (asistencia clínica crítica durante el traslado).
+- El Decreto 83 del MINSAL reglamenta el transporte aéreo de personas enfermas o accidentadas. El Decreto 218
+  del MINSAL reglamenta los servicios privados de traslado de enfermos.
+
 ### Preguntas de catálogo para la unidad
 
 - ¿Qué significa exactamente `7/1` en `CLAVE DE SOLICITUD`? ¿Cuáles son el significado y las reglas de 3, 5 y 8
   y cuál es el nombre oficial de la 11 (KIN-042)?
-- ¿Qué código o categoría del producto corresponde a AVIÓN y AEROTAC? ¿Deben distinguirse entre sí?
 
 ## Uso del documento
 

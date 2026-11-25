@@ -207,7 +207,7 @@ describe("validarConsultaBandeja", () => {
     expect(errorDe({ estado: "inventado" }, "operadora")).toEqual([
       { campo: "estado", mensaje: MENSAJES_ERROR_BANDEJA.estado_invalido },
     ]);
-    expect(errorDe({ tipoMovil: "AEM" }, "operadora")).toEqual([
+    expect(errorDe({ tipoMovil: "ZZZ" }, "operadora")).toEqual([
       { campo: "tipoMovil", mensaje: "Seleccione un tipo de móvil válido (ATS, BAS o AVA)." },
     ]);
     expect(errorDe({ clave: "0" }, "operadora")).toEqual([

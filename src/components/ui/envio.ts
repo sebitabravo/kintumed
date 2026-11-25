@@ -6,6 +6,7 @@ export type BotonEnvio = {
   disabled: boolean;
   textContent: string | null;
   dataset: { loadingText?: string };
+  hasAttribute?: (nombre: string) => boolean;
   querySelector?: (selector: string) => ElementoOcultable | null;
 };
 
@@ -24,7 +25,7 @@ export function marcarEnvio(boton: BotonEnvio): void {
 }
 
 export function restaurarEnvio(boton: BotonEnvio): void {
-  boton.disabled = false;
+  if (!boton.hasAttribute?.("disabled")) boton.disabled = false;
   const spinner = boton.querySelector?.("[data-spinner-envio]");
   const texto = boton.querySelector?.("[data-texto-envio]");
   if (spinner && texto) {

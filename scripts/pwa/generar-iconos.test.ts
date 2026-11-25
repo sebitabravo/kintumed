@@ -68,8 +68,8 @@ describe("generador PWA (KIN-016)", () => {
     const pixels = decodificarPixelesPng(png);
 
     expect(geometry.segments).toHaveLength(5);
-    expect(readPixel(pixels, 512, 116, 324)).toEqual([255, 255, 255, 255]);
-    expect(readPixel(pixels, 512, 256, 420)).toEqual([15, 105, 180, 255]);
+    expect(readPixel(pixels, 512, 116, 324)).toEqual([...tokens.canvasRgb, 255]);
+    expect(readPixel(pixels, 512, 256, 420)).toEqual([...tokens.brandRgb, 255]);
     expect(readPixel(pixels, 512, 4, 4)).toEqual([0, 0, 0, 0]);
   });
 

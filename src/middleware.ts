@@ -34,6 +34,11 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/admin": ["admin"],
 };
 
+// Algunas rutas comparten URL, pero restringen la escritura más que la lectura.
+export const REGLAS_METODOS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
+  "POST /api/exportacion": ["jefatura"], // KIN-027 (CU-12): solo Jefatura genera archivos.
+};
+
 const RUTAS_SIN_SESION = new Set(["/estado", "/manual", "/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
 
 // Rutas que solo exigen sesión, sin rol específico.
@@ -129,8 +134,13 @@ export function obtenerRutaInicioPorRol(rol: UserRole): string {
 /**
  * Obtiene los roles permitidos para una ruta si tiene restricción específica.
  */
-export function obtenerRolesPermitidos(pathname: string): readonly UserRole[] | null {
+export function obtenerRolesPermitidos(pathname: string, method?: string): readonly UserRole[] | null {
   const normalizada = normalizarRuta(pathname);
+  const reglaMetodo = method
+    ? REGLAS_METODOS_RUTAS_ROLES[`${method.toUpperCase()} ${normalizada}`]
+    : undefined;
+  if (reglaMetodo) return reglaMetodo;
+
   for (const [prefijo, roles] of Object.entries(REGLAS_RUTAS_ROLES)) {
     if (normalizada === prefijo || normalizada.startsWith(`${prefijo}/`)) {
       return roles;
@@ -142,9 +152,9 @@ export function obtenerRolesPermitidos(pathname: string): readonly UserRole[] | 
 /**
  * Evalúa si un rol tiene autorización suficiente para acceder a una ruta protegida.
  */
-export function tienePermisoRuta(pathname: string, rol: UserRole): boolean {
+export function tienePermisoRuta(pathname: string, rol: UserRole, method?: string): boolean {
   const normalizada = normalizarRuta(pathname);
-  const rolesPermitidos = obtenerRolesPermitidos(normalizada);
+  const rolesPermitidos = obtenerRolesPermitidos(normalizada, method);
   return rolesPermitidos
     ? rolesPermitidos.includes(rol)
     : RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO.has(normalizada);
@@ -187,7 +197,7 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   }
 
   // Control de autorización por roles (RBAC)
-  if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol)) {
+  if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol, context.request.method)) {
     await registrarAccesoDenegado(context, context.locals.user.id);
     if (rutaNormalizada.startsWith("/api/")) {
       return respuestaErrorApi(403, "rol_no_autorizado");

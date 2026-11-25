@@ -1,11 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalogosBase, CLAVES_TRASLADO_BASE, type CatalogosBase } from "./catalogos-base";
+import { generarCasos } from "./generar-casos";
 
 const MIGRACION_BASE = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
 const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 
+const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
 const TIPOS_CLAVE = ["destino", "resultado"];
+const CLAVES_PROVISORIAS = [3, 5, 8];
+const DESCRIPCION_PROVISORIA = "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)";
 
 // El guard anti-hardcodeo tiene que mirar lo que la app puede leer, no solo TypeScript: un catálogo
 // escrito en un componente Astro o en una isla Preact cuenta igual. `.svelte` no existe en el repo.
@@ -19,10 +23,12 @@ const sqlTexto = (valor: string | null): string => (valor === null ? "NULL" : co
 
 // Cada fila como tupla SQL completa: comparar solo literales dejaría pasar cambios en `vigente`,
 // `requiere_cama` o `tipo`.
+const tuplaClave = (fila: CatalogosBase["claveTraslado"][number]): string =>
+  `(${fila.id}, ${comoLiteral(fila.descripcion)}, ${comoLiteral(fila.tipo)}, `
+  + `${sqlBooleano(fila.requiereCama)}, ${sqlBooleano(fila.vigente)})`;
+
 const tuplasDe = (catalogos: CatalogosBase): string[] => [
-  ...catalogos.claveTraslado.map((fila) =>
-    `(${fila.id}, ${comoLiteral(fila.descripcion)}, ${comoLiteral(fila.tipo)}, `
-    + `${sqlBooleano(fila.requiereCama)}, ${sqlBooleano(fila.vigente)})`),
+  ...catalogos.claveTraslado.map(tuplaClave),
   ...catalogos.base.map((fila) =>
     `(${fila.id}, ${comoLiteral(fila.codigo)}, ${comoLiteral(fila.nombre)}, ${sqlBooleano(fila.vigente)})`),
   ...catalogos.recinto.map((fila) =>
@@ -98,25 +104,36 @@ const detectaCatalogo = (fuente: string, catalogos: CatalogosBase): string | nul
 };
 
 describe("catalogosBase", () => {
-  it("carga las claves 4, 6, 11, 15 y 16 de D-31", () => {
-    expect([...CLAVES_TRASLADO_BASE]).toEqual([4, 6, 11, 15, 16]);
-    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([4, 6, 11, 15, 16]);
+  it("carga las claves de D-31 y las numéricas de D-120, sin convertir 7/1 en 7", () => {
+    expect([...CLAVES_TRASLADO_BASE]).toEqual([3, 4, 5, 6, 8, 11, 15, 16]);
+    expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([...CLAVES_TRASLADO_BASE]);
   });
 
-  it("carga la clave 11 inactiva con el significado confirmado por el dueño", () => {
+  it("carga la clave 11 vigente sin cambiar su nombre mientras se confirma en KIN-042", () => {
     expect(catalogosBase().claveTraslado.find(({ id }) => id === 11)).toEqual({
       id: 11,
       descripcion: "Domicilio a control hospital o procedimiento hospital",
       tipo: "destino",
       requiereCama: false,
-      vigente: false,
+      vigente: true,
     });
   });
 
-  it("no carga las claves Excel 3, 5, 7/1 ni 8, pendientes de KIN-042", () => {
-    const ids = catalogosBase().claveTraslado.map((clave) => clave.id);
+  it("activa la 11 sin cambiar las claves ni los conteos de la historia sintética", () => {
+    const { catalogos, solicitudes, eventos, intentos } = generarCasos();
 
-    for (const pendiente of [3, 5, 7, 8]) expect(ids).not.toContain(pendiente);
+    expect(catalogos.claveTraslado.find(({ id }) => id === 11)?.vigente).toBe(true);
+    expect([...new Set(solicitudes.map(({ claveId }) => claveId))].sort((a, b) => a - b)).toEqual([4, 6, 15]);
+    expect(eventos).toHaveLength(1060);
+    expect(intentos).toHaveLength(75);
+  });
+
+  it("reserva las claves 3, 5 y 8 como provisorias e inactivas", () => {
+    expect(catalogosBase().claveTraslado.filter((clave) => !clave.vigente)).toEqual(
+      CLAVES_PROVISORIAS.map((id) => ({
+        id, descripcion: DESCRIPCION_PROVISORIA, tipo: "destino", requiereCama: false, vigente: false,
+      })),
+    );
   });
 
   it("la clave 4 es la de cama que exige la máquina de estados, y 15 y 16 son las de D-31", () => {
@@ -239,13 +256,12 @@ describe("catalogosBase", () => {
     expect(catalogosBase()).toEqual(catalogosBase());
   });
 
-  it("la migración 00018 lleva las mismas filas que el módulo, y eso se comprueba sin Docker", () => {
-    // El CI solo corre la suite unitaria, así que el desvío entre el módulo y el SQL tiene que fallar
-    // aquí. La comparación es por tupla completa, no por literal suelto: si cambian `vigente`,
-    // `requiere_cama` o `tipo`, la tupla deja de coincidir. La integración repite la comparación contra la
-    // base real, donde además manda RLS.
+  it("la migración 00018 conserva las filas históricas que preceden a D-120", () => {
+    // Las migraciones son forward-only: 00058 agrega las claves provisorias y activa la 11.
     const sql = readFileSync(MIGRACION_BASE, "utf8");
     const catalogos = catalogosBase();
+    catalogos.claveTraslado = catalogos.claveTraslado.filter((fila) => !CLAVES_PROVISORIAS.includes(fila.id))
+      .map((fila) => fila.id === 11 ? { ...fila, vigente: false } : fila);
 
     for (const tabla of ["clave_traslado", "base", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
       expect(sql, tabla).toContain(`INSERT INTO public.${tabla} (`);
@@ -256,6 +272,15 @@ describe("catalogosBase", () => {
     for (const texto of textosDelCatalogo(catalogos)) {
       expect(sql, texto).toContain(comoLiteral(texto));
     }
+  });
+
+  it("la migración 00058 carga las claves provisorias y solo cambia la vigencia de la 11", () => {
+    const sql = readFileSync(MIGRACION_DIGITACION, "utf8").replace(/\s+/g, " ");
+    const provisorias = catalogosBase().claveTraslado.filter((fila) => CLAVES_PROVISORIAS.includes(fila.id));
+
+    expect(provisorias.map((fila) => fila.id)).toEqual(CLAVES_PROVISORIAS);
+    for (const fila of provisorias) expect(sql).toContain(tuplaClave(fila));
+    expect(sql).toMatch(/UPDATE public\.clave_traslado SET vigente = true WHERE id = 11\b/i);
   });
 
   it("la migración 00020 lleva las mismas vías de ingreso que el módulo", () => {

@@ -41,6 +41,10 @@ export const DISTRIBUCION_ESTADOS: Record<RequestState, number> = {
 
 const ESTADOS_CON_ATENCION: readonly RequestState[] = ["despachada", "en_curso", "entregada", "cerrada"];
 
+// D-120 deja la 11 vigente en el catálogo; su uso puntual no requiere incluirla en los casos sintéticos.
+// El conjunto y orden históricos preservan la secuencia de la semilla, incluidos eventos e intentos de cama.
+const CLAVES_SORTEO_SINTETICO = [4, 6, 15, 16] as const;
+
 // Hitos por estado de atención: la cadena de 9 solo existe cuando el traslado terminó.
 const HITOS_POR_ESTADO: Record<CareState, readonly MilestoneType[]> = {
   despachada: ["despacho"],
@@ -351,6 +355,12 @@ function fechaAccion(solicitud: SolicitudSeed, accion: AccionSolicitud, indice: 
 
 function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSeed[]): SolicitudSeed[] {
   const { catalogos } = contexto;
+  const clavesSorteo = CLAVES_SORTEO_SINTETICO.map((id) => {
+    const clave = catalogos.claveTraslado.find((fila) => fila.id === id);
+    if (!clave) throw new Error(`Falta la clave ${id} en el catálogo de la semilla.`);
+    return clave;
+  });
+  const clavesDestino = clavesSorteo.filter((clave) => clave.vigente && clave.tipo === "destino");
   // El orden de REQUEST_STATES fija el bloque de cada estado: los índices son deterministas.
   const estados = REQUEST_STATES.flatMap((estado) =>
     Array.from({ length: DISTRIBUCION_ESTADOS[estado] }, () => estado),
@@ -372,14 +382,9 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       ? new Date(Date.parse(recibidaEn) + enteroEnRango(rng, 5, 10 * 1440) * 60000).toISOString()
       : null;
 
-    const claveElegida = elegir(
-      rng,
-      catalogos.claveTraslado.filter((clave) => clave.vigente && clave.tipo === "destino"),
-    );
+    const claveElegida = elegir(rng, clavesDestino);
     const requiereCama = rutaTransicion(estado, claveElegida.requiereCama).includes("evaluar");
-    const claveId = requiereCama
-      ? catalogos.claveTraslado.find((clave) => clave.vigente && clave.tipo === "destino" && clave.requiereCama)!.id
-      : claveElegida.id;
+    const claveId = requiereCama ? clavesDestino.find((clave) => clave.requiereCama)!.id : claveElegida.id;
     // Una programada con clave de cama ya tiene destino final: el recinto de su intento aceptado (KIN-009).
     const conMovimiento = ESTADOS_CON_ATENCION.includes(estado) || (estado === "programada" && requiereCama);
 
@@ -405,7 +410,7 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       estado,
       // D-106: un traslado completado cierra con la misma clave de la solicitud; la clave 16 es solo de suspendidas.
       // El sorteo se conserva para no desplazar el resto de la semilla (ids, eventos, intentos de cama).
-      claveFinalId: estado === "cerrada" ? (elegir(rng, catalogos.claveTraslado), claveId) : null,
+      claveFinalId: estado === "cerrada" ? (elegir(rng, clavesSorteo), claveId) : null,
       motivoSuspensionId: estado === "suspendida" ? elegir(rng, catalogos.motivoSuspension).id : null,
       solicitudOrigenId: null,
       observaciones: elegir(rng, OBSERVACIONES),

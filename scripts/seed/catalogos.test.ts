@@ -4,10 +4,11 @@ import { catalogosSinteticos } from "./catalogos";
 describe("catalogosSinteticos", () => {
   const catalogos = catalogosSinteticos();
 
-  it("loads only active report-defined transfer keys with their types and bed rules", () => {
-    expect(catalogos.claveTraslado.map(({ id, descripcion, tipo, requiereCama, vigente }) => ({
-      id, descripcion, tipo, requiereCama, vigente,
-    }))).toEqual([
+  it("carga las claves vigentes de D-31 y D-120 con su tipo y regla de cama", () => {
+    expect(catalogos.claveTraslado.filter((clave) => clave.vigente)
+      .map(({ id, descripcion, tipo, requiereCama, vigente }) => ({
+        id, descripcion, tipo, requiereCama, vigente,
+      }))).toEqual([
       { id: 4, descripcion: "Traslado a otro centro hospitalario", tipo: "destino", requiereCama: true, vigente: true },
       { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
       {
@@ -15,7 +16,7 @@ describe("catalogosSinteticos", () => {
         descripcion: "Domicilio a control hospital o procedimiento hospital",
         tipo: "destino",
         requiereCama: false,
-        vigente: false,
+        vigente: true,
       },
       { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
       { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },

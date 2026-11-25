@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1040" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Flujo operativo del traslado</title>
+  <desc id="desc">Siete pasos desde la consola hasta el cierre en la PWA, con sus rutas reales.
+    La gestión de cama solo aplica a claves que la requieren. La entrega y el receptor se registran por separado.
+  </desc>
+  <defs>
+    <marker id="flecha" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2C3A8A"/>
+    </marker>
+    <style>
+      text { fill: #1B2140; font: 400 16px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 28px; font-weight: 600; }
+      .nodo { font-size: 22px; font-weight: 600; }
+      .nota { fill: #363D5C; font-size: 14px; }
+      .numero { fill: #FFFEFB; font-size: 18px; font-weight: 600; text-anchor: middle; }
+      .caja { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .conexion { fill: none; stroke: #2C3A8A; stroke-width: 2; marker-end: url(#flecha); }
+    </style>
+  </defs>
+  <rect width="1120" height="1040" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">Flujo operativo del traslado</text>
+  <text x="32" y="72">Consola web → FAT en la PWA · piloto con datos sintéticos</text>
+
+  <g id="alta">
+    <rect class="caja" x="32" y="96" width="808" height="96" rx="16"/>
+    <circle cx="68" cy="127" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="133">1</text>
+    <text class="nodo" x="100" y="132">Alta · operadora</text>
+    <text x="100" y="158">/consola/solicitudes/nueva → POST /api/solicitudes</text>
+    <text class="nota" x="100" y="180">Asigna folio, crea la solicitud registrada y su evento inicial.</text>
+  </g>
+  <g id="evaluacion">
+    <rect class="caja" x="32" y="216" width="808" height="96" rx="16"/>
+    <circle cx="68" cy="247" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="253">2</text>
+    <text class="nodo" x="100" y="252">Evaluación · operadora</text>
+    <text x="100" y="278">/consola/solicitudes/[id] → POST /api/solicitudes/evaluacion</text>
+    <text class="nota" x="100" y="300">Deriva a gestión de cama, programa con fecha o rechaza con motivo.</text>
+  </g>
+  <g id="cama">
+    <rect class="caja" x="32" y="336" width="808" height="96" rx="16"/>
+    <circle cx="68" cy="367" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="373">3</text>
+    <text class="nodo" x="100" y="372">Cama · gestor, solo si la clave requiere cama</text>
+    <text x="100" y="398">/consola/cama/[id] → POST /api/intentos-cama</text>
+    <text class="nota" x="100" y="420">Un intento aceptado fija el destino final y deja la solicitud programada.</text>
+  </g>
+  <g id="despacho">
+    <rect class="caja" x="32" y="456" width="808" height="112" rx="16"/>
+    <circle cx="68" cy="487" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="493">4</text>
+    <text class="nodo" x="100" y="492">Despacho · operadora</text>
+    <text x="100" y="518">/consola/solicitudes/[id] → POST /api/solicitudes/despacho</text>
+    <text class="nota" x="100" y="540">Si falta fecha: POST /api/solicitudes/programacion antes de despachar.</text>
+    <text class="nota" x="100" y="558">Reserva el móvil, asigna tripulación, crea la FAT y el primer hito.</text>
+  </g>
+  <g id="hitos">
+    <rect class="caja" x="32" y="592" width="808" height="96" rx="16"/>
+    <circle cx="68" cy="623" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="629">5</text>
+    <text class="nodo" x="100" y="628">Hitos en ruta · tripulación asignada</text>
+    <text x="100" y="654">/pwa/atenciones/[id] → IndexedDB → POST /api/sync</text>
+    <text class="nota" x="100" y="676">
+      Salida → recepción → transporte → llegada. También registra signos e incidentes.
+    </text>
+  </g>
+  <g id="entrega">
+    <rect class="caja" x="32" y="712" width="808" height="112" rx="16"/>
+    <circle cx="68" cy="743" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="749">6</text>
+    <text class="nodo" x="100" y="748">Entrega y retorno · tripulación asignada</text>
+    <text x="100" y="774">/pwa/atenciones/[id] → IndexedDB → POST /api/sync</text>
+    <text class="nota" x="100" y="796">
+      Después de llegada: hito de entrega y registro separado de receptor y conformidad.
+    </text>
+    <text class="nota" x="100" y="814">Regreso → en base → disponible (libera el móvil).</text>
+  </g>
+  <g id="cierre">
+    <rect class="caja" x="32" y="848" width="808" height="112" rx="16"/>
+    <circle cx="68" cy="879" r="16" fill="#2C3A8A"/>
+    <text class="numero" x="68" y="885">7</text>
+    <text class="nodo" x="100" y="884">Cierre · tripulación asignada</text>
+    <text x="100" y="910">/pwa/atenciones/[id] → IndexedDB → POST /api/sync (cerrar_atencion)</text>
+    <text class="nota" x="100" y="932">Consulta de faltantes: GET /api/atenciones/[id]/cierre.</text>
+    <text class="nota" x="100" y="950">
+      Con los 9 hitos, receptor y al menos un control de signos, cierran FAT y solicitud.
+    </text>
+  </g>
+
+  <path class="conexion" d="M 68 192 V 216"/>
+  <path class="conexion" d="M 68 312 V 336"/>
+  <path class="conexion" d="M 68 432 V 456"/>
+  <path class="conexion" d="M 68 568 V 592"/>
+  <path class="conexion" d="M 68 688 V 712"/>
+  <path class="conexion" d="M 68 824 V 848"/>
+  <path class="conexion" d="M 840 264 H 1000 V 508 H 840" stroke-dasharray="5 5"/>
+  <text class="nota" x="856" y="371">Sin cama:</text>
+  <text class="nota" x="856" y="393">programa y pasa</text>
+  <text class="nota" x="856" y="415">al despacho</text>
+  <text class="nota" x="32" y="1008">
+    FAT: formulario de atención de traslado. Se muestra el recorrido normal y el desvío de cama.
+  </text>
+</svg>

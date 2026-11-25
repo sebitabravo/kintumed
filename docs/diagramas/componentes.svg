@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 740" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Componentes y conexiones</title>
+  <desc id="desc">El navegador accede a Astro SSR y escucha Realtime. Vercel Cron llama al servidor.
+    Astro usa Auth y la API de Supabase para acceder a Postgres; tres endpoints pasan por src/actions/.</desc>
+  <defs>
+    <marker id="flecha" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2C3A8A"/>
+    </marker>
+    <style>
+      text { fill: #1B2140; font: 400 16px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 28px; font-weight: 600; }
+      .nodo { font-size: 22px; font-weight: 600; }
+      .nota { fill: #363D5C; font-size: 14px; }
+      .caja { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .puerto { fill: #E8EBF9; stroke: #2C3A8A; stroke-width: 2; }
+      .conexion { fill: none; stroke: #2C3A8A; stroke-width: 2; marker-end: url(#flecha); }
+    </style>
+  </defs>
+  <rect width="1120" height="740" fill="#FAF7F1"/>
+  <text x="32" y="44" class="titulo">Componentes y conexiones</text>
+  <text x="32" y="72">Arquitectura del código · destino Vercel pendiente de KIN-034.</text>
+
+  <g id="navegador">
+    <rect class="caja" x="32" y="104" width="520" height="104" rx="16"/>
+    <text class="nodo" x="56" y="136">Navegador · consola y PWA</text>
+    <text x="56" y="164">Islas Preact · Service Worker para la PWA</text>
+    <text x="56" y="188">Cola IndexedDB y envío por lotes al volver la red</text>
+  </g>
+  <g id="cron">
+    <rect class="caja" x="760" y="104" width="328" height="104" rx="16"/>
+    <text class="nodo" x="784" y="136">Vercel Cron</text>
+    <text x="784" y="164">/api/cron/keep-alive · a diario</text>
+    <text x="784" y="188">/api/cron/cierre-mes · día 1 del mes</text>
+  </g>
+  <g id="astro">
+    <rect class="caja" x="32" y="280" width="1056" height="184" rx="16"/>
+    <text class="nodo" x="56" y="316">Astro SSR · adaptador Vercel</text>
+    <text x="56" y="344">src/middleware.ts · sesión por cookie y acceso por rol</text>
+    <text x="56" y="372">src/pages/ · vistas SSR y endpoints HTTP</text>
+    <text x="56" y="400">src/lib/ · dominio y validación de entradas</text>
+    <text x="56" y="428" class="nota">Otros endpoints llaman a Supabase sin pasar por src/actions/.</text>
+    <g id="acciones">
+      <rect class="puerto" x="580" y="300" width="484" height="144" rx="10"/>
+      <text class="nodo" x="604" y="330">src/actions/ · puertos de entrada</text>
+      <text x="604" y="356">POST /api/solicitudes → registrar-solicitud</text>
+      <text x="604" y="380">POST /api/intentos-cama → registrar-intento-cama</text>
+      <text x="604" y="404">POST /api/sync → sincronizar-eventos</text>
+      <text x="604" y="428" class="nota">Casos de uso; no son Astro Actions. Adaptan llamadas RPC.</text>
+    </g>
+  </g>
+  <g id="auth">
+    <rect class="caja" x="32" y="552" width="280" height="112" rx="16"/>
+    <text class="nodo" x="56" y="588">Supabase Auth</text>
+    <text x="56" y="616">Correo y contraseña</text>
+    <text x="56" y="640">JWT con rol de aplicación</text>
+  </g>
+  <g id="postgres">
+    <rect class="caja" x="384" y="552" width="352" height="112" rx="16"/>
+    <text class="nodo" x="408" y="588">Postgres · Supabase</text>
+    <text x="408" y="616">RLS, funciones SQL y triggers</text>
+    <text x="408" y="640">Drizzle define el esquema y sus migraciones</text>
+  </g>
+  <g id="realtime">
+    <rect class="caja" x="808" y="552" width="280" height="112" rx="16"/>
+    <text class="nodo" x="832" y="588">Supabase Realtime</text>
+    <text x="832" y="616">Cambios en solicitud_traslado</text>
+    <text x="832" y="640">La bandeja vuelve a consultar</text>
+  </g>
+
+  <path class="conexion" d="M 176 208 V 280"/>
+  <text class="nota" x="192" y="249">HTTP · consola, PWA y API</text>
+  <path class="conexion" d="M 928 208 V 280"/>
+  <text class="nota" x="944" y="249">GET con Bearer</text>
+  <path class="conexion" d="M 152 464 V 552"/>
+  <text class="nota" x="168" y="514">Sesión y login</text>
+  <path class="conexion" d="M 560 464 V 552"/>
+  <text class="nota" x="576" y="514">PostgREST y RPC</text>
+  <path class="conexion" d="M 736 608 H 808"/>
+  <path class="conexion" d="M 948 552 V 492 H 1104 V 88 H 480 V 104" stroke-dasharray="5 5"/>
+  <text class="nota" x="32" y="708">
+    Línea punteada: aviso por WebSocket al navegador; sin aviso, refresco cada 30 s.
+  </text>
+</svg>

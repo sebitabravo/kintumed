@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1008" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Modelo de datos operativo</title>
+  <desc id="desc">Modelo relacional resumido: la solicitud enlaza paciente, intentos de cama y atención.
+    La atención reúne tripulantes, hitos y registros de campo. Los eventos enlazan actores y agregados.</desc>
+  <defs>
+    <style>
+      text { fill: #1B2140; font: 400 16px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 28px; font-weight: 600; }
+      .nodo { font-size: 18px; font-weight: 600; }
+      .nota { fill: #363D5C; font-size: 14px; }
+      .caja { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .centro { fill: #E8EBF9; stroke: #2C3A8A; stroke-width: 2; }
+      .rel { fill: none; stroke: #2C3A8A; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="1120" height="1008" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">Modelo de datos operativo</text>
+  <text x="32" y="72">Línea continua: clave foránea (FK) · línea punteada: referencia lógica, sin FK.</text>
+  <text x="32" y="96" class="nota">
+    Las cardinalidades se leen de izquierda a derecha o de arriba abajo según la línea · PK: clave primaria.
+  </text>
+
+  <g id="paciente">
+    <rect class="caja" x="32" y="128" width="224" height="112" rx="16"/>
+    <text class="nodo" x="48" y="156">paciente</text>
+    <text x="48" y="182">PK id</text>
+    <text x="48" y="206">Código sintético único</text>
+  </g>
+  <g id="solicitud">
+    <rect class="centro" x="392" y="128" width="336" height="112" rx="16"/>
+    <text class="nodo" x="408" y="156">solicitud_traslado</text>
+    <text x="408" y="182">PK id · folio único · estado</text>
+    <text x="408" y="206">FK paciente, operadora y origen (opcional)</text>
+    <text x="408" y="226" class="nota">Origen: otra solicitud, FK solicitud_origen_id.</text>
+  </g>
+  <g id="cama">
+    <rect class="caja" x="864" y="128" width="224" height="112" rx="16"/>
+    <text class="nodo" x="880" y="156">intento_cama</text>
+    <text x="880" y="182">FK solicitud, recinto, gestor</text>
+    <text x="880" y="206">Máx. 1 aceptada por solicitud</text>
+  </g>
+  <g id="movil">
+    <rect class="caja" x="32" y="312" width="224" height="112" rx="16"/>
+    <text class="nodo" x="48" y="340">movil</text>
+    <text x="48" y="366">PK id · número único</text>
+    <text x="48" y="390">FK tipo_movil y base</text>
+  </g>
+  <g id="atencion">
+    <rect class="centro" x="392" y="312" width="336" height="112" rx="16"/>
+    <text class="nodo" x="408" y="340">atencion_traslado · FAT</text>
+    <text x="408" y="366">PK id · número FAT único · estado</text>
+    <text x="408" y="390">FK solicitud (única), móvil y despachador</text>
+  </g>
+  <g id="evento">
+    <rect class="caja" x="864" y="312" width="224" height="112" rx="16"/>
+    <text class="nodo" x="880" y="340">evento</text>
+    <text x="880" y="366">PK id · agregado + id lógico</text>
+    <text x="880" y="390">FK actor y dispositivo (op.)</text>
+    <text x="880" y="412" class="nota">Ocurrido y recibido</text>
+  </g>
+  <g id="tripulante">
+    <rect class="caja" x="32" y="520" width="320" height="96" rx="16"/>
+    <text class="nodo" x="48" y="548">tripulante_atencion</text>
+    <text x="48" y="574">PK compuesta: atención + usuario (FK)</text>
+    <text x="48" y="598">Función: Tango, Charly u otro</text>
+  </g>
+  <g id="hito">
+    <rect class="caja" x="400" y="520" width="320" height="96" rx="16"/>
+    <text class="nodo" x="416" y="548">hito_atencion</text>
+    <text x="416" y="574">FK atención, tipo_hito, autor y evento</text>
+    <text x="416" y="598">Sin repetir tipo_hito por atención</text>
+  </g>
+  <g id="entrega">
+    <rect class="caja" x="768" y="520" width="320" height="96" rx="16"/>
+    <text class="nodo" x="784" y="548">entrega_paciente</text>
+    <text x="784" y="574">FK atención (única) y recinto</text>
+    <text x="784" y="598">Receptor sintético y conformidad</text>
+  </g>
+
+  <path class="rel" d="M 256 176 H 392 M 728 176 H 864 M 560 240 V 312 M 256 364 H 392"/>
+  <text class="nota" x="264" y="168">1 : 0..N</text>
+  <text class="nota" x="744" y="168">1 : 0..N</text>
+  <text class="nota" x="576" y="280">1 : 0..1</text>
+  <text class="nota" x="264" y="356">1 : 0..N</text>
+  <path class="rel" d="M 728 210 H 796 V 342 H 864 M 728 364 H 864" stroke-dasharray="5 5"/>
+  <text class="nota" x="744" y="253">1 : 0..N</text>
+  <text class="nota" x="744" y="385">1 : 0..N</text>
+  <path class="rel" d="M 560 424 V 520 M 480 424 V 464 H 176 V 520 M 640 424 V 464 H 944 V 520"/>
+  <text class="nota" x="192" y="500">1 : 0..N</text>
+  <text class="nota" x="576" y="500">1 : 0..N</text>
+  <text class="nota" x="960" y="500">1 : 0..1</text>
+
+  <g id="relaciones-omitidas">
+    <rect class="caja" x="32" y="648" width="1056" height="328" rx="16"/>
+    <text class="titulo" x="56" y="686">Otras relaciones · 1 : 0..N salvo indicación</text>
+    <text x="56" y="722">
+      Solicitud → solicitud_requerimiento (tabla puente con el catálogo requerimiento; PK compuesta).
+    </text>
+    <text x="56" y="752">
+      Atención → control_signos, incidente, preparacion_atencion y documento_atencion (marcas por tipo).
+    </text>
+    <text x="56" y="782">
+      Usuario → dispositivo, tripulante_atencion, evento (actor), auditoria_acceso y exportacion_estadistica.
+    </text>
+    <text x="56" y="812">
+      Evento → hito_atencion por evento_id; dispositivo → evento por dispositivo_id (opcional).
+    </text>
+    <text x="56" y="842">Usuario: FK a rol y base (opcional); comparte id con auth.users por convención, sin FK.</text>
+    <text x="56" y="872">
+      Solicitud: FK a vía de ingreso, clave inicial/final, servicio de origen, recintos y tipo de móvil requerido.
+    </text>
+    <text x="56" y="902">
+      Solicitud: motivo de suspensión opcional. El recinto de origen está en el catálogo servicio.
+    </text>
+    <text class="nota" x="56" y="944">Se omiten campos, catálogos y tablas técnicas de este recorte.</text>
+  </g>
+</svg>

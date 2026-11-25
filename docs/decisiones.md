@@ -132,6 +132,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-117 | `src/actions/` son los puertos de entrada. | Evita una API experimental. | [Informe 2](#d-117) |
 | D-118 | RLS forzada en el corte mensual. | El cron inserta; jefatura y admin leen. | [KIN-030](#d-118) |
 | D-119 | `lighthouse` + `chrome-launcher` (dev). | RNF-08 e Informe 2. | [Dueño, 2026-11-24](#d-119) |
+| D-120 | Clave 11 vigente; 3, 5 y 8 inactivas. | Ajuste parcial de D-31. | [Digitación de la unidad](#d-120) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -371,6 +372,23 @@ OWASP ZAP se ejecuta como contenedor `ghcr.io/zaproxy/zap-stable`: el baseline v
 junto con su runtime, por lo que no requiere una dependencia npm. Ver [rendimiento](rendimiento.md#lighthouse-rnf-08)
 y [seguridad](seguridad.md).
 
+### D-120
+
+La planilla de digitación de la unidad registra el uso de la clave 11. Se toma solo como evidencia de catálogo,
+sin copiar registros ni agregados. La migración `00058_catalogos_digitacion.sql` activa la fila existente de la 11
+sin cambiar su descripción. Esta decisión supera la inactivación de D-31; el nombre sigue pendiente de KIN-042.
+Su uso puntual no requiere incluirla en los 200 casos sintéticos. El generador fija las claves del sorteo en
+4, 6, 15 y 16; solo las de destino se asignan a solicitudes. Así se preserva la historia de la semilla
+(1.060 eventos y 75 intentos de cama), caracterizada por pruebas y hashes.
+
+Se reservan 3, 5 y 8 con descripción provisoria e inactivas, para que no puedan seleccionarse sin conocer su
+significado ni su regla de cama. Los atributos obligatorios no definen un flujo operativo para esas claves.
+`7/1` queda fuera del catálogo: el id es `smallint` y no se interpreta como `7`. La 16 se conserva como resultado
+«Traslado suspendido», no como clave de solicitud observada.
+
+No se agregan tipos de móvil ni motivos. Las equivalencias documentales y las preguntas para la unidad quedan
+registradas en [Digitación de la unidad](digitacion-unidad.md#vocabulario-de-la-planilla-y-catálogos).
+
 ## Aclaraciones por resolver
 
 Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se resolvieron por decisión propia: las decide el equipo al ejecutar el issue indicado.
@@ -392,8 +410,12 @@ Diferencias detectadas entre la guía, el prompt de montaje y los issues. No se 
 8. **Divergencias entre el Informe 2 y el repositorio (KIN-002, KIN-005). Resuelta (D-17).** La Figura 18 (modelo lógico de seguridad y trazabilidad) omite `evento.origen`, y `auditoria_acceso.ip` y `user_agent`. Los tres están en el diccionario de datos (Tabla 62 para `auditoria_acceso`) y en `schema.ts`: el repositorio sigue el diccionario y la figura se corrige en el Informe. Los largos `varchar(n)` del diccionario se aplican como CHECK sobre `text` (D-17, `drizzle/0001`).
 9. **Privilegios de TRUNCATE, REFERENCES y TRIGGER para anon y authenticated (KIN-005). Resuelta con `00008`.** Supabase los concede por defecto en cada tabla de `public`; `00001` dejó a `authenticated` con SELECT, INSERT, UPDATE y DELETE, y quitó todo a `anon` en las tablas existentes. TRUNCATE no pasa por RLS: `authenticated` podía vaciar `auditoria_acceso`, comprobado en la BD local con `SET ROLE` dentro de una transacción revertida. `00008` revoca los tres privilegios en tablas existentes y en `ALTER DEFAULT PRIVILEGES`. Probado en `tests/integration/privilegios-authenticated.test.ts`. PostgREST no expone TRUNCATE, así que el riesgo principal es de defensa en profundidad.
 10. **CU-05 y Tabla 20 (KIN-004). Resuelta por el dueño, 16-oct-2026 (D-32).** La Tabla 20 presenta al gestor de cama como lector de `solicitud_traslado`, mientras CU-05 y SP 1.3 requieren registrar intentos y confirmar el destino que acepta. Se mantiene el permiso acotado implementado en `00012` y se documenta el desvío de la matriz.
-11. **AEROMÉDICO en `tipo_movil` (KIN-008).** El Excel lo lista, pero el Informe 2, Tabla 67, solo define ATS, BAS y AVA. No se carga AEROMÉDICO hasta conocer su código y equivalencia; no se inventa un mapeo. Estado (24-nov-2026): abierta, bloqueada por KIN-042 — sin carga hasta la confirmación de código y equivalencia por la unidad.
-12. **Claves, bases y catálogos de la unidad (KIN-042; KIN-008 / PR #95).** Las claves Excel 3, 5, 7/1 y 8 no tienen significado definido en el Informe 2 y no se cargan hasta KIN-042. La Tabla 63 define `id smallint`, por lo que `7/1` es una anomalía no numérica y no se reduce a 7. La clave 11 tiene el significado verbal «Domicilio a control hospital o procedimiento hospital», destino sin cama, confirmado por el dueño el 16-oct-2026; se carga en KIN-008 inactiva hasta que el owner la active (decisión del dueño, 17-oct-2026). Las bases del Excel tampoco se definen en el Informe 2. Quedan por confirmar con la unidad el significado de «S. T» en la Hoja de Registro y la expansión de CAT (KIN-042). Estado (24-nov-2026): abierta, bloqueada por KIN-042 — sin carga hasta la confirmación de la unidad.
+11. **AVIÓN y AEROTAC en `tipo_movil` (KIN-008).** La digitación usa ambos términos, pero el Informe 2, Tabla 67,
+    solo define ATS, BAS y AVA. KIN-042 debe confirmar los códigos y equivalencias antes de cargarlos (D-120).
+12. **Claves, bases y catálogos de la unidad (KIN-042; KIN-008 / PR #95).** D-120 activa la 11 sin cambiar su
+    descripción, carga 3, 5 y 8 inactivas y deja `7/1` fuera sin reinterpretarla. Quedan por confirmar con la
+    unidad el nombre de la 11, el significado y las reglas de 3, 5 y 8, y el significado de `7/1`. El Informe 2
+    tampoco define los nombres de las bases. Siguen pendientes el significado de «S. T» y la expansión de CAT.
 13. **Exportación por fila o agregada (KIN-027).** El Excel tiene estructura de hoja de registro, pero SP 3.2, RF-26 y CU-12 describen estadística agregada. D-33 conserva la interpretación agregada; confirmar con el owner si subsiste una necesidad distinta sin incluir datos identificables. Estado (24-nov-2026): abierta — la exportación agregada (CSV/XLSX, PR #142) ya existe; falta confirmar con el dueño la parte por fila, sin datos identificables.
 
 ### Aclaraciones FAT (KIN-015)
@@ -436,7 +458,7 @@ altera el orden estricto de solicitudes no suspendidas.
 |---|---|---|
 | KIN-035 | Protocolo de evaluación y consentimiento | Docente / unidad |
 | KIN-041 | Ampliación de alcance RFC-001 | Docente y contraparte |
-| KIN-042 | Significado de las claves 3, 5, 7/1 y 8, y bases del Excel | Operadora |
+| KIN-042 | Claves 3, 5, 8, 11 y `7/1`; bases y equivalencias de tipos aéreos | Operadora |
 | KIN-043 | Autorización G0 del HHHA | HHHA |
 
 ## Licencia del repositorio (KIN-000)

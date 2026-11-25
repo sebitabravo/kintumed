@@ -6,6 +6,7 @@ import { aplicarMigraciones, pool } from "./_bootstrap";
 
 const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", import.meta.url);
 const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
+const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
 const CATALOGOS = catalogosBase();
 
 let cliente: PoolClient;
@@ -71,17 +72,17 @@ afterAll(async () => {
 });
 
 describe("catálogos base de KIN-008", () => {
-  it("carga las claves 4, 6, 11, 15 y 16 con el contenido del módulo versionado", async () => {
+  it("carga las claves de D-31 y D-120 con el contenido del módulo versionado", async () => {
     const ids = CATALOGOS.claveTraslado.map((clave) => clave.id);
 
-    expect(ids).toEqual([4, 6, 11, 15, 16]);
+    expect(ids).toEqual([3, 4, 5, 6, 8, 11, 15, 16]);
     expect(await filasDe<Record<string, unknown>>("clave_traslado", ids)).toEqual(
       CATALOGOS.claveTraslado.map(aFila),
     );
   });
 
-  it("no carga las claves 3, 5, 7 ni 8, pendientes de KIN-042", async () => {
-    expect(await filasDe("clave_traslado", [3, 5, 7, 8])).toEqual([]);
+  it("no convierte la anotación 7/1 en clave 7", async () => {
+    expect(await filasDe("clave_traslado", [7])).toEqual([]);
   });
 
   it("carga recintos, tipos de móvil, motivos y requerimientos desde el módulo versionado", async () => {
@@ -115,7 +116,7 @@ describe("catálogos base de KIN-008", () => {
       .toEqual(CATALOGOS.viaIngreso.map(aFila));
   });
 
-  it("mantiene la clave 11 inactiva y las claves definidas por D-31", async () => {
+  it("activa la clave 11, mantiene 3, 5 y 8 inactivas y conserva las demás claves de D-31", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
       CATALOGOS.claveTraslado.map((clave) => clave.id),
@@ -123,27 +124,30 @@ describe("catálogos base de KIN-008", () => {
 
     expect(claves.find((clave) => clave.id === 11)).toMatchObject({
       descripcion: "Domicilio a control hospital o procedimiento hospital",
-      vigente: false,
+      vigente: true,
     });
-    expect(claves.filter((clave) => clave.id !== 11).every((clave) => clave.vigente)).toBe(true);
+    expect(claves.filter((clave) => !clave.vigente).map((clave) => clave.id)).toEqual([3, 5, 8]);
     expect(claves.find((clave) => clave.id === 15)?.descripcion).toBe("Otros trámites");
     expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado suspendido");
   });
 
-  it("es idempotente: aplicarla dos veces más deja el catálogo igual", async () => {
+  it("00058 reactiva la clave 11 existente y es idempotente", async () => {
     const antes = await huellaCatalogos();
 
     await cliente.query(sinTransaccion());
     await cliente.query(sinTransaccion());
+    expect(await filasDe("clave_traslado", [11])).toEqual([expect.objectContaining({ vigente: false })]);
     await cliente.query(sinTransaccion(MIGRACION_VIA));
     await cliente.query(sinTransaccion(MIGRACION_VIA));
 
+    await cliente.query(sinTransaccion(MIGRACION_DIGITACION));
     expect(await huellaCatalogos()).toEqual(antes);
-    expect(await filasDe("clave_traslado", [4, 6, 11, 15, 16])).toHaveLength(5);
+    await cliente.query(sinTransaccion(MIGRACION_DIGITACION));
+    expect(await huellaCatalogos()).toEqual(antes);
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {
-    for (const migracion of [MIGRACION, MIGRACION_VIA]) {
+    for (const migracion of [MIGRACION, MIGRACION_VIA, MIGRACION_DIGITACION]) {
       const archivo = contenido(migracion);
 
       expect(archivo).toMatch(/^\s*BEGIN;/m);

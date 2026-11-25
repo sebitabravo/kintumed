@@ -45,6 +45,7 @@ const FORMAS_ESTRUCTURALES = [
   /^Usuario sintético KIN-006 [\w ]+$/,
   /^Dispositivo KIN-006 [\w ]+$/,
   /^(Hospital Dr\. Hernán Henríquez Aravena|Hospital Clínico Universidad Mayor|Sin nombre en Informe 2 \(sigla CAT\)|Corporación Nacional del Cáncer|Centros de diálisis|Domicilio|correo|teléfono|presencial|cupo|clínico|administrativo|paciente|móvil|Camilla|Sentado|Inmovilización|BIC|Incubadora|Oxígeno|CVC|TET|Vía venosa|SNY|SNG|Sonda Foley|Contención|Aislamiento|No vidente|Hipoacúsico|Obeso|Postrado|Traslado a otro centro hospitalario|Traslado a domicilio|Otros trámites|Traslado suspendido|Domicilio a control hospital o procedimiento hospital)$/,
+  /^Clave observada en la digitación de la unidad; significado pendiente \(KIN-042\)$/,
   /^Receptor sintético \d+$/,
   /.*sintético KIN-006$/,
 ];

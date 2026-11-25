@@ -1,7 +1,7 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
 import {
   ETIQUETA_ROL_MANUAL,
   PROPOSITO_MANUAL,
@@ -13,7 +13,7 @@ export const prerender = true;
 
 // T2/S6: el índice agrupa las 18 secciones por área de trabajo (cada entrada muestra sus roles
 // exactos con PILDORA). Los títulos y cuerpos salen del módulo; aquí solo viven las etiquetas
-// de navegación.
+// de navegación y las opciones del filtro por rol (etiquetas de ETIQUETA_ROL_MANUAL).
 const GRUPOS_INDICE: readonly { titulo: string; ids: readonly string[] }[] = [
   { titulo: "Acceso", ids: ["iniciar-sesion", "portada"] },
   {
@@ -45,6 +45,11 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
     return seccion ? [seccion] : [];
   }),
 }));
+
+const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
+  { valor: "", etiqueta: "Todos los roles" },
+  ...Object.entries(ETIQUETA_ROL_MANUAL).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+];
 ---
 
 <ConsolaLayout title={TITULO_MANUAL}>
@@ -67,6 +72,18 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
         Índice del manual
       </summary>
       <nav aria-label="Índice del manual">
+        <div class="space-y-2">
+          <label class={ETIQUETA_CAMPO} for="filtro-rol-manual-movil">Ver secciones de</label>
+          <select id="filtro-rol-manual-movil" class={`${CAMPO} ${ANILLO_FOCO}`} data-filtro-rol-manual>
+            {
+              OPCIONES_ROL.map((opcion) => (
+                <option value={opcion.valor} selected={opcion.valor === ""}>
+                  {opcion.etiqueta}
+                </option>
+              ))
+            }
+          </select>
+        </div>
         {
           grupos.map((grupo) => (
             <div data-grupo-manual class="mt-4">
@@ -74,7 +91,7 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
               <ul class="mt-1 space-y-2">
                 {grupo.secciones.map((seccion) => (
                   <li data-indice-manual={seccion.id}>
-                    <a class={ENLACE} href={`#${seccion.id}`}>
+                    <a class={ENLACE} href={`#${seccion.id}`} data-titulo-manual={seccion.id}>
                       {seccion.titulo}
                     </a>
                   </li>
@@ -86,9 +103,21 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
       </nav>
     </details>
 
-    <div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <div class="lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-6">
       <nav aria-label="Índice del manual" class="hidden lg:block">
         <div class={`${TARJETA} sticky top-6 max-h-[calc(100vh-3rem)] space-y-5 overflow-y-auto p-4`}>
+          <div class="space-y-2">
+            <label class={ETIQUETA_CAMPO} for="filtro-rol-manual">Ver secciones de</label>
+            <select id="filtro-rol-manual" class={`${CAMPO} ${ANILLO_FOCO}`} data-filtro-rol-manual>
+              {
+                OPCIONES_ROL.map((opcion) => (
+                  <option value={opcion.valor} selected={opcion.valor === ""}>
+                    {opcion.etiqueta}
+                  </option>
+                ))
+              }
+            </select>
+          </div>
           {
             grupos.map((grupo) => (
               <div data-grupo-manual>
@@ -96,7 +125,7 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
                 <ul class="mt-1 space-y-2">
                   {grupo.secciones.map((seccion) => (
                     <li data-indice-manual={seccion.id}>
-                      <a class={ENLACE} href={`#${seccion.id}`}>
+                      <a class={ENLACE} href={`#${seccion.id}`} data-titulo-manual={seccion.id}>
                         {seccion.titulo}
                       </a>
                     </li>
@@ -119,7 +148,7 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
             autocomplete="off"
             placeholder="Por ejemplo: llegada, contraseña o sincronizar"
           />
-          <p id="resultado-busqueda-manual" role="status" class="text-label text-body">
+          <p id="resultado-busqueda-manual" role="status" aria-live="polite" class="text-label text-body">
             {SECCIONES_MANUAL.length} secciones en total.
           </p>
         </section>
@@ -130,11 +159,16 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
               <section
                 id={seccion.id}
                 data-seccion-manual
+                data-roles-manual={seccion.roles.join(" ")}
                 aria-labelledby={`titulo-${seccion.id}`}
                 class={`${TARJETA} scroll-mt-6 space-y-4 p-5 sm:p-6`}
               >
                 <div class="space-y-2">
-                  <h2 id={`titulo-${seccion.id}`} class="text-heading-small font-semibold text-ink">
+                  <h2
+                    id={`titulo-${seccion.id}`}
+                    data-titulo-manual={seccion.id}
+                    class="text-heading-small font-semibold text-ink"
+                  >
                     {seccion.titulo}
                   </h2>
                   <p class="flex flex-wrap gap-2">
@@ -188,42 +222,112 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
     </div>
   </div>
 
-  <script is:inline>
-    // T2/S6: filtro por texto del manual (título, pasos y errores). Sin red ni dependencias: el
-    // contenido ya está en la página. Sin este script todo queda visible y el aviso conserva el total.
-    (() => {
-      const campo = document.getElementById("busqueda-manual");
-      const aviso = document.getElementById("resultado-busqueda-manual");
-      const secciones = Array.from(document.querySelectorAll("[data-seccion-manual]"));
-      const entradas = Array.from(document.querySelectorAll("[data-indice-manual]"));
-      if (!(campo instanceof HTMLInputElement) || !aviso || secciones.length === 0) return;
-      const normalizar = (texto) =>
-        texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      campo.addEventListener("input", () => {
-        const consulta = normalizar(campo.value.trim());
-        const visibles = new Set();
-        secciones.forEach((seccion) => {
-          const coincide = consulta === "" || normalizar(seccion.textContent ?? "").includes(consulta);
-          seccion.toggleAttribute("hidden", !coincide);
-          if (coincide && seccion.id) visibles.add(seccion.id);
+  <script>
+    // T2/S6: filtros del manual (texto + rol) con resaltado. La lógica pura vive en
+    // @/manual/busqueda y se prueba en node; este pegamento solo toca el DOM con nodos de
+    // texto y createElement("mark"): la consulta nunca se interpreta como código de la página.
+    // Sin este script todo queda visible y el aviso conserva el total.
+    import {
+      normalizarBusqueda,
+      rangosEnTexto,
+      seccionVisible,
+      textoAvisoConteo,
+    } from "@/manual/busqueda";
+
+    const CLASE_MARCA = "bg-brand-soft text-ink";
+    const campo = document.getElementById("busqueda-manual");
+    const aviso = document.getElementById("resultado-busqueda-manual");
+    const cajas = Array.from(document.querySelectorAll("[data-seccion-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const entradas = Array.from(document.querySelectorAll("[data-indice-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const grupos = Array.from(document.querySelectorAll("[data-grupo-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const enlacesIndice = Array.from(document.querySelectorAll("a[data-titulo-manual]")).filter(
+      (nodo): nodo is HTMLElement => nodo instanceof HTMLElement,
+    );
+    const filtrosRol = Array.from(document.querySelectorAll("[data-filtro-rol-manual]")).filter(
+      (nodo): nodo is HTMLSelectElement => nodo instanceof HTMLSelectElement,
+    );
+    // Desenvuelve las marcas anteriores y fusiona los nodos de texto divididos.
+    const restaurarMarcas = (raiz: Element): void => {
+      raiz.querySelectorAll("mark").forEach((marca) => {
+        marca.replaceWith(document.createTextNode(marca.textContent ?? ""));
+      });
+      raiz.normalize();
+    };
+    // Envuelve cada ocurrencia dentro de un nodo de texto, desde la última para no mover offsets.
+    const resaltarNodo = (nodo: Text, consulta: string): void => {
+      const rangos = rangosEnTexto(nodo.data, consulta);
+      for (let i = rangos.length - 1; i >= 0; i -= 1) {
+        const rango = rangos[i];
+        if (!rango) continue;
+        const resto = nodo.splitText(rango.fin);
+        const medio = nodo.splitText(rango.inicio);
+        const marca = document.createElement("mark");
+        marca.className = CLASE_MARCA;
+        marca.appendChild(medio);
+        nodo.parentNode?.insertBefore(marca, resto);
+      }
+    };
+    const resaltarRaiz = (raiz: Element, consulta: string): void => {
+      const caminante = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+      const nodos: Text[] = [];
+      let actual = caminante.nextNode();
+      while (actual) {
+        if (actual instanceof Text) nodos.push(actual);
+        actual = caminante.nextNode();
+      }
+      nodos.forEach((nodo) => resaltarNodo(nodo, consulta));
+    };
+    if (campo instanceof HTMLInputElement && aviso instanceof HTMLElement && cajas.length > 0) {
+      let rolElegido = "";
+      const aplicarFiltros = (): void => {
+        const consulta = normalizarBusqueda((campo.value ?? "").trim());
+        const hayFiltro = consulta !== "" || rolElegido !== "";
+        const visibles = new Set<string>();
+        cajas.forEach((caja) => {
+          const roles = (caja.dataset.rolesManual ?? "").split(" ").filter((rol) => rol !== "");
+          const visible = seccionVisible(roles, rolElegido, caja.textContent ?? "", consulta);
+          caja.hidden = !visible;
+          if (visible && caja.id) visibles.add(caja.id);
         });
         entradas.forEach((entrada) => {
-          if (!(entrada instanceof HTMLElement)) return;
           const destino = entrada.dataset.indiceManual;
-          entrada.toggleAttribute("hidden", !!destino && !visibles.has(destino));
+          entrada.hidden = Boolean(destino) && !visibles.has(destino ?? "");
         });
-        document.querySelectorAll("[data-grupo-manual]").forEach((grupo) => {
-          if (!(grupo instanceof HTMLElement)) return;
+        grupos.forEach((grupo) => {
           const alguna = Array.from(grupo.querySelectorAll("[data-indice-manual]")).some(
             (entrada) => entrada instanceof HTMLElement && !entrada.hidden,
           );
-          grupo.toggleAttribute("hidden", !alguna);
+          grupo.hidden = !alguna;
         });
-        if (consulta === "") aviso.textContent = `${secciones.length} secciones en total.`;
-        else if (visibles.size === 0) aviso.textContent = "Ninguna sección coincide con la búsqueda.";
-        else if (visibles.size === 1) aviso.textContent = "1 sección coincide.";
-        else aviso.textContent = `${visibles.size} secciones coinciden.`;
+        cajas.forEach((caja) => restaurarMarcas(caja));
+        enlacesIndice.forEach((enlace) => restaurarMarcas(enlace));
+        if (consulta !== "") {
+          cajas.forEach((caja) => {
+            if (!caja.hidden) resaltarRaiz(caja, consulta);
+          });
+          enlacesIndice.forEach((enlace) => {
+            const id = enlace.dataset.tituloManual;
+            if (id && visibles.has(id)) resaltarRaiz(enlace, consulta);
+          });
+        }
+        aviso.textContent = textoAvisoConteo(cajas.length, visibles.size, hayFiltro);
+      };
+      campo.addEventListener("input", aplicarFiltros);
+      filtrosRol.forEach((filtro) => {
+        filtro.addEventListener("change", () => {
+          rolElegido = filtro.value ?? "";
+          filtrosRol.forEach((otro) => {
+            if (otro !== filtro) otro.value = rolElegido;
+          });
+          aplicarFiltros();
+        });
       });
-    })();
+    }
   </script>
 </ConsolaLayout>

@@ -2,9 +2,19 @@
 
 Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prompt de montaje (§3). El detalle del modelo lógico no se copia aquí: `src/db/schema.ts` es la única fuente de verdad e incluye tablas técnicas como `bloqueo_login`, fuera del modelo lógico cubierto por KIN-002 (ver `docs/decisiones.md`).
 
+## Diagramas derivados del código
+
+- [Componentes](diagramas/componentes.svg): consola, PWA, SSR, puertos de entrada y servicios de Supabase.
+- [Estados](diagramas/estados.svg): transiciones y guardas de la solicitud y la atención.
+- [Modelo de datos](diagramas/modelo.svg): tablas y cardinalidades, con catálogos resumidos.
+- [Flujo de traslado](diagramas/flujo-traslado.svg): pasos operativos y rutas de la consola y la PWA.
+
+El [índice de diagramas](diagramas/README.md) enlaza los archivos fuente de cada uno.
+
 ## Agregados: solicitud_traslado y atencion_traslado
 
-- `solicitud_traslado`: la necesidad. Unos 9 estados, desde Registrada hasta Cerrada, con Suspendida y Rechazada. Las transiciones las decide una sola máquina de estados (`src/lib/estados.ts`).
+- `solicitud_traslado`: la necesidad. Nueve estados, desde Registrada hasta Cerrada, con Suspendida y Rechazada.
+  Las transiciones de dominio se definen en `src/lib/estados.ts`.
 - `atencion_traslado`: la ejecución (la FAT). Tiene 9 hitos: despacho, salida, recepción, transporte, llegada,
   entrega, regreso, en_base y disponible.
 - Relación 1 a 0-1 entre solicitud y atención. La FAT referencia la solicitud y no copia sus campos (RF-39).
@@ -39,19 +49,21 @@ Resumen del modelo para referenciarlo desde los issues. Fuente: Informe 2 y prom
 
 ## Catálogos
 
-Catálogos cargados según Informe 2 y decisión del owner:
+Catálogos según el Informe 2 y las decisiones D-31 y D-120:
 
-- `clave_traslado`: 4 (destino, requiere cama), 6 y 15 (destino, sin cama) y 16 (resultado, sin cama), vigentes. La 11
-  («Domicilio a control hospital o procedimiento hospital») es un destino sin cama, cargado con `vigente=false` por
-  decisión del dueño (D-31, 17-oct-2026); su activación queda a cargo del dueño. No se cargan 3, 5, 7/1 ni 8 hasta que
-  KIN-042 defina sus atributos. `7/1` no se mapea a 7: la Tabla 63 define el id como `smallint`.
-- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AEROMÉDICO queda pendiente porque el Informe no define código ni equivalencia.
+- `clave_traslado`: 4 (destino, requiere cama), 6, 11 y 15 (destino, sin cama) y 16 (resultado, sin cama), vigentes.
+  La 11 fue activada por D-120; conserva «Domicilio a control hospital o procedimiento hospital» mientras KIN-042
+  confirma el nombre. Las claves 3, 5 y 8 quedan en el catálogo con descripción provisoria e inactivas, fuera del
+  alta hasta que se confirmen sus reglas. `7/1` no se carga ni se reduce a 7: el id es `smallint` (Tabla 63).
+- `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67. AVIÓN y AEROTAC
+  (aeromédico) aparecen en la digitación, pero no tienen una equivalencia confirmada en el producto.
 - `base`: códigos 3, 9, 13, 15, 18, 20 y ASA; los siete los carga `00018` y todos están inactivos. Como el Informe no define nombres, el nombre técnico usa el código y no representa una denominación oficial.
 - `recinto`: HHHA (Hospital Dr. Hernán Henríquez Aravena, `hospital_red`), HCUM (Hospital Clínico Universidad Mayor, `clinica`), CAT (`Sin nombre en Informe 2 (sigla CAT)`, `otro`), CONAC (Corporación Nacional del Cáncer, `otro`), DIALISIS (Centros de diálisis, `dialisis`) y DOMICILIO (Domicilio, `domicilio`). La comuna es nula en todos los registros.
 - `via_ingreso`: «correo», «teléfono» y «presencial» (ids 9001–9003), catálogo base desde `00020` (KIN-007); el
   formulario de alta (RF-02) lo ofrece sin depender de la semilla.
-- Motivos de suspensión: Tabla 70 (cupo, clínico, administrativo, paciente, móvil).
-  Requerimientos: checklist operativo de «Requerimientos» en la Solicitud de Traslado, la Hoja de Registro de la
+- Motivos de suspensión: Tabla 70 (cupo, clínico, administrativo, paciente, móvil). La traducción del vocabulario
+  de la planilla es documental; ver el [vocabulario](digitacion-unidad.md#vocabulario-de-la-planilla-y-catálogos).
+- Requerimientos: checklist operativo de «Requerimientos» en la Solicitud de Traslado, la Hoja de Registro de la
   operadora y la FAT (plantillas en blanco; Informe 1, Anexo E, Tabla 28; Informe 2, Tabla 71): posicion (Camilla,
   Sentado); dispositivo (Inmovilización, BIC, Incubadora, Oxígeno, CVC, TET, Vía venosa, SNY, SNG, Sonda Foley,
   Contención); condicion (Aislamiento, No vidente, Hipoacúsico, Obeso, Postrado). Los códigos usan sigla cuando la
@@ -59,14 +71,12 @@ Catálogos cargados según Informe 2 y decisión del owner:
   nueva. «No indicados», «Otros» y «S. T» no se cargan; la sigla «S. T» y la expansión de CAT quedan abiertas a
   confirmación con la unidad (KIN-042).
 
-Los catálogos base los carga `supabase/migrations/00018_catalogos_base.sql` (seis) y
-`00020_via_ingreso_catalogo.sql` (`via_ingreso`, KIN-007): filas canónicas en migraciones versionadas e idempotentes,
-como `rol` en la `00001` pero con `ON CONFLICT (id) DO UPDATE` en vez de `DO NOTHING`, porque así la carga además
-repara bases que ya tenían otras filas en esos ids.
-`scripts/seed/catalogos-base.ts` es la fuente
-de verdad de esas mismas filas: el test unitario comprueba que la migración lleve sus literales sin necesitar
-Docker, y `tests/integration/catalogos-base.test.ts` las compara fila a fila contra la base real. El seed de
-demostración solo rellena un catálogo base que falte: nunca lo sobrescribe.
+Los catálogos base los cargan `supabase/migrations/00018_catalogos_base.sql` (seis) y
+`00020_via_ingreso_catalogo.sql` (`via_ingreso`, KIN-007): filas canónicas en migraciones versionadas e idempotentes.
+`00058_catalogos_digitacion.sql` actualiza la vigencia de la 11 e incorpora las claves provisorias de D-120.
+`scripts/seed/catalogos-base.ts` refleja el resultado. El test unitario contrasta los literales con las migraciones
+sin Docker y `tests/integration/catalogos-base.test.ts` compara las filas con la base real. El seed de demostración
+solo rellena filas faltantes: nunca sobrescribe las existentes.
 
 ## FAT, hitos y checklists (KIN-015)
 
@@ -315,5 +325,5 @@ corregir; nada se guarda, ni con confirmación (D-42, CP-02). La única excepci�
 
 ## Mapa del proceso
 
-# TODO (gate G2)
-Pendiente de incorporar el mapa del proceso validado con los participantes.
+El [flujo de traslado](diagramas/flujo-traslado.svg) documenta la implementación. No sustituye el mapa de proceso
+institucional: su validación con los participantes sigue pendiente (gate G2).

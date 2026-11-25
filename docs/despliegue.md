@@ -1,7 +1,11 @@
 # Despliegue
 
-Pasos previstos por la guía de arquitectura (§4 y §6). KIN-034 debe verificarlos y archivar la evidencia.
-Crear servicios externos es trabajo humano. Para `develop`, sigue la [guía de staging](configuracion-staging.md).
+**Pendiente de KIN-034:** no hay staging disponible ni se verificó el despliegue. Lo que sigue es el plan de
+trabajo, no un registro de ejecución. La preparación de servicios externos corresponde al dueño del repositorio.
+
+- Para usar la aplicación sin desplegar: [entorno local del README](../README.md#entorno-local).
+- Para preparar `develop` cuando exista staging: [guía de staging](configuracion-staging.md), con los pasos de
+  migración y verificación y la pauta para archivar evidencia.
 
 ## Crear el proyecto en Vercel (región gru1)
 
@@ -38,7 +42,7 @@ No requiere sesión y sus respuestas no se almacenan en caché (`Cache-Control: 
   respondió, pero cada componente marcado `degradado` falló o agotó su tiempo de espera. Si ambos fallan,
   ambos se marcan `degradado`. El cuerpo no incluye detalles internos.
 
-Pendiente humano de KIN-030, una vez disponible el despliegue (KIN-034):
+La configuración del monitor de KIN-030 requiere el despliegue: pendiente de KIN-034.
 
 1. Crear un monitor HTTP en UptimeRobot que consulte esta URL cada 5 minutos y trate un 503 o la falta de
    respuesta como caída. Las consultas también sirven de keep-alive para el piloto en Supabase Free.
@@ -57,7 +61,8 @@ Pendiente humano de KIN-030, una vez disponible el despliegue (KIN-034):
 En Hobby la ejecución puede ocurrir en cualquier minuto de la hora indicada. El keep-alive usa las mismas sondas
 que `/api/health` (200 sano, 503 degradado). No sustituye el monitor de 5 minutos para medir SLA-01.
 
-Antes de desplegar, aplicar `pnpm db:migrate` al entorno correspondiente (ver `docs/configuracion-supabase.md`).
+Antes de desplegar, aplicar `pnpm db:migrate` y después las migraciones SQL de Supabase en el entorno correspondiente.
+El [orden y comprobaciones](configuracion-staging.md#aplicar-drizzle-rls-y-semilla) están pendientes de KIN-034.
 Configurar `CRON_SECRET` en Production como variable de servidor, con un valor aleatorio de al menos 32 caracteres.
 Vercel envía `Authorization: Bearer <CRON_SECRET>`. Las rutas no usan cookies ni sesión; sin secreto configurado
 (o si el Bearer falta o no coincide) responden 401. No guardar el valor en Git ni imprimirlo en logs o terminal.
@@ -69,8 +74,9 @@ la exportación de jefatura sigue en `/api/exportacion`. Un reintento devuelve e
 `yaCerrado: true`. Si falla el registro de auditoría después de persistir el corte, responde 503; un reintento
 repara la auditoría sin recalcular. La base impide que dos invocaciones dupliquen el corte o su auditoría.
 
-En Vercel, comprobar ambas tareas en **Settings → Cron Jobs** y filtrar los **Runtime Logs** por ruta y por la
-ventana UTC. Buscar 200; si aparece 401, revisar la configuración del secreto sin inspeccionar la cabecera. Para
+Verificación de cron pendiente de KIN-034. En Vercel, comprobar ambas tareas en **Settings → Cron Jobs** y filtrar
+los **Runtime Logs** por ruta y ventana UTC. Buscar 200; si aparece 401, revisar el secreto sin inspeccionar la
+cabecera. Para
 el cierre también debe existir una fila del período en `cierre_periodo` y una en `auditoria_acceso`, con acción
 `cierre_mes` y recurso `/api/cron/cierre-mes/AAAA-MM`. Revisar solo el período, el estado y la hora del registro.
 Si hay un 503 del cierre, reintentar mientras ese mes siga siendo el período anterior: no acepta fechas por URL.
@@ -137,8 +143,7 @@ cuando el job haya corrido al menos una vez en un PR.
 
 ## Checklist previa a demo (gate G6)
 
-# TODO (KIN-034)
-La checklist se define y se archiva al cerrar KIN-034. Debe incluir como mínimo: sin secretos en el repositorio,
+Archivo y ejecución de la checklist: pendiente de KIN-034. Debe incluir como mínimo: sin secretos en el repositorio,
 `service_role` fuera del cliente y datos solo sintéticos.
 
 ## Ruta a la implementación institucional

@@ -1,15 +1,96 @@
 # Requisitos
 
-El texto normativo de los requisitos vive en el Informe 2 (42 RF, 16 RNF, 23 CU, 10 HU y 17 CP) y no se vuelve a digitar aquí. Este documento es el mapa de trazabilidad: cada promesa del proyecto tiene al menos un issue dueño. Los identificadores son los del Informe 2; no se inventan otros.
+El texto normativo vive en el Informe 2 (42 RF, 16 RNF, 23 CU, 10 HU y 17 CP). La tabla resume el alcance que se
+puede rastrear a issues, decisiones y pruebas del repositorio; no sustituye la matriz normativa externa.
+
+- **Cumple:** implementación y prueba identificable para el alcance sintético indicado.
+- **Parcial:** hay evidencia para parte del requisito, pero queda una medición o verificación pendiente.
+- **No aplica:** retirado por decisión o fuera del piloto.
+- **Falta:** no hay evidencia suficiente. Si falta el cruce con el Informe 2, no implica que no exista la función.
+
+Las suites listadas son reproducibles; citarlas no afirma que se hayan reejecutado al actualizar la tabla.
+Para `*.test.ts` de `tests/integration/`, usa `pnpm test:integration <ruta>`; para `*.spec.ts`, usa
+`pnpm test:e2e tests/e2e/<archivo>`. Una prueba unitaria usa `pnpm test <ruta>`; puede usar mocks y no acredita
+un resultado de navegador ni de base real. Los prerrequisitos están en el [README](../README.md#pruebas-y-verificación).
+
+**La verificación de despliegue queda pendiente de KIN-034.** No hay staging disponible.
 
 ## Requisitos funcionales (RF)
 
-El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RF-07, RF-28, RF-34 y RF-42. RF-06 y RF-09 los cubre KIN-014 (#20).
+| Requisito (resumen, no normativo) | Estado | Evidencia ejecutable o brecha |
+|---|---|---|
+| RF-01 · Alta y folio | Cumple | `registrar-solicitud.test.ts` (integración) |
+| RF-02 · Datos del alta y vía de ingreso | Cumple | `registrar-solicitud.test.ts` (integración) |
+| RF-03 · Prioridad operativa | No aplica | Retirado por decisión D-46; no se captura prioridad. |
+| RF-04 · Bandeja de solicitudes | Cumple | `bandeja.spec.ts` |
+| RF-05 · Actualización en tiempo real | Cumple | `bandeja.spec.ts`; `bandeja-realtime.test.ts` (integración) |
+| RF-06 · Despacho (KIN-014) | Cumple | `despacho-consola.spec.ts`; `despacho-atomico.test.ts` (integración) |
+| RF-07 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RF-08 · Exclusividad en el despacho | Cumple | `despacho-concurrencia.test.ts` (integración, CP-04) |
+| RF-09 · Despacho (KIN-014) | Cumple | `despacho-atomico.test.ts` y `despacho-tripulantes.test.ts` (integración) |
+| RF-10 · Preparación en la FAT | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
+| RF-11 · Excepciones (KIN-021) | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
+| RF-12 · Excepciones (KIN-021) | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
+| RF-13 · Excepciones (KIN-021) | Cumple | `suspension.test.ts` y `suspension-regreso.test.ts` (integración) |
+| RF-14 · Buscar por folio/código y filtrar por estado | Cumple | `bandeja.spec.ts` |
+| RF-15 · Responsable y próxima acción | Cumple | `bandeja.spec.ts`; `despacho-cola.test.ts` (integración) |
+| RF-16 · Historial | Cumple | `historial.test.ts`; `historial-cronologia.test.ts` (integración) |
+| RF-17 · Consulta de auditoría | Cumple | `auditoria-consulta.test.ts` (integración) |
+| RF-18 · Indicadores | Cumple | `indicadores-kin026.spec.ts`; `kpi.test.ts` (integración; fuentes internas) |
+| RF-19 · Exportación estadística | Cumple | `exportacion-kin027.spec.ts` |
+| RF-20 · Reconstrucción de los 200 casos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
+| RF-21 · Aviso no clínico | No aplica | Retirado por D-26; sigue vigente el alcance sintético. |
+| RF-22 · Administración de usuarios | Cumple | `admin-usuarios.test.ts` (integración); `admin-kin028.spec.ts` |
+| RF-23 · Gestión de cama | Cumple | `gestion-cama.spec.ts` (CP-03) |
+| RF-24 · Entrega y receptor | Cumple | `entrega.spec.ts`; `entrega-sync.test.ts` (integración) |
+| RF-25 · Fecha de programación | Cumple | `despacho-consola.spec.ts`; `programacion-clave-cama.test.ts` (integración) |
+| RF-26 · CSV/XLSX sin identificadores | Cumple | `exportacion-estadistica.test.ts` (integración, datos agregados) |
+| RF-27 · Servicio/sala/cama de destino | Cumple | `gestion-cama.test.ts` (integración) |
+| RF-28 · Cargo del receptor de un intento | Cumple | `gestion-cama.test.ts` (integración) |
+| RF-29 · Persistir el canal de ingreso | Cumple | `registrar-solicitud.test.ts` (integración, incluye canal inválido) |
+| RF-30 · Tipo de móvil compatible | Cumple | `despacho-moviles.test.ts`; `despacho-atomico.test.ts` (integración) |
+| RF-31 · Requerimientos del alta | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
+| RF-32 · Checklist documental | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
+| RF-33 · Hitos de la FAT | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
+| RF-34 · Alcance ampliado (KIN-041) | Falta | Cotejar el enunciado del Informe 2 antes de asignar una prueba. |
+| RF-35 · Cola de la PWA sin conexión | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` |
+| RF-36 · Control de signos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
+| RF-37 · Incidente con descripción | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` |
+| RF-38 · Cierre y faltantes, incluso sin conexión | Cumple | `cierre.spec.ts`; `cierre-atencion.test.ts` |
+| RF-39 · FAT sin copiar la solicitud | Cumple | `fat.spec.ts` (CP-05); `fat-esquema.test.ts` (integración) |
+| RF-40 · Administración de catálogos | Cumple | `admin-catalogos.test.ts` (integración); `admin-kin028.spec.ts` |
+| RF-41 · Clave 4 condicionada a cama | Cumple | `gestion-cama.spec.ts`; `gestion-cama.test.ts` (integración) |
+| RF-42 · Motivo obligatorio en suspensión | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
 
 ## Requisitos no funcionales (RNF)
 
-El texto normativo vive en el Informe 2. Identificadores sin issue dueño: RNF-02, RNF-03, RNF-05, RNF-06, RNF-09,
-RNF-13, RNF-14 y RNF-15.
+| Requisito (resumen, no normativo) | Estado | Evidencia ejecutable o brecha |
+|---|---|---|
+| RNF-01 · Datos sintéticos en el alta | Cumple | `registrar-solicitud.test.ts` (integración, filtro de PII) |
+| RNF-02 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RNF-03 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RNF-04 · Documentación final | Parcial | `xmllint --noout docs/diagramas/*.svg`; despliegue pendiente de KIN-034. |
+| RNF-05 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
+| RNF-06 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
+| RNF-07 · Accesibilidad | Parcial | `accesibilidad-kin032.spec.ts` (axe en Chromium; no certifica WCAG integral) |
+| RNF-08 · Rendimiento | Parcial | `pnpm test:k6` y `pnpm test:lighthouse`: solo dev; p95 2239,83 ms supera 2 s. |
+| RNF-09 · Definición no trazada en el repo | Falta | Cotejar con el Informe 2 antes de asignar una prueba. |
+| RNF-10 · Alcance institucional | No aplica | Fuera del piloto sintético por G0; no hay autorización institucional. |
+| RNF-11 · Trazabilidad de todos los casos sintéticos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
+| RNF-12 · Suprimir celdas de 1 a 4 casos | Cumple | `kpi.test.ts` (integración); `indicadores-kin026.spec.ts` |
+| RNF-13 · Cola ordenada | Cumple | `almacen-idb.test.ts` (unitaria, 500 eventos); `sync-kin023.spec.ts` (E2E) |
+| RNF-14 · Historial inmutable (ADR-04) | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
+| RNF-15 · UUID y reenvío idempotente (ADR-04) | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
+| RNF-16 · Accesibilidad móvil | Parcial | `accesibilidad-kin032.spec.ts` (360 px emulados; sin dispositivo físico) |
+
+### Cómo localizar los casos de rechazo y reversión
+
+- `registrar-solicitud.test.ts`: rol ajeno recibe 42501; canal inválido no escribe; fallo intermedio revierte el alta.
+- `programar-rechazar.test.ts`: no se programa sin fecha ni se rechaza sin motivo; no se escribe un evento inválido.
+- `despacho-atomico.test.ts` y `despacho-concurrencia.test.ts`: el despacho rechazado no deja efectos parciales.
+- `evento-append-only.test.ts`: la base rechaza la mutación del evento y comprueba la auditoría donde corresponde.
+
+Consulta [rendimiento](rendimiento.md) para el resultado local de RNF-08 y los umbrales que todavía no se acreditan.
 
 ## Casos de uso (CU)
 
@@ -116,7 +197,7 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 | EC-07 | Configuración de Supabase (Auth, región, plan) | Documento en `docs/` | KIN-034 |
 | EC-08 | Workflows de GitHub Actions | `.github/workflows/` | KIN-001, KIN-013 |
 | EC-09 | Generador y semilla de datos sintéticos | `scripts/seed/` con semilla fija | KIN-006 |
-| EC-10 | Diagramas (BPMN, UML, ER) | `docs/diagramas/` como código generador | KIN-038 |
+| EC-10 | Diagramas del sistema | [SVG editables](diagramas/README.md), derivados del código | KIN-038 |
 | EC-11 | Runbooks, guía rápida y manual | `docs/operacion/` | KIN-031 |
 
 ## Puntos de control (gates G0 a G7)
@@ -133,7 +214,7 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 | G7 | F7 Análisis, informe y cierre | Informe final, tag v1.0.0 y transferencia | KIN-038, KIN-040 |
 
 - **G2:** responsable: Sebastián, con la unidad, en las reuniones previstas para KIN-041/KIN-043.
-  La sección «Mapa del proceso» de `docs/modelo.md` sigue como TODO: el mapa validado aún no existe.
+  El [flujo del código](modelo.md#mapa-del-proceso) no sustituye el mapa institucional: aún no está validado.
 - **G4:** los entregables son los seis ADR existentes: [0001](adr/0001-pwa-offline-first.md),
   [0002](adr/0002-astro-servidor-islas-preact.md), [0003](adr/0003-postgresql-supabase-vercel.md),
   [0004](adr/0004-historial-eventos-inmutable.md), [0005](adr/0005-autorizacion-doble-rbac-rls.md)

@@ -1,8 +1,9 @@
 // Catálogos base de KIN-008. Son datos: la app los lee de la base y no los lleva en código.
 //
 // Contenido según D-31, D-120 (`docs/decisiones.md`) y el criterio de aceptación de KIN-008:
-// - Claves 4, 6, 11, 15 y 16 vigentes. El nombre de la 11 sigue pendiente de KIN-042. Las claves 3, 5 y 8
-//   se cargan inactivas hasta confirmación. `7/1` no cabe en el id smallint y no se convierte en 7.
+// - Claves 4, 6, 15 y 16 vigentes, con descripciones del Anexo E del Informe 2 (Tabla 79).
+//   La 11 queda vigente con descripción provisoria por su uso en la planilla; 3, 5 y 8 quedan inactivas (KIN-042).
+//   `7/1` no cabe en el id smallint y no se convierte en 7.
 // - Móviles ATS, BAS y AVA según el Informe 2; AEM según la digitación y las fuentes citadas abajo.
 // - Recintos de D-31, con `comuna` nula. El recinto CAT conserva la sigla del Informe 2 sin nombre expandido.
 // - Bases del Excel 3, 9, 13, 15, 18, 20 y ASA, las siete inactivas: el Informe no define sus nombres, así
@@ -11,8 +12,8 @@
 //   canoniza porque el alta las necesita en un entorno sin semilla.
 //
 // El `id` de `clave_traslado` es el número de clave que usa la unidad.
-// Las migraciones `00018` y `00020` cargan las filas iniciales; `00058` aplica D-120 y `00059` incorpora AEM.
-// Las pruebas contrastan el módulo con el SQL y con la base real.
+// `00018` y `00020` cargan las filas iniciales; `00058` aplica D-120, `00059` incorpora AEM y `00060`
+// corrige las descripciones de 11 y 16. Las pruebas contrastan el módulo con el SQL y con la base real.
 import { CLAVE_TYPES, VEHICLE_TYPES } from "../../src/db/enums.ts";
 import { ID_CATALOGO_BASE } from "./semilla.ts";
 
@@ -53,12 +54,12 @@ export type CatalogosBase = {
 const id = (indice: number): number => ID_CATALOGO_BASE + indice;
 
 // `tipo` y `requiereCama` son obligatorios en el esquema: estos valores no definen un flujo para claves inactivas.
-const claveProvisoria = (id: number): ClaveTrasladoFila => ({
+const claveProvisoria = (id: number, vigente = false): ClaveTrasladoFila => ({
   id,
   descripcion: "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)",
   tipo: "destino",
   requiereCama: false,
-  vigente: false,
+  vigente,
 });
 
 const CLAVE_TRASLADO: readonly ClaveTrasladoFila[] = [
@@ -67,15 +68,11 @@ const CLAVE_TRASLADO: readonly ClaveTrasladoFila[] = [
   claveProvisoria(5),
   { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
   claveProvisoria(8),
-  {
-    id: 11,
-    descripcion: "Domicilio a control hospital o procedimiento hospital",
-    tipo: "destino",
-    requiereCama: false,
-    vigente: true,
-  },
+  claveProvisoria(11, true),
   { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
-  { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
+  {
+    id: 16, descripcion: "Traslado no realizado o suspendido", tipo: "resultado", requiereCama: false, vigente: true,
+  },
 ];
 
 export const CLAVES_TRASLADO_BASE: readonly number[] = CLAVE_TRASLADO.map(({ id }) => id);

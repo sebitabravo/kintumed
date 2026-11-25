@@ -49,12 +49,19 @@ El [índice de diagramas](diagramas/README.md) enlaza los archivos fuente de cad
 
 ## Catálogos
 
-Catálogos según el Informe 2 y las decisiones D-31 y D-120:
+| Catálogo | Fuente |
+| --- | --- |
+| Claves 4, 6, 15 y 16; recintos; tipos de móvil ATS/BAS/AVA | Anexo E del Informe 2 (Tabla 79). |
+| Los 9 hitos, Tango/Charly y la FAT | Anexo E del Informe 2 (Tabla 79). |
+| Claves 8 y 11, «S.T» y `7/1` | No figuran en los informes; pendientes de confirmación con la unidad (KIN-042). |
+| Expansión de CAT | El Informe 2 consigna la sigla, no su nombre completo; pendiente de la unidad (KIN-042). |
 
-- `clave_traslado`: 4 (destino, requiere cama), 6, 11 y 15 (destino, sin cama) y 16 (resultado, sin cama), vigentes.
-  La 11 fue activada por D-120; conserva «Domicilio a control hospital o procedimiento hospital» mientras KIN-042
-  confirma el nombre. Las claves 3, 5 y 8 quedan en el catálogo con descripción provisoria e inactivas, fuera del
-  alta hasta que se confirmen sus reglas. `7/1` no se carga ni se reduce a 7: el id es `smallint` (Tabla 63).
+- `clave_traslado`: 4 «Traslado a otro centro hospitalario» (destino, requiere cama), 6 «Traslado a domicilio»
+  y 15 «Otros trámites» (destinos, sin cama), y 16 «Traslado no realizado o suspendido» (resultado, sin cama),
+  todas vigentes.
+  La 11 conserva su vigencia (D-120) porque la planilla la usa, pero su descripción es provisoria (KIN-042).
+  Las claves 3, 5 y 8 siguen con esa misma descripción provisoria e inactivas, fuera del alta. `7/1` no se carga
+  ni se reduce a 7: el id es `smallint` (Tabla 63).
 - `tipo_movil`: ATS (Transporte simple), BAS (Básico) y AVA (Avanzado), según la Tabla 67; AEM (Aeromédico)
   corresponde a AEROTAC en la planilla. AVIÓN es una modalidad de AEM, no un tipo distinto. AEM tiene nivel 4,
   por encima de AVA (3), y dotación mínima 2 como valor del producto, no como exigencia legal. Ver las
@@ -70,13 +77,13 @@ Catálogos según el Informe 2 y las decisiones D-31 y D-120:
   Sentado); dispositivo (Inmovilización, BIC, Incubadora, Oxígeno, CVC, TET, Vía venosa, SNY, SNG, Sonda Foley,
   Contención); condicion (Aislamiento, No vidente, Hipoacúsico, Obeso, Postrado). Los códigos usan sigla cuando la
   fuente la define; la clasificación por categoría es del orquestador y el owner puede ajustarla con una migración
-  nueva. «No indicados», «Otros» y «S. T» no se cargan; la sigla «S. T» y la expansión de CAT quedan abiertas a
-  confirmación con la unidad (KIN-042).
+  nueva. «No indicados», «Otros» y «S.T» no se cargan.
 
 Los catálogos base los cargan `supabase/migrations/00018_catalogos_base.sql` (seis) y
 `00020_via_ingreso_catalogo.sql` (`via_ingreso`, KIN-007): filas canónicas en migraciones versionadas e idempotentes.
 `00058_catalogos_digitacion.sql` actualiza la vigencia de la 11 e incorpora las claves provisorias de D-120.
 `00059_tipo_movil_aeromedico.sql` instala AEM después de que Drizzle habilita el nivel 4.
+`00060_clave_traslado_descripciones.sql` corrige solo las descripciones de 11 y 16.
 `scripts/seed/catalogos-base.ts` refleja el resultado. El test unitario contrasta los literales con las migraciones
 sin Docker y `tests/integration/catalogos-base.test.ts` compara las filas con la base real. El seed de demostración
 solo rellena filas faltantes: nunca sobrescribe las existentes. La flota y las solicitudes sintéticas siguen

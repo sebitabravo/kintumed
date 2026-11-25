@@ -69,7 +69,6 @@ local de la unidad, no la hora de sincronización ni la hora programada. Si falt
 - `FECHA`: ¿es la fecha de recepción, de ejecución o la fecha con que se cierra el turno?
 - `OPERADOR DE TURNO`: ¿es quien recibe la solicitud o quien la digita si no son la misma persona?
 - `HORA RECEPCION SOLICITUD`: ¿se anota cuando llega el aviso o cuando se registra la solicitud?
-- `CLAVE DE SOLICITUD`: ¿la notación con barra indica una clave compuesta, una corrección u otra convención?
 - `DESTINO SOLICITADO (SERVICIO/UNIDAD)`: ¿se anota el recinto, la unidad pedida o la unidad que confirma el cupo?
 - `NRO. FAT`: ¿el número se asigna al despachar o proviene de un formulario ya numerado?
 - `HORA ACTIVACION MÓVIL`: ¿marca el aviso a la tripulación o la confirmación del despacho?
@@ -115,10 +114,15 @@ sigue usando el motivo `cupo`; para `paciente` corresponde el flujo de suspensi�
 - El Decreto 83 del MINSAL reglamenta el transporte aéreo de personas enfermas o accidentadas. El Decreto 218
   del MINSAL reglamenta los servicios privados de traslado de enfermos.
 
-### Preguntas de catálogo para la unidad
+## Lo que los informes no definen
 
-- ¿Qué significa exactamente `7/1` en `CLAVE DE SOLICITUD`? ¿Cuáles son el significado y las reglas de 3, 5 y 8
-  y cuál es el nombre oficial de la 11 (KIN-042)?
+Las claves 8 y 11, «S.T» y `7/1` no figuran en los informes. CAT sí figura como sigla, pero sin desarrollo.
+Hasta que la unidad confirme estos datos (KIN-042), la 8 sigue inactiva y la 11 vigente con descripción provisoria.
+
+- Claves 8 y 11: ¿qué descripción oficial corresponde a cada clave y cuándo se usa? ¿Y para las claves 3 y 5?
+- «S.T»: ¿qué significa la sigla y cuándo se anota?
+- `7/1`: ¿qué significa en `CLAVE DE SOLICITUD`? ¿Es una clave compuesta, una corrección u otra convención?
+- CAT: ¿cuál es el nombre completo del recinto?
 
 ## Uso del documento
 

@@ -18,6 +18,15 @@ describe("esquemaIncidenteSync (KIN-019, CU-19)", () => {
     ).toBe(false);
   });
 
+  it("admite Unicode de operación y rechaza texto vacío o excesivo", () => {
+    const datos = { tipoIncidenteId: 3, impideContinuar: false };
+    const unicode = "Señal débil · ruta Nº 3 ⚠️";
+    expect(esquemaIncidenteSync.parse({ ...datos, descripcion: unicode }).descripcion).toBe(unicode);
+    for (const descripcion of ["   ", "🚑".repeat(2_000)]) {
+      expect(esquemaIncidenteSync.safeParse({ ...datos, descripcion }).success).toBe(false);
+    }
+  });
+
   it("rechaza un RUN o un nombre de persona en la descripción (Tabla 56)", () => {
     for (const texto of ["Paciente 12.345.678-5 con fiebre", "Se avisó a Juan Perez del servicio"]) {
       const resultado = esquemaIncidenteSync.safeParse({ tipoIncidenteId: 3, impideContinuar: false, descripcion: texto });

@@ -25,13 +25,14 @@ const ESTADO_POR_ERROR_DE_REGISTRO: Record<string, number> = {
   datos_invalidos: 422,
 };
 
-const json = (estado: number, cuerpo: unknown): Response =>
+const json = (estado: number, cuerpo: unknown, cabeceras?: Record<string, string>): Response =>
   new Response(JSON.stringify(cuerpo), {
     status: estado,
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "private, no-store",
       Pragma: "no-cache",
+      ...cabeceras,
     },
   });
 
@@ -42,17 +43,27 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeAccederExportacion(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
-  const desde = url.searchParams.get("desde") ?? "";
-  const hasta = url.searchParams.get("hasta") ?? "";
-  const formatoRaw = url.searchParams.get("formato") ?? "";
-
-  if (!desde && !hasta && !formatoRaw) {
-    const registros = await listarExportaciones(locals.supabase);
-    if (registros === null) return json(500, { error: "error_interno" });
-    return json(200, { exportaciones: registros });
+  if (["desde", "hasta", "formato"].some((campo) => url.searchParams.has(campo))) {
+    return json(405, { error: "metodo_no_permitido" }, { Allow: "POST" });
   }
+  const registros = await listarExportaciones(locals.supabase);
+  if (registros === null) return json(500, { error: "error_interno" });
+  return json(200, { exportaciones: registros });
+};
 
+export const POST: APIRoute = async ({ request, url, locals }) => {
+  if (!validarOrigenPeticion(request, url)) return json(403, { error: "origen_invalido" });
+  const usuario = locals.user;
+  if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeGenerarExportacion(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
+
+  const formulario = await request.formData().catch(() => null);
+  const desde = formulario?.get("desde");
+  const hasta = formulario?.get("hasta");
+  const formatoRaw = formulario?.get("formato");
+  if (typeof desde !== "string" || typeof hasta !== "string" || typeof formatoRaw !== "string") {
+    return json(422, { error: "datos_invalidos" });
+  }
 
   const rango = validarRangoExportacion(desde, hasta);
   if (!rango.ok) return json(422, { error: "datos_invalidos", campos: rango.campos });
@@ -73,13 +84,13 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   const hash = hashContenido(cuerpo);
   const generadoEn = new Date();
 
-  const registro = await registrarExportacion(locals.supabase, {
+  const registro = await registrarExportacion(usuario.id, {
     desde: rango.desde,
     hasta: rango.hasta,
     formato,
     filas,
     hashSha256: hash,
-  });
+  }).catch(() => ({ ok: false as const, codigo: "error_interno" }));
   if (!registro.ok) {
     return json(ESTADO_POR_ERROR_DE_REGISTRO[registro.codigo] ?? 500, { error: registro.codigo });
   }

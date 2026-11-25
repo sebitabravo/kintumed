@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finDiaChile, inicioDiaChile } from "@/lib/solicitud/bandeja";
 import type { FilaOrigenExportacion } from "@/lib/exportacion/agregar";
+import { crearClienteAdmin } from "./admin";
 
 const comoRegistro = (fila: unknown): Record<string, unknown> =>
   fila && typeof fila === "object" ? (fila as Record<string, unknown>) : {};
@@ -89,7 +90,7 @@ export async function cargarOrigenExportacion(
 const CODIGOS_VALIDACION = ["rango_invalido", "formato_invalido", "datos_invalidos"];
 
 export async function registrarExportacion(
-  supabase: SupabaseClient,
+  actorId: string,
   entrada: {
     desde: string;
     hasta: string;
@@ -97,8 +98,10 @@ export async function registrarExportacion(
     filas: number;
     hashSha256: string;
   },
+  crearCliente = crearClienteAdmin,
 ): Promise<{ ok: true; id: string } | { ok: false; codigo: string }> {
-  const { data, error } = await supabase.rpc("registrar_exportacion_estadistica", {
+  const { data, error } = await crearCliente().rpc("registrar_exportacion_estadistica", {
+    p_actor_id: actorId,
     p_desde: entrada.desde,
     p_hasta: entrada.hasta,
     p_formato: entrada.formato,

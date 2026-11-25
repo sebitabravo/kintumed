@@ -390,7 +390,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                     <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>
                     <p id={razonId} class="mt-1 text-label text-body">{razon}</p>
                   </div>
-                  {!hito.registrado && (
+                  {!hito.registrado && codigo !== "entrega" && (
                     <button
                       type="button"
                       aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}

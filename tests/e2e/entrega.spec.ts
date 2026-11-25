@@ -94,8 +94,9 @@ test("rechaza un RUT en el nombre del receptor y enfoca el campo (filtro PII, D-
   await expect(page.locator("#entrega-receptorNombre")).toHaveAttribute("aria-invalid", "true");
 });
 
-test("el hito Entrega no admite registro online: su botón queda deshabilitado", async ({ page }) => {
-  await expect(page.locator('button[aria-label="Registrar entrega"]')).toBeDisabled();
+test("el hito Entrega no tiene botón en la secuencia (D-105, P-3)", async ({ page }) => {
+  await expect(page.locator('button[aria-label="Registrar entrega"]')).toHaveCount(0);
+  await expect(page.locator("#entrega-enviar")).toBeVisible();
 });
 
 test("registra la entrega en línea: hito y receptor llegan a la base (CU-20, HU-04)", async ({ page }) => {
@@ -112,8 +113,14 @@ test("registra la entrega en línea: hito y receptor llegan a la base (CU-20, HU
   await expect(
     page.getByText("Recepción confirmada en este dispositivo: pendiente de sincronizar."),
   ).toBeVisible();
+  await expect(page.getByText("Recepción confirmada. Enviado al servidor.")).toBeVisible({
+    timeout: TIEMPO_SINCRONIZACION_MS,
+  });
   await expect
     .poll(() => contarEntregas(), { timeout: TIEMPO_SINCRONIZACION_MS })
     .toBe(1);
   await expect.poll(() => estadoAtencion(), { timeout: TIEMPO_SINCRONIZACION_MS }).toBe("entregada");
+  await page.reload();
+  await expect(page.getByText("La entrega y el receptor ya están registrados.")).toBeVisible();
+  await expect(page.locator("#entrega-enviar")).toHaveCount(0);
 });

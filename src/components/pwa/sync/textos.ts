@@ -67,3 +67,53 @@ export function textoAvisoCierreSesion(total: number): string {
 
 export const TEXTO_ERROR_ACTUALIZACION = "No se pudo actualizar la aplicación. Vuelva a intentarlo.";
 
+export const TEXTO_SYNC_ENVIADO = "Enviado al servidor.";
+export const TEXTO_SYNC_REVISION = "En revisión por el servidor.";
+
+export type ClaseAvisoRegistro = "recepcion" | "entrega" | "control" | "incidente";
+export type FaseAvisoSync = "pendiente" | "enviado" | "en_revision";
+export type TonoAvisoRegistro = "exito" | "neutro";
+
+const AVISO_PENDIENTE: Record<ClaseAvisoRegistro, string> = {
+  recepcion: "Recepción confirmada en este dispositivo: pendiente de sincronizar.",
+  entrega: "Entrega declarada en este dispositivo: pendiente de sincronizar.",
+  control: "Control registrado en este dispositivo: pendiente de sincronizar.",
+  incidente: "Incidente registrado en este dispositivo: pendiente de sincronizar.",
+};
+
+const PREFIJO_AVISO: Record<ClaseAvisoRegistro, string> = {
+  recepcion: "Recepción confirmada.",
+  entrega: "Entrega declarada.",
+  control: "Control registrado.",
+  incidente: "Incidente registrado.",
+};
+
+export function textoAvisoRegistro(clase: ClaseAvisoRegistro, fase: FaseAvisoSync): string {
+  if (fase === "pendiente") return AVISO_PENDIENTE[clase];
+  const cierre = fase === "enviado" ? TEXTO_SYNC_ENVIADO : TEXTO_SYNC_REVISION;
+  return `${PREFIJO_AVISO[clase]} ${cierre}`;
+}
+
+export function avisoRegistro(
+  clase: ClaseAvisoRegistro,
+  fase: FaseAvisoSync,
+): { tono: TonoAvisoRegistro; texto: string } {
+  return {
+    tono: fase !== "en_revision" && clase !== "entrega" ? "exito" : "neutro",
+    texto: textoAvisoRegistro(clase, fase),
+  };
+}
+
+// Un id que ya no está en la cola fue aceptado. Si alguno sigue pendiente o en revisión, ese estado manda.
+export function faseAvisoSync(
+  ids: readonly string[],
+  eventos: readonly { id: string; estado: "pendiente" | "en_revision" }[],
+): FaseAvisoSync | null {
+  if (ids.length === 0) return null;
+  const porId = new Map(eventos.map((evento) => [evento.id, evento.estado]));
+  const estados = ids.map((id) => porId.get(id));
+  if (estados.some((estado) => estado === "en_revision")) return "en_revision";
+  if (estados.some((estado) => estado === "pendiente")) return "pendiente";
+  return "enviado";
+}
+

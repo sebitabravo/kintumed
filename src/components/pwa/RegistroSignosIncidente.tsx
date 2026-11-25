@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import {
   ANILLO_FOCO,
@@ -17,7 +17,10 @@ import {
 } from "@/lib/fat/registro-campo";
 import type { StoreCola } from "@/lib/sync/store-cola";
 import type { TipoIncidente } from "@/lib/supabase/incidentes";
+import { suscribirEstadoFicha } from "./estado-ficha";
+import { reforzarFormularioBloqueado } from "./formulario-bloqueado";
 import { abrirStoreCola } from "./sync/abrirStoreCola";
+import { avisoRegistro, faseAvisoSync, type ClaseAvisoRegistro } from "./sync/textos";
 
 interface Props {
   atencionId: string;
@@ -27,7 +30,8 @@ interface Props {
   tipos: TipoIncidente[] | null;
 }
 
-type Aviso = { tono: "exito" | "error"; texto: string };
+type Tono = "exito" | "neutro" | "error";
+type Aviso = { tono: Tono; texto: string };
 
 const MENSAJE_FUERA_DE_RUTA =
   "Los controles y los incidentes se registran mientras el móvil va en ruta.";
@@ -51,10 +55,12 @@ const CAMPOS_CONTROL = [
   { campo: "temperatura", etiqueta: "Temperatura (°C)", modo: "decimal" },
 ] as const;
 
-const rolAviso = (tono: Aviso["tono"]): "alert" | "status" => (tono === "error" ? "alert" : "status");
+const rolAviso = (tono: Tono): "alert" | "status" => (tono === "error" ? "alert" : "status");
 
-const claseAviso = (tono: Aviso["tono"]): string =>
-  `${AVISO_BASE} ${tono === "exito" ? "bg-finished-background" : "bg-alert-background"}`;
+const claseAviso = (tono: Tono): string =>
+  `${AVISO_BASE} ${
+    tono === "exito" ? "bg-finished-background" : tono === "error" ? "bg-alert-background" : "bg-surface-soft"
+  }`;
 
 export default function RegistroSignosIncidente({
   atencionId,
@@ -63,6 +69,7 @@ export default function RegistroSignosIncidente({
   estadoAtencion,
   tipos,
 }: Props) {
+  const [estado, setEstado] = useState(estadoAtencion);
   const [store, setStore] = useState<StoreCola | null>(null);
   const [colaFallida, setColaFallida] = useState(false);
 
@@ -78,25 +85,57 @@ export default function RegistroSignosIncidente({
   const [avisoIncidente, setAvisoIncidente] = useState<Aviso | null>(null);
   const [enviandoIncidente, setEnviandoIncidente] = useState(false);
 
-  const habilitado = enRuta(estadoAtencion);
-  const habilitadoControl = enControl(estadoAtencion);
+  const habilitado = enRuta(estado);
+  const habilitadoControl = enControl(estado);
+  const seguimientoControl = useRef<string[] | null>(null);
+  const seguimientoIncidente = useRef<string[] | null>(null);
   const sinCatalogo = tipos !== null && tipos.length === 0;
   const puedeEnviar = habilitado && store !== null;
   const puedeEnviarControl = habilitadoControl && store !== null;
 
+  useEffect(() => suscribirEstadoFicha(atencionId, setEstado), [atencionId]);
+
   useEffect(() => {
     let activo = true;
+    let desuscribir = (): void => undefined;
+    const reflejar = (
+      ids: string[] | null,
+      clase: ClaseAvisoRegistro,
+      lista: { id: string; estado: "pendiente" | "en_revision" }[],
+      fijar: (aviso: Aviso) => void,
+    ): void => {
+      if (!ids) return;
+      const fase = faseAvisoSync(ids, lista);
+      if (!fase || fase === "pendiente") return;
+      fijar(avisoRegistro(clase, fase));
+    };
     abrirStoreCola(usuarioId, versionManifiesto)
       .then((nuevo) => {
-        if (activo) setStore(nuevo);
+        if (!activo) return;
+        setStore(nuevo);
+        desuscribir = nuevo.suscribirse(() => {
+          void nuevo.leerEventos().then((lista) => {
+            if (!activo) return;
+            reflejar(seguimientoControl.current, "control", lista, setAvisoControl);
+            reflejar(seguimientoIncidente.current, "incidente", lista, setAvisoIncidente);
+          });
+        });
       })
       .catch(() => {
         if (activo) setColaFallida(true);
       });
     return () => {
       activo = false;
+      desuscribir();
     };
   }, [usuarioId, versionManifiesto]);
+
+  useEffect(() => {
+    if (!puedeEnviarControl || enviandoControl) reforzarFormularioBloqueado("form-control");
+    if (!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo) {
+      reforzarFormularioBloqueado("form-incidente");
+    }
+  });
 
   // Foco al primer error, sin depender de que el elemento exista antes del render.
   useEffect(() => {
@@ -109,13 +148,24 @@ export default function RegistroSignosIncidente({
     if (primero) document.getElementById(`incidente-${primero}`)?.focus();
   }, [erroresIncidente]);
 
-  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<void> {
+  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
     if (!store) throw new Error("cola_no_disponible");
-    await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
+    const { evento } = await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
+    return evento.id;
+  }
+
+  async function reflejarTrasEncolar(clase: ClaseAvisoRegistro, ids: string[]): Promise<void> {
+    if (!store) return;
+    const fase = faseAvisoSync(ids, await store.leerEventos());
+    if (!fase || fase === "pendiente") return;
+    const aviso = avisoRegistro(clase, fase);
+    if (clase === "control") setAvisoControl(aviso);
+    else setAvisoIncidente(aviso);
   }
 
   async function registrarControl(evento: Event) {
     evento.preventDefault();
+    if (!puedeEnviarControl || enviandoControl) return;
     const resultado = construirControlSignos(valoresControl);
     if (!resultado.ok) {
       setAvisoControl(null);
@@ -126,13 +176,13 @@ export default function RegistroSignosIncidente({
     setAvisoControl(null);
     setEnviandoControl(true);
     try {
-      await encolar("control_signos", resultado.datos);
+      const id = await encolar("control_signos", resultado.datos);
+      seguimientoControl.current = [id];
       setValoresControl({});
-      setAvisoControl({
-        tono: "exito",
-        texto: "Control registrado en este dispositivo: pendiente de sincronizar.",
-      });
+      setAvisoControl(avisoRegistro("control", "pendiente"));
+      await reflejarTrasEncolar("control", [id]);
     } catch {
+      seguimientoControl.current = null;
       setAvisoControl({ tono: "error", texto: MENSAJE_GUARDADO });
     } finally {
       setEnviandoControl(false);
@@ -141,6 +191,7 @@ export default function RegistroSignosIncidente({
 
   async function registrarIncidente(evento: Event) {
     evento.preventDefault();
+    if (!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo) return;
     const resultado = construirIncidente({
       tipoIncidenteId: tipoIncidente,
       impideContinuar,
@@ -155,15 +206,15 @@ export default function RegistroSignosIncidente({
     setAvisoIncidente(null);
     setEnviandoIncidente(true);
     try {
-      await encolar("incidente", resultado.datos);
+      const id = await encolar("incidente", resultado.datos);
+      seguimientoIncidente.current = [id];
       setTipoIncidente("");
       setImpideContinuar(false);
       setDescripcionIncidente("");
-      setAvisoIncidente({
-        tono: "exito",
-        texto: "Incidente registrado en este dispositivo: pendiente de sincronizar.",
-      });
+      setAvisoIncidente(avisoRegistro("incidente", "pendiente"));
+      await reflejarTrasEncolar("incidente", [id]);
     } catch {
+      seguimientoIncidente.current = null;
       setAvisoIncidente({ tono: "error", texto: MENSAJE_GUARDADO });
     } finally {
       setEnviandoIncidente(false);
@@ -187,7 +238,13 @@ export default function RegistroSignosIncidente({
         <h2 id="control-titulo" class="text-heading-small font-semibold text-ink">
           Control de signos
         </h2>
-        <form class="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={registrarControl} noValidate>
+        <form
+          id="form-control"
+          autoComplete="off"
+          class="mt-4 grid gap-4 sm:grid-cols-2"
+          onSubmit={registrarControl}
+          noValidate
+        >
           {CAMPOS_CONTROL.map(({ campo, etiqueta, modo }) => (
             <div class="min-w-0 space-y-1" key={campo}>
               <label for={`control-${campo}`} class={ETIQUETA_CAMPO}>
@@ -256,7 +313,13 @@ export default function RegistroSignosIncidente({
             No hay tipos de incidente en el catálogo. Consulte con la operadora.
           </p>
         )}
-        <form class="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={registrarIncidente} noValidate>
+        <form
+          id="form-incidente"
+          autoComplete="off"
+          class="mt-4 grid gap-4 sm:grid-cols-2"
+          onSubmit={registrarIncidente}
+          noValidate
+        >
           <div class="min-w-0 space-y-1 sm:col-span-2">
             <label for="incidente-tipoIncidenteId" class={ETIQUETA_CAMPO}>
               Tipo de incidente

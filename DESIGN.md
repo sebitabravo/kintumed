@@ -327,7 +327,16 @@ corresponde a KIN-017.
 
 Cada estado de sincronización tiene texto: `pendiente de sincronizar` para un evento en la cola local del
 dispositivo; `sincronizado` solo cuando el servidor lo acepta; y `en revisión` cuando llega el mismo UUID
-con contenido distinto (KIN-018). Nunca descartar ese evento en silencio. El aviso de falta de conexión debe
+con contenido distinto (KIN-018). Nunca descartar ese evento en silencio. En Entrega y receptor, Control de
+signos e Incidente en ruta el aviso conserva el texto pendiente ya definido mientras el evento sigue en la cola.
+Cuando el servidor lo acepta, el aviso cierra con «Enviado al servidor.»; cuando queda en revisión, con
+«En revisión por el servidor.». Esos cierres se anteponen al hecho registrado: «Recepción confirmada. Enviado al
+servidor.», «Entrega declarada. Enviado al servidor.», «Control registrado. Enviado al servidor.» e
+«Incidente registrado. Enviado al servidor.» (y lo mismo con «En revisión por el servidor.»). No se indica envío
+hasta que el evento sale de la cola. El pendiente de esos formularios sigue siendo «Recepción confirmada en este
+dispositivo: pendiente de sincronizar.», «Entrega declarada en este dispositivo: pendiente de sincronizar.»,
+«Control registrado en este dispositivo: pendiente de sincronizar.» e «Incidente registrado en este dispositivo:
+pendiente de sincronizar.». El aviso de falta de conexión debe
 ser visible y no bloquear el registro local. Antes del cierre por expiración de sesión, avisar y ofrecer una
 recuperación explícita; contemplar además la pérdida del dispositivo y la revocación de sesión desde consola
 en un plazo máximo de una hora, según el requisito del Informe 2. El cierre de sesión conserva la confirmación de dos botones de D-27; si la cuenta tiene eventos pendientes de sincronizar en este dispositivo, la pantalla de confirmación informa la cantidad mediante un aviso informativo: con 0 pendientes, «No hay eventos pendientes de sincronizar en este dispositivo.»; con 1 pendiente, «Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.»; y con N pendientes, «Este dispositivo tiene N eventos sin sincronizar. Se guardarán aquí y se enviarán cuando vuelva a ingresar con esta cuenta.». Si el almacenamiento no responde, «No se pudo acceder a la cola local. Los eventos pendientes permanecen en este dispositivo y se enviarán cuando vuelva a responder; los eventos en revisión se conservan, pero no se envían automáticamente.».

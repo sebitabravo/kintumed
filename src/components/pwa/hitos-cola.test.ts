@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MILESTONE_TYPES } from "@/db/enums";
 import type { Fat } from "@/lib/supabase/fat";
-import { aplicarHitosEnCola, reconciliarHitosConCola, type EventoColaHito } from "./hitos-cola";
+import {
+  aplicarHitosEnCola,
+  incorporarHitosDeCola,
+  reconciliarHitosConCola,
+  type EventoColaHito,
+} from "./hitos-cola";
 
 const ATENCION = "00000000-0000-4000-8000-000000000201";
 
@@ -123,6 +128,60 @@ describe("reconciliarHitosConCola (RF-38, CU-17)", () => {
     const resultado = reconciliarHitosConCola(fat, [evento("salida", 1, { agregadoId: "otra", estado: "en_revision" })]);
     expect(resultado.fat.hitos[0]?.registrado?.pendiente).toBeUndefined();
     expect(resultado.fat.hitos[1]?.registrado?.pendiente).toBeUndefined();
+  });
+});
+
+describe("reconciliarHitosConCola: hito ya persistido (issue 156)", () => {
+  it("no borra ni reactiva un hito en revisión que el servidor ya tiene", () => {
+    const fat = fatConRegistrados(1);
+    fat.hitos[1]!.registrado = { id: "e-salida", ocurridoEn: "2026-10-26T14:00:00.000Z", pendiente: true };
+    const resultado = reconciliarHitosConCola(
+      fat,
+      [evento("salida", 1, { estado: "en_revision" })],
+      new Set(["salida"]),
+    );
+    expect(resultado.fat.hitos[1]?.registrado).toEqual({
+      id: "e-salida",
+      ocurridoEn: "2026-10-26T14:00:00.000Z",
+    });
+    expect(resultado.rechazados).toEqual([]);
+  });
+});
+
+describe("incorporarHitosDeCola (issue 156)", () => {
+  it("suma un hito de entrega encolado por otra isla y habilita el siguiente", () => {
+    const fat = fatConRegistrados(5, { estado: "en_curso", solicitudEstado: "en_curso" });
+    const resultado = incorporarHitosDeCola(fat, [evento("entrega", 1)]);
+    expect(resultado.fat.estado).toBe("entregada");
+    expect(resultado.fat.hitos[5]?.registrado?.pendiente).toBe(true);
+    expect(resultado.rechazados).toEqual([]);
+  });
+
+  it("adopta el estado del servidor si la revisión no dejó hitos pendientes", () => {
+    const fat = fatConRegistrados(1, { estado: "en_curso" });
+    fat.hitos[1]!.registrado = { id: "e-salida", ocurridoEn: "2026-10-26T14:00:00.000Z", pendiente: true };
+    const resultado = incorporarHitosDeCola(fat, [evento("salida", 1, { estado: "en_revision" })], {
+      estado: "despachada",
+      faltantes: ["hito_salida"],
+    });
+    expect(resultado.fat.hitos[1]?.registrado).toBeNull();
+    expect(resultado.fat.estado).toBe("despachada");
+    expect(resultado.rechazados).toEqual(["salida"]);
+  });
+
+  it("conserva el hito persistido y no lo cuenta como rechazado", () => {
+    const fat = fatConRegistrados(1, { estado: "en_curso" });
+    fat.hitos[1]!.registrado = { id: "e-salida", ocurridoEn: "2026-10-26T14:00:00.000Z", pendiente: true };
+    const resultado = incorporarHitosDeCola(fat, [evento("salida", 1, { estado: "en_revision" })], {
+      estado: "en_curso",
+      faltantes: ["hito_recepcion"],
+    });
+    expect(resultado.fat.hitos[1]?.registrado).toEqual({
+      id: "e-salida",
+      ocurridoEn: "2026-10-26T14:00:00.000Z",
+    });
+    expect(resultado.rechazados).toEqual([]);
+    expect(resultado.fat.estado).toBe("en_curso");
   });
 });
 

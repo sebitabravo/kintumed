@@ -43,6 +43,7 @@ supabase/.temp/
 .atl/
 odd/
 .playwright-mcp/
+.codegraph/
 
 # Datos reales: nunca entran al repositorio (planillas y carpeta de datos). Ver AGENTS.md
 *.xlsx
@@ -50,3 +51,5 @@ odd/
 *.xls
 *.ods
 datos-reales/
+.vercel
+.env*

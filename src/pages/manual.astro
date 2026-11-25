@@ -1,0 +1,229 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
+import {
+  ETIQUETA_ROL_MANUAL,
+  PROPOSITO_MANUAL,
+  SECCIONES_MANUAL,
+  TITULO_MANUAL,
+} from "@/manual/contenido";
+
+export const prerender = true;
+
+// T2/S6: el índice agrupa las 18 secciones por área de trabajo (cada entrada muestra sus roles
+// exactos con PILDORA). Los títulos y cuerpos salen del módulo; aquí solo viven las etiquetas
+// de navegación.
+const GRUPOS_INDICE: readonly { titulo: string; ids: readonly string[] }[] = [
+  { titulo: "Acceso", ids: ["iniciar-sesion", "portada"] },
+  {
+    titulo: "Consola de solicitudes",
+    ids: ["bandeja-solicitudes", "nueva-solicitud", "detalle-solicitud", "gestion-cama", "historial-solicitud"],
+  },
+  {
+    titulo: "Gestión y administración",
+    ids: [
+      "indicadores-gestion",
+      "exportacion-estadistica",
+      "administracion-usuarios",
+      "administracion-catalogos",
+      "administracion-auditoria",
+    ],
+  },
+  {
+    titulo: "PWA de tripulación",
+    ids: ["pwa-atenciones", "pwa-hitos", "pwa-signos-incidentes", "pwa-entrega", "pwa-cierre"],
+  },
+  { titulo: "Modo sin conexión", ids: ["conexion-sin-internet"] },
+];
+
+const porId = new Map(SECCIONES_MANUAL.map((seccion) => [seccion.id, seccion]));
+const grupos = GRUPOS_INDICE.map((grupo) => ({
+  titulo: grupo.titulo,
+  secciones: grupo.ids.flatMap((id) => {
+    const seccion = porId.get(id);
+    return seccion ? [seccion] : [];
+  }),
+}));
+---
+
+<ConsolaLayout title={TITULO_MANUAL}>
+  <a
+    href="#contenido-manual"
+    class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex
+      focus:min-h-11 focus:items-center focus:rounded-control focus:bg-canvas focus:px-4 focus:text-base
+      focus:font-medium focus:text-ink focus:ring-2 focus:ring-focus"
+  >
+    Saltar al contenido del manual
+  </a>
+  <div data-entrar class="space-y-6 py-6">
+    <EncabezadoPagina titulo={TITULO_MANUAL} descripcion={PROPOSITO_MANUAL} />
+    <p>
+      <a class={ENLACE} href="/">Volver al inicio</a>
+    </p>
+
+    <details class={`${TARJETA} p-4 lg:hidden`}>
+      <summary class="flex min-h-11 cursor-pointer items-center text-base font-semibold text-ink">
+        Índice del manual
+      </summary>
+      <nav aria-label="Índice del manual">
+        {
+          grupos.map((grupo) => (
+            <div data-grupo-manual class="mt-4">
+              <h2 class="text-label font-semibold text-body">{grupo.titulo}</h2>
+              <ul class="mt-1 space-y-2">
+                {grupo.secciones.map((seccion) => (
+                  <li data-indice-manual={seccion.id}>
+                    <a class={ENLACE} href={`#${seccion.id}`}>
+                      {seccion.titulo}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </details>
+
+    <div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <nav aria-label="Índice del manual" class="hidden lg:block">
+        <div class={`${TARJETA} sticky top-6 max-h-[calc(100vh-3rem)] space-y-5 overflow-y-auto p-4`}>
+          {
+            grupos.map((grupo) => (
+              <div data-grupo-manual>
+                <h2 class="text-label font-semibold text-body">{grupo.titulo}</h2>
+                <ul class="mt-1 space-y-2">
+                  {grupo.secciones.map((seccion) => (
+                    <li data-indice-manual={seccion.id}>
+                      <a class={ENLACE} href={`#${seccion.id}`}>
+                        {seccion.titulo}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </nav>
+
+      <div class="space-y-6">
+        <section class={`${TARJETA} space-y-2 p-4 sm:p-5`} aria-labelledby="titulo-busqueda-manual">
+          <h2 id="titulo-busqueda-manual" class="text-label font-semibold text-body">Búsqueda rápida</h2>
+          <label class={ETIQUETA_CAMPO} for="busqueda-manual">Buscar en el manual</label>
+          <input
+            id="busqueda-manual"
+            class={CAMPO}
+            type="search"
+            autocomplete="off"
+            placeholder="Por ejemplo: llegada, contraseña o sincronizar"
+          />
+          <p id="resultado-busqueda-manual" role="status" class="text-label text-body">
+            {SECCIONES_MANUAL.length} secciones en total.
+          </p>
+        </section>
+
+        <div id="contenido-manual" tabindex="-1" class="space-y-6 focus-visible:outline-none">
+          {
+            SECCIONES_MANUAL.map((seccion) => (
+              <section
+                id={seccion.id}
+                data-seccion-manual
+                aria-labelledby={`titulo-${seccion.id}`}
+                class={`${TARJETA} scroll-mt-6 space-y-4 p-5 sm:p-6`}
+              >
+                <div class="space-y-2">
+                  <h2 id={`titulo-${seccion.id}`} class="text-heading-small font-semibold text-ink">
+                    {seccion.titulo}
+                  </h2>
+                  <p class="flex flex-wrap gap-2">
+                    {seccion.roles.map((rol) => (
+                      <span class={PILDORA}>{ETIQUETA_ROL_MANUAL[rol]}</span>
+                    ))}
+                  </p>
+                </div>
+                <div class="space-y-1">
+                  <h3 class="text-base font-semibold text-ink">Para qué sirve</h3>
+                  <p class="text-base text-body">{seccion.parrafo}</p>
+                </div>
+                <div class="space-y-1">
+                  <h3 class="text-base font-semibold text-ink">Paso a paso</h3>
+                  <ol class="list-decimal space-y-1 pl-6 text-base text-body">
+                    {seccion.pasos.map((paso) => (
+                      <li>{paso}</li>
+                    ))}
+                  </ol>
+                </div>
+                {seccion.offline && (
+                  <div class="space-y-1">
+                    <h3 class="text-base font-semibold text-ink">¿Qué hacer si se va el internet?</h3>
+                    <p class="text-base text-body">{seccion.offline}</p>
+                  </div>
+                )}
+                <div class="space-y-2">
+                  <h3 class="text-base font-semibold text-ink">Errores comunes</h3>
+                  <dl class="space-y-3">
+                    {seccion.errores.map((error) => (
+                      <div class="space-y-1">
+                        <dt class="text-base font-medium text-ink">{error.situacion}</dt>
+                        <dd class="text-base text-body">{error.salida}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </section>
+            ))
+          }
+        </div>
+
+        <section class={`${TARJETA} p-5`} aria-label="Versión para imprimir">
+          <p class="text-base text-body">
+            Este mismo contenido está en el archivo
+            <span class="font-semibold text-ink">MANUAL_USUARIO.md</span>
+            de la raíz del proyecto, listo para imprimir o exportar a PDF.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    // T2/S6: filtro por texto del manual (título, pasos y errores). Sin red ni dependencias: el
+    // contenido ya está en la página. Sin este script todo queda visible y el aviso conserva el total.
+    (() => {
+      const campo = document.getElementById("busqueda-manual");
+      const aviso = document.getElementById("resultado-busqueda-manual");
+      const secciones = Array.from(document.querySelectorAll("[data-seccion-manual]"));
+      const entradas = Array.from(document.querySelectorAll("[data-indice-manual]"));
+      if (!(campo instanceof HTMLInputElement) || !aviso || secciones.length === 0) return;
+      const normalizar = (texto) =>
+        texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      campo.addEventListener("input", () => {
+        const consulta = normalizar(campo.value.trim());
+        const visibles = new Set();
+        secciones.forEach((seccion) => {
+          const coincide = consulta === "" || normalizar(seccion.textContent ?? "").includes(consulta);
+          seccion.toggleAttribute("hidden", !coincide);
+          if (coincide && seccion.id) visibles.add(seccion.id);
+        });
+        entradas.forEach((entrada) => {
+          if (!(entrada instanceof HTMLElement)) return;
+          const destino = entrada.dataset.indiceManual;
+          entrada.toggleAttribute("hidden", !!destino && !visibles.has(destino));
+        });
+        document.querySelectorAll("[data-grupo-manual]").forEach((grupo) => {
+          if (!(grupo instanceof HTMLElement)) return;
+          const alguna = Array.from(grupo.querySelectorAll("[data-indice-manual]")).some(
+            (entrada) => entrada instanceof HTMLElement && !entrada.hidden,
+          );
+          grupo.toggleAttribute("hidden", !alguna);
+        });
+        if (consulta === "") aviso.textContent = `${secciones.length} secciones en total.`;
+        else if (visibles.size === 0) aviso.textContent = "Ninguna sección coincide con la búsqueda.";
+        else if (visibles.size === 1) aviso.textContent = "1 sección coincide.";
+        else aviso.textContent = `${visibles.size} secciones coinciden.`;
+      });
+    })();
+  </script>
+</ConsolaLayout>

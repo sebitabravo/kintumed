@@ -309,17 +309,31 @@ test("sin sesión autenticada el rol no autoriza (defensa de la función)", asyn
   }
 });
 
+test("acepta la clave 11 vigente y la persiste en la solicitud", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const alta = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: 11 });
+    expect(alta.error).toBeUndefined();
+    expect(alta.id).toEqual(expect.any(String));
+
+    const { rows } = await client.query("SELECT clave_id FROM public.solicitud_traslado WHERE id = $1", [alta.id]);
+    expect(rows).toEqual([{ clave_id: 11 }]);
+  } finally {
+    await cerrar(client);
+  }
+});
+
 test("exige una clave vigente y existente", async () => {
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
   try {
     const antes = await contarEscriturasAlRolear(client);
-    // La clave 11 se carga inactiva (D-31) y la 9999 no existe en el catálogo.
-    const inactiva = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: 11 });
-    const ausente = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: 9999 });
-
-    expect(inactiva.error).toMatchObject({ code: "P0001", message: "clave_no_vigente" });
-    expect(ausente.error).toMatchObject({ code: "P0001", message: "clave_no_vigente" });
+    // D-120: 3, 5 y 8 están cargadas pero inactivas. La 9999 no existe.
+    for (const claveId of [3, 5, 8, 9999]) {
+      const alta = await intentarAlta(client, { ...ALTA_VALIDA, p_clave_id: claveId });
+      expect(alta.error, `clave ${claveId}`).toMatchObject({ code: "P0001", message: "clave_no_vigente" });
+    }
     const despues = await contarEscriturasAlRolear(client);
     expect(despues).toEqual(antes);
   } finally {

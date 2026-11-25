@@ -15,7 +15,10 @@ type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 // migración `00020`, igual que el resto de los catálogos base.
 // Actualizada en KIN-014 (#20): `tipo_movil` gana la columna `nivel` (D-69, drizzle/0014). Verificado: solo esa
 // tabla cambia en el volcado normalizado, y sus filas ATS, BAS y AVA llevan nivel 1, 2 y 3.
-const HASH_BASELINE = "3a96bfaaeecb66231fab802c5d0abb0d3a20dc59d494061255003821eb24008c";
+// D-120 activó la clave 11 y agregó 3, 5 y 8 inactivas. La historia sintética no cambió: las tablas no
+// catalogales conservan los mismos conteos y registros. Si el hash cambia sin un cambio de catálogo,
+// es una regresión del generador.
+const HASH_BASELINE = "c413134f4dcc1de120d47145597057d22aa1978411221e39046ef47fe26a595c";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 3,
@@ -23,7 +26,7 @@ const COUNTS_BASELINE = {
   recinto: 6,
   servicio: 3,
   via_ingreso: 3,
-  clave_traslado: 5,
+  clave_traslado: 8,
   motivo_suspension: 5,
   requerimiento: 18,
   tipo_incidente: 2,

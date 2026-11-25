@@ -50,8 +50,8 @@ export type CatalogosSeed = {
   movil: { id: number; numero: string; tipoMovilId: number; baseId: number; estado: EstadoMovil }[];
 };
 
-// Catálogos mínimos del dataset de demostración para cumplir FK. Los catálogos base (seis de KIN-008 en
-// `00018` y la vía de ingreso en `00020`) vienen de `catalogos-base.ts`: aquí no se inventan filas.
+// Catálogos mínimos del dataset de demostración para cumplir FK. Los catálogos base vienen de
+// `catalogos-base.ts`, que refleja la carga de `00018`, `00020` y la actualización de `00058`.
 const nombreCatalogo = (sufijo: string): string => `${sufijo} sintético ${MARCA_SINTETICA}`;
 
 export function catalogosSinteticos(): CatalogosSeed {

@@ -81,8 +81,10 @@ test("cargarClavesKpi expone vigencia y cargarDatosKpi aísla por claveId", asyn
 
   const claves = await cargarClavesKpi(supabase);
   expect(claves).not.toBeNull();
-  const claveInactiva = claves?.find((c) => c.id === 11);
-  expect(claveInactiva?.vigente).toBe(false);
+  expect(claves?.find((c) => c.id === 11)?.vigente).toBe(true);
+  for (const id of [3, 5, 8]) {
+    expect(claves?.find((c) => c.id === id)?.vigente, `clave ${id}`).toBe(false);
+  }
 
   const claveActiva = claves!.find((c) => c.vigente !== false)!;
   const filtrada = await cargarDatosKpi(supabase, { claveId: claveActiva.id });

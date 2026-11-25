@@ -51,3 +51,7 @@ describe("tokens Hanami en @theme", () => {
     expect(styles).toContain("background: var(--color-washi)");
   });
 });
+
+it("fija 44 px de alto para los selects de una línea en Safari (RNF-16)", () => {
+  expect(styles).toMatch(/^ *select:not\(\[multiple\]\)\s*\{\s*height:\s*2\.75rem;/m);
+});

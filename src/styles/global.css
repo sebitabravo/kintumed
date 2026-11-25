@@ -137,6 +137,11 @@ body::before {
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+
+  /* Safari ignora min-height en selects nativos de una línea; el alto explícito cumple RNF-16 (44 px). */
+  select:not([multiple]) {
+    height: 2.75rem;
+  }
 }
 
 ::selection {

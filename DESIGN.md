@@ -252,6 +252,10 @@ campo es `{components.input.border}`. En hover el campo usa borde `{components.i
 `{components.input.pressed.background}`; el reposo y el foco no cambian. Los mensajes de validación describen el problema y el rango válido cuando
 corresponda, por ejemplo: «El puntaje Glasgow debe estar entre 3 y 15».
 
+Safari ignora `min-height` en los selects nativos de una línea. Para cumplir el objetivo táctil del RNF-16 sin
+cambiar su apariencia, `select:not([multiple])` declara `height: 2.75rem`, equivalente a
+`{components.input.min_height}` con la raíz de 16 px. Los selects múltiples conservan su alto intrínseco.
+
 **Propuesta:** una acción primaria por pantalla y hasta cuatro acciones visibles por decisión; el resto va a un menú. Los objetivos táctiles se separan al menos `{spacing.xs}`. Una acción asíncrona deshabilita su botón mientras espera y muestra su progreso con texto. Cada campo tiene etiqueta visible; el placeholder nunca la reemplaza. La validación ocurre al salir del campo; al enviar, un resumen enlaza cada error y el foco va al primero. Un error se muestra con texto, nunca solo con borde o color.
 
 **Propuesta:** el reposo usa `{colors.primary}` con texto `{colors.canvas}`; hover y pulsado usan `{colors.primary_strong}`; deshabilitado usa `{colors.muted}` con texto que indique que la acción está en curso y el atributo `disabled`; el foco sigue Shapes. Las vistas actuales solo usan transición de color en hover.

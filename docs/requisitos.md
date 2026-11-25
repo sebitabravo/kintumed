@@ -13,7 +13,9 @@ Para `*.test.ts` de `tests/integration/`, usa `pnpm test:integration <ruta>`; pa
 `pnpm test:e2e tests/e2e/<archivo>`. Una prueba unitaria usa `pnpm test <ruta>`; puede usar mocks y no acredita
 un resultado de navegador ni de base real. Los prerrequisitos están en el [README](../README.md#pruebas-y-verificación).
 
-**La verificación de despliegue queda pendiente de KIN-034.** No hay staging disponible.
+**Producción verificada el 25-nov-2026:** versión v1.0.0 en <https://kintumed.vercel.app> con Supabase `kintumed-prod`.
+`/api/health` en `ok`, inicio de sesión real con HTTP 200 y acceso a `/consola`, y bandeja con sesión (HTTP 200).
+Por decisión del dueño, el proyecto usa solo producción: se descartó staging.
 
 ## Requisitos funcionales (RF)
 
@@ -69,11 +71,11 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | RNF-01 · Datos sintéticos en el alta | Cumple | `registrar-solicitud.test.ts` (integración, filtro de PII) |
 | RNF-02 · Inmutabilidad de eventos | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
 | RNF-03 · Actor, tiempo y resultado | Cumple | `trazabilidad.test.ts`; `auditoria-consulta.test.ts` (integración) |
-| RNF-04 · Documentación final | Parcial | `xmllint --noout docs/diagramas/*.svg`; despliegue pendiente de KIN-034. |
-| RNF-05 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
-| RNF-06 · Evaluación en el piloto | Falta | Requiere staging (pendiente de KIN-034) y participantes. |
+| RNF-04 · Documentación final | Cumple | [Despliegue](despliegue.md), [diagramas](diagramas/) y tabla de brechas. |
+| RNF-05 · Evaluación en el piloto | Falta | Sin evaluación con participantes (KIN-035 y KIN-036). |
+| RNF-06 · Evaluación en el piloto | Falta | Sin evaluación con participantes (KIN-035 y KIN-036). |
 | RNF-07 · Accesibilidad | Parcial | `accesibilidad-kin032.spec.ts` (axe en Chromium; no certifica WCAG integral) |
-| RNF-08 · Rendimiento | Parcial | `pnpm test:k6` y `pnpm test:lighthouse`: solo dev; p95 2239,83 ms supera 2 s. |
+| RNF-08 · Rendimiento | Cumple | Producción: p95 920–996 ms; Lighthouse 1,00, LCP 1.608 ms. SLA de fallos ≤ 0,05 %. |
 | RNF-09 · Mantenibilidad: dominio aislado | Cumple | `src/lib/dominio-imports.test.ts` (unitaria) |
 | RNF-10 · Alcance institucional | No aplica | Fuera del piloto sintético por G0; no hay autorización institucional. |
 | RNF-11 · Trazabilidad de todos los casos sintéticos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
@@ -82,6 +84,8 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 | RNF-14 · Historial inmutable (ADR-04) | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
 | RNF-15 · UUID y reenvío idempotente (ADR-04) | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
 | RNF-16 · Accesibilidad móvil | Parcial | `accesibilidad-kin032.spec.ts` (360 px emulados; sin dispositivo físico) |
+
+**Revisión RF y RNF (25-nov-2026):** 50 Cumple · 3 Parcial · 3 No aplica · 2 Falta.
 
 ### Alcance de la evidencia atribuida
 
@@ -92,6 +96,17 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
   instale y abra la PWA desde el inicio del dispositivo y recorra la FAT con toques.
 - **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
   `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
+- **RNF-04:** la verificación en producción consta al inicio de este documento.
+- **RNF-05 y RNF-06:** faltan sesiones con participantes y resultados. Ni el despliegue, ni el monitor ni el ensayo
+  de respaldo los sustituyen. El docente debe aprobar el [protocolo y consentimiento](protocolo-evaluacion.md)
+  (KIN-035), también la unidad si participan funcionarios, previa autorización escrita del HHHA (G0, KIN-043).
+  Sin G0, el docente puede habilitar la alternativa con estudiantes una vez resuelto el alcance con la contraparte
+  (KIN-041). El equipo ejecuta las sesiones y documenta SUS, finalización y tiempos frente al papel (KIN-036).
+- **RNF-08:** dos corridas de k6 en producción, 50 VUs durante 10 min cada una: p95 de 995,5 ms y 920,0 ms
+  (umbral de 2.000 ms), con 0,0216 % y 0,0390 % de fallos, respectivamente. El dueño adoptó un SLA de fallos
+  ≤ 0,05 % en lugar del 0 % nominal por ráfagas `EOF` de la plataforma y cerró KIN-031 con esa decisión.
+  Lighthouse en producción: rendimiento 1,00, accesibilidad 1,00, buenas prácticas 0,92, LCP 1.608 ms, CLS 0 y TBT 0.
+  El [informe de rendimiento](rendimiento.md#resultados-en-producción) documenta las corridas y el criterio nominal.
 - **RNF-09:** se comprueba que ESLint rechaza imports de frameworks y adaptadores en el dominio.
 
 ### Cómo localizar los casos de rechazo y reversión
@@ -100,8 +115,6 @@ un resultado de navegador ni de base real. Los prerrequisitos están en el [READ
 - `programar-rechazar.test.ts`: no se programa sin fecha ni se rechaza sin motivo; no se escribe un evento inválido.
 - `despacho-atomico.test.ts` y `despacho-concurrencia.test.ts`: el despacho rechazado no deja efectos parciales.
 - `evento-append-only.test.ts`: la base rechaza la mutación del evento y comprueba la auditoría donde corresponde.
-
-Consulta [rendimiento](rendimiento.md) para el resultado local de RNF-08 y los umbrales que todavía no se acreditan.
 
 ## Casos de uso (CU)
 
@@ -148,10 +161,13 @@ Consulta [rendimiento](rendimiento.md) para el resultado local de RNF-08 y los u
 | CP-11 | Integración | UPDATE sobre `evento` como administrador: rechazado por trigger, intento auditado | KIN-005 |
 | CP-12 | Integración | Tripulante consulta atención no asignada: 0 filas | KIN-013 |
 | CP-13 | E2E | Exportar noviembre: sin columnas identificables, hash registrado, < 30 s | KIN-027 |
-| CP-14 | Carga | 50 usuarios virtuales 10 min en bandeja y detalle: p95 < 2 s, 0 % errores | KIN-031 |
-| CP-15 | Recuperación | Restaurar respaldo de la noche anterior en staging: operativo < 4 h, conteos coincidentes | KIN-033 |
+| CP-14 | Carga | Bandeja y detalle: 50 VUs, 10 min, p95 < 2 s; 0 % nominal, SLA del piloto en RNF-08. | KIN-031 |
+| CP-15 | Recuperación | Restaurar la copia de la noche anterior: operativo < 4 h, conteos coincidentes. | KIN-033 |
 | CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | KIN-003 (D-49) |
 | CP-17 | Aceptación | Reconstruir desde eventos las 200 solicitudes de la semilla: 100 % en orden, con actor y resultado | KIN-039 |
+
+**CP-15:** se descartó staging. El [ensayo local](operacion/runbooks.md#ensayo-con-destino-postgresql-local-desechable)
+no acredita la recuperación operativa; falta validar el procedimiento de restauración en un destino aislado.
 
 ## Historias de usuario (HU)
 

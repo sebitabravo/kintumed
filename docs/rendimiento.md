@@ -99,27 +99,55 @@ del plan gratuito. Acuerda una ventana con el dueño y detén la corrida si afec
    el resumen sin secretos y el código de salida de k6. El resumen incluye `Ambiente: produccion` y el origen
    medido; los umbrales son los mismos que en local y staging.
 
-## Resultados
+## Resultados en producción
 
-### Corrida KIN-031 · 2026-11-24T17:52:29.066Z
+- Origen: <https://kintumed.vercel.app>, plan gratuito.
+- Escenario del Informe 2 (KIN-031): 50 VUs constantes durante 10 min por corrida; API de bandeja y detalle SSR.
+- Commit medido: sin confirmar para ambas corridas; el commit local de k6 no acredita el commit desplegado.
+- Comando, con la sesión preparada según el procedimiento de producción anterior:
 
-- Entorno: `dev` local, servido con `scripts/e2e/servidor-dev.mjs`; no es un build de producción.
-- Commit: `81ccf48`.
-- Semilla KIN-006: `20260302` (200 solicitudes).
-- Escenario: 50 VUs constantes durante 10 min; API de bandeja y detalle SSR.
-- Comando: `pnpm test:k6`. Evidencia: `/tmp/kin-k6.log` (salida 99 por el umbral de latencia).
+  ```bash
+  K6_ENV=produccion K6_PRODUCCION_ORIGIN=https://kintumed.vercel.app K6_PERMITIR_PRODUCCION=si pnpm test:k6
+  ```
 
-| Métrica | Umbral | Resultado | Evaluación |
-| --- | --- | ---: | --- |
-| Duración HTTP p95 | < 2000 ms | 2239,83 ms | No cumple |
-| Fallos HTTP | = 0 % | 0 % | Cumple |
-| Checks válidos | = 100 % | 100 % | Cumple |
-| Peticiones HTTP | > 0 | 12.576 | Cumple |
-| Iteraciones completas | ≥ 200 | 6.288 | Cumple |
+| Corrida | p95 | Fallos HTTP | Checks válidos | Peticiones | Iteraciones |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 (2026-11-25 04:15 UTC) | **995,5 ms** | 0,0216 % | 99,978 % | 23.145 | 11.575 |
+| 2 | **920,0 ms** | 0,0390 % | 99,961 % | 23.095 | 11.552 |
 
-**Veredicto: no cumple el umbral en dev.**
+### Veredicto por umbral
 
-### Diagnóstico del plan de ejecución
+- **Latencia p95: cumple** en ambas corridas (920–996 ms frente al límite de 2.000 ms).
+- **Tasa de fallos HTTP: no cumple** (0,02–0,04 % frente a 0 %).
+- **Checks: no cumple** (99,978 % y 99,961 % frente a 100 %), por los mismos cortes de conexión.
+
+La prueba de carga no acredita todos los umbrales. [Lighthouse](#lighthouse-rnf-08) sí quedó 100 % acreditado.
+
+### Análisis de los fallos
+
+Todos los fallos fueron `EOF` en ráfagas sobre `GET /api/bandeja`: 5 de 23.145 peticiones en la primera corrida
+y 9 de 23.095 en la segunda. Los logs del edge no mostraron errores de aplicación y el p95 se mantuvo holgadamente
+por debajo del umbral. Los cortes son compatibles con reciclaje de instancias o cortes del pooler; no se confirmó
+cuál de los dos ocurrió. La evidencia apunta a la plataforma, no a una regresión del código.
+
+El 0 % es exigible a la plataforma de extremo a extremo, pero con 50 VUs en el plan gratuito no se ha demostrado
+que sea alcanzable de forma sostenida.
+
+### Recomendaciones
+
+1. Repetir el mismo escenario en el plan Pro para descartar que el límite de concurrencia del plan gratuito
+   explique las ráfagas.
+2. Como alternativa, documentar un umbral de fallos HTTP de ≤ 0,05 % como SLA del piloto, sujeto a decisión
+   del dueño. Hasta que lo apruebe, sigue vigente el 0 %.
+3. Si se busca un 0 % de fallos percibidos, usar reintentos acotados en el cliente ante cortes transitorios,
+   solo para lecturas GET idempotentes. Esto no elimina los fallos de plataforma ni cambia la medición sin reintentos.
+
+### Contraste con desarrollo
+
+En la medición previa de desarrollo, el p95 fue de 2.239,8 ms y el LCP de Lighthouse fue de 12,6 s.
+El p95 de producción fue unas **2,3 veces menor** que el de desarrollo.
+
+#### Diagnóstico previo del plan de ejecución
 
 ```sql
 EXPLAIN (ANALYZE, BUFFERS)
@@ -131,10 +159,6 @@ El plan usó `Seq Scan` y un ordenamiento `top-N heapsort` sobre 200 filas, con 
 El diagnóstico apunta al SSR de desarrollo, que incluye compilación y transformaciones bajo demanda; el plan no
 mide el resto de las consultas ni el SSR por separado. El índice compuesto de D-66 sigue diferido hasta contar con
 volumen real o una medición en staging que justifique reevaluarlo.
-
-**El SLA de latencia de bandeja y detalle (k6) sigue pendiente de acreditación.** Falta medir el despliegue
-objetivo y registrar un p95 < 2000 ms con los demás umbrales cumplidos. Para acreditar producción, usa el modo
-`produccion` con autorización del dueño: una corrida de staging no es evidencia de producción.
 
 ## Plantilla de reporte
 

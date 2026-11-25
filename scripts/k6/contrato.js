@@ -31,12 +31,15 @@ export function renderSummary({ date, env, seed, commit, metrics }) {
   const checks = metrics.checks?.values.rate;
   const requests = metrics.http_reqs?.values.count;
   const iterations = metrics.iterations?.values.count;
+  // El escenario recibe el origen validado del runner en K6_BASE_URL.
+  const origin = env === "produccion" && typeof __ENV !== "undefined" ? __ENV.K6_BASE_URL : undefined;
 
   return [
     "",
     `### Corrida KIN-031 · ${date}`,
     "",
     `- Ambiente: \`${env}\``,
+    ...(origin ? [`- Origen medido: \`${origin}\``] : []),
     `- Semilla KIN-006: \`${seed}\` (${TOTAL} solicitudes)`,
     `- Commit: \`${commit}\``,
     "- Escenario: 50 VUs constantes, 10 min; bandeja y detalle SSR.",

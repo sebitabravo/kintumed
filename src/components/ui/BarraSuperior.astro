@@ -18,35 +18,37 @@ const coincidencias = visibles.filter((enlace) => ruta === enlace.href || ruta.s
 const hrefActivo = coincidencias.sort((a, b) => b.href.length - a.href.length)[0]?.href;
 const activo = (href: string): boolean => href === hrefActivo;
 
-// Franja superior Hanami (<1024 px): isotipo + rol + navegación con desplazamiento horizontal y salida
-// de icono; reemplaza a la navegación hamburguesa en `details` el port (plan ODD T1, S2-S3).
+// Franja superior Hanami (<1024 px): isotipo, rol para lectores de pantalla, navegación y salida.
 ---
 
 <header
   transition:persist
-  class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-hairline bg-glass px-4 py-2
-      backdrop-blur-xl backdrop-saturate-125 lg:hidden"
+  class="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-hairline bg-glass px-3 py-1
+      backdrop-blur-xl backdrop-saturate-125 md:px-4 lg:hidden"
 >
   <Marca mostrarTexto={false} />
-  <span class="shrink-0 whitespace-nowrap text-label font-medium text-muted">
-    {ETIQUETA_ROL[usuario.rol]}
-  </span>
+  <span class="sr-only">{ETIQUETA_ROL[usuario.rol]}</span>
 
   <nav
+    data-mobile-nav
     aria-label="Navegación móvil"
-    class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+    class="flex min-w-0 flex-1 snap-x snap-mandatory items-center gap-2 overflow-x-auto p-1"
   >
     {visibles.map((enlace) => (
       <a
         href={enlace.href}
         data-nav-href={enlace.href}
         aria-current={activo(enlace.href) ? "page" : undefined}
-        class="group flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-pill px-3 py-2 text-body
-            transition-colors hover:bg-brand-soft hover:text-ink aria-[current=page]:bg-brand-soft
-            aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong focus-visible:ring-2
-            focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-washi"
+        class="group flex min-h-11 shrink-0 snap-center items-center gap-2 whitespace-nowrap rounded-pill
+            px-2 py-2 text-body transition-colors hover:bg-brand-soft hover:text-ink aria-[current=page]:bg-brand-soft
+            aria-[current=page]:font-semibold aria-[current=page]:text-brand-strong focus-visible:ring-2 md:px-3
+            focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-washi
+            data-[clipped]:pointer-events-none data-[clipped]:opacity-0"
       >
-        <Icono nombre={ICONO_NAVEGACION[enlace.href] ?? "documento"} clase="size-5 shrink-0 text-muted group-hover:text-ink group-aria-[current=page]:text-brand" />
+        <Icono
+          nombre={ICONO_NAVEGACION[enlace.href] ?? "documento"}
+          clase="size-5 shrink-0 text-muted group-hover:text-ink group-aria-[current=page]:text-brand"
+        />
         {enlace.texto}
       </a>
     ))}
@@ -63,3 +65,43 @@ const activo = (href: string): boolean => href === hrefActivo;
     <span class="sr-only">Cerrar sesión</span>
   </a>
 </header>
+
+<script>
+  let currentNav: HTMLElement | null = null;
+  let sizes: ResizeObserver | undefined;
+
+  function initializeMobileNav() {
+    const nav = document.querySelector<HTMLElement>("[data-mobile-nav]");
+    if (nav === currentNav) return;
+    currentNav = nav;
+    sizes?.disconnect();
+    if (!nav) return;
+
+    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>("[data-nav-href]"));
+    const updateClipping = () => {
+      const viewport = nav.getBoundingClientRect();
+      for (const link of links) {
+        const rect = link.getBoundingClientRect();
+        // Si ni un enlace cabe entero (p. ej. con zoom elevado), no impedir que se lea desplazándolo.
+        const clipped = rect.width <= viewport.width && (rect.left < viewport.left || rect.right > viewport.right);
+        link.toggleAttribute("data-clipped", clipped);
+      }
+    };
+
+    // La opacidad no altera el ancho desplazable ni retira enlaces del orden de tabulación.
+    nav.addEventListener("scroll", updateClipping, { passive: true });
+    nav.addEventListener("focusin", ({ target }) => {
+      if (target instanceof HTMLAnchorElement && target.hasAttribute("data-clipped")) {
+        target.scrollIntoView({ block: "nearest", inline: "center" });
+        updateClipping();
+      }
+    });
+    sizes = new ResizeObserver(updateClipping);
+    sizes.observe(nav);
+    links.forEach((link) => sizes?.observe(link));
+    updateClipping();
+  }
+
+  initializeMobileNav();
+  document.addEventListener("astro:after-swap", initializeMobileNav);
+</script>

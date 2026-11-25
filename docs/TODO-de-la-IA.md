@@ -11,6 +11,9 @@ Estado al 25-nov-2026. La lista activa contiene solo bloqueos externos. El histo
 | Gate G0 (KIN-043) | HHHA | Autorizar por escrito la evaluación con funcionarios. |
 | Claves 8 y 11 (KIN-042) | Operadora de la unidad | Confirmar significado y reglas de la 8 y nombre de la 11. |
 | RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
+| Operación clínica | HHHA y responsable de privacidad | Autorizar finalidad, base de licitud, retención y tratamiento. Definir el acceso por unidad y asignación, la identidad con MFA, la revocación y la evidencia de lectura de fichas. |
+| PWA clínica y continuidad | HHHA y operación | Aprobar dispositivos gestionados, cifrado local y contingencia. Acordar RPO y RTO y acreditar restauración, TLS y cifrado con los proveedores aprobados. |
+| Capacidad y CI | Dueño del repositorio y operación | Restituir cuota de Actions (D-114) y medir en staging autorizado el commit candidato, con los umbrales de carga documentados. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el
 [protocolo y consentimiento](protocolo-evaluacion.md) al escenario aprobado. Sin G0 no se convoca a funcionarios
@@ -72,6 +75,14 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
 - **Control de signos con la atención entregada** (D-106, amplía D-104 P-1): confirmado por el dueño el 13-nov-2026.
 
 ## Notas técnicas vigentes
+
+- Las migraciones `00061` y `00062` cambian los permisos y las firmas de exportación y alta. Coordinar la
+  aplicación de ambas con la activación de la versión web en el entorno sintético. Las versiones anteriores
+  de la aplicación llaman firmas que quedan revocadas. Verificar el registro de una exportación y el alta
+  antes de dar por cerrada la publicación.
+- Las respuestas HTTP autenticadas se marcan `private, no-store`. La copia sintética del Service Worker se
+  rige por su política de caducidad y purga. Antes de permitir uso clínico sin conexión se requiere otra
+  política de almacenamiento en dispositivos gestionados.
 
 - **Semilla.** `pnpm db:seed` carga catálogos y 200 casos sintéticos con semilla fija. Las filas de `evento` y
   `hito_atencion` son permanentes (append-only): para limpiar hay que reconstruir la base local; `supabase db reset`

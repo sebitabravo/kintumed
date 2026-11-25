@@ -82,7 +82,7 @@ describe("FatHitosCola (KIN-025, RF-38, CU-17)", () => {
       agregadoId: ATENCION_ID,
       tipo: "hito_salida",
       datos: { tipoHito: "salida" },
-    });
+    }, { id: "u1", ahoraMs: Date.parse("2026-10-26T14:00:00.000Z") });
     expect(resultado).toEqual({
       id: "e1",
       tipoHito: "salida",

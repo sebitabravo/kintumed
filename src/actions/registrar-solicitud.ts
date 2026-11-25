@@ -12,6 +12,7 @@ type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
   p_sala_cama_origen: string | null;
   p_observaciones: string | null;
   p_requerimientos: number[];
+  p_operacion_id: string;
 }>;
 
 type ResultadoRegistrarSolicitud =
@@ -19,7 +20,7 @@ type ResultadoRegistrarSolicitud =
   | {
       ok: false;
       estado: number;
-      codigo: "posible_pii" | "rol_no_autorizado" | "dato_invalido" | "error_interno";
+      codigo: "posible_pii" | "rol_no_autorizado" | "dato_invalido" | "operacion_en_conflicto" | "error_interno";
       hallazgos?: HallazgoPii[];
     };
 
@@ -34,6 +35,7 @@ const ESTADOS_RPC: Record<string, number> = {
 export async function registrarSolicitud(
   datos: AltaSolicitud,
   registro: RegistroSolicitud,
+  operacionId: string,
 ): Promise<ResultadoRegistrarSolicitud> {
   // Bloqueo estricto (D-42): un texto con apariencia de RUN/RUT o nombre no se guarda jamás.
   const hallazgos = revisarPiiAlta(datos);
@@ -51,9 +53,13 @@ export async function registrarSolicitud(
     p_sala_cama_origen: datos.salaCamaOrigen ?? null,
     p_observaciones: datos.observaciones ?? null,
     p_requerimientos: datos.requerimientoIds,
+    p_operacion_id: operacionId,
   });
 
   if (error) {
+    if (error.code === "23505" && error.message === "operacion_en_conflicto") {
+      return { ok: false, estado: 409, codigo: "operacion_en_conflicto" };
+    }
     const estado = ESTADOS_RPC[error.code ?? ""] ?? 500;
     const codigo = estado === 403 ? "rol_no_autorizado" : estado === 422 ? "dato_invalido" : "error_interno";
     return { ok: false, estado, codigo };

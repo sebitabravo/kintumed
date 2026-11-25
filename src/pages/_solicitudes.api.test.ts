@@ -12,15 +12,18 @@ const ALTA_VALIDA = {
 };
 
 const OPERADORA = { id: "usr-op", rol: "operadora", email: "operadora@kintumed.local" };
+const OPERACION = "550e8400-e29b-41d4-a716-446655440021";
 
 describe("POST /api/solicitudes", () => {
   let mockRpc: ReturnType<typeof vi.fn>;
 
   const crearContexto = (
-    opciones: { cuerpo?: unknown; cuerpoCrudo?: string; usuario?: unknown; origen?: string } = {},
+    opciones: { cuerpo?: unknown; cuerpoCrudo?: string; usuario?: unknown; origen?: string; clave?: string } = {},
   ): APIContext => {
     const url = new URL("http://localhost:4321/api/solicitudes");
     const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const clave = opciones.clave ?? OPERACION;
+    if (clave) headers["Idempotency-Key"] = clave;
     if (opciones.origen) headers.Origin = opciones.origen;
     const request = new Request(url, {
       method: "POST",
@@ -104,7 +107,15 @@ describe("POST /api/solicitudes", () => {
       p_sala_cama_origen: null,
       p_observaciones: null,
       p_requerimientos: [],
+      p_operacion_id: OPERACION,
     });
+  });
+
+  it.each(["", "no-es-uuid"])("rechaza un alta sin clave de operación válida (%j)", async (clave) => {
+    const res = await solicitudesPost(crearContexto({ clave }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("clave_operacion_invalida");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("normaliza los textos opcionales vacíos a null y conserva los válidos", async () => {
@@ -126,6 +137,7 @@ describe("POST /api/solicitudes", () => {
       [{ code: "P0001", message: "paciente_invalido" }, 422, "dato_invalido"],
       [{ code: "23503", message: "fk" }, 422, "dato_invalido"],
       [{ code: "23514", message: "check" }, 422, "dato_invalido"],
+      [{ code: "23505", message: "operacion_en_conflicto" }, 409, "operacion_en_conflicto"],
       [{ code: "XX000", message: "boom" }, 500, "error_interno"],
     ] as const;
 

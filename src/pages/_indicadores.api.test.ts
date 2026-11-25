@@ -66,4 +66,11 @@ describe("GET /api/indicadores (KIN-026)", () => {
     const resp = await indicadoresGet(crearContexto());
     expect(resp.status).toBe(500);
   });
+
+  it("pide un período menor si la consulta excede el presupuesto de filas", async () => {
+    adaptador.cargarDatosKpi.mockResolvedValue({ ok: false, limite: true });
+    const resp = await indicadoresGet(crearContexto());
+    expect(resp.status).toBe(422);
+    expect(await resp.json()).toEqual({ error: "periodo_demasiado_amplio" });
+  });
 });

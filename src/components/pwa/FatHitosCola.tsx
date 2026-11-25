@@ -1,3 +1,4 @@
+import { TIEMPO_LECTURA_PWA_MS } from "@/lib/sync/constantes";
 import { useEffect, useState } from "preact/hooks";
 import type { Fat } from "@/lib/supabase/fat";
 import { esquemaResumenCierre } from "@/lib/supabase/cierre";
@@ -32,7 +33,9 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
     // para no ofrecer de nuevo un hito aceptado (se duplicaría con otro UUID).
     const leerResumen = async (): Promise<{ estado: string; faltantes: string[] } | null> => {
       try {
-        const respuesta = await fetch(`/api/atenciones/${encodeURIComponent(fat.id)}/cierre`);
+        const respuesta = await fetch(`/api/atenciones/${encodeURIComponent(fat.id)}/cierre`, {
+          signal: AbortSignal.timeout(TIEMPO_LECTURA_PWA_MS),
+        });
         if (!respuesta.ok) return null;
         const validado = esquemaResumenCierre.safeParse(await respuesta.json());
         return validado.success ? validado.data : null;
@@ -56,12 +59,6 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
         if (!activo) return;
         const eventos = await store.leerEventos();
         if (!activo) return;
-        const desfase = await hayDesfase();
-        if (!activo) return;
-        if (desfase) {
-          window.location.reload();
-          return;
-        }
         const aplicada = aplicarHitosEnCola(memoria.actual, eventos);
         if (aplicada !== memoria.actual) {
           memoria.actual = aplicada;
@@ -97,6 +94,9 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
             .catch(() => undefined);
         });
         setEstadoCola("lista");
+        if (navigator.onLine !== false) {
+          void hayDesfase().then((desfase) => { if (activo && desfase) window.location.reload(); });
+        }
       }, () => {
         if (activo) setEstadoCola("fallida");
       })
@@ -122,7 +122,7 @@ export default function FatHitosCola({ fat, usuarioId, versionManifiesto }: Prop
       agregadoId: fat.id,
       tipo: `hito_${codigo}`,
       datos: { tipoHito: codigo },
-    });
+    }, { id, ahoraMs: Date.parse(ocurridoEn) });
     return { id: evento.id, tipoHito: codigo, ocurridoEn: evento.ocurridoEn, pendiente: true };
   };
 

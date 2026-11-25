@@ -1,6 +1,6 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
@@ -107,6 +107,7 @@ export default function FormularioAltaSolicitud({
   const [error, setError] = useState<string | null>(null);
   const [folio, setFolio] = useState<{ id: string; folio: number } | null>(null);
   const [hallazgos, setHallazgos] = useState<HallazgoPii[] | null>(null);
+  const operacion = useRef<string | null>(null);
 
   const actualizar =
     (campo: CampoAlta) =>
@@ -138,6 +139,7 @@ export default function FormularioAltaSolicitud({
 
   const enviar = async (evento: Event) => {
     evento.preventDefault();
+    if (enviando) return;
     setError(null);
     setHallazgos(null);
 
@@ -160,9 +162,10 @@ export default function FormularioAltaSolicitud({
 
     setEnviando(true);
     try {
+      operacion.current ??= crypto.randomUUID();
       const respuesta = await fetch("/api/solicitudes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": operacion.current },
         body: JSON.stringify(validado.data),
       });
       const cuerpo = await respuesta.json().catch(() => null);
@@ -173,6 +176,7 @@ export default function FormularioAltaSolicitud({
       });
 
       if (resultado.tipo === "exito") {
+        operacion.current = null;
         setFolio({ id: resultado.id, folio: resultado.folio });
       } else if (resultado.tipo === "pii") {
         setHallazgos(resultado.hallazgos);

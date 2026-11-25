@@ -1,4 +1,4 @@
-import type { AlmacenCola } from "./almacen";
+import { ErrorAlmacen, type AlmacenCola } from "./almacen";
 import { crearCanalCola, type CanalCola } from "./canal";
 import {
   contarCola,
@@ -27,10 +27,14 @@ export interface OpcionesStoreCola {
   conBloqueo?: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
+type MarcaCaptura = { id: string; ahoraMs: number };
+
 export interface StoreCola {
   iniciar(opciones?: { intentoInicial?: boolean; puedeContinuar?: () => boolean }): Promise<void>;
   detener(): void;
-  encolar(entrada: EntradaEventoCola): Promise<ResultadoEncolar>;
+  encolar(entrada: EntradaEventoCola, captura?: MarcaCaptura): Promise<ResultadoEncolar>;
+  encolarLote(entradas: readonly EntradaEventoCola[]): Promise<ResultadoEncolar[]>;
+  leerAcuses(ids: readonly string[]): Promise<ReadonlySet<string>>;
   reintentar(opciones?: { inmediato?: boolean }): Promise<void>;
   manejarDisparador(tipo: "online" | "pageshow" | "visibility"): void;
   suscribirse(oyente: (estado: EstadoIndicadorCola) => void): () => void;
@@ -225,36 +229,47 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     }
   };
 
-  const encolar = async (entrada: EntradaEventoCola): Promise<ResultadoEncolar> => {
+  const encolarLote = async (
+    entradas: readonly EntradaEventoCola[],
+    captura?: MarcaCaptura,
+  ): Promise<ResultadoEncolar[]> => {
+    if (entradas.length === 0) return [];
     try {
-      const evento = crearEventoCola(entrada, {
+      const ahoraMs = captura?.ahoraMs ?? ahora();
+      const creados = entradas.map((entrada) => crearEventoCola(entrada, {
         usuarioId: opciones.usuarioId,
         versionManifiesto: opciones.versionManifiesto,
-        ahoraMs: ahora(),
-      });
-
-      const res = await opciones.almacen.encolar(evento);
+        ahoraMs,
+        generarUuid: captura ? () => captura.id : undefined,
+      }));
+      const primero = creados[0]!;
+      const eventos = creados.map((evento, orden) => creados.length === 1
+        ? evento
+        : { ...evento, grupoLocal: { id: primero.id, orden } });
+      if (eventos.length > 1 && !opciones.almacen.encolarLote) throw new ErrorAlmacen("operacion_fallida");
+      const resultados = eventos.length === 1
+        ? [await opciones.almacen.encolar(primero)]
+        : await opciones.almacen.encolarLote!(eventos);
       await refrescarConteo();
-
-      if (res.resultado !== "replay") {
-        canal.publicar({ tipo: "encolado", id: res.evento.id });
+      const novedad = resultados.find((res) => res.resultado !== "replay");
+      if (novedad) {
+        canal.publicar({ tipo: "encolado", id: novedad.evento.id });
         void sincronizador.intentar({ inmediato: false }).catch(() => {
-          notificar({
-            ...estadoActual,
-            error: "error_almacen",
-          });
+          notificar({ ...estadoActual, error: "error_almacen" });
         });
       }
-
-      return res;
+      return resultados;
     } catch (error) {
-      notificar({
-        ...estadoActual,
-        error: "error_almacen",
-      });
+      notificar({ ...estadoActual, error: "error_almacen" });
       throw error;
     }
   };
+
+  const encolar = async (entrada: EntradaEventoCola, captura?: MarcaCaptura): Promise<ResultadoEncolar> =>
+    (await encolarLote([entrada], captura))[0]!;
+
+  const leerAcuses = async (ids: readonly string[]): Promise<ReadonlySet<string>> =>
+    opciones.almacen.leerAcuses?.(ids) ?? new Set<string>();
 
   const suscribirse = (oyente: (estado: EstadoIndicadorCola) => void): (() => void) => {
     suscriptores.add(oyente);
@@ -286,6 +301,8 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
     iniciar,
     detener,
     encolar,
+    encolarLote: (entradas) => encolarLote(entradas),
+    leerAcuses,
     reintentar,
     manejarDisparador,
     suscribirse,
@@ -317,9 +334,10 @@ export async function obtenerStoreCola(opciones: OpcionesStoreCola): Promise<Sto
   const nuevoStore = crearStoreCola(opciones);
   arranqueStore = Promise.resolve().then(async () => {
     try {
-      await nuevoStore.iniciar({ puedeContinuar: () => generacion === generacionStore });
+      await nuevoStore.iniciar({ intentoInicial: false, puedeContinuar: () => generacion === generacionStore });
       if (generacion === generacionStore) {
         storeActivo = nuevoStore;
+        void nuevoStore.reintentar({ inmediato: true });
       } else {
         nuevoStore.detener();
       }

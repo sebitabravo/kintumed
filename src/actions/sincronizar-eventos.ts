@@ -18,7 +18,7 @@ export async function sincronizarEventos(
   if (error) {
     const traducido = traducirErrorSync(error);
     if (traducido.status === 500) {
-      console.error("error_interno_sync", { code: error.code, message: error.message });
+      console.error("error_interno_sync", { code: error.code });
     }
     return { ok: false, estado: traducido.status, codigo: traducido.codigo };
   }

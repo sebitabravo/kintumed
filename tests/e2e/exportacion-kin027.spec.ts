@@ -82,9 +82,9 @@ test("operadora no descarga desde la API de exportación", async ({ page, reques
   await iniciarSesion(page, correoOperadora, claveOperadora);
   const cookies = await page.context().cookies();
   const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-  const respuesta = await request.get(
-    "/api/exportacion?desde=2026-11-01&hasta=2026-11-30&formato=csv",
-    { headers: { Cookie: cookieHeader } },
+  const respuesta = await request.post(
+    "/api/exportacion",
+    { headers: { Cookie: cookieHeader }, form: { desde: "2026-11-01", hasta: "2026-11-30", formato: "csv" } },
   );
   expect(respuesta.status()).toBe(403);
 });

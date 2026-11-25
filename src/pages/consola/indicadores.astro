@@ -30,6 +30,7 @@ const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validac
 let resumen: ResumenIndicadores | null = null;
 let clavesDisponibles: ClaveKpi[] = [];
 let errorCarga = false;
+let periodoDemasiadoAmplio = false;
 
 if (!autorizado) {
   Astro.response.status = 403;
@@ -45,10 +46,11 @@ if (!autorizado) {
   if (validacion && !validacion.ok) {
     if (!errorCarga) Astro.response.status = 400;
   } else if (filtros && !errorCarga) {
-    const carga = await cargarDatosKpi(supabase, filtros);
+    const carga = await cargarDatosKpi(supabase, filtros, { claves: clavesDisponibles });
     if (!carga.ok) {
-      Astro.response.status = 500;
-      errorCarga = true;
+      periodoDemasiadoAmplio = carga.limite === true;
+      Astro.response.status = periodoDemasiadoAmplio ? 422 : 500;
+      errorCarga = !periodoDemasiadoAmplio;
     } else {
       resumen = calcularKpis(carga.datos, filtros);
     }
@@ -222,6 +224,12 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
             <p class="font-semibold">No fue posible calcular los indicadores.</p>
             <p>Recargue la página para reintentar la lectura.</p>
             <a href={reintentar} class={`${BOTON_SECUNDARIO} mt-2`}>Reintentar</a>
+          </Aviso>
+        )}
+
+        {periodoDemasiadoAmplio && (
+          <Aviso tono="error">
+            <p>La consulta supera el límite de registros. Reduzca el período o seleccione una clave de traslado.</p>
           </Aviso>
         )}
 

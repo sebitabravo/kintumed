@@ -37,6 +37,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
 
   const carga = await cargarDatosKpi(locals.supabase, validacion.filtros);
   if (!carga.ok) {
+    if (carga.limite) return json(422, { error: "periodo_demasiado_amplio" });
     return json(500, { error: "error_interno" });
   }
 

@@ -76,6 +76,8 @@ describe("registrarExportacion", () => {
     ["P0001", "datos_invalidos", "datos_invalidos"],
     ["XX000", "connection lost", "error_interno"],
   ])("traduce %s / %s a %s", async (code, message, esperado) => {
-    expect(await registrarExportacion(conError(code, message), entrada)).toEqual({ ok: false, codigo: esperado });
+    expect(await registrarExportacion("actor", entrada, () => conError(code, message))).toEqual({
+      ok: false, codigo: esperado,
+    });
   });
 });

@@ -242,5 +242,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const respuesta = await resolverAcceso(context, next);
   cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
+  if (context.locals.user && !respuesta.headers.get("Cache-Control")?.includes("no-store")) {
+    respuesta.headers.set("Cache-Control", "private, no-store");
+  }
   return withSecurityHeaders(respuesta);
 });

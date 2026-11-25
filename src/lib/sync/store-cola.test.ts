@@ -105,6 +105,31 @@ const flushTicks = async (n = 6) => {
 };
 
 describe("StoreCola", () => {
+  it("ofrece la cola local mientras el primer envío sigue esperando al servidor", async () => {
+    const { obtenerStoreCola } = await import("./store-cola");
+    let terminar!: () => void;
+    let iniciar!: () => void;
+    const envio = new Promise<void>((resolve) => { terminar = resolve; });
+    const iniciado = new Promise<void>((resolve) => { iniciar = resolve; });
+    const abrir = obtenerStoreCola({
+      usuarioId: USUARIO_ID,
+      versionManifiesto: VERSION,
+      almacen: crearAlmacenMemoria([evento()]),
+      transporte: { enviar: async () => { iniciar(); await envio; return []; } },
+      canal: crearCanalMock(),
+    });
+    let disponible = false;
+    void abrir.then(() => { disponible = true; });
+    await iniciado;
+    await flushTicks();
+    try {
+      expect(disponible).toBe(true);
+    } finally {
+      terminar();
+      (await abrir).detener();
+    }
+  });
+
   it("does not clear newer startup state when a superseded startup fails", async () => {
     const { obtenerStoreCola } = await import("./store-cola");
     const optionsB = {

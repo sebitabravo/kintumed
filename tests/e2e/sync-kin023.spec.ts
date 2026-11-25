@@ -1,5 +1,6 @@
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
+import { ALMACEN_EVENTOS, NOMBRE_BD_COLA } from "../../src/lib/sync/constantes";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
 
 // KIN-023 (CP-08): sin conexión, controles y entrega van a la cola; al reconectar, todo llega a la base real
@@ -71,7 +72,7 @@ test.beforeAll(async () => {
     cargo: "Tripulante de prueba",
   });
 
-  // Atención en curso con hitos hasta recepción (orden 3): transporte y llegada se registran en línea.
+  // Atención en curso con hitos hasta recepción (orden 3): transporte en línea y llegada sin red.
   // Se toma la de número más bajo; el E2E de entrega toma la más alta, así no se pisan.
   const { rows } = await db.query<{ id: string; ultimo: number | null }>(
     `SELECT a.id::text AS id,
@@ -79,6 +80,8 @@ test.beforeAll(async () => {
         WHERE h.atencion_id = a.id) AS ultimo
      FROM public.atencion_traslado a
      WHERE a.estado = 'en_curso'
+       AND (SELECT max(t.orden) FROM public.hito_atencion h
+            JOIN public.tipo_hito t ON t.id = h.tipo_hito_id WHERE h.atencion_id = a.id) = 3
      ORDER BY a.numero_fat, a.id
      LIMIT 1`,
   );
@@ -109,7 +112,7 @@ test.afterAll(async () => {
   await db?.end();
 });
 
-test("CP-08: sin conexión, 2 controles y la entrega llegan a la base al reconectar en menos de 60 s", async ({
+test("CP-08: túnel, cinco toques y reapertura conservan la hora y sincronizan sin duplicados", async ({
   context,
   page,
 }) => {
@@ -118,12 +121,11 @@ test("CP-08: sin conexión, 2 controles y la entrega llegan a la base al reconec
   await page.goto(`/pwa/atencion/${atencionId}`);
   await expect(page.getByRole("heading", { name: "Control de signos" })).toBeVisible();
 
-  // En línea: transporte y llegada desde la ficha real, para llegar a la entrega.
+  // El transporte se confirma con señal; la llegada se registra dentro del túnel.
   await registrarHito(page, "transporte");
-  await registrarHito(page, "llegada");
   await page.reload();
   await expect(page.getByRole("button", { name: "Registrar control" })).toBeEnabled();
-  await expect(page.locator("#entrega-enviar")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Registrar llegada" })).toBeEnabled();
 
   const controlesAntes = await contarControles();
   const entregasAntes = await contarEntregas();
@@ -131,6 +133,13 @@ test("CP-08: sin conexión, 2 controles y la entrega llegan a la base al reconec
 
   // Sin conexión: todo se encola en el dispositivo.
   await context.setOffline(true);
+  await page.getByRole("button", { name: "Registrar llegada" }).evaluate((boton) => {
+    for (let intento = 0; intento < 5; intento++) (boton as HTMLButtonElement).click();
+  });
+  await expect(page.getByText("Hito Llegada guardado en este dispositivo: pendiente de sincronizar.", {
+    exact: true,
+  })).toBeVisible();
+  await expect(page.locator("#entrega-enviar")).toBeEnabled();
   for (const glasgow of ["14", "13"]) {
     await page.locator("#control-glasgow").fill(glasgow);
     await page.getByRole("button", { name: "Registrar control" }).click();
@@ -152,9 +161,40 @@ test("CP-08: sin conexión, 2 controles y la entrega llegan a la base al reconec
   expect(await contarControles()).toBe(controlesAntes);
   expect(await contarEntregas()).toBe(entregasAntes);
 
-  // Reconexión: el reloj corre desde aquí hasta que la base muestra todo.
+  const ruta = page.url();
+  await page.close();
+  const reapertura = await context.newPage();
+  await reapertura.goto(ruta);
+  await expect(reapertura.getByText(/Sin conexión: mostrando la última copia/)).toBeVisible();
+  const llegadaLocal = await reapertura.evaluate(async ({ bd, almacen, atencion }) => {
+    const datos = await new Promise<IDBDatabase>((resolver, rechazar) => {
+      const abrir = indexedDB.open(bd);
+      abrir.onsuccess = () => resolver(abrir.result);
+      abrir.onerror = () => rechazar(abrir.error);
+    });
+    try {
+      return await new Promise<{ id: string; ocurridoEn: string }[]>((resolver, rechazar) => {
+        const leer = datos.transaction(almacen).objectStore(almacen).getAll();
+        leer.onerror = () => rechazar(leer.error);
+        leer.onsuccess = () => resolver(leer.result
+          .filter((e) => e.agregadoId === atencion && e.tipo === "hito_llegada")
+          .map(({ id, ocurridoEn }) => ({ id, ocurridoEn })));
+      });
+    } finally { datos.close(); }
+  }, { bd: NOMBRE_BD_COLA, almacen: ALMACEN_EVENTOS, atencion: atencionId });
+  expect(llegadaLocal).toHaveLength(1);
+
+  // Dos horas simuladas en la pestaña: vence el acceso sin red, la cola queda retenida.
+  await reapertura.clock.setSystemTime(Date.now() + 2 * 60 * 60_000);
+  await reapertura.reload();
+  await expect(reapertura.getByRole("heading", { name: "Sesión vencida" })).toBeVisible();
+  await reapertura.close();
+
+  // Chrome y el servidor de pruebas siguen en tiempo real. Se reabre con la sesión local de pruebas.
   const inicioReconexion = Date.now();
   await context.setOffline(false);
+  const vuelta = await context.newPage();
+  await vuelta.goto(ruta);
   await expect
     .poll(async () => (await contarControles()) - controlesAntes, { timeout: PLAZO_SINCRONIZACION_MS })
     .toBe(2);
@@ -169,4 +209,30 @@ test("CP-08: sin conexión, 2 controles y la entrega llegan a la base al reconec
   expect(await contarHitosEntrega()).toBe(hitosEntregaAntes + 1);
   expect(await contarEntregas()).toBe(entregasAntes + 1);
   expect(transcurrido).toBeLessThanOrEqual(PLAZO_SINCRONIZACION_MS);
+  const servidor = await db!.query<{ id: string; fecha: Date }>(
+    `SELECT e.id, h.ocurrido_en AS fecha FROM public.hito_atencion h
+     JOIN public.evento e ON e.id = h.evento_id JOIN public.tipo_hito t ON t.id = h.tipo_hito_id
+     WHERE h.atencion_id = $1 AND t.codigo = 'llegada'`, [atencionId],
+  );
+  expect(servidor.rows.map(({ id, fecha }) => ({ id, ocurridoEn: fecha.toISOString() }))).toEqual(llegadaLocal);
+});
+
+test("FAT asignada: visitante sin sesión y otra tripulación quedan fuera", async ({ page, request }) => {
+  const ruta = `/pwa/atenciones/${atencionId}`;
+  const resumen = `/api/atenciones/${atencionId}/cierre`;
+
+  expect((await request.get(resumen)).status()).toBe(401);
+  await page.goto(ruta);
+  await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+
+  const ajena = await asegurarUsuarioSintetico(db!, {
+    correo: "kin023-ajena.e2e@kintumed.local",
+    rol: "tripulacion",
+    nombre: "Tripulación sintética ajena",
+    cargo: "Tripulante de prueba",
+  });
+  await iniciarSesion(page, ajena.correo, ajena.clave);
+  const detalle = await page.goto(ruta);
+  expect(detalle?.status()).toBe(404);
+  expect((await page.request.get(resumen)).status()).toBe(403);
 });

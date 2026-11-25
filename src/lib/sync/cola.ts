@@ -41,6 +41,7 @@ export interface EventoCola {
   creadoEn: number;
   revision: number;
   divergencias?: Divergencia[];
+  grupoLocal?: { id: string; orden: number };
 }
 
 export interface EntradaEventoCola {
@@ -282,7 +283,9 @@ const claveAgregado = (evento: EventoCola): string => `${evento.agregado}/${even
 
 function ordenDeOcurrencia(a: EventoCola, b: EventoCola): number {
   return (
-    Date.parse(a.ocurridoEn) - Date.parse(b.ocurridoEn) || a.creadoEn - b.creadoEn || a.id.localeCompare(b.id)
+    Date.parse(a.ocurridoEn) - Date.parse(b.ocurridoEn) || a.creadoEn - b.creadoEn ||
+    (a.grupoLocal?.id ?? a.id).localeCompare(b.grupoLocal?.id ?? b.id) ||
+    (a.grupoLocal?.orden ?? 0) - (b.grupoLocal?.orden ?? 0)
   );
 }
 

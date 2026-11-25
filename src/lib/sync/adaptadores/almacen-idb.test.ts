@@ -82,6 +82,7 @@ describe("crearAlmacenIdb", () => {
 
     // Vitest corre en Node sin IndexedDB. Solo se simula idb; el adaptador y el sincronizador son reales.
     const rows = new Map<string, EventoCola>();
+    const metadatos = new Map<string, string>();
     const store = {
       async get(id: string) { return structuredClone(rows.get(id)); },
       async put(event: EventoCola) { rows.set(event.id, structuredClone(event)); },
@@ -89,7 +90,11 @@ describe("crearAlmacenIdb", () => {
     };
     abrirDB.mockResolvedValueOnce({
       ...crearBdFalsa(),
-      transaction: () => ({ objectStore: () => store, done: Promise.resolve() }),
+      get: async (_store: string, key: string) => metadatos.get(key),
+      transaction: () => ({ objectStore: (nombre: string) => nombre === "meta" ? {
+        get: async (key: string) => metadatos.get(key),
+        put: async (value: string, key: string) => metadatos.set(key, value),
+      } : store, done: Promise.resolve() }),
       async getAllFromIndex(_store: string, _index: string, owner: string) {
         // En un índice con la misma clave de usuario, IndexedDB devuelve las filas por clave primaria.
         return Array.from(rows.keys()).sort().flatMap((id) => {
@@ -118,6 +123,7 @@ describe("crearAlmacenIdb", () => {
       await vi.runAllTimersAsync();
 
       const batches = send.mock.calls.map(([batch]) => batch);
+      expect(await almacen.leerAcuses?.([events[499]!.id, "desconocido"])).toEqual(new Set([events[499]!.id]));
       const expectedSizes = Array.from({ length: Math.ceil(count / MAX_LOTE_SYNC) }, (_, index) =>
         Math.min(MAX_LOTE_SYNC, count - index * MAX_LOTE_SYNC),
       );

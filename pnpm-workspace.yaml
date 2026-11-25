@@ -20,5 +20,9 @@ overrides:
   path-to-regexp@6.1.0: 6.3.0
   zod@>=4.0.0 <4.6.6: 4.6.6
   undici@>=8.0.0 <8.12.2: 8.12.3
+  # GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 y GHSA-67mh-4wv8-2f99.
+  "glob@>=9.0.0 <14.0.2": 14.0.6
+  "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
   # D-109: el peer admite prereleases y #141 resolvió 2.0.0-beta.2, que rompe `astro check` junto a @emnapi/core 1.11.3.
   "@emnapi/runtime@>=2.0.0-0 <2.0.0": 1.11.3

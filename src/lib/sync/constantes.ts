@@ -5,6 +5,7 @@ export const ALMACEN_META = "meta";
 export const CLAVE_VERSION_MANIFIESTO = "version_manifiesto";
 export const EVENTO_COLA_ACTUALIZADA = "kintumed:cola-actualizada";
 export const MAX_LOTE_SYNC = 50;
+export const TIEMPO_LECTURA_PWA_MS = 3_000;
 export const TIEMPO_MAXIMO_SYNC_MS = 15_000;
 export const REINTENTO_ALMACEN_MS = 30_000;
 // Limita la espera cuando otra pestaña conserva una conexión antigua durante la actualización.

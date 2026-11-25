@@ -139,6 +139,14 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(excedido.rpc).not.toHaveBeenCalled();
   });
 
+  it("limita los bytes recibidos sin depender de Content-Length", async () => {
+    const cuerpo = JSON.stringify({ eventos: [eventoSync()] });
+    const respuesta = await llamarSync({ cuerpoCrudo: `${cuerpo}${" ".repeat(131_072)}` });
+    expect(respuesta.respuesta.status).toBe(413);
+    expect(await respuesta.respuesta.json()).toEqual({ error: "cuerpo_demasiado_grande" });
+    expect(respuesta.rpc).not.toHaveBeenCalled();
+  });
+
   it("rechaza el lote completo con 403 usuario_no_coincide si algún evento tiene otro usuarioId (N117-03)", async () => {
     const { respuesta, rpc } = await llamarSync({
       cuerpo: {
@@ -263,7 +271,6 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
       expect(await respuesta.json()).toEqual({ error: "error_interno" });
       expect(errorSpy).toHaveBeenCalledWith("error_interno_sync", {
         code: "XX000",
-        message: "fallo_inesperado",
       });
     } finally {
       errorSpy.mockRestore();

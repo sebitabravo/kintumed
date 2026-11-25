@@ -231,6 +231,7 @@ const ERRORES_CONFLICTO = new Set([
   "estado_invalido",
   "hito_duplicado",
   "hito_fuera_de_orden",
+  "hito_hora_incoherente",
   "checklist_sin_cambio",
   "entrega_duplicada",
   "cierre_incompleto",

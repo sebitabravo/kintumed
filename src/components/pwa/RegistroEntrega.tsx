@@ -79,8 +79,7 @@ export default function RegistroEntrega({
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [enviando, setEnviando] = useState(false);
-  // Si el hito ya quedó en cola y el receptor falló, el reintento no vuelve a encolar el hito.
-  const [hitoEncolado, setHitoEncolado] = useState(false);
+  const guardando = useRef(false);
   const [registrada, setRegistrada] = useState(false);
   const seguimiento = useRef<{ ids: string[]; clase: ClaseAvisoRegistro } | null>(null);
 
@@ -101,12 +100,12 @@ export default function RegistroEntrega({
         desuscribir = nuevo.suscribirse(() => {
           const actual = seguimiento.current;
           if (!actual) return;
-          void nuevo.leerEventos().then((lista) => {
+          void Promise.all([nuevo.leerEventos(), nuevo.leerAcuses(actual.ids)]).then(([lista, acuses]) => {
             if (!activo || seguimiento.current !== actual) return;
-            const fase = faseAvisoSync(actual.ids, lista);
+            const fase = faseAvisoSync(actual.ids, lista, acuses);
             if (!fase || fase === "pendiente") return;
             setAviso(avisoRegistro(actual.clase, fase));
-          });
+          }).catch(() => undefined);
         });
       })
       .catch(() => {
@@ -128,15 +127,9 @@ export default function RegistroEntrega({
     if (primero) document.getElementById(`entrega-${primero}`)?.focus();
   }, [errores]);
 
-  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
-    if (!store) throw new Error("cola_no_disponible");
-    const { evento } = await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
-    return evento.id;
-  }
-
   async function registrarEntrega(evento: Event) {
     evento.preventDefault();
-    if (bloqueado) return;
+    if (bloqueado || guardando.current || !store) return;
     const resultado = construirEntrega({
       recintoId: valores.recintoId,
       receptorNombre: valores.receptorNombre,
@@ -151,27 +144,30 @@ export default function RegistroEntrega({
     }
     setErrores({});
     setAviso(null);
+    guardando.current = true;
     setEnviando(true);
     try {
-      const ids: string[] = [];
-      // Orden FIFO: el hito de entrega va antes que el receptor, para que el piso de la base vea `entregada`.
-      if (!hitoEntregaRegistrado && !hitoEncolado) {
-        ids.push(await encolar("hito_entrega", { tipoHito: "entrega" }));
-        setHitoEncolado(true);
-      }
-      ids.push(await encolar("entrega", resultado.datos));
+      const base = { agregado: "atencion", agregadoId: atencionId };
+      const operacion = { ...base, tipo: "entrega", datos: resultado.datos };
+      const entradas = hitoEntregaRegistrado ? [operacion] : [
+        { ...base, tipo: "hito_entrega", datos: { tipoHito: "entrega" } },
+        operacion,
+      ];
+      const ids = (await store.encolarLote(entradas)).map(({ evento }) => evento.id);
       const clase = claseAvisoRegistro(resultado.datos.conforme);
       seguimiento.current = { ids, clase };
       setRegistrada(true);
       setAviso(avisoRegistro(clase, "pendiente"));
-      if (store) {
-        const fase = faseAvisoSync(ids, await store.leerEventos());
+      void Promise.all([store.leerEventos(), store.leerAcuses(ids)]).then(([lista, acuses]) => {
+        if (seguimiento.current?.ids !== ids) return;
+        const fase = faseAvisoSync(ids, lista, acuses);
         if (fase && fase !== "pendiente") setAviso(avisoRegistro(clase, fase));
-      }
+      }).catch(() => undefined);
     } catch {
       seguimiento.current = null;
       setAviso({ tono: "error", texto: MENSAJE_GUARDADO });
     } finally {
+      guardando.current = false;
       setEnviando(false);
     }
   }

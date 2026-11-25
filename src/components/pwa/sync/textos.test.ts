@@ -96,6 +96,7 @@ describe("aviso de registro tras la cola (issue 156)", () => {
     expect(faseAvisoSync(["a", "b"], [{ id: "a", estado: "pendiente" }])).toBe("pendiente");
     expect(faseAvisoSync(["a"], [{ id: "a", estado: "en_revision" }])).toBe("en_revision");
     expect(faseAvisoSync(["a", "b"], [{ id: "b", estado: "en_revision" }])).toBe("en_revision");
-    expect(faseAvisoSync(["a", "b"], [])).toBe("enviado");
+    expect(faseAvisoSync(["a", "b"], [])).toBe("sin_acuse");
+    expect(faseAvisoSync(["a", "b"], [], new Set(["a", "b"]))).toBe("enviado");
   });
 });

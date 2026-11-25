@@ -27,6 +27,8 @@ export class ErrorAlmacen extends Error {
 export interface AlmacenCola {
   listar(): Promise<EventoCola[]>;
   encolar(nuevo: EventoCola): Promise<ResultadoEncolar>;
+  encolarLote?(nuevos: readonly EventoCola[]): Promise<ResultadoEncolar[]>;
+  leerAcuses?(ids: readonly string[]): Promise<ReadonlySet<string>>;
   liquidar(
     enviados: readonly EventoCola[],
     resultados: readonly ResultadoEnvio[],

@@ -98,6 +98,17 @@ describe("cargarClavesKpi", () => {
 });
 
 describe("cargarDatosKpi (KIN-026)", () => {
+  it("detiene una lectura que supera el presupuesto acumulado de filas", async () => {
+    const { supabase, llamadas } = crearMockSupabase({
+      solicitud_traslado: { data: [{ id: "s1" }], error: null },
+      atencion_traslado: { data: [{ id: "a1" }], error: null },
+      evento: { data: [crearFilaEvento("e1", "2026-10-10T10:15:00.000Z")], error: null },
+    });
+
+    expect(await cargarDatosKpi(supabase, {}, { maxFilas: 2 })).toEqual({ ok: false, limite: true });
+    expect(llamadas.map(({ tabla }) => tabla)).not.toContain("entrega_paciente");
+  });
+
   it("normaliza filas de claves, solicitudes, atenciones, eventos, entregas y exportaciones", async () => {
     const { supabase } = crearMockSupabase({
       clave_traslado: { data: [{ id: 6, descripcion: "Domicilio", vigente: true }], error: null },

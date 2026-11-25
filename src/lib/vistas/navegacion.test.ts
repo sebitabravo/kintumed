@@ -11,6 +11,22 @@ describe("enlacesDeNavegacion", () => {
     }
   });
 
+  it("ofrece Ayuda al final para todos los roles, antes de cerrar sesión", () => {
+    for (const rol of USER_ROLES) {
+      const enlaces = enlacesDeNavegacion(rol);
+      expect(enlaces.at(-2), rol).toEqual({ texto: "Ayuda", href: "/manual" });
+      expect(enlaces.at(-1), rol).toEqual({ texto: "Cerrar sesión", href: "/logout" });
+    }
+  });
+
+  it("da a tripulación Inicio y Ayuda antes de cerrar sesión", () => {
+    expect(enlacesDeNavegacion("tripulacion")).toEqual([
+      { texto: "Inicio", href: "/pwa" },
+      { texto: "Ayuda", href: "/manual" },
+      { texto: "Cerrar sesión", href: "/logout" },
+    ]);
+  });
+
   it("muestra a admin el panel, la bandeja, la auditoría y las dos secciones de administración", () => {
     expect(enlacesDeNavegacion("admin").map((enlace) => enlace.href)).toEqual([
       "/admin",
@@ -19,6 +35,7 @@ describe("enlacesDeNavegacion", () => {
       "/admin/usuarios",
       "/admin/auditoria",
       "/admin/catalogos",
+      "/manual",
       "/logout",
     ]);
   });
@@ -44,12 +61,14 @@ describe("enlacesDeNavegacion", () => {
       "/consola/solicitudes",
       "/consola/exportacion",
       "/admin/auditoria",
+      "/manual",
       "/logout",
     ]);
     expect(enlacesDeNavegacion("auditor").map((enlace) => enlace.href)).toEqual([
       "/consola",
       "/consola/solicitudes",
       "/consola/exportacion",
+      "/manual",
       "/logout",
     ]);
   });

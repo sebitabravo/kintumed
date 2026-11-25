@@ -36,4 +36,5 @@ export const ICONO_NAVEGACION: Record<string, NombreIcono> = {
   "/consola/indicadores": "graficos",
   "/consola/exportacion": "descargar",
   "/pwa": "inicio",
+  "/manual": "info",
 };

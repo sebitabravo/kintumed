@@ -415,6 +415,46 @@ test("preserva observaciones al pasar a Registrar solicitud", async ({ page }) =
   await expect(observaciones).toHaveValue(valor);
 });
 
+test("el alta recupera el mismo folio tras un reintento simultáneo y una respuesta perdida", async ({ page }) => {
+  const codigoPaciente = "PAC-6292911";
+  await crearPaciente(codigoPaciente);
+  await iniciarSesion(page, correoEfectivo, clave);
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+
+  await page.getByLabel(/Código sintético del paciente/).fill(codigoPaciente);
+  await page.getByLabel("Clave de traslado").selectOption("6");
+  await page.getByLabel("Vía de ingreso").selectOption({ index: 1 });
+  await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
+  await page.getByLabel("Recinto de destino").selectOption({ index: 1 });
+  await page.getByLabel("Tipo de móvil requerido").selectOption({ index: 1 });
+  await page.getByLabel("Observaciones (opcional)").fill(MARCA);
+
+  let folio = 0;
+  let id = "";
+  await page.route("**/api/solicitudes", async (route) => {
+    const [primera, repetida] = await Promise.all([route.fetch(), route.fetch()]);
+    expect(primera.status()).toBe(201);
+    expect(repetida.status()).toBe(201);
+    const original = await primera.json() as { id: string; folio: number };
+    expect(await repetida.json()).toEqual(original);
+    ({ id, folio } = original);
+    solicitudes.push(id);
+    await route.abort("connectionreset");
+  }, { times: 1 });
+
+  const registrar = page.getByRole("button", { name: "Registrar solicitud", exact: true });
+  await registrar.click();
+  await expect(page.getByText("No se pudo registrar la solicitud. Intente nuevamente.")).toBeVisible();
+  await registrar.click();
+  await expect(page.getByRole("status")).toContainText(`Solicitud registrada. Folio N.º ${folio}`);
+  const [registro] = await consultar<{ total: number }>(
+    "SELECT count(*)::int AS total FROM public.evento WHERE agregado_id = $1 AND tipo = 'registrar'",
+    [id],
+  );
+  expect(registro?.total).toBe(1);
+});
+
 test("T6: captura estados vacío y error de carga", async ({ page }) => {
   await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page, `${CONSULTA_BANDEJA}&q=999999999`);

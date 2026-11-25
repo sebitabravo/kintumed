@@ -1,10 +1,12 @@
 import type { APIRoute } from "astro";
+import { z } from "zod";
 import { registrarSolicitud } from "@/actions/registrar-solicitud";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { esquemaAltaSolicitud, puedeRegistrarSolicitud } from "@/lib/solicitud/alta";
 
 const json = (estado: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
+const claveOperacion = z.uuidv4();
 
 export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!validarOrigenPeticion(request, url)) {
@@ -21,6 +23,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
+  const operacion = claveOperacion.safeParse(request.headers.get("Idempotency-Key"));
+  if (!operacion.success) return json(400, { error: "clave_operacion_invalida" });
+
   let entrada: unknown;
   try {
     entrada = await request.json();
@@ -36,7 +41,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     return json(400, { error: "datos_invalidos" });
   }
 
-  const resultado = await registrarSolicitud(validado.data, locals.supabase);
+  const resultado = await registrarSolicitud(validado.data, locals.supabase, operacion.data);
   if (!resultado.ok) {
     return json(resultado.estado, { error: resultado.codigo, hallazgos: resultado.hallazgos });
   }

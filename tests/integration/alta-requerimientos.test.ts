@@ -4,6 +4,7 @@ import { aplicarMigraciones, assertSetupReady, crearUsuariosSinteticos, fixtures
 
 // CU-02 paso 3 y SP 1.1 (Informe 2): el alta registra requerimientos y condiciones del paciente.
 type ErrorBd = { code?: string; message?: string };
+let secuenciaOperacion = 0;
 
 let setupError: unknown;
 
@@ -46,8 +47,8 @@ async function registrar(client: PoolClient, usuario: string, codigo: string, re
     await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [usuario]);
     const resultado = await client.query(
       `SELECT id FROM public.registrar_solicitud(30001::smallint, 30001::smallint, 30001::smallint, 30001::smallint,
-         30001::smallint, $1, NULL, NULL, $2::smallint[])`,
-      [codigo, requerimientos],
+         30001::smallint, $1, NULL, NULL, $2::smallint[], $3::uuid)`,
+      [codigo, requerimientos, `550e8400-e29b-41d4-a717-${String(++secuenciaOperacion).padStart(12, "0")}`],
     );
     await client.query("RESET ROLE");
     await client.query("RELEASE SAVEPOINT alta");

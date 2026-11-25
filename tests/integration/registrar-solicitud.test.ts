@@ -35,7 +35,8 @@ afterAll(async () => {
 type PgError = { code?: string; message?: string; constraint?: string };
 
 type AltaRpc = Parameters<typeof registrarSolicitud>[1];
-type ParametrosAlta = Parameters<AltaRpc["rpc"]>[1];
+type ParametrosRpc = Parameters<AltaRpc["rpc"]>[1];
+type ParametrosAlta = Omit<ParametrosRpc, "p_operacion_id"> & { p_operacion_id?: string };
 
 const ALTA_VALIDA: ParametrosAlta = {
   p_clave_id: 30001,
@@ -52,7 +53,11 @@ const ALTA_VALIDA: ParametrosAlta = {
 const LLAMADA = `SELECT id, folio FROM public.registrar_solicitud(
   p_clave_id => $1, p_via_ingreso_id => $2, p_servicio_origen_id => $3,
   p_destino_solicitado_id => $4, p_tipo_movil_req_id => $5,
-  p_paciente_codigo => $6, p_sala_cama_origen => $7, p_observaciones => $8, p_requerimientos => $9)`;
+  p_paciente_codigo => $6, p_sala_cama_origen => $7, p_observaciones => $8, p_requerimientos => $9,
+  p_operacion_id => $10)`;
+
+let secuenciaOperacion = 0;
+const nuevaOperacion = () => `550e8400-e29b-41d4-a716-${String(++secuenciaOperacion).padStart(12, "0")}`;
 
 const ordenado = (parametros: ParametrosAlta): unknown[] => [
   parametros.p_clave_id,
@@ -64,6 +69,7 @@ const ordenado = (parametros: ParametrosAlta): unknown[] => [
   parametros.p_sala_cama_origen,
   parametros.p_observaciones,
   parametros.p_requerimientos,
+  parametros.p_operacion_id ?? nuevaOperacion(),
 ];
 
 async function iniciarTransaccion(rol: UserRole = "operadora"): Promise<PoolClient> {
@@ -163,6 +169,25 @@ test("registra la solicitud y su evento en la misma llamada, con folio de identi
   }
 });
 
+test("repite un alta con el mismo folio y conserva un solo evento", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const antes = await contarEscriturasAlRolear(client);
+    const datos = { ...ALTA_VALIDA, p_operacion_id: nuevaOperacion() };
+    const primera = await intentarAlta(client, datos);
+    expect(primera.id).toBeTruthy();
+    expect(await intentarAlta(client, datos)).toEqual(primera);
+    const distinta = await intentarAlta(client, { ...datos, p_sala_cama_origen: "Sala 5" });
+    expect(distinta.error).toMatchObject({ code: "23505", message: "operacion_en_conflicto" });
+    const despues = await contarEscriturasAlRolear(client);
+    expect(despues.solicitudes).toBe(antes.solicitudes + 1);
+    expect(despues.eventos).toBe(antes.eventos + 1);
+  } finally {
+    await cerrar(client);
+  }
+});
+
 // El handler real llama a Postgres sobre la conexión de la prueba para que el alta sea reversible.
 async function postWithViaIngreso(client: PoolClient, viaIngresoId: number): Promise<Response> {
   const supabase: AltaRpc = {
@@ -175,7 +200,7 @@ async function postWithViaIngreso(client: PoolClient, viaIngresoId: number): Pro
   const url = new URL("http://localhost/api/solicitudes");
   const request = new Request(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: url.origin },
+    headers: { "Content-Type": "application/json", Origin: url.origin, "Idempotency-Key": nuevaOperacion() },
     body: JSON.stringify({
       claveId: ALTA_VALIDA.p_clave_id,
       viaIngresoId,

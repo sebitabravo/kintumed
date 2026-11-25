@@ -76,6 +76,7 @@ export const MENSAJES_ERROR: Record<string, string> = {
   rol_no_autorizado: "Tu rol no puede registrar solicitudes.",
   sesion_requerida: "La sesión expiró; vuelve a iniciar sesión.",
   origen_invalido: "La solicitud fue rechazada por seguridad; vuelve a intentarlo.",
+  operacion_en_conflicto: "El alta original ya se registró con otros datos. Consulte su folio en la bandeja.",
   error_interno: MENSAJE_GENERICO,
 };
 

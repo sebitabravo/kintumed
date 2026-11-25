@@ -1,11 +1,12 @@
 # Despliegue
 
-**Pendiente de KIN-034:** no hay staging disponible ni se verificó el despliegue. Lo que sigue es el plan de
-trabajo, no un registro de ejecución. La preparación de servicios externos corresponde al dueño del repositorio.
+**Pendiente de KIN-034:** no hay staging dedicado ni evidencia archivada del piloto. El proyecto Vercel
+`sebitabravo-projects/kintumed` ya responde; la base nueva sigue vacía hasta
+[aplicar el esquema](#aplicar-el-esquema-a-la-base-del-despliegue). La preparación de servicios externos
+corresponde al dueño del repositorio.
 
 - Para usar la aplicación sin desplegar: [entorno local del README](../README.md#entorno-local).
-- Para preparar `develop` cuando exista staging: [guía de staging](configuracion-staging.md), con los pasos de
-  migración y verificación y la pauta para archivar evidencia.
+- Para preparar staging: [guía de staging](configuracion-staging.md). Usa el mismo script de esquema.
 
 ## Crear el proyecto en Vercel (región gru1)
 
@@ -31,6 +32,66 @@ y [variables de staging](configuracion-staging.md#crear-supabase-y-vercel)). No 
 Con D-114 el CI solo tiene disparo manual y no arranca sin cuota. Mientras tanto, la verificación se hace en local
 según [D-114](decisiones.md); eso no vuelve verdes los checks de GitHub. A `main` solo se llega tras la
 validación docente.
+
+## Deploy hook de `develop`
+
+Hoy el despliegue de `develop` en el proyecto Vercel `sebitabravo-projects/kintumed` se dispara con un
+**deploy hook**. Está en **Settings → Git → Deploy Hooks**, atado a la rama elegida al crearlo. La URL es un
+secreto: no copiarla al repositorio, a un issue ni al chat. Revocar el hook no aplica el esquema ni cambia
+las variables.
+
+- **Revocar:** en esa lista, borra el hook de `develop`. La URL deja de crear despliegues. Los despliegues ya
+  publicados no se eliminan.
+- **Pasarlo a la rama de producción (`main`):** borra el hook de `develop` y crea otro con la rama `main`, o
+  conecta el repositorio para que Production siga `main` sin hook. En **Settings → Environments →
+  Production → Branch Tracking** deja `main`. Un hook no se reasigna: la URL de `develop` no despliega `main`.
+
+## Aplicar el esquema a la base del despliegue
+
+La base nueva está vacía: `/api/health` marca `base: degradado` porque `tipo_movil` aún no existe. No aplicar
+el esquema desde el dashboard ni con `vercel env pull`. La integración marca sus valores como sensibles;
+`vercel env pull` los bajaría a un archivo local o no los incluiría, y `DATABASE_URL` no es una variable de
+Vercel. Copiar la cadena desde Supabase → **Settings → Database → Direct connection**.
+
+Forma, con marcadores, nunca con la contraseña real:
+
+```text
+postgresql://postgres:<PASSWORD>@db.<referencia>.supabase.co:5432/postgres?sslmode=require
+```
+
+Codificar la contraseña para URL. El único parámetro admitido es `sslmode=require` o `sslmode=verify-full`.
+El plan Free exige IPv6 para el host directo. No usar el pooler de transacción (puerto 6543) ni una URI local.
+
+Desde el checkout del commit desplegado (hoy, `develop`), un solo comando. Las barras continúan la misma
+línea. El script imprime solo el host y no aplica nada si falta `KIN_ESQUEMA_CONFIRMAR=si`.
+`KIN_SEMILLA_DEMO=si` carga catálogos y la semilla sintética; omitirlo si solo se quiere el esquema.
+
+```bash
+read -r -s -p 'URI PostgreSQL directa: ' DATABASE_URL; printf '\n'; \
+  export DATABASE_URL KIN_ESQUEMA_CONFIRMAR=si KIN_SEMILLA_DEMO=si; \
+  bash scripts/db/aplicar-esquema.sh || true; \
+  unset DATABASE_URL KIN_ESQUEMA_CONFIRMAR KIN_SEMILLA_DEMO
+```
+
+No guardar la URI. No activar el trazado de la shell (`set -x`). El `|| true` no oculta el error: solo
+permite retirar la URI aunque el script falle. Si falla, detenerse: no hay reset remoto.
+Repetir el comando no borra la base; omite migraciones ya registradas.
+
+Al terminar, el script cuenta las tablas de `public`, comprueba `tipo_movil`, `clave_traslado` y
+`solicitud_traslado`, y exige RLS habilitada y forzada en todas. Después, contra el dominio del piloto:
+
+```bash
+curl -fsS -i "https://<dominio-del-piloto>/api/health"
+curl -fsS -i "https://<dominio-del-piloto>/login"
+```
+
+- `/api/health`: HTTP 200 y `{"estado":"ok","componentes":{"base":"ok","auth":"ok"}}`. Un `base:
+  degradado` indica que la sonda no pudo leer `tipo_movil`.
+- `/login`: HTTP 200.
+- Login sintético: la semilla crea perfiles en `public.usuario`, no cuentas de Auth. El dueño vincula una
+  cuenta sintética al UUID de la fila, como en
+  [staging](configuracion-staging.md#aplicar-drizzle-rls-y-semilla). Sin contraseñas en Git ni en este
+  documento. No usar un RUT ni un nombre real de paciente.
 
 ## Monitoreo con UptimeRobot (/api/health cada 5 min)
 
@@ -61,8 +122,9 @@ La configuración del monitor de KIN-030 requiere el despliegue: pendiente de KI
 En Hobby la ejecución puede ocurrir en cualquier minuto de la hora indicada. El keep-alive usa las mismas sondas
 que `/api/health` (200 sano, 503 degradado). No sustituye el monitor de 5 minutos para medir SLA-01.
 
-Antes de desplegar, aplicar `pnpm db:migrate` y después las migraciones SQL de Supabase en el entorno correspondiente.
-El [orden y comprobaciones](configuracion-staging.md#aplicar-drizzle-rls-y-semilla) están pendientes de KIN-034.
+Antes de desplegar, aplicar el esquema con el [comando único](#aplicar-el-esquema-a-la-base-del-despliegue)
+(`drizzle/` primero, después `supabase/migrations/`). En staging, el mismo script y las
+[comprobaciones de esa guía](configuracion-staging.md#aplicar-drizzle-rls-y-semilla).
 Configurar `CRON_SECRET` en Production como variable de servidor, con un valor aleatorio de al menos 32 caracteres.
 Vercel envía `Authorization: Bearer <CRON_SECRET>`. Las rutas no usan cookies ni sesión; sin secreto configurado
 (o si el Bearer falta o no coincide) responden 401. No guardar el valor en Git ni imprimirlo en logs o terminal.

@@ -222,6 +222,14 @@ describe("middleware helpers", () => {
       expect(tienePermisoRuta("/api/exportacion", "tripulacion")).toBe(false);
     });
 
+    it("limita la generación POST de exportaciones a jefatura y conserva la lectura", () => {
+      expect(obtenerRolesPermitidos("/api/exportacion/", "POST")).toEqual(["jefatura"]);
+      expect(tienePermisoRuta("/api/exportacion", "jefatura", "POST")).toBe(true);
+      expect(tienePermisoRuta("/api/exportacion", "admin", "POST")).toBe(false);
+      expect(tienePermisoRuta("/api/exportacion", "auditor", "POST")).toBe(false);
+      expect(tienePermisoRuta("/api/exportacion", "auditor", "GET")).toBe(true);
+    });
+
     it("permite el token efímero a cualquier rol autenticado, incluida tripulación", () => {
       for (const rol of [
         "operadora",
@@ -270,7 +278,7 @@ describe("onRequest middleware", () => {
     email: `${rol ?? "test"}@kintumed.local`,
   });
 
-  const crearContexto = (pathname: string): APIContext => {
+  const crearContexto = (pathname: string, method = "GET"): APIContext => {
     const url = new URL(`http://localhost:4321${pathname}`);
     mockRedirect = vi.fn((destino: string, status = 302) => {
       return new Response(null, {
@@ -281,7 +289,7 @@ describe("onRequest middleware", () => {
 
     const context = {
       url,
-      request: new Request(url),
+      request: new Request(url, { method }),
       cookies: {
         get: vi.fn(),
         set: vi.fn(),
@@ -745,6 +753,30 @@ describe("onRequest middleware", () => {
       expect.objectContaining({ usuario_id: "user-trip", accion: "acceso_denegado", recurso: "/api/solicitudes" }),
     );
   });
+
+  it.each(["admin", "auditor"] as const)(
+    "registra la denegación de %s al generar una exportación",
+    async (rol) => {
+      mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario(`user-${rol}`, rol) }, error: null });
+      const context = Object.assign(crearContexto("/api/exportacion", "POST"), {
+        clientAddress: "203.0.113.7",
+      });
+
+      const res = (await onRequest(context, mockNext)) as Response;
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "rol_no_autorizado" });
+      expect(mockNext).not.toHaveBeenCalled();
+      expect(insertarAuditoria).toHaveBeenCalledWith(
+        expect.objectContaining({
+          usuario_id: `user-${rol}`,
+          accion: "acceso_denegado",
+          recurso: "/api/exportacion",
+          resultado: "rechazo",
+        }),
+      );
+    },
+  );
 
   it("mantiene la redirección si la auditoría falla y deja el error en consola", async () => {
     const errorConsola = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -309,6 +309,13 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     allowedRoles: ["jefatura", "admin", "auditor"],
   },
   {
+    // Consultar el historial y generar un archivo tienen roles distintos (KIN-027, CU-12).
+    route: "/api/exportacion",
+    method: "POST",
+    path: () => "/api/exportacion",
+    allowedRoles: ["jefatura"],
+  },
+  {
     route: "/api/health",
     method: "GET",
     path: () => "/api/health",

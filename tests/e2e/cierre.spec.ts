@@ -189,10 +189,16 @@ test("CU-23: completa el control de signos que falta y cierra la atención", asy
   await page.reload();
   await expect(page.getByText("La entrega y el receptor ya están registrados.")).toBeVisible();
   await expect(page.locator("#entrega-enviar")).toHaveCount(0);
-  await expect(page.locator("#control-glasgow")).toBeDisabled();
-  await expect(page.locator("#incidente-tipoIncidenteId")).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Registrar control" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Registrar incidente" })).toBeDisabled();
+  await expect(page.locator("#control-glasgow")).toHaveCount(0);
+  await expect(page.locator("#incidente-tipoIncidenteId")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registrar control" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registrar incidente" })).toHaveCount(0);
+  await expect(
+    page.getByText("La atención está cerrada. No se pueden registrar controles de signos."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("La atención está cerrada. No se pueden registrar incidentes en ruta."),
+  ).toBeVisible();
 });
 
 test("RF-38: sin conexión el cierre queda en la cola y llega al reconectar", async ({ context, page }) => {

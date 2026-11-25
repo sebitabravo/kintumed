@@ -203,6 +203,22 @@ describe("acciones de la FAT", () => {
     expect(acciones.find(({ props }) => props?.["aria-label"] === "Registrar salida")?.props?.disabled).toBe(false);
   });
 
+  it("no ofrece el botón de entrega: se registra en Entrega y receptor (D-105, P-3)", () => {
+    const elemento = montar({
+      ...fatConHitoRegistrado,
+      estado: "en_curso",
+      solicitudEstado: "en_curso",
+      hitos: fatConHitoRegistrado.hitos.map((hito, indice) => ({
+        ...hito,
+        registrado: indice < 5 ? { id: `h-${hito.codigo}`, ocurridoEn: "2026-10-26T13:07:00.000Z" } : null,
+      })),
+    });
+    expect(botones(elemento).some(({ props }) => props?.["aria-label"] === "Registrar entrega")).toBe(false);
+    expect(textoNodo(elemento)).toContain("Se registra en «Entrega y receptor».");
+    expect(botones(elemento).find(({ props }) => props?.["aria-label"] === "Registrar regreso")?.props?.disabled)
+      .toBe(true);
+  });
+
   it("deshabilita documentos y preparación, marcados o no, al estar cerrada", () => {
     const elemento = montar({ ...fatConChecklists, estado: "cerrada" });
     for (const [titulo, notaId] of [
@@ -233,7 +249,8 @@ describe("acciones de la FAT", () => {
     const acciones = botones(seccion);
 
     expect(hitos).toHaveLength(9);
-    expect(acciones).toHaveLength(8);
+    expect(acciones).toHaveLength(7);
+    expect(acciones.some(({ props }) => props?.["aria-label"] === "Registrar entrega")).toBe(false);
     for (const { props } of acciones) {
       expect(props?.disabled).toBe(props?.["aria-label"] !== "Registrar regreso");
       const ids = String(props?.["aria-describedby"]).split(/\s+/);

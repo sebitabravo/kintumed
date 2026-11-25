@@ -163,4 +163,34 @@ describe("port visual Hanami de administración (T7)", () => {
       expect(html).toContain("data-envio-spinner");
     }
   });
+
+  it("separa la acción del identificador en el botón de vigencia", async () => {
+    puertos.catalogos.listarElementos.mockResolvedValue({
+      filas: [
+        {
+          id: 1,
+          descripcion: "Traslado a otro centro hospitalario",
+          tipo: "hospital_red",
+          requiere_cama: true,
+          vigente: true,
+        },
+        {
+          id: 11,
+          descripcion: "Traslado programado",
+          tipo: "otro",
+          requiere_cama: false,
+          vigente: false,
+        },
+      ],
+      total: 2,
+      tamanoPagina: 20,
+    });
+
+    const html = await render(CatalogosPage, "/admin/catalogos");
+
+    expect(html).not.toContain("DesactivarTraslado");
+    expect(html).not.toContain("ReactivarTraslado");
+    expect(html).toContain("Desactivar Traslado a otro centro hospitalario");
+    expect(html).toContain("Reactivar Traslado programado");
+  });
 });

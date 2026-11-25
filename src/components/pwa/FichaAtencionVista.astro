@@ -42,6 +42,7 @@ const destinoRecintoId = fat ? await cargarDestinoRecinto(Astro.locals.supabase,
 const resumenCierre = fat ? await cargarResumenCierre(Astro.locals.supabase, fat.id) : null;
 const faltantesCierre = resumenCierre?.ok ? resumenCierre.resumen.faltantes : null;
 const hitoEntregaRegistrado = Boolean(fat?.hitos.find((hito) => hito.codigo === "entrega")?.registrado);
+const receptorRegistrado = faltantesCierre !== null && !faltantesCierre.includes("entrega");
 const fechaHora = (valor: string | null): string => {
   if (!valor) return "Sin programación";
   const fecha = new Date(valor);
@@ -179,6 +180,7 @@ else if (noEncontrada) Astro.response.status = 404;
           hitoEntregaRegistrado={hitoEntregaRegistrado}
           recintos={recintosEntrega}
           destinoRecintoId={destinoRecintoId}
+          receptorRegistrado={receptorRegistrado}
         />
       </div>
     )}

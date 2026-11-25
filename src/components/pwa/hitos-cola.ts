@@ -1,4 +1,4 @@
-import type { CareState } from "@/db/enums";
+import { CARE_STATES, MILESTONE_TYPES, type CareState } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 import type { Fat } from "@/lib/supabase/fat";
 
@@ -44,6 +44,7 @@ export function aplicarHitosEnCola(fat: Fat, eventos: readonly EventoColaHito[])
 export function reconciliarHitosConCola(
   fat: Fat,
   eventos: readonly EventoColaHito[],
+  persistidos: ReadonlySet<string> = new Set(),
 ): { fat: Fat; rechazados: string[] } {
   const delaAtencion = eventos.filter((evento) => evento.agregadoId === fat.id && evento.tipo.startsWith("hito_"));
   const rechazados: string[] = [];
@@ -55,10 +56,40 @@ export function reconciliarHitosConCola(
     if (evento?.estado === "pendiente") return hito;
     cambio = true;
     if (evento?.estado === "en_revision") {
+      // El cierre ya lo tiene: no reactivar el botón aunque este UUID haya quedado en revisión.
+      if (persistidos.has(hito.codigo)) {
+        return { ...hito, registrado: { id: hito.registrado.id, ocurridoEn: hito.registrado.ocurridoEn } };
+      }
       rechazados.push(hito.codigo);
       return { ...hito, registrado: null };
     }
     return { ...hito, registrado: { id: hito.registrado.id, ocurridoEn: hito.registrado.ocurridoEn } };
   });
   return { fat: cambio ? { ...fat, hitos } : fat, rechazados };
+}
+
+function esEstadoCuidado(estado: string): estado is CareState {
+  return (CARE_STATES as readonly string[]).includes(estado);
+}
+
+function codigosPersistidos(faltantes: readonly string[]): Set<string> {
+  return new Set(MILESTONE_TYPES.filter((codigo) => !faltantes.includes(`hito_${codigo}`)));
+}
+
+// Aplica lo recién encolado por otra isla y, si hubo revisión, contrasta con el cierre antes de reactivar.
+export function incorporarHitosDeCola(
+  fat: Fat,
+  eventos: readonly EventoColaHito[],
+  servidor?: { estado: string; faltantes: readonly string[] },
+): { fat: Fat; rechazados: string[] } {
+  const aplicada = aplicarHitosEnCola(fat, eventos);
+  const reconciliada = reconciliarHitosConCola(
+    aplicada,
+    eventos,
+    servidor ? codigosPersistidos(servidor.faltantes) : undefined,
+  );
+  if (!servidor || !esEstadoCuidado(servidor.estado)) return reconciliada;
+  if (reconciliada.fat.hitos.some((hito) => hito.registrado?.pendiente)) return reconciliada;
+  if (reconciliada.fat.estado === servidor.estado) return reconciliada;
+  return { fat: { ...reconciliada.fat, estado: servidor.estado }, rechazados: reconciliada.rechazados };
 }

@@ -3,7 +3,15 @@ import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const adaptadorFat = vi.hoisted(() => ({ cargarFat: vi.fn(), cargarAtencionesAsignadas: vi.fn() }));
+const adaptadorCierre = vi.hoisted(() => ({ cargarResumenCierre: vi.fn() }));
 vi.mock("@/lib/supabase/fat", () => adaptadorFat);
+vi.mock("@/lib/supabase/cierre", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/supabase/cierre")>();
+  return {
+    ...original,
+    cargarResumenCierre: (...args: unknown[]) => adaptadorCierre.cargarResumenCierre(...args),
+  };
+});
 
 import AtencionesDetallePage from "./pwa/atenciones/[id].astro";
 import AtencionesPage from "./pwa/atenciones/index.astro";
@@ -55,6 +63,7 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     vi.clearAllMocks();
     adaptadorFat.cargarFat.mockResolvedValue({ ok: true, fat: FAT_SINTETICA });
     adaptadorFat.cargarAtencionesAsignadas.mockResolvedValue({ ok: true, atenciones: [] });
+    adaptadorCierre.cargarResumenCierre.mockResolvedValue({ ok: false, motivo: "error" });
   });
 
   const renderDetalle = (
@@ -195,6 +204,23 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
 
     expect(respuesta.status).toBe(302);
     expect(respuesta.headers.get("Location")).toBe("/pwa/atenciones");
+  });
+
+  it("informa la entrega ya registrada cuando el resumen de cierre no la pide", async () => {
+    adaptadorFat.cargarFat.mockResolvedValue({
+      ok: true,
+      fat: { ...FAT_SINTETICA, estado: "entregada" },
+    });
+    adaptadorCierre.cargarResumenCierre.mockResolvedValue({
+      ok: true,
+      resumen: { estado: "entregada", faltantes: ["hito_regreso"] },
+    });
+
+    const respuesta = await renderDetalle(AtencionesDetallePage, "/pwa/atenciones", "tripulacion");
+    const html = await respuesta.text();
+
+    expect(html).toContain("La entrega y el receptor ya están registrados.");
+    expect(html).not.toContain('id="entrega-enviar"');
   });
 
   it("no muestra la referencia KIN-017 en la entrada PWA", async () => {

@@ -8,6 +8,9 @@ const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catal
 
 const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
 const MIGRACION_AEROMEDICO = new URL("../../supabase/migrations/00059_tipo_movil_aeromedico.sql", import.meta.url);
+const MIGRACION_DESCRIPCIONES = new URL(
+  "../../supabase/migrations/00060_clave_traslado_descripciones.sql", import.meta.url,
+);
 const TIPOS_CLAVE = ["destino", "resultado"];
 const CLAVES_PROVISORIAS = [3, 5, 8];
 const DESCRIPCION_PROVISORIA = "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)";
@@ -110,10 +113,10 @@ describe("catalogosBase", () => {
     expect(catalogosBase().claveTraslado.map((clave) => clave.id)).toEqual([...CLAVES_TRASLADO_BASE]);
   });
 
-  it("carga la clave 11 vigente sin cambiar su nombre mientras se confirma en KIN-042", () => {
+  it("carga la clave 11 vigente con descripción provisoria hasta que la unidad la confirme", () => {
     expect(catalogosBase().claveTraslado.find(({ id }) => id === 11)).toEqual({
       id: 11,
-      descripcion: "Domicilio a control hospital o procedimiento hospital",
+      descripcion: DESCRIPCION_PROVISORIA,
       tipo: "destino",
       requiereCama: false,
       vigente: true,
@@ -137,22 +140,14 @@ describe("catalogosBase", () => {
     );
   });
 
-  it("la clave 4 es la de cama que exige la máquina de estados, y 15 y 16 son las de D-31", () => {
-    const { claveTraslado } = catalogosBase();
-    const clave4 = claveTraslado.find((clave) => clave.id === 4);
-
-    expect(clave4).toMatchObject({
-      descripcion: "Traslado a otro centro hospitalario",
-      requiereCama: true,
-      vigente: true,
-    });
-    expect(claveTraslado.find((clave) => clave.id === 16)).toMatchObject({
-      descripcion: "Traslado suspendido",
-      vigente: true,
-    });
-    expect(claveTraslado.find((clave) => clave.id === 15)).toMatchObject({
-      descripcion: "Otros trámites",
-      vigente: true,
+  it.each([
+    [4, "Traslado a otro centro hospitalario", "destino", true],
+    [6, "Traslado a domicilio", "destino", false],
+    [15, "Otros trámites", "destino", false],
+    [16, "Traslado no realizado o suspendido", "resultado", false],
+  ])("carga la clave %i según el Anexo E sin cambiar sus reglas", (id, descripcion, tipo, requiereCama) => {
+    expect(catalogosBase().claveTraslado.find((clave) => clave.id === id)).toEqual({
+      id, descripcion, tipo, requiereCama, vigente: true,
     });
   });
 
@@ -262,13 +257,19 @@ describe("catalogosBase", () => {
     expect(catalogosBase()).toEqual(catalogosBase());
   });
 
-  it("la migración 00018 conserva las filas históricas que preceden a D-120", () => {
-    // Las migraciones son forward-only: 00058 actualiza las claves y 00059 incorpora AEM.
+  it("la migración 00018 conserva las filas históricas", () => {
+    // Las migraciones son forward-only: 00058 activa la 11 y 00060 corrige las descripciones de 11 y 16.
     const sql = readFileSync(MIGRACION_BASE, "utf8");
     const catalogos = catalogosBase();
     catalogos.tipoMovil = catalogos.tipoMovil.filter(({ codigo }) => codigo !== "AEM");
     catalogos.claveTraslado = catalogos.claveTraslado.filter((fila) => !CLAVES_PROVISORIAS.includes(fila.id))
-      .map((fila) => fila.id === 11 ? { ...fila, vigente: false } : fila);
+      .map((fila) => {
+        if (fila.id === 11) {
+          return { ...fila, vigente: false, descripcion: "Domicilio a control hospital o procedimiento hospital" };
+        }
+        if (fila.id === 16) return { ...fila, descripcion: "Traslado suspendido" };
+        return fila;
+      });
 
     for (const tabla of ["clave_traslado", "base", "recinto", "tipo_movil", "motivo_suspension", "requerimiento"]) {
       expect(sql, tabla).toContain(`INSERT INTO public.${tabla} (`);
@@ -299,6 +300,18 @@ describe("catalogosBase", () => {
     expect(sql).toContain("INSERT INTO public.tipo_movil (id, codigo, nombre, dotacion_minima, nivel) VALUES");
     const textos = [fila.codigo, fila.nombre, fila.dotacionMinima].map(sqlTexto).join(", ");
     expect(sql).toContain(`(${fila.id}, ${textos}, ${fila.nivel})`);
+  });
+
+  it("la migración 00060 solo corrige las descripciones de 11 y 16 con los textos del módulo", () => {
+    const sql = readFileSync(MIGRACION_DESCRIPCIONES, "utf8").replace(/^--.*$/gm, "").replace(/\s+/g, " ").trim();
+    const correcciones = catalogosBase().claveTraslado.filter(({ id }) => id === 11 || id === 16)
+      .map(({ id, descripcion }) => `(${id}, ${comoLiteral(descripcion)})`);
+
+    expect(sql).toBe([
+      "BEGIN; UPDATE public.clave_traslado AS clave SET descripcion = correccion.descripcion",
+      `FROM (VALUES ${correcciones.join(", ")} ) AS correccion(id, descripcion)`,
+      "WHERE clave.id = correccion.id AND clave.descripcion IS DISTINCT FROM correccion.descripcion; COMMIT;",
+    ].join(" "));
   });
 
   it("la migración 00020 lleva las mismas vías de ingreso que el módulo", () => {

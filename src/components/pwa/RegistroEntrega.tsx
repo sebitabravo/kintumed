@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import {
   ANILLO_FOCO,
@@ -11,7 +11,10 @@ import {
 import { construirEntrega, enEntrega, type ErroresCampo } from "@/lib/fat/registro-campo";
 import type { StoreCola } from "@/lib/sync/store-cola";
 import type { Recinto } from "@/lib/supabase/recintos";
+import { suscribirEstadoFicha } from "./estado-ficha";
+import { reforzarFormularioBloqueado } from "./formulario-bloqueado";
 import { abrirStoreCola } from "./sync/abrirStoreCola";
+import { avisoRegistro, faseAvisoSync, type ClaseAvisoRegistro } from "./sync/textos";
 
 interface Props {
   atencionId: string;
@@ -21,6 +24,7 @@ interface Props {
   hitoEntregaRegistrado: boolean;
   recintos: Recinto[] | null;
   destinoRecintoId: number | null;
+  receptorRegistrado: boolean;
 }
 
 type Tono = "exito" | "neutro" | "error";
@@ -34,6 +38,7 @@ const MENSAJE_GUARDADO =
   "No se pudo guardar la entrega en este dispositivo. Intente nuevamente.";
 const MENSAJE_CATALOGO_FALLIDO =
   "No se pudo cargar el catálogo de recintos. Recargue la ficha para intentarlo nuevamente.";
+const MENSAJE_YA_REGISTRADA = "La entrega y el receptor ya están registrados.";
 
 const claseAviso = (tono: Tono): string =>
   `${AVISO_BASE} ${
@@ -41,10 +46,7 @@ const claseAviso = (tono: Tono): string =>
   }`;
 
 // Sin señal de éxito para una entrega sin conformidad (DESIGN.md, Entrega declarada y recepción confirmada).
-const textoExito = (conforme: boolean): Aviso =>
-  conforme
-    ? { tono: "exito", texto: "Recepción confirmada en este dispositivo: pendiente de sincronizar." }
-    : { tono: "neutro", texto: "Entrega declarada en este dispositivo: pendiente de sincronizar." };
+const claseAvisoRegistro = (conforme: boolean): ClaseAvisoRegistro => (conforme ? "recepcion" : "entrega");
 
 type Valores = {
   recintoId: string;
@@ -62,7 +64,9 @@ export default function RegistroEntrega({
   hitoEntregaRegistrado,
   recintos,
   destinoRecintoId,
+  receptorRegistrado,
 }: Props) {
+  const [estado, setEstado] = useState(estadoAtencion);
   const [store, setStore] = useState<StoreCola | null>(null);
   const [colaFallida, setColaFallida] = useState(false);
   const [valores, setValores] = useState<Valores>({
@@ -78,25 +82,45 @@ export default function RegistroEntrega({
   // Si el hito ya quedó en cola y el receptor falló, el reintento no vuelve a encolar el hito.
   const [hitoEncolado, setHitoEncolado] = useState(false);
   const [registrada, setRegistrada] = useState(false);
+  const seguimiento = useRef<{ ids: string[]; clase: ClaseAvisoRegistro } | null>(null);
 
-  const habilitado = enEntrega(estadoAtencion);
+  const habilitado = enEntrega(estado);
   const sinCatalogo = recintos !== null && recintos.length === 0;
   const bloqueado =
-    !habilitado || enviando || registrada || store === null || recintos === null || sinCatalogo;
+    !habilitado || enviando || registrada || receptorRegistrado || store === null || recintos === null || sinCatalogo;
+
+  useEffect(() => suscribirEstadoFicha(atencionId, setEstado), [atencionId]);
 
   useEffect(() => {
     let activo = true;
+    let desuscribir = (): void => undefined;
     abrirStoreCola(usuarioId, versionManifiesto)
       .then((nuevo) => {
-        if (activo) setStore(nuevo);
+        if (!activo) return;
+        setStore(nuevo);
+        desuscribir = nuevo.suscribirse(() => {
+          const actual = seguimiento.current;
+          if (!actual) return;
+          void nuevo.leerEventos().then((lista) => {
+            if (!activo || seguimiento.current !== actual) return;
+            const fase = faseAvisoSync(actual.ids, lista);
+            if (!fase || fase === "pendiente") return;
+            setAviso(avisoRegistro(actual.clase, fase));
+          });
+        });
       })
       .catch(() => {
         if (activo) setColaFallida(true);
       });
     return () => {
       activo = false;
+      desuscribir();
     };
   }, [usuarioId, versionManifiesto]);
+
+  useEffect(() => {
+    if (bloqueado) reforzarFormularioBloqueado("form-entrega");
+  });
 
   // Foco al primer error; el elemento ya existe cuando el efecto corre.
   useEffect(() => {
@@ -104,13 +128,15 @@ export default function RegistroEntrega({
     if (primero) document.getElementById(`entrega-${primero}`)?.focus();
   }, [errores]);
 
-  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<void> {
+  async function encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
     if (!store) throw new Error("cola_no_disponible");
-    await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
+    const { evento } = await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
+    return evento.id;
   }
 
   async function registrarEntrega(evento: Event) {
     evento.preventDefault();
+    if (bloqueado) return;
     const resultado = construirEntrega({
       recintoId: valores.recintoId,
       receptorNombre: valores.receptorNombre,
@@ -127,15 +153,23 @@ export default function RegistroEntrega({
     setAviso(null);
     setEnviando(true);
     try {
+      const ids: string[] = [];
       // Orden FIFO: el hito de entrega va antes que el receptor, para que el piso de la base vea `entregada`.
       if (!hitoEntregaRegistrado && !hitoEncolado) {
-        await encolar("hito_entrega", { tipoHito: "entrega" });
+        ids.push(await encolar("hito_entrega", { tipoHito: "entrega" }));
         setHitoEncolado(true);
       }
-      await encolar("entrega", resultado.datos);
+      ids.push(await encolar("entrega", resultado.datos));
+      const clase = claseAvisoRegistro(resultado.datos.conforme);
+      seguimiento.current = { ids, clase };
       setRegistrada(true);
-      setAviso(textoExito(resultado.datos.conforme));
+      setAviso(avisoRegistro(clase, "pendiente"));
+      if (store) {
+        const fase = faseAvisoSync(ids, await store.leerEventos());
+        if (fase && fase !== "pendiente") setAviso(avisoRegistro(clase, fase));
+      }
     } catch {
+      seguimiento.current = null;
       setAviso({ tono: "error", texto: MENSAJE_GUARDADO });
     } finally {
       setEnviando(false);
@@ -148,7 +182,12 @@ export default function RegistroEntrega({
         Entrega y receptor
       </h2>
 
-      {!habilitado && (
+      {receptorRegistrado && (
+        <p role="status" class={`mt-3 ${claseAviso("neutro")}`}>
+          {MENSAJE_YA_REGISTRADA}
+        </p>
+      )}
+      {!habilitado && !receptorRegistrado && (
         <p role="status" class={`mt-3 ${claseAviso("neutro")}`}>
           {MENSAJE_FUERA_DE_ENTREGA}
         </p>
@@ -169,7 +208,14 @@ export default function RegistroEntrega({
         </p>
       )}
 
-      <form class="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={registrarEntrega} noValidate>
+      {!receptorRegistrado && (
+      <form
+        id="form-entrega"
+        autoComplete="off"
+        class="mt-4 grid gap-4 sm:grid-cols-2"
+        onSubmit={registrarEntrega}
+        noValidate
+      >
         <div class="min-w-0 space-y-1 sm:col-span-2">
           <label for="entrega-recintoId" class={ETIQUETA_CAMPO}>
             Recinto de entrega
@@ -306,6 +352,7 @@ export default function RegistroEntrega({
           </p>
         )}
       </form>
+      )}
     </section>
   );
 }

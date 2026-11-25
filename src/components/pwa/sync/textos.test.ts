@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { textoAvisoCierreSesion, textoContador, textoEstado } from "./textos";
+import {
+  faseAvisoSync,
+  textoAvisoCierreSesion,
+  textoAvisoRegistro,
+  textoContador,
+  textoEstado,
+} from "./textos";
 
 describe("textoContador y textoEstado", () => {
   it("redacta el contador en singular y plural", () => {
@@ -67,5 +73,29 @@ describe("textoContador y textoEstado", () => {
     expect(textoAvisoCierreSesion(3)).toBe(
       "Este dispositivo tiene 3 eventos sin sincronizar. Se guardarán aquí y se enviarán cuando vuelva a ingresar con esta cuenta.",
     );
+  });
+});
+
+describe("aviso de registro tras la cola (issue 156)", () => {
+  it("conserva el texto pendiente y cambia al aceptar o dejar en revisión", () => {
+    expect(textoAvisoRegistro("recepcion", "pendiente")).toBe(
+      "Recepción confirmada en este dispositivo: pendiente de sincronizar.",
+    );
+    expect(textoAvisoRegistro("entrega", "pendiente")).toBe(
+      "Entrega declarada en este dispositivo: pendiente de sincronizar.",
+    );
+    expect(textoAvisoRegistro("control", "enviado")).toBe("Control registrado. Enviado al servidor.");
+    expect(textoAvisoRegistro("incidente", "en_revision")).toBe(
+      "Incidente registrado. En revisión por el servidor.",
+    );
+  });
+
+  it("trata como enviado solo cuando ningún id seguido sigue en la cola", () => {
+    expect(faseAvisoSync([], [{ id: "a", estado: "pendiente" }])).toBeNull();
+    expect(faseAvisoSync(["a"], [{ id: "a", estado: "pendiente" }])).toBe("pendiente");
+    expect(faseAvisoSync(["a", "b"], [{ id: "a", estado: "pendiente" }])).toBe("pendiente");
+    expect(faseAvisoSync(["a"], [{ id: "a", estado: "en_revision" }])).toBe("en_revision");
+    expect(faseAvisoSync(["a", "b"], [{ id: "b", estado: "en_revision" }])).toBe("en_revision");
+    expect(faseAvisoSync(["a", "b"], [])).toBe("enviado");
   });
 });

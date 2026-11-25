@@ -8,6 +8,9 @@ const MIGRACION = new URL("../../supabase/migrations/00018_catalogos_base.sql", 
 const MIGRACION_VIA = new URL("../../supabase/migrations/00020_via_ingreso_catalogo.sql", import.meta.url);
 const MIGRACION_DIGITACION = new URL("../../supabase/migrations/00058_catalogos_digitacion.sql", import.meta.url);
 const MIGRACION_AEROMEDICO = new URL("../../supabase/migrations/00059_tipo_movil_aeromedico.sql", import.meta.url);
+const MIGRACION_DESCRIPCIONES = new URL(
+  "../../supabase/migrations/00060_clave_traslado_descripciones.sql", import.meta.url,
+);
 const CATALOGOS = catalogosBase();
 
 let cliente: PoolClient;
@@ -117,22 +120,22 @@ describe("catálogos base de KIN-008", () => {
       .toEqual(CATALOGOS.viaIngreso.map(aFila));
   });
 
-  it("activa la clave 11, mantiene 3, 5 y 8 inactivas y conserva las demás claves de D-31", async () => {
+  it("deja la 11 vigente y provisoria, 3, 5 y 8 inactivas y la 16 con la descripción del Anexo E", async () => {
     const claves = await filasDe<{ id: number; descripcion: string; vigente: boolean }>(
       "clave_traslado",
       CATALOGOS.claveTraslado.map((clave) => clave.id),
     );
 
     expect(claves.find((clave) => clave.id === 11)).toMatchObject({
-      descripcion: "Domicilio a control hospital o procedimiento hospital",
+      descripcion: "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)",
       vigente: true,
     });
     expect(claves.filter((clave) => !clave.vigente).map((clave) => clave.id)).toEqual([3, 5, 8]);
     expect(claves.find((clave) => clave.id === 15)?.descripcion).toBe("Otros trámites");
-    expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado suspendido");
+    expect(claves.find((clave) => clave.id === 16)?.descripcion).toBe("Traslado no realizado o suspendido");
   });
 
-  it("00058 reactiva la clave 11 existente y es idempotente", async () => {
+  it("00058 reactiva la 11 y 00060 corrige los dos textos; ambas son idempotentes", async () => {
     const antes = await huellaCatalogos();
 
     await cliente.query(sinTransaccion());
@@ -142,8 +145,14 @@ describe("catálogos base de KIN-008", () => {
     await cliente.query(sinTransaccion(MIGRACION_VIA));
 
     await cliente.query(sinTransaccion(MIGRACION_DIGITACION));
-    expect(await huellaCatalogos()).toEqual(antes);
+    expect(await filasDe("clave_traslado", [11])).toEqual([expect.objectContaining({ vigente: true })]);
+    const trasDigitacion = await huellaCatalogos();
     await cliente.query(sinTransaccion(MIGRACION_DIGITACION));
+    expect(await huellaCatalogos()).toEqual(trasDigitacion);
+
+    expect((await cliente.query(sinTransaccion(MIGRACION_DESCRIPCIONES))).rowCount).toBe(2);
+    expect(await huellaCatalogos()).toEqual(antes);
+    expect((await cliente.query(sinTransaccion(MIGRACION_DESCRIPCIONES))).rowCount).toBe(0);
     expect(await huellaCatalogos()).toEqual(antes);
   });
 
@@ -166,7 +175,9 @@ describe("catálogos base de KIN-008", () => {
   });
 
   it("carga todo el catálogo dentro de una transacción", () => {
-    for (const migracion of [MIGRACION, MIGRACION_VIA, MIGRACION_DIGITACION, MIGRACION_AEROMEDICO]) {
+    for (const migracion of [
+      MIGRACION, MIGRACION_VIA, MIGRACION_DIGITACION, MIGRACION_AEROMEDICO, MIGRACION_DESCRIPCIONES,
+    ]) {
       const archivo = contenido(migracion);
 
       expect(archivo).toMatch(/^\s*BEGIN;/m);

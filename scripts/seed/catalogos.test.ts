@@ -13,13 +13,19 @@ describe("catalogosSinteticos", () => {
       { id: 6, descripcion: "Traslado a domicilio", tipo: "destino", requiereCama: false, vigente: true },
       {
         id: 11,
-        descripcion: "Domicilio a control hospital o procedimiento hospital",
+        descripcion: "Clave observada en la digitación de la unidad; significado pendiente (KIN-042)",
         tipo: "destino",
         requiereCama: false,
         vigente: true,
       },
       { id: 15, descripcion: "Otros trámites", tipo: "destino", requiereCama: false, vigente: true },
-      { id: 16, descripcion: "Traslado suspendido", tipo: "resultado", requiereCama: false, vigente: true },
+      {
+        id: 16,
+        descripcion: "Traslado no realizado o suspendido",
+        tipo: "resultado",
+        requiereCama: false,
+        vigente: true,
+      },
     ]);
   });
 

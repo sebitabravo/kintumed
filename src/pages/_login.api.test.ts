@@ -123,6 +123,34 @@ describe("POST /api/auth/login", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
+  describe("Indisponibilidad de Supabase Auth", () => {
+    it.each([0, 504])("responde 503 y audita el intento cuando Auth devuelve estado %i", async (status) => {
+      mockSignInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { status } });
+      const respuesta = await loginPost(
+        crearContextoJson({ email: "operadora@kintumed.local", password: CLAVE_DE_PRUEBA }),
+      );
+
+      expect(respuesta.status).toBe(503);
+      expect(bloqueo.reservarIntentoLogin).toHaveBeenCalledTimes(1);
+      expect(bloqueo.confirmarExitoLogin).not.toHaveBeenCalled();
+      expect(auditoria.registrarAcceso).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ accion: "login", resultado: "rechazo", usuarioId: null }),
+      );
+    });
+
+    it("redirige el formulario a servicio no disponible si Auth rechaza la promesa", async () => {
+      mockSignInWithPassword.mockRejectedValueOnce(new Error("sin conexión"));
+      const formulario = new FormData();
+      formulario.set("email", "operadora@kintumed.local");
+      formulario.set("password", CLAVE_DE_PRUEBA);
+
+      const respuesta = await loginPost(crearContextoForm(formulario));
+
+      expect(respuesta.headers.get("Location")).toBe("/login?error=servicio_no_disponible");
+    });
+  });
+
   describe("Bloqueo por intentos (CU-01, D-38)", () => {
     const CUENTA = claveCuenta("operadora@kintumed.local", "<clave-hmac-de-prueba>");
 

@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import ManualPage from "./manual.astro";
 import { esRutaPublica } from "../middleware";
 import { ETIQUETA_ROL_MANUAL, SECCIONES_MANUAL } from "../manual/contenido";
+import { ANILLO_FOCO } from "../components/ui/clases";
 
 // Página /manual (T2/S6): índice agrupado por rol, buscador y textos reales de la cola.
 // El contenido vive en src/manual/contenido.ts; aquí solo se verifica que la página lo usa.
@@ -42,6 +43,13 @@ describe("página del manual de usuario /manual (T2)", () => {
     expect(html).toContain('id="busqueda-manual"');
     expect(html).toContain("Buscar en el manual");
     expect(html).toContain('id="resultado-busqueda-manual"');
+  });
+
+  it("aplica el anillo de foco compartido al índice móvil", async () => {
+    const html = await renderManual();
+    const resumen = html.match(/<summary\b[^>]*>\s*Índice del manual\s*<\/summary>/)?.[0];
+
+    expect(resumen).toContain(ANILLO_FOCO);
   });
 
   it("la sección de conexión incluye los textos reales de la cola que vienen del módulo", async () => {

@@ -118,8 +118,10 @@ export const POST: APIRoute = async (context) => {
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }
 
-  const { data, error } = await context.locals.supabase.auth.signInWithPassword({ email, password });
-  const autenticado = !error && data.user ? data.user : null;
+  const sesion = await context.locals.supabase.auth.signInWithPassword({ email, password }).catch(() => null);
+  const estadoAuth = sesion?.error?.status;
+  const authNoDisponible = !sesion || estadoAuth === 0 || (estadoAuth ?? 0) >= 500;
+  const autenticado = sesion && !sesion.error ? sesion.data.user : null;
   const rol = autenticado ? obtenerRolDesdeUsuario(autenticado) : null;
 
   if (!autenticado || !rol) {
@@ -127,7 +129,7 @@ export const POST: APIRoute = async (context) => {
       await context.locals.supabase.auth.signOut();
     }
     const auditado = await auditar(admin, { ...contexto, usuarioId: null, accion: "login", resultado: "rechazo" });
-    if (!auditado) {
+    if (!auditado || authNoDisponible) {
       return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
     }
     return rechazar(context, esJson, autenticado ? RECHAZOS.sinRol : RECHAZOS.credencialesInvalidas);

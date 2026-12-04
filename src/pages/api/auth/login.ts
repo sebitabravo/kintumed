@@ -9,6 +9,7 @@ import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const MAX_BYTES_LOGIN = 16 * 1024;
 
 interface Rechazo {
   status: number;
@@ -31,6 +32,11 @@ const RECHAZOS = {
     codigo: "bloqueo_temporal",
     mensaje: "Cuenta bloqueada temporalmente por intentos fallidos",
   },
+  cuerpoDemasiadoGrande: {
+    status: 413,
+    codigo: "cuerpo_demasiado_grande",
+    mensaje: "El contenido supera el tamaño permitido",
+  },
   servicioNoDisponible: {
     status: 503,
     codigo: "servicio_no_disponible",
@@ -48,16 +54,52 @@ function rechazar(context: APIContext, esJson: boolean, rechazo: Rechazo): Respo
   return context.redirect(`/login?error=${rechazo.codigo}`);
 }
 
-// null = cuerpo ilegible; la validación de campos la hace esquemaLogin.
-async function leerEntrada(request: Request, esJson: boolean): Promise<unknown> {
+type ResultadoEntrada =
+  | { ok: true; entrada: unknown }
+  | { ok: false; codigo: "cuerpo_demasiado_grande" | "datos_invalidos" };
+
+async function leerEntrada(request: Request, esJson: boolean): Promise<ResultadoEntrada> {
+  const lector = request.body?.getReader();
+  if (!lector) return { ok: false, codigo: "datos_invalidos" };
+
   try {
-    if (esJson) {
-      return await request.json();
+    const largoDeclarado = request.headers.get("content-length");
+    if (largoDeclarado && /^\d+$/.test(largoDeclarado) && Number(largoDeclarado) > MAX_BYTES_LOGIN) {
+      await lector.cancel().catch(() => {});
+      return { ok: false, codigo: "cuerpo_demasiado_grande" };
     }
-    const formData = await request.formData();
-    return { email: formData.get("email"), password: formData.get("password") };
+
+    const partes: Uint8Array[] = [];
+    let bytes = 0;
+    for (;;) {
+      const parte = await lector.read();
+      if (parte.done) break;
+      bytes += parte.value.byteLength;
+      if (bytes > MAX_BYTES_LOGIN) {
+        await lector.cancel().catch(() => {});
+        return { ok: false, codigo: "cuerpo_demasiado_grande" };
+      }
+      partes.push(parte.value);
+    }
+
+    const cuerpo = new Uint8Array(bytes);
+    let desplazamiento = 0;
+    for (const parte of partes) {
+      cuerpo.set(parte, desplazamiento);
+      desplazamiento += parte.byteLength;
+    }
+
+    const cabeceras = new Headers(request.headers);
+    cabeceras.delete("content-length");
+    const acotado = new Response(cuerpo, { headers: cabeceras });
+    if (esJson) return { ok: true, entrada: await acotado.json() };
+
+    const formData = await acotado.formData();
+    return { ok: true, entrada: { email: formData.get("email"), password: formData.get("password") } };
   } catch {
-    return null;
+    return { ok: false, codigo: "datos_invalidos" };
+  } finally {
+    lector.releaseLock();
   }
 }
 async function auditar(admin: SupabaseClient, entrada: EntradaAuditoria): Promise<boolean> {
@@ -77,11 +119,14 @@ export const POST: APIRoute = async (context) => {
     return rechazar(context, esJson, RECHAZOS.origenInvalido);
   }
 
-  const entrada = await leerEntrada(context.request, esJson);
-  if (entrada === null) {
-    return rechazar(context, esJson, esJson ? RECHAZOS.jsonInvalido : RECHAZOS.datosInvalidos);
+  const resultadoEntrada = await leerEntrada(context.request, esJson);
+  if (!resultadoEntrada.ok) {
+    const rechazo = resultadoEntrada.codigo === "cuerpo_demasiado_grande"
+      ? RECHAZOS.cuerpoDemasiadoGrande
+      : esJson ? RECHAZOS.jsonInvalido : RECHAZOS.datosInvalidos;
+    return rechazar(context, esJson, rechazo);
   }
-  const datos = esquemaLogin.safeParse(entrada);
+  const datos = esquemaLogin.safeParse(resultadoEntrada.entrada);
   if (!datos.success) {
     return rechazar(context, esJson, RECHAZOS.datosInvalidos);
   }

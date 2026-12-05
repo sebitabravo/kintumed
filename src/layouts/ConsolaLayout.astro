@@ -6,6 +6,7 @@ import ControlInactividad from "@/components/consola/ControlInactividad.astro";
 import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
+import ReportarProblema from "@/components/ui/ReportarProblema.astro";
 import {
   ANCHO_BARRA_EXPANDIDA_MIN,
   ANCHO_BARRA_MAX,
@@ -104,6 +105,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
         }
         <div data-contenido-sesion>
           <slot />
+          {usuario && <ReportarProblema />}
         </div>
       </main>
     </div>

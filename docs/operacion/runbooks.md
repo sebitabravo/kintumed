@@ -20,6 +20,10 @@ consulta cada 30 s si está visible. No hay servicio de correo ni push en la app
 Si la app está caída o hace falta avisar a alguien en ruta, usar el teléfono; el aviso al jefe de proyecto es
 humano. La eventual alerta por correo del monitor externo es independiente y queda pendiente de KIN-034.
 
+En la consola o la PWA, abra **Reportar problema** y copie los datos para compartirlos con el jefe de proyecto
+por el canal de soporte. El reporte incluye versión, plataforma, navegador, patrón de la ruta y hora UTC.
+El código de esta página permite correlacionar la carga con los registros del servidor cuando está disponible.
+
 Registrar en GitHub el inicio, la prioridad, los avisos, las acciones y la hora de verificación de la recuperación.
 No adjuntar secretos, dumps ni datos reales. Verificar con quien reportó; para P1, registrar el tiempo real y
 las acciones de la revisión posincidente. Los tiempos de la tabla 44 rigen de lunes a viernes, 08:00 a 18:00:

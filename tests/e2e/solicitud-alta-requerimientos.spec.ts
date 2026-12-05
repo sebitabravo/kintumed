@@ -131,3 +131,22 @@ test("CU-02: muestra la fecha y hora actuales de Chile al abrir el alta", async 
   await expect(fecha).toHaveText(/\d{2}-\d{2}-\d{4}.+\d{2}:\d{2}/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test("la consola permite copiar el contexto de soporte con teclado", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await iniciarSesion(page, operadora.correo, operadora.clave);
+  await page.goto("/consola/solicitudes/nueva?prueba=detalle-sintetico");
+
+  const abrir = page.getByRole("button", { name: "Reportar problema" });
+  await abrir.press("Enter");
+  const dialogo = page.getByRole("dialog", { name: "Reportar problema" });
+  const datos = dialogo.getByLabel("Contexto del reporte");
+  await expect(datos).toHaveValue(/Ruta: \/consola\/solicitudes\/nueva\nHora UTC: .+Z/);
+  expect(await datos.inputValue()).not.toContain("detalle-sintetico");
+  await dialogo.getByRole("button", { name: "Copiar datos" }).click();
+  await expect(dialogo.getByRole("status")).toHaveText("Datos copiados.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await datos.inputValue());
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toBeHidden();
+  await expect(abrir).toBeFocused();
+});

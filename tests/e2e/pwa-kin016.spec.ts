@@ -198,6 +198,13 @@ test("KIN-016 / CU-16: la FAT asignada abre desde caché y el fallback offline r
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
   await expect.poll(() => rutasEnCachePwa(page)).toContain(rutaFat);
 
+  await page.getByRole("button", { name: "Reportar problema" }).click();
+  const reporte = page.getByRole("dialog", { name: "Reportar problema" });
+  const contexto = reporte.getByLabel("Contexto del reporte");
+  await expect(contexto).toHaveValue(/Ruta: \/pwa\/atenciones\/\[id\]/);
+  expect(await contexto.inputValue()).not.toContain(atencion.id);
+  await reporte.getByRole("button", { name: "Cerrar" }).click();
+
   await context.setOffline(true);
   try {
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);

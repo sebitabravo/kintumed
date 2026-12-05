@@ -2,10 +2,12 @@
 
 Evaluación del proyecto de título TIHI84 (INACAP Temuco). El piloto usa solo datos sintéticos, sin identificadores
 reales y sin uso clínico. Quedan fuera la planilla original de la unidad, la integración con el HIS o la ficha
-clínica, el GPS, la firma electrónica y las decisiones clínicas (#55; `README.md:5-11`, `README.md:23-27`).
+clínica, el GPS, la firma electrónica y las decisiones clínicas (#55; README, introducción y «Restricciones del
+proyecto»).
 
 **Trazabilidad:** [KIN-045 (#55)][issue-55] pide las cinco evaluaciones de la ES3 (EA5 3.1.2.5) y las vincula con
-RNF-04 (documentación), EA5 3.1.1.1 y G7 (informe final y transferencia; `docs/requisitos.md:122-133`). Esto es
+RNF-04 (documentación), EA5 3.1.1.1 y G7 (informe final y transferencia;
+[RNF](requisitos.md#requisitos-no-funcionales-rnf) y [gates](requisitos.md#puntos-de-control-gates-g0-a-g7)). Esto es
 un insumo para G7, no una aprobación. **Pendiente de validación con la unidad / el docente:** el docente debe
 revisar las cinco evaluaciones y dejar constancia de la revisión y su fecha.
 
@@ -15,7 +17,7 @@ revisar las cinco evaluaciones y dejar constancia de la revisión y su fecha.
 2. [Operativa](#2-operativa)
 3. [Económica](#3-económica)
 4. [Legal](#4-legal)
-5. [Ambiental](#5-ambiental)
+5. [Evaluación ambiental](#5-evaluación-ambiental)
 
 ## 1. Técnica
 
@@ -57,17 +59,21 @@ carga existente no acredita resultados en staging (`docs/despliegue.md:3`, `docs
 el proceso del hospital. La evaluación con personal y la continuidad operativa se deben validar por separado.
 
 **Evidencia.** El mapa del Informe 2 asigna el despacho y la consulta de bandeja a CU-07 y CU-08; la FAT asignada,
-el registro de hitos y la sincronización corresponden a CU-16, CU-17 y CU-22 (`docs/requisitos.md:20-35`). La demo
-con datos sintéticos muestra alta, despacho, captura sin conexión y sincronización (`README.md:14-21`). El ADR-06
+el registro de hitos y la sincronización corresponden a CU-16, CU-17 y CU-22 (`docs/requisitos.md#casos-de-uso-cu`). La
+demo
+con datos sintéticos muestra alta, despacho, captura sin conexión y sincronización (`README.md#demo`). El ADR-06
 excluye la integración con el HHHA (`docs/adr/0006-sin-integracion-hhha.md:5-19`); el mapa de proceso validado por
-la unidad todavía figura pendiente (`docs/requisitos.md:135-137`, `docs/modelo.md:304-306`). El monitoreo y la
+la unidad todavía figura pendiente (`docs/requisitos.md#puntos-de-control-gates-g0-a-g7`, `docs/modelo.md:304-306`). El
+monitoreo y la
 restauración tienen procedimientos y metas, no resultados acreditados en este documento (`docs/despliegue.md:24-48`).
-Los SLA-01 a SLA-03 son propuestas, no compromisos de la unidad (`docs/requisitos.md:97-105`).
+Los SLA-01 a SLA-03 son propuestas, no compromisos de la unidad
+(`docs/requisitos.md#acuerdos-de-nivel-de-servicio-sla`).
 
 **Pendiente de validación con la unidad / el docente:** la contraparte de la unidad debe confirmar el flujo y quién
 asumiría soporte, alertas y recuperación. El docente y la unidad deben validar el protocolo de evaluación (KIN-035)
 y el equipo aportar los resultados de usabilidad (KIN-036); el ensayo de recuperación en staging requiere evidencia
-del equipo técnico (`docs/decisiones.md:396-405`, `docs/requisitos.md:89-94`, `docs/despliegue.md:123-124`).
+del equipo técnico (`docs/decisiones.md:396-405`, `docs/requisitos.md#alcance-de-la-evidencia-atribuida`,
+`docs/despliegue.md:123-124`).
 
 ## 3. Económica
 
@@ -96,16 +102,27 @@ soporte, almacenamiento de respaldos y operación. No se asignan montos a esos r
 **Argumento.** El piloto sintético no habilita el tratamiento de datos de salud reales. Una eventual excepción legal
 para fines históricos, estadísticos o científicos **no reemplaza la autorización escrita del Hospital Dr. Hernán
 Henríquez Aravena (HHHA), gate G0 (KIN-043)**. G0 no consta como aprobado; tampoco equivale por sí solo a una base de
-licitud (`docs/requisitos.md:122-126`, `docs/despliegue.md:146-149`; ADR-06,
+licitud (`docs/requisitos.md#puntos-de-control-gates-g0-a-g7`, `docs/despliegue.md:146-149`; ADR-06,
 `docs/adr/0006-sin-integracion-hhha.md:5-19`).
 
 **Evidencia y asuntos que requieren revisión jurídica.**
 
 - **Vigencia de la Ley N.º 21.719.** La **Ley N.º 21.855** ([Boletín 18.623-07][boletin-18623]), publicada en el
   Diario Oficial el **23 de noviembre de 2026** ([ficha BCN][datos-21855]), posterga la entrada en vigencia de la
-  Ley N.º 21.719 al **15 de octubre de 2027**. La postergación reemplaza la fecha original del artículo primero
+  Ley N.º 21.719 al **15 de octubre de 2027** (fuente secundaria: [Diario Constitucional][dc-21855]). La ficha BCN
+  confirma el título y la fecha; el texto del artículo único no se leyó en esta revisión, así que la fecha debe
+  confirmarse en el Diario Oficial antes de la defensa. El Informe 2 (§2.1.6) dice «1 de diciembre de 2026» y un
+  proyecto pendiente; eso queda superado y la corrección corresponde a la fe de erratas del Informe 2. La postergación
+  reemplaza la fecha original del artículo primero
   transitorio. La Ley N.º 21.855 también amplía de tres a cinco consejeros el Consejo Directivo de la Agencia de
   Protección de Datos Personales. No modifica derechos, deberes ni multas.
+- **Ley N.º 19.628**, «sobre protección de la vida privada» ([BCN][ley-19628]): sigue vigente hoy. La Ley N.º 21.719 la
+  modifica desde su entrada en vigencia; fuentes secundarias no coinciden sobre el alcance de esa modificación (algunas
+  hablan
+  de una reescritura casi total). El texto oficial de la ley debe leerse antes de citar un régimen aplicable al piloto.
+- **Transferencia internacional (solo con datos reales).** La base y el hosting del piloto están en São Paulo
+  (`sa-east-1`, `docs/configuracion-supabase.md`). Con datos personales, esa salida de datos a otro país exige su propio
+  análisis bajo la Ley N.º 21.719. Con datos sintéticos no hay tratamiento de datos personales y el punto no aplica hoy.
 - **Artículo 16 bis (texto fijado por la Ley N.º 21.719).** Los datos personales relativos a la salud y al perfil
   biológico sólo pueden tratarse para los fines previstos por las leyes especiales en materia sanitaria, cumpliendo
   lo dispuesto en el inciso primero del artículo 16. Fuente: [Diario Oficial][do-21719], edición 44.023 del
@@ -130,36 +147,81 @@ excepción y, antes de considerar un alcance real, se debe registrar la revisió
 anonimización, seguridad y retención. El HHHA debe aportar la autorización escrita G0. El docente y la Dirección
 de Transferencia Tecnológica deben confirmar los requisitos académicos y de transferencia pendientes.
 
-## 5. Ambiental
+## 5. Evaluación ambiental
 
-**Argumento.** Hay decisiones que permiten limitar recursos o evitar pasos en papel, pero no hay una medición para
-comparar la huella del piloto, la operación en papel y la alternativa de VPS.
+**Argumento.** La solución reduce el papel y la transcripción de un flujo que hoy depende de formularios manuscritos. No
+hay medición de energía, emisiones, tráfico ni consumo del piloto. El argumento es cualitativo; las cifras son
+estimaciones
+y se identifican como tales.
 
-**Evidencia y alternativas de eficiencia.**
+**Línea base del papel.** El Informe 1 (§2.2.1) estima del orden de **30 solicitudes por día hábil**, con unas 15
+concretadas.
+Es una estimación verbal de la contraparte y una hipótesis dimensional que el HHHA debe confirmar. Cada solicitud se
+sostiene en **dos formularios manuscritos** (Solicitud de Traslado de Paciente y Hoja de Registro, Anexo E del Informe
+1)
+que además se fotografían y se envían por mensajería.
 
-- **Infraestructura gestionada.** El ADR-03 elige Vercel y Supabase gestionado en São Paulo, no un VPS del equipo
-  (`docs/adr/0003-postgresql-supabase-vercel.md:5-19`). En local, `db:start` omite servicios y activa Realtime solo
-  cuando se solicita; `db:stop` detiene el stack al terminar y conserva el volumen (`scripts/db/start-command.ts:4-16`,
-  `scripts/db/start-command.ts:28-32`, `docs/configuracion-supabase.md:79`). Usar el perfil reducido cuando no se
-  prueba Realtime es una opción de eficiencia. Los 4 GB que menciona la guía se refieren a memoria del entorno, no a
-  consumo eléctrico medido (`docs/configuracion-supabase.md:48-57`). Las fuentes citadas no incluyen mediciones de
-  energía, utilización o emisiones del alojamiento ni del entorno local.
-- **Papel.** La relación entre solicitud y FAT evita copiar campos en el sistema (`docs/modelo.md:5-10`). La
-  exportación agregada permite ensayar un reporte sin imprimirlo, en XLSX o CSV
-  (`docs/especificacion-exportacion.md:61-89`). Es una posibilidad de reducir impresión o transcripción, no un ahorro
-  observado ni un permiso para eliminar registros de papel. El KPI-P2 compara tiempos de reconstrucción, no cantidad
-  de hojas (`docs/requisitos.md:81-88`).
-- **Peso de la PWA.** El Informe 2, Tabla 21, fija **300 kB comprimidos** para la carga inicial, según la referencia
-  versionada (`.agents/skills/pwa-offline-sync/SKILL.md:26-28`). El build tiene un control que suma el gzip de los
-  recursos precargados y exige **hasta 300.000 bytes** (`scripts/pwa/verificar-sw.mjs:43-53`); el Service Worker excluye
-  recursos de consola y grupos de fuentes del precache (`astro.config.mjs:62-74`). Mantener ese límite y medir la
-  transferencia inicial y las visitas con caché permitiría evaluar la eficiencia. El límite de precache no mide por
-  sí solo el total transferido en un dispositivo ni su energía consumida.
+- *Estimación derivada, no medida:* hasta **60 formularios por día hábil** y unos **15.000 al año** (30 × 2 × 250 días
+  hábiles). Es un tope: el Informe 1 no dice si la Hoja se completa para todas las solicitudes o solo para las
+  concretadas.
+- No hay conteo de hojas, peso de papel ni consumo de impresión. No se convierte a kilos ni a emisiones, porque el
+  proyecto no
+  cita factores de emisión.
 
-**Pendiente de validación con la unidad / el docente:** la unidad debe aportar una línea base de impresiones por
-flujo, fuera del repositorio y sin compartir registros reales. El equipo técnico debe medir el tráfico de la PWA y el
-consumo local, y solicitar al proveedor datos atribuibles al alojamiento. El docente debe validar el método y la
-comparabilidad antes de declarar ahorros o estimar emisiones.
+**Efecto del diseño.**
+
+- Un registro por solicitud, sin copiar sus campos a la FAT (`docs/modelo.md`), y exportación agregada sin transcripción
+  (`docs/especificacion-exportacion.md`). Es una reducción posible de impresión y de re-digitación; no hay un ahorro
+  observado.
+- Tiempo: el Informe 2 (§2.1.6) estima unos **45 minutos diarios** de transcripción liberados (15 traslados × 3
+  minutos).
+  Es una estimación que el KPI-P3 debe confirmar (`docs/requisitos.md#indicadores-kpi`).
+
+**Energía.** La partida «Energía eléctrica de los equipos» (Informe 1, Tabla 18; Informe 2, Tabla 7) es **25,92 kWh**
+durante
+18 semanas, valorizados a $225/kWh (≈ $5.832, presentados como $5.800). Corresponde a los dos computadores del equipo
+para el
+desarrollo, no a la energía del sistema en operación. Ningún informe documenta cómo se obtuvo el consumo (potencia y
+horas).
+
+**Infraestructura compartida o propia.** Vercel y Supabase gestionados son infraestructura compartida
+entre clientes (Supabase está en `sa-east-1`, `docs/configuracion-supabase.md`); con los datos disponibles no se puede
+atribuir al proyecto su consumo de energía. La alternativa de VPS
+(Informe 2, Tabla 6) tampoco tiene estimación de energía. Por eso el repositorio no afirma que una opción consuma menos
+que la otra.
+En desarrollo, `pnpm db:start` levanta solo los servicios necesarios y `pnpm db:stop` detiene el stack
+(`scripts/db/start-command.ts`, `docs/configuracion-supabase.md`). Es eficiencia de uso, no una medición.
+
+**Peso de la PWA.** El presupuesto de carga inicial es de **300 kB comprimidos** (Informe 2, Tabla 21; referencia en
+`.agents/skills/pwa-offline-sync/SKILL.md`). `scripts/pwa/verificar-sw.mjs` falla el build si el precache supera 300.000
+bytes
+en gzip. Es un límite de build: no mide lo que transfiere un dispositivo ni su consumo, y el repositorio no registra una
+medición de transferencia.
+
+**Dispositivos.** El presupuesto no incluye compra de equipos: los computadores son los del equipo y se valorizan en la
+Tabla 18.
+El Informe 2 exige «al menos un dispositivo Android por móvil durante el piloto» (factibilidad implementativa). Ningún
+informe
+dice si esos equipos son de la unidad o personales. Si son personales, la cola IndexedDB en claro (S-10,
+`docs/seguridad.md`)
+pasa a ser un punto ético (ver `docs/defensa.md`, 3.1.3).
+
+**Residuos electrónicos.** No hay estimación. Como el presupuesto no compra hardware, el proyecto no agrega equipos
+nuevos; el
+ciclo de vida de los teléfonos de la unidad queda fuera del alcance.
+
+**Límites.**
+
+- No hay medición de energía, emisiones, tráfico ni consumo del piloto.
+- La línea base del papel es una estimación verbal: el Informe 1 reconoce que no existe registro digital previo.
+- Los kWh de la Tabla 18 no tienen método documentado.
+
+**Pendiente de validación con la unidad / el docente:** la unidad debe aportar una línea base de impresiones por flujo,
+fuera
+del repositorio y sin compartir registros reales. El equipo técnico debe medir el tráfico de la PWA y el consumo local,
+y
+solicitar al proveedor datos atribuibles al alojamiento. El docente debe validar el método y la comparabilidad antes de
+declarar ahorros o estimar emisiones.
 
 **Nota de alcance.** Este documento es una lectura documental de fuentes oficiales, **no un dictamen jurídico**,
 y requiere validación del docente o asesor legal.
@@ -169,3 +231,5 @@ y requiere validación del docente o asesor legal.
 [boletin-18623]: https://www.senado.cl/appsenado/templates/tramitacion/index.php?boletin_ini=18623-07
 [datos-21855]: https://datos.bcn.cl/recurso/cl/ley/21855
 [ley-20584]: https://www.bcn.cl/leychile/navegar?idNorma=1039348
+[dc-21855]: https://www.diarioconstitucional.cl/legislativo/publican-ley-que-posterga-la-entrada-en-vigor-de-la-normativa-sobre-proteccion-de-datos-personales
+[ley-19628]: https://www.bcn.cl/leychile/navegar?idNorma=141599

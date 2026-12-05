@@ -1,12 +1,16 @@
 # Requisitos
 
-El texto normativo vive en el Informe 2 (42 RF, 16 RNF, 23 CU, 10 HU y 17 CP). La tabla resume el alcance que se
+El texto normativo vive en los informes: RF-01 a RF-33 y RNF-01 a RNF-12 en el Informe 1 (Anexo A), con RF-33
+actualizado a nueve hitos y RF-34 a RF-42 y RNF-13 a RNF-16 en el Informe 2 (Anexo C); CU y CP en el Informe 2 (Tablas
+13 y 33). Los IDs de esta página coinciden con los informes, y la equivalencia completa con su estado está en
+[trazabilidad](trazabilidad.md). La tabla resume el alcance que se
 puede rastrear a issues, decisiones y pruebas del repositorio; no sustituye la matriz normativa externa.
 
 - **Cumple:** implementación y prueba identificable para el alcance sintético indicado.
 - **Parcial:** hay evidencia para parte del requisito, pero queda una medición o verificación pendiente.
-- **No aplica:** retirado por decisión o fuera del piloto.
-- **Falta:** no hay evidencia suficiente. Si falta el cruce con el Informe 2, no implica que no exista la función.
+- **Obsoleto (D-xx):** el enunciado fue sustituido por una decisión registrada en `docs/decisiones.md`.
+- **No verificable:** el repositorio no permite comprobarlo (sin prueba ejecutable o sin ejecución posible en el
+  piloto).
 
 Las suites listadas son reproducibles; citarlas no afirma que se hayan reejecutado al actualizar la tabla.
 Para `*.test.ts` de `tests/integration/`, usa `pnpm test:integration <ruta>`; para `*.spec.ts`, usa
@@ -21,71 +25,72 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 
 | Requisito (resumen, no normativo) | Estado | Evidencia ejecutable o brecha |
 |---|---|---|
-| RF-01 · Alta y folio | Cumple | `registrar-solicitud.test.ts` (integración) |
-| RF-02 · Datos del alta y vía de ingreso | Cumple | `registrar-solicitud.test.ts` (integración) |
-| RF-03 · Prioridad operativa | No aplica | Retirado por decisión D-46; no se captura prioridad. |
-| RF-04 · Bandeja de solicitudes | Cumple | `bandeja.spec.ts` |
-| RF-05 · Actualización en tiempo real | Cumple | `bandeja.spec.ts`; `bandeja-realtime.test.ts` (integración) |
-| RF-06 · Despacho (KIN-014) | Cumple | `despacho-consola.spec.ts`; `despacho-atomico.test.ts` (integración) |
-| RF-07 · Marcas temporales de eventos | Cumple | `registrar-solicitud.test.ts`; `despacho-atomico.test.ts` |
-| RF-08 · Exclusividad en el despacho | Cumple | `despacho-concurrencia.test.ts` (integración, CP-04) |
-| RF-09 · Despacho (KIN-014) | Cumple | `despacho-atomico.test.ts` y `despacho-tripulantes.test.ts` (integración) |
-| RF-10 · Preparación en la FAT | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
-| RF-11 · Excepciones (KIN-021) | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
-| RF-12 · Excepciones (KIN-021) | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
-| RF-13 · Excepciones (KIN-021) | Cumple | `suspension.test.ts` y `suspension-regreso.test.ts` (integración) |
-| RF-14 · Buscar por folio/código y filtrar por estado | Cumple | `bandeja.spec.ts` |
-| RF-15 · Responsable y próxima acción | Cumple | `bandeja.spec.ts`; `despacho-cola.test.ts` (integración) |
-| RF-16 · Historial | Cumple | `historial.test.ts`; `historial-cronologia.test.ts` (integración) |
-| RF-17 · Consulta de auditoría | Cumple | `auditoria-consulta.test.ts` (integración) |
-| RF-18 · Indicadores | Cumple | `indicadores-kin026.spec.ts`; `kpi.test.ts` (integración; fuentes internas) |
+| RF-01 · Crear solicitud con código sintético (folio) | Cumple | `registrar-solicitud.test.ts` (integración) |
+| RF-02 · Origen y destino logístico | Cumple | `registrar-solicitud.test.ts` (integración) |
+| RF-03 · Prioridad operativa | Obsoleto (D-46) | Retirado por decisión D-46; no se captura prioridad. |
+| RF-04 · Propietario actual visible | Cumple | `bandeja-propietario.test.ts` (unitaria) |
+| RF-05 · Próxima acción visible | Cumple | `despacho-cola.test.ts` y `bandeja-realtime.test.ts` (integración, usan `proximaAccionBandeja`); `bandeja.spec.ts` |
+| RF-06 · Transiciones de estado permitidas | Cumple | `estados.test.ts` (unitaria); `transiciones-solicitud.test.ts` (integración) |
+| RF-07 · Marcas temporales de eventos | Cumple | `registrar-solicitud.test.ts`; `despacho-atomico.test.ts` (integración) |
+| RF-08 · Despacho, llegada y entrega como eventos separados | Cumple | `fat-hitos.test.ts` (integración); `estados.test.ts` |
+| RF-09 · Asignación de recurso sintético en despacho | Cumple | `despacho-atomico.test.ts` y `despacho-tripulantes.test.ts` (integración); `despacho-concurrencia.test.ts` (integración, CP-04) |
+| RF-10 · Checklist de preparación | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
+| RF-11 · Excepciones con motivo y responsable | Cumple | `suspension.spec.ts`; `suspension.test.ts` y `programar-rechazar.test.ts` (integración) |
+| RF-12 · Replanificar sin borrar historial | Cumple | `suspension.test.ts` (integración, reprogramar crea una hija) |
+| RF-13 · Cancelación o rechazo con motivo | Cumple | `programar-rechazar.test.ts` (integración) |
+| RF-14 · Buscar por código o estado | Cumple | `bandeja.spec.ts` |
+| RF-15 · Filtrar por rol y propietario | Cumple | `bandeja-propietario.test.ts` (unitaria); `rls.test.ts` (integración) |
+| RF-16 · Consultar historial completo | Cumple | `historial.test.ts`; `historial-cronologia.test.ts` (integración) |
+| RF-17 · Consulta de auditoría | Cumple (tras feat/defense-readiness) | `auditoria.test.ts` (unitaria, filtros de usuario, fecha y resultado); `auditoria-consulta.test.ts` (integración) |
+| RF-18 · Indicadores agregados | Parcial | `indicadores-kin026.spec.ts`; `kpi.test.ts` (integración). Brecha: KPI-P2, P3, S1, S2, S3 y S6 con fuente externa (D-108) |
 | RF-19 · Exportación estadística | Cumple | `exportacion-kin027.spec.ts` |
-| RF-20 · Reconstrucción de los 200 casos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
-| RF-21 · Aviso no clínico | No aplica | Retirado por D-26; sigue vigente el alcance sintético. |
-| RF-22 · Administración de usuarios | Cumple | `admin-usuarios.test.ts` (integración); `admin-kin028.spec.ts` |
-| RF-23 · Gestión de cama | Cumple | `gestion-cama.spec.ts` (CP-03) |
-| RF-24 · Entrega y receptor | Cumple | `entrega.spec.ts`; `entrega-sync.test.ts` (integración) |
-| RF-25 · Fecha de programación | Cumple | `despacho-consola.spec.ts`; `programacion-clave-cama.test.ts` (integración) |
-| RF-26 · CSV/XLSX sin identificadores | Cumple | `exportacion-estadistica.test.ts` (integración, datos agregados) |
-| RF-27 · Servicio/sala/cama de destino | Cumple | `gestion-cama.test.ts` (integración) |
-| RF-28 · Cargo del receptor de un intento | Cumple | `gestion-cama.test.ts` (integración) |
-| RF-29 · Persistir el canal de ingreso | Cumple | `registrar-solicitud.test.ts` (integración, incluye canal inválido) |
+| RF-20 · Escenarios de prueba reproducibles | Cumple | `scripts/seed/generar-casos.test.ts`; `seed.test.ts` (integración) |
+| RF-21 · Aviso no clínico | Cumple (D-122) | `aviso.test.ts` y `AvisoNoClinico.test.ts`. Restituido por D-122, que revierte D-26: el aviso se muestra en todas las vistas |
+| RF-22 · Usuarios sintéticos, roles y revocación | Parcial | `admin-usuarios.test.ts` (integración); `admin-kin028.spec.ts`. Brecha: un token ya emitido sigue válido hasta 1 h (D-61) |
+| RF-23 · Destino externo a la red local | Cumple | `gestion-cama.test.ts` (integración, recinto tipo «clinica» como destino) |
+| RF-24 · Quién recibe la entrega | Cumple | `entrega.spec.ts`; `entrega-sync.test.ts` (integración). Receptor sintético (D-14) |
+| RF-25 · Fecha y hora programadas | Cumple | `despacho-consola.spec.ts`; `programacion-clave-cama.test.ts` (integración) |
+| RF-26 · Exportación agregada sin identificadores | Cumple | `exportacion-estadistica.test.ts` (integración, datos agregados) |
+| RF-27 · Servicio, sala y cama de destino | Cumple | `gestion-cama.test.ts` (integración) |
+| RF-28 · Rol que autoriza en destino | Parcial | `gestion-cama.test.ts` (integración). Brecha: `receptor_cargo` es texto libre, no catálogo por rol (D-47) |
+| RF-29 · Canal de ingreso de la solicitud | Cumple | `registrar-solicitud.test.ts` (integración, incluye canal inválido) |
 | RF-30 · Tipo de móvil compatible | Cumple | `despacho-moviles.test.ts`; `despacho-atomico.test.ts` (integración) |
-| RF-31 · Requerimientos del alta | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
-| RF-32 · Checklist documental | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
-| RF-33 · Hitos de la FAT | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
-| RF-34 · PWA instalable y táctil | Parcial | [Instalable en lo técnico; sin prueba física][prueba-móvil]. |
-| RF-35 · Cola de la PWA sin conexión | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` |
-| RF-36 · Control de signos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
-| RF-37 · Incidente con descripción | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` |
-| RF-38 · Cierre y faltantes, incluso sin conexión | Cumple | `cierre.spec.ts`; `cierre-atencion.test.ts` |
-| RF-39 · FAT sin copiar la solicitud | Cumple | `fat.spec.ts` (CP-05); `fat-esquema.test.ts` (integración) |
-| RF-40 · Administración de catálogos | Cumple | `admin-catalogos.test.ts` (integración); `admin-kin028.spec.ts` |
-| RF-41 · Clave 4 condicionada a cama | Cumple | `gestion-cama.spec.ts`; `gestion-cama.test.ts` (integración) |
-| RF-42 · Motivo obligatorio en suspensión | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
+| RF-31 · Requerimientos del traslado | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
+| RF-32 · Documento de salud que acompaña al paciente | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
+| RF-33 · Hitos horarios del traslado (nueve) | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
+| RF-34 · Operar desde celular o tablet | Parcial | [Instalable en lo técnico; sin prueba física][prueba-móvil]. |
+| RF-35 · Registrar sin conexión y sincronizar después | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` (E2E) |
+| RF-36 · Control de signos con rangos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
+| RF-37 · Incidentes en ruta | Parcial | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` (integración). Brecha: un incidente que impide continuar no dispara la suspensión (Tabla 56) |
+| RF-38 · Receptor y cierre en destino | Cumple | `cierre.spec.ts`; `cierre-atencion.test.ts` (integración) |
+| RF-39 · FAT autocompletada | Parcial | `fat.spec.ts` (CP-05); `fat-esquema.test.ts` (integración). Brecha: KPI-P3 mide con fuente externa (D-108) |
+| RF-40 · Claves de traslado como catálogo | Cumple | `admin-catalogos.test.ts` (integración); `admin-kin028.spec.ts` |
+| RF-41 · Intentos de solicitud de cama | Cumple | `gestion-cama.spec.ts` (CP-03); `gestion-cama.test.ts` (integración) |
+| RF-42 · Motivo obligatorio de suspensión | Cumple | `suspension.spec.ts`; `suspension.test.ts` (integración) |
 
 ## Requisitos no funcionales (RNF)
 
 | Requisito (resumen, no normativo) | Estado | Evidencia ejecutable o brecha |
 |---|---|---|
-| RNF-01 · Datos sintéticos en el alta | Cumple | `registrar-solicitud.test.ts` (integración, filtro de PII) |
-| RNF-02 · Inmutabilidad de eventos | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
-| RNF-03 · Actor, tiempo y resultado | Cumple | `trazabilidad.test.ts`; `auditoria-consulta.test.ts` (integración) |
-| RNF-04 · Documentación final | Cumple | [Despliegue](despliegue.md), [diagramas](diagramas/) y tabla de brechas. |
-| RNF-05 · Evaluación en el piloto | Falta | Sin evaluación con participantes (KIN-035 y KIN-036). |
-| RNF-06 · Evaluación en el piloto | Falta | Sin evaluación con participantes (KIN-035 y KIN-036). |
+| RNF-01 · No almacenar ni mostrar identificadores reales | Cumple | `registrar-solicitud.test.ts` (integración, filtro de PII); `pii.test.ts` (unitaria, CP-02) |
+| RNF-02 · Validar transiciones y conservar eventos | Cumple | `evento-append-only.test.ts` (integración, CP-11); `transiciones-solicitud.test.ts` (integración) |
+| RNF-03 · Cada acción tiene actor, fecha y resultado | Cumple | `trazabilidad.test.ts`; `auditoria-consulta.test.ts` (integración) |
+| RNF-04 · Guía reproducible y respaldo del dataset sintético | Cumple | [Despliegue](despliegue.md); semilla fija en `scripts/seed/` (EC-09), `persistencia.test.ts` (unitaria) |
+| RNF-05 · Escenario de caída y recuperación documentado | Parcial | [RB-01](operacion/runbooks.md) documentado. Brecha: CP-15 sin ejecutar; el [ensayo local](operacion/runbooks.md#ensayo-con-destino-postgresql-local-desechable) no acredita la recuperación |
+| RNF-06 · Tareas y métricas de tiempo/error definidas | Parcial | [Protocolo](protocolo-evaluacion.md) con guion, tareas e instrumentos. Brecha: sin sesiones con participantes (KIN-035, KIN-036) |
 | RNF-07 · Accesibilidad | Parcial | `accesibilidad-kin032.spec.ts` (axe en Chromium; no certifica WCAG integral) |
-| RNF-08 · Rendimiento | Cumple | Producción: p95 920–996 ms; Lighthouse 1,00, LCP 1.608 ms. SLA de fallos ≤ 0,05 %. |
-| RNF-09 · Mantenibilidad: dominio aislado | Cumple | `src/lib/dominio-imports.test.ts` (unitaria) |
-| RNF-10 · Alcance institucional | No aplica | Fuera del piloto sintético por G0; no hay autorización institucional. |
+| RNF-08 · Rendimiento | Cumple | Producción: p95 920–996 ms; Lighthouse 1,00, LCP 1.608 ms. SLA de fallos ≤ 0,05 % (D-123) |
+| RNF-09 · Código y datos separados (dominio aislado) | Cumple | `src/lib/dominio-imports.test.ts` (unitaria) |
+| RNF-10 · Puntos de extensión (Won't en esta etapa) | No verificable | [ADR-06](adr/0006-sin-integracion-hhha.md): sin integración con el HHHA en esta etapa. Sin prueba ejecutable |
 | RNF-11 · Trazabilidad de todos los casos sintéticos | Cumple | `trazabilidad.test.ts` (integración, CP-17) |
-| RNF-12 · Suprimir celdas de 1 a 4 casos | Cumple | `kpi.test.ts` (integración); `indicadores-kin026.spec.ts` |
-| RNF-13 · Cola ordenada | Cumple | `almacen-idb.test.ts` (unitaria, 500 eventos); `sync-kin023.spec.ts` (E2E) |
-| RNF-14 · Historial inmutable (ADR-04) | Cumple | `evento-append-only.test.ts` (integración, CP-11) |
-| RNF-15 · UUID y reenvío idempotente (ADR-04) | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
-| RNF-16 · Accesibilidad móvil | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
+| RNF-12 · Privacidad de salida: supresión de celdas de 1 a 4 casos | Cumple | `kpi.test.ts` (integración); `indicadores-kin026.spec.ts` |
+| RNF-13 · Autonomía sin conexión (≥ 500 eventos en cola) | Cumple | `almacen-idb.test.ts` (unitaria, 500 eventos); `sync-kin023.spec.ts` (E2E) |
+| RNF-14 · Latencia de sincronización ≤ 60 s (KPI-S4) | Cumple | `sync-kin023.spec.ts` (E2E, CP-08: plazo de 60 s). KPI-S4 informativo en el tablero (D-108.4) |
+| RNF-15 · Idempotencia: reenvío sin filas nuevas | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
+| RNF-16 · Uso táctil (objetivos ≥ 44 px) | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
 
-**Revisión RF y RNF (25-nov-2026):** 51 Cumple · 2 Parcial · 3 No aplica · 2 Falta.
+**Revisión RF y RNF (5-dic-2026):** RF: 35 Cumple · 6 Parcial · 1 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
+verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
 
 ### Alcance de la evidencia atribuida
 
@@ -95,9 +100,14 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
   Sigue Parcial: falta añadir la PWA a inicio, abrirla y recorrer la FAT con toques en un iPhone físico.
 - **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
   `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
-- **RNF-04:** la verificación en producción consta al inicio de este documento.
-- **RNF-05 y RNF-06:** faltan sesiones con participantes y resultados. Ni el despliegue, ni el monitor ni el ensayo
-  de respaldo los sustituyen. El docente debe aprobar el [protocolo y consentimiento](protocolo-evaluacion.md)
+- **RNF-04:** la guía de despliegue está en [despliegue](despliegue.md) y la semilla fija de `scripts/seed/` regenera el
+  dataset sintético. La verificación en producción consta al inicio de este documento.
+- **RNF-05:** el [ensayo local](operacion/runbooks.md#ensayo-con-destino-postgresql-local-desechable) no acredita la
+  recuperación. La restauración en un destino aislado (CP-15) sigue pendiente; ni el despliegue ni el monitor la
+  sustituyen.
+- **RNF-06:** faltan sesiones con participantes y resultados. El [protocolo](protocolo-evaluacion.md) define las tareas
+  y métricas, pero no reemplaza las sesiones.
+  El docente debe aprobar el [protocolo y consentimiento](protocolo-evaluacion.md)
   (KIN-035), también la unidad si participan funcionarios, previa autorización escrita del HHHA (G0, KIN-043).
   Sin G0, el docente puede habilitar la alternativa con estudiantes una vez resuelto el alcance con la contraparte
   (KIN-041). El equipo ejecuta las sesiones y documenta SUS, finalización y tiempos frente al papel (KIN-036).
@@ -179,7 +189,7 @@ No se usó un iPhone físico ni se probó añadir la PWA a su pantalla de inicio
 | CP-11 | Integración | UPDATE sobre `evento` como administrador: rechazado por trigger, intento auditado | KIN-005 |
 | CP-12 | Integración | Tripulante consulta atención no asignada: 0 filas | KIN-013 |
 | CP-13 | E2E | Exportar noviembre: sin columnas identificables, hash registrado, < 30 s | KIN-027 |
-| CP-14 | Carga | Bandeja y detalle: 50 VUs, 10 min, p95 < 2 s; 0 % nominal, SLA del piloto en RNF-08. | KIN-031 |
+| CP-14 | Carga | Bandeja y detalle: 50 VUs, 10 min, p95 < 2 s; 0 % nominal (no cumplido, D-123); SLA operativo ≤ 0,05 % en RNF-08. | KIN-031 |
 | CP-15 | Recuperación | Restaurar la copia de la noche anterior: operativo < 4 h, conteos coincidentes. | KIN-033 |
 | CP-16 | Seguridad | Acceder a /admin con sesión de tripulación: redirección y registro en auditoría | KIN-003 (D-49) |
 | CP-17 | Aceptación | Reconstruir desde eventos las 200 solicitudes de la semilla: 100 % en orden, con actor y resultado | KIN-039 |

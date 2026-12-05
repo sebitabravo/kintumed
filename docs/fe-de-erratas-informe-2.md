@@ -1,0 +1,174 @@
+# Fe de erratas al Informe 2
+
+**Proyecto:** Kintumed (TIHI84, Proyecto de Título). **Informe:** Desarrollo e implementación del proyecto de título,
+entregado el 30 de septiembre de 2026. **Fecha de corte:** 5 de diciembre de 2026.
+
+Las siguientes afirmaciones del Informe 2 no coinciden con el producto en su estado actual. Cada entrada indica la
+ubicación en el informe (sección, tabla o fila), lo que dice, el estado real y la decisión o evidencia que lo respalda.
+Las decisiones D-xx están en `docs/decisiones.md` y las rutas son relativas a la raíz del repositorio. Esta fe de
+erratas se adjunta al informe; no reemplaza su texto.
+
+## 1. Erratas
+
+1. **Aviso no clínico (RF-21).**
+   - Ubicación: §5.1.6, viñeta «Límites del prototipo».
+   - Dice: «muestra un aviso permanente de “prototipo no clínico” (RF-21)».
+   - Estado real: concordante. El aviso se retiró el 16-oct-2026 por excepción escrita del usuario (D-26) y se restituyó
+     el 5-dic-2026 (D-122). Se muestra en todas las vistas.
+   - Evidencia: `src/components/ui/AvisoNoClinico.astro`, `src/layouts/BaseLayout.astro`, `src/lib/aviso.ts`.
+
+2. **Prioridad operativa (RF-03).**
+   - Ubicación: Tabla 81, fila «Priorizada».
+   - Dice: «la prioridad queda como atributo de la solicitud (RF-03)».
+   - Estado real: la prioridad no se captura. La unidad no tiene lista de prioridades en su hoja de registro, y RF-03
+     queda obsoleto.
+   - Evidencia: D-46 (18-oct-2026).
+
+3. **Diagnóstico resumen.**
+   - Ubicación: Tabla 48 (solicitud_traslado), campo `diagnostico_resumen`.
+   - Dice: «Resumen clínico sintético necesario para evaluar el móvil.»
+   - Estado real: el campo se eliminó con la migración 0004 (DROP COLUMN), aplicada en la base local el 16-oct-2026. No
+     figura en el esquema.
+   - Evidencia: D-19; `src/db/schema.ts`.
+
+4. **Número de tablas.**
+   - Ubicación: §3.4 (modelo de datos): «El modelo tiene 29 tablas agrupadas en tres dominios». Anexo A: «El diccionario
+     describe las 29 tablas del esquema».
+   - Estado real: el esquema define 35 tablas. El Anexo A describe 29. Las seis restantes son `motivo_rechazo`,
+     `preparacion_tipo`, `preparacion_atencion`, `cierre_periodo`, `sonda_estado` y `bloqueo_login`.
+   - Evidencia: `src/db/schema.ts` (35 `pgTable`).
+
+5. **Capa de comandos (Astro Actions).**
+   - Ubicación: Tabla 19 (componentes), filas «Consola web de coordinación» («Requiere: páginas SSR y Astro Actions») y
+     «Astro Actions» («Comandos de negocio de la consola»).
+   - Estado real: no se usa Astro Actions. Los puertos de entrada son los módulos de `src/actions/`, y los endpoints Zod
+     delgados están en `src/pages/api/`.
+   - Evidencia: D-117; `src/actions/registrar-solicitud.ts`, `src/actions/registrar-intento-cama.ts`,
+     `src/actions/sincronizar-eventos.ts`.
+
+6. **Vigencia de la Ley 21.719.**
+   - Ubicación: Tabla 36 (instrumentos jurídicos y éticos), filas de la Ley N.º 19.628 («a partir del 1 de diciembre de
+     2026») y de la Ley N.º 21.719 («vigente desde el 1 de diciembre de 2026»).
+   - Estado real: la Ley N.º 21.855, publicada en el Diario Oficial el 23 de noviembre de 2026, posterga la vigencia de
+     la Ley N.º 21.719 al 15 de octubre de 2027. Antes de imprimir, cotejar la cita con el texto oficial en la
+     Biblioteca del Congreso Nacional.
+   - Evidencia: `docs/despliegue.md` (sección de cumplimiento, con la referencia a datos.bcn.cl, ley 21855).
+
+7. **CI y respaldo automáticos.**
+   - Ubicación: Tabla 6, fila «Repositorio, CI/CD y respaldos»; Tabla 19, fila «Repositorio y GitHub Actions» («respaldo
+     nocturno»); Tabla 21, fila «GitHub Actions → PostgreSQL» («Volcado nocturno»); §5.1.6, viñeta «Resultados sin
+     maquillaje» («quedan registradas en el pipeline de CI/CD»).
+   - Estado real: el CI se dispara a demanda (`workflow_dispatch`) mientras la cuenta no tenga minutos de GitHub
+     Actions. El respaldo nocturno está deshabilitado y se ejecuta a mano con `scripts/db/backup.sh`. La verificación
+     válida es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las pruebas e2e.
+   - Evidencia: D-114; `.github/workflows/ci.yml`; `.github/workflows/backup.yml`.
+
+8. **Resultado esperado de CP-11.**
+   - Ubicación: Tabla 33, CP-11, «Resultado esperado».
+   - Dice: «Rechazado por *trigger*; intento registrado en la auditoría.»
+   - Estado real: UPDATE y DELETE sobre `evento` no modifican filas ni devuelven error (no-op silencioso). La auditoría
+     por sentencia registra cada intento, incluso si RLS oculta las filas.
+   - Evidencia: D-20; `supabase/migrations/00005_evento_append_only.sql`, `00016_evento_auditoria_sentencia.sql`;
+     `tests/integration/evento-append-only.test.ts`.
+
+9. **Tasa de errores de CP-14.**
+   - Ubicación: Tabla 33, CP-14, «Resultado esperado».
+   - Dice: «p95 < 2 s; 0 % de errores.»
+   - Estado real: el p95 cumple (995,5 ms y 920,0 ms). Las dos corridas en producción (50 VUs, 10 min) registraron
+     0,0216 % y 0,0390 % de fallos. El 0 % nominal no se cumple: se informa como no cumplido, y el SLA operativo es ≤
+     0,05 %.
+   - Evidencia: `docs/rendimiento.md`; D-123.
+
+10. **Staging y CP-15.**
+    - Ubicación: Tabla 22 (entornos de ejecución), fila «Preview» («Proyecto kintumed-staging»); Tabla 33, CP-15
+      («Restaurar el respaldo de la noche anterior en *staging*»).
+    - Estado real: el proyecto opera solo con producción; staging se descartó por decisión del dueño. CP-15 no se
+      ejecutó. El ensayo local desechable no acredita la recuperación operativa.
+    - Evidencia: `docs/requisitos.md`; `docs/operacion/runbooks.md` (ensayo con destino PostgreSQL local desechable).
+
+11. **Roles de la matriz RLS.**
+    - Ubicación: Tabla 20, matriz de políticas por rol, con cinco columnas («Operadora», «Gestor de cama»,
+      «Tripulación», «Jefatura», «Administrador»).
+    - Estado real: son seis roles. El auditor es el sexto, con acceso de solo lectura, y hereda la columna de Jefatura.
+      La matriz registra además el desvío acotado de escrituras mínimas (D-32).
+    - Evidencia: D-15; D-32; `supabase/migrations/00001_rls_por_roles.sql` (roles 1 a 6).
+
+12. **Paso 4b de CU-02.**
+    - Ubicación: Tabla 14 (especificación de CU-02), flujo alternativo 4b.
+    - Dice: «se advierte y se exige confirmar o corregir».
+    - Estado real: el alta bloquea el texto con apariencia de RUN, RUT o nombre de persona. El endpoint responde 422
+      `posible_pii`; nada se guarda, ni siquiera con confirmación del usuario.
+    - Evidencia: D-42 (17-oct-2026); `src/lib/solicitud/pii.ts`.
+
+13. **Reserva del número de FAT en el alta (CU-02, paso 6).**
+    - Ubicación: Tabla 14 (especificación de CU-02), flujo básico, paso 6.
+    - Dice: «asigna folio, reserva número de FAT y registra el evento solicitud_registrada».
+    - Estado real: el alta asigna el folio. El número de FAT se asigna al despachar (`atencion_traslado.numero_fat`).
+    - Evidencia: D-70 (24-oct-2026); `drizzle/0013_aberrant_captain_midlands.sql`.
+
+14. **Resultado esperado de CP-02.**
+    - Ubicación: Tabla 33, CP-02, «Resultado esperado».
+    - Dice: «Advertencia de posible RUT; no se guarda sin confirmación.»
+    - Estado real: el alta bloquea el texto y no ofrece confirmación (ver la errata 12).
+    - Evidencia: D-42; `src/lib/solicitud/pii.test.ts` («detecta un RUN con puntos y guion»).
+
+15. **Tipos de móvil (AEM).**
+   - Ubicación: Anexo A, Tabla 67 (`tipo_movil`): «ATS: transporte simple; BAS: básico; AVA: avanzado».
+   - Estado real: pendiente de confirmación del dueño. El catálogo incluye además AEM («Aeromédico», id 9004, nivel 4)
+     desde la migración 00059, con el mapeo de AVIÓN y AEROTAC de la planilla de digitación. D-31 registra AEM como no
+     cargado, y la planilla pide que KIN-042 confirme los códigos antes de cargarlos.
+   - Evidencia: `supabase/migrations/00059_tipo_movil_aeromedico.sql`; `docs/digitacion-unidad.md` (punto 11); D-31.
+
+16. **Teléfono del solicitante.**
+   - Ubicación: Anexo A, Tabla 48 (`solicitud_traslado`): no lista `solicitante_telefono`.
+   - Estado real: el campo está modelado como columna opcional (D-24). Según D-107, punto 9, el teléfono del solicitante
+     no se captura por tratarse de un dato personal; el alta de la aplicación no lo referencia y la semilla lo omite
+     (D-39).
+   - Evidencia: `src/db/schema.ts`; D-24; D-39; D-107 (punto 9).
+
+17. **Observación de la entrega.**
+    - Ubicación: Anexo A, Tabla 57 (`entrega_paciente`): no lista `observacion`.
+    - Estado real: el campo existe, con un máximo de 200 caracteres. Es obligatorio cuando el receptor no firma
+      conformidad (CU-20, alternativo 3a) y opcional con conformidad. La RPC también rechaza datos con apariencia de
+      identificadores.
+    - Evidencia: `supabase/migrations/00052_entrega_incidente_signos.sql` (líneas de la RPC de entrega);
+      `src/db/schema.ts` (`entregaPaciente`).
+
+18. **Fuente de los KPI.**
+    - Ubicación: Tablas 26 y 27 (KPI-P2, P3, S1, S2, S3 y S6), columna «Fuente». Por ejemplo, KPI-P3: «Fuente:
+      inventario del Anexo E del Informe 1 y pruebas de aceptación»; KPI-S1: «Fuente: monitor cada 5 min».
+    - Estado real: esos KPI se miden fuera de la tabla `evento` (monitor, k6, sesiones con participantes o inventario).
+      El tablero no los calcula.
+    - Evidencia: D-108 (16-nov-2026).
+
+19. **KPI-S4 en el tablero.**
+    - Ubicación: Tabla 27, KPI-S4, meta: «100 % sincronizados, 0 duplicados y ≤ 60 s tras recuperar la conexión».
+    - Estado real: el tablero muestra KPI-S4 como informativo, sin veredicto de meta. El veredicto de ≤ 60 s corresponde
+      a CP-08.
+    - Evidencia: D-108, punto 4; D-116; `tests/e2e/sync-kin023.spec.ts`.
+
+20. **Evaluación con usuarios (F6).**
+    - Ubicación: Tabla 32, fila «Beta y aceptación» («Validación con 3 a 5 funcionarios autorizados en tareas reales
+      simuladas», «F6 (semanas 15 y 16)»); Tabla 34, fila «F6 Evaluación» («15–16 (18 nov–1 dic)»).
+    - Estado real: F6 no se ejecutó. Requiere la autorización escrita del HHHA (gate G0, KIN-043) y el protocolo
+      aprobado (KIN-035).
+    - Evidencia: `docs/requisitos.md` (puntos de control G0 y G6); `docs/protocolo-evaluacion.md`.
+
+21. **Incidente que impide continuar.**
+    - Ubicación: Anexo A, Tabla 56 (`incidente`): «si impide continuar, dispara la suspensión (clave 16)».
+    - Estado real: el incidente se registra con el indicador, pero no dispara la suspensión. Queda pendiente.
+    - Evidencia: `src/lib/fat/incidente.ts`; `supabase/migrations/00045_incidente_sync.sql`; RF-37 en
+      `docs/trazabilidad.md`.
+
+## 2. Contenido del Informe 1 que el Informe 2 no repite
+
+El Informe 2 no reproduce los siguientes contenidos del Informe 1, que se mantienen en ese documento:
+
+- **Organización:** §2.1.1, «Descripción de la organización» (antecedentes, organigrama, misión y visión, diagnóstico de
+  la situación actual, cadena de valor, cuadro de mando integral, estándares y arquitectura tecnológica).
+- **Justificación:** §2.2, «Justificación del problema» (§2.2.1 Relevancia del problema y §2.2.2 Complejidad del
+  problema).
+- **Marco teórico:** §4, «Marco teórico» (§4.1 Investigación bibliográfica y §4.2 Fundamentos conceptuales).
+- **Registro de interesados:** §5.2.2.
+- **Guion de entrevista y consentimiento verbal:** Anexo D, §11.4 (guion de entrevista para la unidad de transporte, con
+  el consentimiento informado verbal que rige para las sesiones).

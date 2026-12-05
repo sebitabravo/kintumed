@@ -1,0 +1,259 @@
+# Defensa del proyecto (TIHI84): brief para el equipo
+
+Documento de preparación para la defensa (ES4, 3.1.3 y 3.1.4) y para la demostración (ES3, 3.1.1 y 3.1.2). Es una guía
+de
+argumentos y de límites, no un guion para leer. Todo lo que aquí figura como evidencia tiene una ruta del repositorio o
+una
+sección de los informes. Lo que no se pudo verificar aparece como pendiente.
+
+**Reglas de la defensa.** No afirmar más de lo que hay en el repositorio. Si no se sabe, decirlo y proponer el paso
+siguiente.
+Las cifras de costo, energía y papel son estimaciones.
+
+## 0. Numeración y estado de las fuentes
+
+- **Numeración de indicadores.** El repositorio usa 3.1.2.4 para innovación y 3.1.2.5 para las cinco evaluaciones. La
+  guía
+  (Guía de la Unidad 3 de TIHI84, con las escalas EA5 y EA6) lista tres indicadores bajo 3.1.2: innovación,
+  razonabilidad y buen uso de herramientas.
+  **Confirmar con el docente la numeración del EA5 antes de la defensa.** No se renumeró ningún documento.
+- **ES3.** Dato a confirmar con la retroalimentación del docente: ES3 se registró como «Bueno» en 3.1.1.1 y 3.1.2.5. La
+  retroalimentación del docente sobre qué faltó para
+  «Excelente» no está en el repositorio: pedirla antes de la defensa.
+- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`). El Informe 2 cita 5.0. Ver pregunta 4 de
+  la sección 6.
+- **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. La prueba de RNF-16 se hizo en el
+  simulador
+  de Safari iOS (`docs/requisitos.md`, «Prueba móvil en producción»). Decir ambas cosas tal cual.
+
+## 1. ES3 · Criterio 3.1.1 · Plataformas (3.1.1.1 y argumento de negocio)
+
+**Argumento.** Cada plataforma responde a una necesidad que la unidad expresó. El Informe 2 (Tabla 1) las resume.
+
+| Necesidad de la unidad | Consecuencia técnica | Plataforma elegida |
+|---|---|---|
+| Tripulación sin computador; uso con celular | Cliente móvil táctil | PWA (Astro + Preact, Service Worker) |
+| Red deficiente en la unidad (RNF-13, RNF-14) | Cola local e inserción idempotente | IndexedDB + `POST /api/sync` con UUID del dispositivo |
+| Sin integración con el HHHA (ADR-06) | Sin dependencia de TIC del hospital | Vercel y Supabase gestionados |
+| Solo lectura y escritura según rol | Control de acceso doble | Middleware (RBAC) + RLS en PostgreSQL |
+
+**Por qué PWA y no app nativa.** Tabla 2 (Informe 2), puntaje ponderado: PWA 4,65; web sin conexión 3,85; React
+Native/Expo 3,55;
+nativa Android 3,05. La nativa gana en operación sin conexión (5 frente a 4) y en hardware (5 frente a 3), pero exige
+dos bases de
+código y distribuir un APK. Con dos integrantes y nueve semanas, eso no se justificó. Límite: la PWA tiene soporte más
+restringido en
+iOS (Informe 2, §2.1.2).
+
+**Por qué Astro + Preact y no Next.js.** Tabla 3, puntaje ponderado: Astro + Preact 4,35; Next.js 4,15; SvelteKit 4,00;
+Laravel 3,30. El criterio de mayor peso (25 %) es el JavaScript enviado al cliente, donde Astro gana 5 a 3.
+
+**Cálculo de sensibilidad (verificado).** Diferencia Astro − Next = 2·w + Σ(resto), con los demás pesos reescalados en
+proporción.
+Los demás criterios suman −0,30 (experiencia −1 × 20 %, PWA +1 × 15 %, render en servidor −1 × 15 %, ecosistema −1 × 10
+%).
+Entonces, diferencia(w) = 2w + (1 − w)/0,75 · (−0,30) = **2,4·w − 0,4**. Con w = 25 % la diferencia es 0,20 (4,35 −
+4,15). El
+empate ocurre en **w = 1/6 ≈ 16,7 %**: por encima de eso, Astro gana.
+Si el peso que se mueve sale solo del criterio de experiencia, la diferencia es 3·w − 0,55 y el empate queda en **w ≈
+18,3 %**.
+Resumen para la defensa: **Astro supera a Next.js mientras el peso del JavaScript enviado sea mayor de ≈ 17–18 %**, y el
+margen
+actual es 0,20 puntos.
+
+**Lo que hay que admitir.**
+- Las matrices las puntuó el propio equipo. El Informe 2 lo dice: «valoración documental del equipo, no una medición».
+- El equipo conoce Next.js mejor que Astro (experiencia 5 frente a 4). Eso favorece a Next.js y está reflejado en la
+  tabla.
+- El tamaño del bundle no está medido en un dispositivo representativo: el Informe 2 lo declara como pendiente.
+- El plan Hobby de Vercel que usa el prototipo es «solo para uso personal no comercial» (Informe 1, Tabla 19). Un
+  despliegue
+  institucional necesita otro plan. Ver `docs/sustentabilidad.md`, sección 3.
+
+**Plataforma de datos (Tabla 4).** Supabase + Vercel 4,50; Firebase 3,80; servidor del HHHA 3,60; VPS con Docker 3,55.
+El punto
+fuerte es RLS: la base restringe filas por rol aunque falle la aplicación. El punto débil que hay que admitir es que el
+plan Free
+no incluye respaldos y pausa el proyecto tras una semana sin uso (Informe 2, §2.1.4): ver la sección 6.
+
+**Metodología (Tabla 5).** Híbrido adaptativo 4,85; Kanban 3,85; Scrum 3,45; cascada 3,05. Los puntajes también son
+autoevaluados.
+
+## 2. ES3 · Criterio 3.1.2 · Funcionalidad y sustentabilidad
+
+### 2.1 Las cinco evaluaciones (indicador de razonabilidad)
+
+La guía pide evaluar técnica, operativa, económica, legal y ambiental. Dónde está cada una:
+
+| Evaluación | Dónde está la evidencia | Estado honesto |
+|---|---|---|
+| Técnica | `docs/sustentabilidad.md` §1; `docs/modelo.md`; `docs/adr/` (seis ADR); `docs/rendimiento.md`, «Resultados en producción» | Diseño y pruebas en el repositorio. El despliegue en staging no está verificado. |
+| Operativa | `docs/sustentabilidad.md` §2; `docs/despliegue.md`; `docs/operacion/` | Procedimientos escritos. El mapa del proceso aún no está validado por la unidad (G2). |
+| Económica | Informe 2, §2.1.6 (Tablas 6 y 7); `docs/sustentabilidad.md` §3 | Piloto: $0 en infraestructura. Implementación: ≈ $50.006/mes, precio de lista, no cotización. |
+| Legal | `docs/sustentabilidad.md` §4; `docs/decisiones.md` (D-16 y la fila de G0) | Revisión documental, no dictamen. Sin autorización del HHHA (G0). |
+| Ambiental | `docs/sustentabilidad.md` §5 | Cualitativa. Sin mediciones. Las cifras son estimaciones marcadas como tales. |
+
+### 2.2 Buen uso de herramientas (estabilidad, rendimiento, diseño)
+
+- Rendimiento medido en producción con k6: dos corridas de 50 usuarios virtuales durante 10 minutos; p95 de 995,5 ms y
+  920,0 ms
+  frente a un umbral de 2.000 ms (`docs/requisitos.md`, RNF-08). La tasa de fallos fue de 0,0216 % y 0,0390 %, por
+  encima del
+  0 % nominal; el dueño adoptó un SLA de fallos ≤ 0,05 % por ráfagas EOF de la plataforma (decisión registrada en
+  KIN-031).
+- Lighthouse en producción: rendimiento 1,00; accesibilidad 1,00; buenas prácticas 0,92.
+- Seguridad: pruebas adversariales en `docs/seguridad.md` (sección «Pruebas adversariales»). Son 21 entradas en la tabla
+  de pruebas adversariales, cada una con estado «corregido» o «defendido» y su prueba.
+
+### 2.3 Innovación (indicador 3.1.2.4 según el repositorio)
+
+Usar lo que `docs/innovacion.md` ya fija: la combinación de tres decisiones en un mismo flujo (registro sin red, reenvío
+idempotente, historial inmutable con acceso por rol). El propio documento dice que es «un diseño implementado en el
+prototipo, no
+novedad de mercado». No afirmar superioridad frente a la operación actual ni frente a un HIS.
+
+### 2.4 Estándares y buenas prácticas
+
+| Estándar | Uso en Kintumed | Estado honesto |
+|---|---|---|
+| ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
+| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 55 Cumple · 34 Parcial · 11 No cumple · 27 No aplica. Sin certificación. |
+| WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
+| ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
+| ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
+| ISO/IEC/IEEE 29119-3 | Estructura del plan de pruebas (Informe 2, §5.1). | Estructura adoptada. Ejecución incompleta: falta staging y falta la evaluación de F6. |
+| ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restauración no validada. |
+| ISO 8601 | Marcas de tiempo en UTC (Informe 2). | Declarado. No auditado en esta revisión. |
+
+## 3. Evidencia de seguridad para el examinador
+
+- **Qué está probado:** las pruebas adversariales de `docs/seguridad.md` corren contra Postgres real o el navegador. Las
+  marcadas
+  «corregido» fallaron antes del arreglo y pasan después (por ejemplo, DB-04: un gestor de cama leía signos vitales por
+  la API de eventos; DB-05: la operadora pasaba la solicitud a «en curso» sin hito).
+- **Qué no está probado:** el baseline de ZAP local terminó con 0 FAIL, pero **tres advertencias de riesgo medio o
+  alto** siguen aceptadas
+  (`docs/seguridad.md`, «Resultados del baseline local»). Según ese documento, con esas tres el control no queda
+  aprobado.
+  El baseline de staging está pendiente.
+- **Migraciones:** `00064` a `00070` están probadas en la base local y no aplicadas a producción (decisión del dueño).
+
+## 4. ES4 · Criterio 3.1.3 · Decisiones técnicas y de gestión con ética
+
+Argumentar cada decisión con su implicancia para otras personas y qué se admite. No hay que defender todas como óptimas:
+el criterio
+es reflexionar sobre ellas.
+
+| Decisión | Implicancia para otros | Qué admitir en la defensa |
+|---|---|---|
+| Solo datos sintéticos (`AGENTS.md`; D-11; RNF-01) | Nadie queda expuesto en el piloto. | El piloto no prueba resultados clínicos ni el flujo institucional completo. G0 sigue pendiente. |
+| Sin integración con el HIS ni con la red del HHHA (ADR-06) | Evita exponer sistemas clínicos a un prototipo. | El papel y los canales informales siguen existiendo. El beneficio depende de la adopción de la unidad. |
+| Cola IndexedDB en claro en el teléfono (S-10; KIN-044) | Si el teléfono se pierde o se comparte, los eventos pendientes son legibles. | Es un riesgo residual. Hoy los datos son sintéticos. Si los teléfonos son personales, el riesgo cambia (ver `docs/sustentabilidad.md` §5). |
+| El administrador escribe la contraseña inicial (`src/lib/admin/servicio-usuarios.ts`; V2.3.1) | El administrador conoce credenciales ajenas. | No cumple el requisito ASVS. Mejora posible, no decidida: generar la contraseña en el servidor y exigir cambio en el primer ingreso. |
+| Sin MFA para cuentas administrativas (V4.3.1) | Una cuenta admin comprometida accede a todo. | TOTP está deshabilitado. El comentario de `supabase/config.toml` indica que requiere plan Pro. Es una decisión de costo pendiente. |
+| Bloqueo estricto de texto con RUN o nombres (D-42; `src/lib/solicitud/pii.ts`) | Protege a pacientes, pero bloquea observaciones legítimas con mayúsculas. | Hay falsos positivos. Los nombres en mayúsculas o minúsculas no se detectan (riesgo residual). |
+| Exportación agregada sin campos identificables (HU-10; RNF-12) | Un grupo pequeño puede reidentificar a alguien. | Las celdas de 1 a 4 casos se suprimen, pero la exportación no prueba anonimato (`docs/innovacion.md`). |
+| Excepción escrita del dueño: nombre y cargo del personal receptor (D-14) | Son datos de personas trabajadoras, no de pacientes. | Es una excepción a la regla general «sin nombres». Dato sintético. |
+| Cierre de sesión solo por POST con confirmación (`src/pages/api/auth/logout.ts`) | Evita cierres accidentales de la PWA con cola pendiente. | Añade un paso a la tripulación. Es una decisión de usabilidad. |
+| Equipo de dos integrantes (Informe 2: excepción autorizada) | Carga concentrada y revisión cruzada limitada. | La guía prevé tres integrantes con rotación de jefatura. Describir cómo se repartió el trabajo. |
+| Uso de IA generativa como apoyo (Informe 1, Tabla 18: revisión de código, escenarios sintéticos, redacción) | Autoría y responsabilidad del contenido. | Decir qué revisó el equipo y qué verificó cada integrante. |
+| Plan Free de Supabase para el piloto | Sin respaldos gestionados; el proyecto se pausa tras una semana sin uso. | Es un riesgo de disponibilidad. Mitigación: chequeo diario y respaldo manual (`docs/despliegue.md`). |
+| Matrices de decisión puntuadas por el equipo (Tablas 2 a 5) | Sesgo de autoría. | Admitirlo en voz alta. El Informe 2 ya lo declara. |
+
+## 5. ES4 · Criterio 3.1.4 · Retroalimentación del equipo (plantilla a completar)
+
+**Esta plantilla la completa el equipo con hechos.** No inventar contenido: cada campo se llena con una fuente
+verificable
+(acta, commit, issue, PR o revisión). Lo que no tenga evidencia se deja fuera.
+
+### 5.1 Retroalimentación individual (una por integrante)
+
+| Campo | Contenido |
+|---|---|
+| Integrante | `<nombre>` |
+| Período | `<fecha inicio> a <fecha fin>` |
+| Rol de jefatura en el período | `<rol o «no aplica»>` |
+| Fortaleza observada | `<conducta concreta>` · evidencia: `<commit, issue, PR o acta>` |
+| Aspecto a mejorar | `<conducta concreta>` · evidencia: `<fuente>` |
+| Acuerdo para el siguiente período | `<acción medible>` |
+| Fecha de revisión del acuerdo | `<fecha>` |
+| Recibida por | `<integrante>` · `<fecha>` |
+
+### 5.2 Retroalimentación grupal
+
+| Ámbito | Qué funcionó | Qué cambiar | Acuerdo | Responsable | Fecha |
+|---|---|---|---|---|---|
+| Coordinación | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
+| Calidad técnica | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
+| Comunicación con la unidad | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
+
+Con dos integrantes, la rotación de jefatura que pide la guía no se aplica tal cual. Describir cómo se hizo la rotación
+real, si la hubo.
+
+## 6. Preguntas probables del examinador (y respuesta con evidencia)
+
+1. **¿Por qué PWA y no app nativa?** Tabla 2: 4,65 frente a 3,05. Límite: soporte de iOS más restringido. El piloto está
+   pensado
+   para Android con Chrome.
+2. **¿Por qué Astro y no Next.js, que propusiste en el Informe 1?** Tabla 3: 4,35 frente a 4,15. El resultado depende
+   del peso
+   del JavaScript: el empate está en ≈ 17–18 %. El equipo conoce mejor Next.js. Admitirlo.
+3. **¿Qué pasa si alguien accede a la base?** Las filas se restringen por RLS y los datos son sintéticos. Si fueran
+   reales, habría
+   que cumplir antes la Ley 21.719 y la autorización del HHHA (G0).
+4. **¿Cumplen OWASP?** Cumple 55 de los 127 requisitos de nivel 1 de ASVS 4.0.3; 34 quedan parciales y 11 no se cumplen
+   (`docs/asvs-l1.md`). No hay certificación. El Informe 2 cita ASVS 5.0: si el docente lo pide, el mapeo a 5.0 no está
+   hecho.
+5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
+   local tiene
+   tres alertas de riesgo medio aceptadas y el de staging está pendiente. No decir que la aplicación está aprobada.
+6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Falta». Sin autorización escrita del
+   HHHA
+   (G0), no hay sesiones con personal de la unidad. La alternativa con estudiantes (KIN-041) requiere que el docente la
+   habilite.
+   Las metas de tiempo (KPI-P2 ≤ 2 min) son metas, no resultados.
+7. **¿Hay un ambiente de staging?** Está documentado en `docs/configuracion-staging.md`, pero el baseline de ZAP en
+   staging y la
+   verificación de cabeceras reales siguen pendientes.
+8. **¿Tienen respaldos?** El workflow `backup.yml` solo se ejecuta a mano y está deshabilitado por la cuota de Actions
+   (D-114).
+   Hay un script `scripts/db/backup.sh` que se corre manualmente. **La restauración no está validada**, así que el RPO
+   de 24 h
+   es una meta. Decirlo así.
+9. **¿Los KPI los midió alguien ajeno al equipo?** No. Los KPI de uso (tiempo de reconstrucción, redigitación) son metas
+   que requieren
+   sesiones con participantes. El rendimiento (p95, Lighthouse) lo midió el equipo con k6 y Lighthouse en producción.
+   Pedir que el
+   docente valide el método.
+10. **¿Cuánto cuesta?** Piloto: $0 en infraestructura (planes gratuitos). Implementación: ≈ $50.006/mes (Vercel Pro y
+    Supabase Pro,
+    precio de lista con IVA; Informe 2, Tabla 6). No es una cotización. El presupuesto a precios de mercado es
+    $11.942.500, dominado por el
+    tiempo profesional (95,3 %); el desembolso en caja fue $79.100 (Informe 1, Tabla 18).
+11. **¿Qué pasa con la ley de datos?** La Ley 21.855, publicada el 23-nov-2026, posterga la vigencia de la Ley 21.719 al
+    15-oct-2027
+    (`docs/sustentabilidad.md` §4; fecha pendiente de confirmar en el Diario Oficial). Con datos sintéticos no hay
+    tratamiento de
+    datos personales. El Informe 2 dice 1-dic-2026: eso está superado.
+12. **¿El papel desaparece?** No. El piloto no reemplaza los formularios del hospital ni se integra con sus sistemas. El
+    efecto
+    esperado es menos transcripción, y ese efecto todavía no está medido.
+
+## 7. Trabajo futuro (propuestas, no implementadas)
+
+Tres mejoras que se pueden presentar como evolución del piloto. Cada una corrige un supuesto técnico frecuente y
+nombra su costo. Ninguna está en el alcance actual ni en los informes; agregarlas exige issue, decisión y, cuando
+haya datos reales, el acuerdo del HHHA (G0).
+
+| Propuesta | Supuesto a corregir | Diseño viable | Costo y riesgo |
+|---|---|---|---|
+| Visibilidad de la flota en mapa | Una PWA no puede enviar la ubicación en segundo plano: los navegadores pausan la página fuera de pantalla y no existe una API web estándar de geolocalización en segundo plano. La tripulación ya usa la PWA (no es una app de escritorio). | Enviar la posición solo con la FAT abierta y en ruta (`navigator.geolocation.watchPosition` en primer plano), o una app nativa si el seguimiento continuo es requisito. Mapa con OpenStreetMap para no depender de un proveedor de pago. | La ubicación de la tripulación es dato personal de trabajadores: exige base de licitud, información previa y retención acotada. Consumo de batería y datos. Proveedor de mapas como tercero que recibe datos. |
+| Notificaciones push de cambios críticos (suspensión, desvío) | Hoy la suspensión ya avisa a la tripulación dentro de la app (CP-10, `tests/e2e/suspension.spec.ts`); falta el aviso con la app cerrada. No hace falta Firebase: Web Push es un estándar (VAPID) que el Service Worker ya puede recibir. | Tabla de suscripciones por dispositivo y usuario, envío desde una función del servidor al ocurrir el evento, y consentimiento explícito al activar. | En iPhone solo funciona con la PWA instalada en la pantalla de inicio (iOS 16.4 o superior). Claves VAPID como secreto nuevo. Requiere dependencia o implementación del cifrado de Web Push (aprobación del dueño). |
+| Firma del receptor en la entrega (CU-20) | Una imagen de firma dibujada en `<canvas>` es una firma electrónica simple (Ley 19.799): no da no repudio fuerte y es un dato personal del receptor. | Autenticar al receptor con su propia credencial o un código de un solo uso, y guardar en el evento append-only un hash del acta de entrega. Si se exige firma manuscrita, guardarla en almacenamiento privado, no como Base64 dentro de la base. | Más datos personales del personal receptor (hoy limitado por D-14). Validez legal sujeta a la normativa institucional del HHHA. |
+
+## 8. Pendientes antes del 9-dic-2026
+
+- Confirmar con el docente la numeración EA5 (3.1.2.4 y 3.1.2.5) y la versión de ASVS.
+- Verificar en el Diario Oficial la fecha 15-oct-2027 de la Ley 21.855 antes de citarla como hecho.
+- Correr las pruebas de integración y E2E sobre el estado final del código, y pegar el resultado en la presentación.
+- Completar la plantilla de la sección 5 con hechos del equipo, no antes.

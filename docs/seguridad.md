@@ -1,5 +1,7 @@
 # Baseline de seguridad con OWASP ZAP
 
+Para límites de negocio, superficies y riesgos del piloto, consulte el [modelo de amenazas](modelo-amenazas.md).
+
 Prueba del plan del Informe 2. **No ejecutar contra producción**, servicios de terceros ni con datos reales.
 Por defecto el script solo acepta una URL HTTP(S) de `127.0.0.1` o `localhost`, sin credenciales, consulta ni
 fragmento. Usa un contexto de Docker local y datos sintéticos, incluso para el baseline de staging.

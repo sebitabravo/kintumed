@@ -31,7 +31,7 @@ la verificación en staging: el baseline de ZAP en staging sigue pendiente (`doc
   parcial; la compensación se describe en la evidencia.
 - **No aplica:** la aplicación no tiene la funcionalidad que el requisito regula. Cada caso dice por qué.
 
-**Resumen (56 Cumple · 5 Integrado, verificación pendiente · 34 Parcial · 6 No cumple · 26 No aplica).**
+**Resumen (57 Cumple · 5 Integrado, verificación pendiente · 33 Parcial · 6 No cumple · 26 No aplica).**
 
 ## Qué se verificó y qué no
 
@@ -216,15 +216,15 @@ Estados: Cumple 1 · No aplica 2.
 
 ### V11 · Lógica de negocio (5 de nivel 1)
 
-Estados: Parcial 5.
+Estados: Cumple 1 · Parcial 4.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
 | V11.1.1 | Pasos de negocio en orden secuencial | Parcial | Máquina de estados única (`src/lib/estados.ts`) y pruebas `tests/integration/transiciones-solicitud.test.ts` y `tests/integration/fat-hitos.test.ts`; los triggers de `00068` y `00069` solo están aplicados en local. |
 | V11.1.2 | Pasos en tiempo humano realista | Parcial | Cota de hora del dispositivo (`00064`, caso HITO-FUTURO en `docs/seguridad.md`); sin tiempos mínimos por paso. |
-| V11.1.3 | Límites por usuario en acciones de negocio | Parcial | Topes de 50 eventos por lote y 64 KiB de cuerpo, y bloqueo por cuenta en el login; sin límite de acciones de negocio por usuario. |
+| V11.1.3 | Límites por usuario en acciones de negocio | Parcial | Topes de 50 eventos por lote y 128 KiB de cuerpo, y bloqueo por cuenta en el login; sin límite de acciones de negocio por usuario. |
 | V11.1.4 | Anti-automatización frente a llamadas masivas | Parcial | Sin límite de tasa global (riesgo residual en `docs/seguridad.md`); límites de Supabase Auth y bloqueo por cuenta. |
-| V11.1.5 | Límites de negocio según modelo de amenazas | Parcial | Amenazas trabajadas en pruebas adversariales (`docs/seguridad.md`); sin modelo de amenazas formal en el repositorio. |
+| V11.1.5 | Límites de negocio según modelo de amenazas | Cumple | [Modelo de amenazas](modelo-amenazas.md), TM-002, TM-003, TM-005 y TM-006. Los casos de reintento, concurrencia, transiciones, filtro de texto y supresión se verifican en los enlaces de evidencia del modelo. |
 
 ### V12 · Archivos y recursos (11 de nivel 1)
 

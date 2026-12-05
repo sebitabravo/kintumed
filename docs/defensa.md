@@ -121,7 +121,7 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | Estándar | Uso en Kintumed | Estado honesto |
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
-| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 56 Cumple · 5 integrados con verificación pendiente · 34 Parcial · 6 No cumple · 26 No aplica. Sin certificación. |
+| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 57 Cumple · 5 integrados con verificación pendiente · 33 Parcial · 6 No cumple · 26 No aplica. Sin certificación. |
 | WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |

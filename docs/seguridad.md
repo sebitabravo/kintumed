@@ -97,20 +97,24 @@ Comparación de ZAP contra la aplicación local, antes y después de incorporar 
 FAIL y WARN cuentan reglas; `×` indica las apariciones registradas para cada advertencia. El guion indica
 que la advertencia no figura en el resultado de esa corrida.
 
-| Resultado o advertencia | Antes | Después |
-| --- | ---: | ---: |
-| PASS | 61 | 63 |
-| FAIL | 0 | 0 |
-| WARN | 6 | 4 |
-| WARN de riesgo medio o alto | No informado | 3 |
-| `X-Content-Type-Options` | ×12 | ×1 |
-| `CSP Header Not Set` | ×1 | — |
-| `CSP: Failure to Define Directive with No Fallback` | ×8 | — |
-| `Permissions Policy Header Not Set` | ×11 | — |
-| `Cross-Origin-Resource-Policy Missing` | ×9 | — |
-| `Absence of Anti-CSRF Tokens` | ×2 | ×2 |
-| `CSP: script-src unsafe-inline` | — | ×8 |
-| `Cross-Origin-Embedder-Policy Missing` | — | ×7 |
+| Resultado o advertencia | Antes | Después | Pruebas adversariales |
+| --- | ---: | ---: | ---: |
+| PASS | 61 | 63 | 63 |
+| FAIL | 0 | 0 | 0 |
+| WARN | 6 | 4 | 4 |
+| WARN de riesgo medio o alto | No informado | 3 | 3 |
+| `X-Content-Type-Options` | ×12 | ×1 | ×1 |
+| `CSP Header Not Set` | ×1 | — | — |
+| `CSP: Failure to Define Directive with No Fallback` | ×8 | — | — |
+| `Permissions Policy Header Not Set` | ×11 | — | — |
+| `Cross-Origin-Resource-Policy Missing` | ×9 | — | — |
+| `Absence of Anti-CSRF Tokens` | ×2 | ×2 | ×2 |
+| `CSP: script-src unsafe-inline` | — | ×8 | ×10 |
+| `Cross-Origin-Embedder-Policy Missing` | — | ×7 | ×11 |
+
+La columna «Pruebas adversariales» es la corrida del 4-dic-2026 (commit `114cecd`, `pnpm test:zap
+http://127.0.0.1:4321/login`, servidor de desarrollo, código de salida 1). Las mismas cuatro advertencias aceptadas;
+más apariciones porque la araña alcanzó más páginas públicas (`/manual`, `/estado`). Sin advertencias nuevas.
 
 Las 3 advertencias de riesgo medio o alto impiden dar por aprobado el control, aunque ZAP registre 0 FAIL.
 La aceptación documentada abajo no modifica el resultado del control automatizado.
@@ -128,6 +132,64 @@ La aceptación documentada abajo no modifica el resultado del control automatiza
   beneficios a la aplicación sin un contexto aislado entre orígenes.
 - **`X-Content-Type-Options`:** el único caso restante sin `nosniff` corresponde a un recurso estático del
   servidor de desarrollo. En la plataforma lo agrega el CDN; queda pendiente verificar la cabecera en staging.
+
+## Pruebas adversariales
+
+Antes de la defensa (diciembre de 2026) se atacó la aplicación como lo haría un examinador. Cada ataque es una
+prueba automatizada que corre contra Postgres real (integración) o el navegador (E2E). Las marcadas como
+**corregido** fallaron primero contra el código anterior y pasan con el arreglo; las **defendido** pasaban ya y
+quedan como evidencia. Datos siempre sintéticos.
+
+| ID | Ataque | Defensa | Estado | Prueba |
+|---|---|---|---|---|
+| HITO-FUTURO | Hito con `ocurridoEn` en 2099: congela la cadena de hitos (`hito_hora_incoherente` después) | Hora del dispositivo entre la recepción de la solicitud − 5 min y la hora del servidor + 5 min, en la base (`00064`) y en `/api/sync` y `/api/atenciones/{id}/hitos` | corregido | `tests/integration/ataques-tiempo.test.ts`, `src/pages/api/sync.test.ts`, `src/lib/fat/fat-endpoints.test.ts` |
+| S-01 | Hito con hora de 1970 | Misma cota, límite inferior | corregido | `tests/integration/ataques-tiempo.test.ts` |
+| S-02 | `cerrar_atencion` con hora 1970 o 2099: `cerrada_en` arbitrario sesga los KPI | Misma cota (el cierre también escribe `evento`) | corregido | `tests/integration/ataques-tiempo.test.ts` |
+| S-03 | RPC `sincronizar_eventos` llamada directo por PostgREST (sin Zod) con `'infinity'` | La cota vive en la base, con `isfinite` | corregido | `tests/integration/ataques-tiempo.test.ts` |
+| SYNC-DEPTH | `datos` anidado 5.000 niveles: `RangeError` → 500 → la cola de la PWA lo reintenta para siempre | Error de validación atrapado → 400 `datos_invalidos`, rechazo definitivo | corregido | `src/pages/api/sync.test.ts` |
+| HITO-409 | `hito_hora_incoherente` por el endpoint HTTP devolvía 500 | Mapeado a 409 | corregido | `src/lib/fat/fat.test.ts` |
+| DB-03 | Tripulación edita `observaciones_traslado` de una atención cerrada, con un RUN | Trigger: cerrada → `estado_invalido`; PII → `posible_pii` (`00065`) | corregido | `tests/integration/ataques-observaciones.test.ts` |
+| DB-04 | `gestor_cama` lee signos vitales y receptor con `GET /rest/v1/evento` | `evento_select` le deja solo eventos de la solicitud (`00067`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-05 | Operadora pasa la solicitud a `en_curso` o `entregada` con un PATCH, sin hito ni entrega | Solo los triggers del hito y la entrega (`00068`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-06 | Operadora cambia `programada_para` o `clave_final_id` después de programar, sin evento | Solo RPC que registran evento (`00069`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-07 | Admin se desactiva o degrada al último admin con un PATCH, sin auditoría | Sin política de UPDATE; solo RPC auditadas de `00031` (`00070`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
+| BODY-CAP | JSON de 4 MB a cualquier endpoint: se parseaba entero | Lector acotado `src/lib/cuerpo.ts` (64 KiB; login 16 KiB; sync 128 KB) → 413 `cuerpo_demasiado_grande` | corregido | `src/pages/_cuerpo-demasiado-grande.api.test.ts`, `src/lib/cuerpo.test.ts`, `src/lib/cuerpo-guarda.test.ts` |
+| AVISOS-PROTO | `/admin/usuarios?aviso=constructor` mostraba un aviso vacío | `Object.hasOwn` sobre el mapa de avisos | corregido | `src/pages/admin/_admin-avisos.test.ts`, `tests/e2e/examinador.spec.ts` |
+| S-05/S-06 | RUN con guion Unicode (U+2013, U+2212), dígitos de ancho completo o prefijo pegado (`RUN0000000-K`); nombre con estado clínico en medio («Juan Grave Pérez») o inicial acentuada | Normalización NFKC y de guiones antes de buscar, en TS y en SQL (`00066`) | corregido | `src/lib/solicitud/pii.test.ts`, `tests/integration/pii-evasiones.test.ts` |
+| PATH-NORM | `/adm%69n/usuarios`, `/admin//usuarios`, `/ADMIN/usuarios` con otro rol | Astro decodifica la ruta antes del middleware; las mayúsculas no existen como ruta | defendido | `tests/e2e/examinador.spec.ts` |
+| ORIGEN | POST sin `Origin` ni `Referer` | `security.checkOrigin` y `SameSite=Lax` | defendido | [Mutaciones y CSRF](#mutaciones-y-csrf) |
+| URL de otro rol | Tripulación abre la consola, operadora abre la PWA | Middleware por ruta y RLS por separado | defendido | `tests/e2e/matriz-roles.spec.ts` |
+| Atrás tras logout | Botón atrás después de cerrar sesión | `Cache-Control: private, no-store` y redirección a `/login` | defendido | `tests/e2e/examinador.spec.ts` |
+| Doble envío | Doble clic en «Registrar solicitud» | Clave de idempotencia por operación | defendido | `tests/e2e/examinador.spec.ts` |
+| Sesión vencida | Cookies borradas a mitad del formulario | El POST exige sesión; no se registra nada | defendido | `tests/e2e/examinador.spec.ts` |
+| XSS reflejado | HTML en `?error=`, filtros de la bandeja | Escape de Astro; mapas cerrados de mensajes | defendido | `tests/e2e/examinador.spec.ts` |
+
+También quedan defendidos y con prueba previa: XSS almacenado (el único `set:html` usa un mapa estático), clickjacking
+(CSP y `X-Frame-Options`), redirección abierta (destinos constantes), inyección en CSV y XLSX
+(`src/lib/exportacion/agregar.ts`), cron con `timingSafeEqual`, escalada por `user_metadata` (solo cuenta
+`app_metadata`), usuario inactivo con JWT vigente, cruce entre tripulaciones, reenvío del mismo UUID, lote máximo
+de 50 eventos, `service_role` solo en servidor, errores sin detalles internos y enumeración de cuentas en el login.
+
+Las migraciones `00064` a `00070` están probadas en la base local. Aplicarlas en Supabase de producción es una
+decisión del dueño (trabajo humano, ver [despliegue](despliegue.md)). Mientras no se apliquen, en producción
+solo rigen las defensas de la aplicación: la cota superior de hora, el tope de cuerpo y SYNC-DEPTH.
+
+## Riesgos residuales
+
+| Riesgo | Por qué no se corrige ahora | Mitigación vigente |
+|---|---|---|
+| Reloj del dispositivo adelantado más de 5 minutos | La cota de `00064` rechaza esa hora; aceptarla reabre HITO-FUTURO | El evento queda «en revisión» en la cola de la PWA, visible para la tripulación; no se pierde ni bloquea la cola |
+| Nombres en mayúsculas o minúsculas («JUAN PÉREZ», «juan perez») en texto libre | Sin diccionario de nombres no se distinguen de texto clínico en mayúsculas («PCR COVID NEGATIVO»); bloquearlos impediría escribir observaciones legítimas | Solo datos sintéticos; RUN y nombres capitalizados sí se bloquean |
+| `receptor_nombre` del personal receptor (S-07) | Excepción escrita del dueño (D-14) | Dato sintético; no aplica a pacientes |
+| Avalancha de auditoría por UPDATE vacío (DB-09) | La auditoría registra todo intento (D-20, D-21) | Rol autenticado y RLS |
+| Bloqueo de una cuenta ajena por intentos fallidos | Política de bloqueo por cuenta (D-38) | Bloqueo temporal, no permanente |
+| Crecimiento de `bloqueo_login` con correos aleatorios | La tabla no guarda cuándo fue el último intento; borrar filas con fallos parciales reiniciaría el contador de D-38 | Cada fila exige una petición; recurso de 80 caracteres como máximo |
+| Login directo contra GoTrue (`/auth/v1/token`) sin el bloqueo de la app (DB-01) | Plataforma Supabase | Límites de tasa de Supabase Auth |
+| JWT vigente hasta 3.600 s tras revocar (DB-08) | Plataforma Supabase | Revocación de sesiones y usuario inactivo bloqueado por RLS |
+| `X-Forwarded-For` falsificable en la bitácora | Depende del proxy de la plataforma | La IP es solo dato de auditoría, no control de acceso |
+| Sin límite de tasa global | Requiere un almacén externo (dependencia nueva) | Bloqueo por cuenta en el login; tope de lote y de cuerpo |
+| Cola IndexedDB de la PWA en claro (S-10) | KIN-044 | Datos sintéticos; borrado al cerrar sesión |
+| `script-src 'unsafe-inline'` (S-13) | Lo exigen las islas de Astro | Ver [Advertencias aceptadas](#advertencias-aceptadas) |
 
 ## Cierre de fase
 

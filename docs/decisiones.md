@@ -393,7 +393,7 @@ registradas en [Digitación de la unidad](digitacion-unidad.md#vocabulario-de-la
 ### D-121
 
 Las pruebas adversariales previas a la defensa ([seguridad](seguridad.md#pruebas-adversariales)) mostraron cuatro
-caminos directos por PostgREST que la matriz de la Tabla 20 o la máquina de estados no permiten. Tres pruebas los
+caminos directos por PostgREST que la matriz de la Tabla 20 o la máquina de estados no permiten. Dos pruebas los
 daban por buenos. El dueño autorizó cerrarlos y cambiar esas pruebas (2026-12-04, en el chat).
 
 | Hallazgo | Antes | Después | Migración |

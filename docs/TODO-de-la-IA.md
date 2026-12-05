@@ -11,6 +11,10 @@ vulnerables. `pnpm audit`, las 2.016 pruebas unitarias, Semgrep, Gitleaks, `pnpm
 pasaron. No se verificaron Postgres/RLS ni E2E porque Docker/OrbStack no estaba disponible; tampoco se probó ni
 desplegó producción.
 
+Con OrbStack disponible se completaron las pruebas adversariales en la base local
+([seguridad](seguridad.md#pruebas-adversariales)). Se corrigieron los hallazgos y se dejaron como riesgo residual
+los que no se corrigen, con su motivo. Las migraciones `00064` a `00070` no se aplicaron en producción.
+
 ## Pendientes de terceros
 
 | Pendiente | Dueño | Qué falta |
@@ -21,6 +25,7 @@ desplegó producción.
 | RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
 | Operación clínica | HHHA y responsable de privacidad | Autorizar finalidad, base de licitud, retención y tratamiento. Definir el acceso por unidad y asignación, la identidad con MFA, la revocación y la evidencia de lectura de fichas. |
 | PWA clínica y continuidad | HHHA y operación | Aprobar dispositivos gestionados, cifrado local y contingencia. Acordar RPO y RTO y acreditar restauración, TLS y cifrado con los proveedores aprobados. |
+| Migraciones `00064` a `00070` | Dueño del repositorio | Aplicarlas en Supabase de producción en orden, con respaldo previo (D-121). |
 | Capacidad y CI | Dueño del repositorio y operación | Restituir cuota de Actions (D-114) y medir en staging autorizado el commit candidato, con los umbrales de carga documentados. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el

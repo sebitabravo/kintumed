@@ -81,7 +81,7 @@ const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error"
 };
 
 const codigoAviso = Astro.url.searchParams.get("aviso");
-const aviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const aviso = codigoAviso !== null && Object.hasOwn(AVISOS, codigoAviso) ? AVISOS[codigoAviso] : undefined;
 const solicitado = Astro.url.searchParams.get("catalogo") ?? "clave_traslado";
 const catalogo: CatalogoAdministrable = esCatalogoAdministrable(solicitado) ? solicitado : "clave_traslado";
 const definicion = definicionCatalogo(catalogo);

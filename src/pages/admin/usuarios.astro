@@ -53,7 +53,7 @@ const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error"
 };
 
 const codigoAviso = Astro.url.searchParams.get("aviso");
-const aviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const aviso = codigoAviso !== null && Object.hasOwn(AVISOS, codigoAviso) ? AVISOS[codigoAviso] : undefined;
 const pagina = Math.max(1, Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1);
 
 let listado: PaginaUsuarios | null = null;

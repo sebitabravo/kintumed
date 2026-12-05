@@ -777,7 +777,8 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
       );
       expect(inserted.rowCount).toBe(1);
       expect((await db.query("SELECT id FROM public.usuario WHERE id = $1", [userId])).rowCount).toBe(1);
-      expect((await db.query("UPDATE public.usuario SET activo = FALSE WHERE id = $1", [userId])).rowCount).toBe(1);
+      // D-121 (00070): el cambio de un usuario va solo por las RPC auditadas de 00031; el PATCH directo no afecta filas.
+      expect((await db.query("UPDATE public.usuario SET activo = FALSE WHERE id = $1", [userId])).rowCount).toBe(0);
     });
   });
 

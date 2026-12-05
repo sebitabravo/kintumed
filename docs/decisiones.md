@@ -133,6 +133,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-118 | RLS forzada en el corte mensual. | El cron inserta; jefatura y admin leen. | [KIN-030](#d-118) |
 | D-119 | `lighthouse` + `chrome-launcher` (dev). | RNF-08 e Informe 2. | [Dueño, 2026-11-24](#d-119) |
 | D-120 | Clave 11 vigente; 3, 5 y 8 inactivas. | Ajuste parcial de D-31. | [Digitación de la unidad](#d-120) |
+| D-121 | Cuatro escrituras y lecturas directas por PostgREST pasan solo por RPC o quedan fuera del rol. | Pruebas adversariales previas a la defensa. | [Dueño, 2026-12-04](#d-121) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -388,6 +389,26 @@ significado ni su regla de cama. Los atributos obligatorios no definen un flujo 
 
 No se agregan tipos de móvil ni motivos. Las equivalencias documentales y las preguntas para la unidad quedan
 registradas en [Digitación de la unidad](digitacion-unidad.md#vocabulario-de-la-planilla-y-catálogos).
+
+### D-121
+
+Las pruebas adversariales previas a la defensa ([seguridad](seguridad.md#pruebas-adversariales)) mostraron cuatro
+caminos directos por PostgREST que la matriz de la Tabla 20 o la máquina de estados no permiten. Tres pruebas los
+daban por buenos. El dueño autorizó cerrarlos y cambiar esas pruebas (2026-12-04, en el chat).
+
+| Hallazgo | Antes | Después | Migración |
+|---|---|---|---|
+| DB-04 | `gestor_cama` leía todo `evento`, incluidos signos vitales y receptor copiados en `datos`. | Lee solo los eventos de la solicitud. | `00067` |
+| DB-05 | La operadora pasaba la solicitud a `en_curso` o `entregada` con un UPDATE, sin hito ni entrega. | Solo los triggers del hito y de la entrega (`avance_solo_por_tripulacion`). | `00068` |
+| DB-06 | La operadora cambiaba `programada_para` y `clave_final_id` en cualquier estado, sin evento. | Pasada la programación, solo las RPC que registran evento (`solicitud_solo_por_rpc`). | `00069` |
+| DB-07 | El admin editaba `usuario` con un UPDATE, sin las guardas ni la auditoría de `00031`. | Sin política de UPDATE: el cambio va por las RPC auditadas. | `00070` |
+
+Pruebas que cambian: en `rls.test.ts`, el UPDATE directo del admin sobre `usuario` ahora afecta 0 filas. En
+`transiciones-figura-17.test.ts`, `hito_salida` y `registrar_entrega` se validan con el dueño de la tabla, igual que
+`cerrar` (D-106). El rechazo al rol cliente queda cubierto en `tests/integration/ataques-rls.test.ts`. La consola
+ya usaba solo RPC para estas escrituras, así que el cambio no altera ningún flujo de la aplicación. El historial del
+gestor de cama deja de mostrar los hitos de la atención, que la Tabla 20 ya le negaba en `hito_atencion`, y
+conserva las transiciones de la solicitud.
 
 ## Aclaraciones por resolver
 

@@ -15,6 +15,8 @@ export type TipoMovilBandeja = (typeof VEHICLE_TYPES)[number];
 export const TAMANO_PAGINA = 20;
 export const INTERVALO_RESPALDO_MS = 30_000;
 
+export type SuspensionPendiente = { id: string; folio: number };
+
 export type FilaBandeja = {
   id: string;
   folio: number;
@@ -25,6 +27,8 @@ export type FilaBandeja = {
   estado: EstadoSolicitud;
   // Metadato de `clave_traslado`, no un id fijo: D-52 prohíbe asumir que la clave 4 es la única con cama.
   claveRequiereCama: boolean;
+  // Incidente que impide continuar sin suspensión decidida (evento suspension_solicitada, CU-19).
+  suspensionPendiente: boolean;
 };
 
 export function tiempoTranscurrido(recibidaEn: string, ahora: Date): string {
@@ -89,7 +93,8 @@ export function resumenCambios(
     return (
       !anterior ||
       anterior.estado !== fila.estado ||
-      propietarioActual(anterior.estado) !== propietarioActual(fila.estado)
+      propietarioActual(anterior.estado) !== propietarioActual(fila.estado) ||
+      anterior.suspensionPendiente !== fila.suspensionPendiente
     );
   }).length;
 }
@@ -109,12 +114,42 @@ export type ProximaAccionBandeja = {
   etiqueta: string;
 };
 
+const ETIQUETA_SUSPENSION_POR_INCIDENTE = "Suspender: incidente impide continuar";
+export const ESTADOS_CON_SUSPENSION_POR_INCIDENTE: readonly EstadoSolicitud[] = ["despachada", "en_curso"];
+
+// El incidente solo pide la suspensión: la decide la operadora por CU-09 y la solicitud no cambia sola.
+export function suspensionPorIncidenteAplica(estado: EstadoSolicitud): boolean {
+  return ESTADOS_CON_SUSPENSION_POR_INCIDENTE.includes(estado);
+}
+
+// Solo la operadora ejecuta la suspensión (CU-09): para los demás roles la fila no ofrece esa acción.
+export function suspensionPendienteVisible(
+  fila: Pick<FilaBandeja, "suspensionPendiente">,
+  rol: UserRole,
+): boolean {
+  return rol === "operadora" && fila.suspensionPendiente;
+}
+
+export function textoAvisoSuspensionPorIncidente(tipoIncidente: string): string {
+  return `Un incidente en ruta impide continuar el traslado (${tipoIncidente}). ` +
+    "Si no puede continuar, suspenda el traslado.";
+}
+
+export function textoSuspensionesPendientes(cantidad: number): string {
+  const traslados = cantidad === 1 ? "traslado" : "traslados";
+  return `${cantidad} ${traslados} en ruta con un incidente que impide continuar`;
+}
+
 // La próxima acción se deriva del estado y del metadato requiere_cama de la clave. No se fija un id
 // de catálogo: la clave 4 sólo es un ejemplo histórico (D-52).
 export function proximaAccionBandeja(
   estado: EstadoSolicitud,
   claveRequiereCama: boolean,
+  suspensionPendiente = false,
 ): ProximaAccionBandeja | null {
+  if (suspensionPendiente && suspensionPorIncidenteAplica(estado)) {
+    return { accion: "suspender", etiqueta: ETIQUETA_SUSPENSION_POR_INCIDENTE };
+  }
   switch (estado) {
     case "registrada":
       return claveRequiereCama

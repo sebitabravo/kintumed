@@ -23,7 +23,34 @@ const FILA: FilaBandeja = {
   recibidaEn: "2026-10-18T15:30:00.000Z",
   estado: "registrada",
   claveRequiereCama: false,
+  suspensionPendiente: false,
 };
+
+describe("BandejaSolicitudes: aviso de suspensiones pendientes (CU-19)", () => {
+  let container: AstroContainer;
+
+  beforeAll(async () => {
+    container = await AstroContainer.create();
+    container.addServerRenderer({ renderer: preactRenderer });
+    container.addClientRenderer({ name: "@astrojs/preact", entrypoint: "@astrojs/preact/client.js" });
+  });
+
+  const render = (suspensiones: { id: string; folio: number }[]): Promise<string> =>
+    container.renderToString(Bandeja as unknown as Parameters<typeof container.renderToString>[0], {
+      props: { filas: [FILA], total: 1, pagina: 1, paginas: 1, consulta: "", rol: "operadora", suspensiones },
+    });
+
+  it("avisa a la operadora con el folio enlazado al detalle para suspender", async () => {
+    const html = await render([{ id: "en-ruta", folio: 6003 }]);
+    expect(html).toContain("1 traslado en ruta con un incidente que impide continuar");
+    expect(html).toContain('href="/consola/solicitudes/en-ruta#suspender"');
+    expect(html).toContain("Folio N.º 6003");
+  });
+
+  it("no muestra el aviso sin suspensiones pendientes", async () => {
+    expect(await render([])).not.toContain("con un incidente que impide continuar");
+  });
+});
 
 describe("BandejaSolicitudes: tabla de escritorio (T4/S2)", () => {
   let container: AstroContainer;

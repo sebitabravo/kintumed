@@ -52,6 +52,7 @@ export function esEstadoSolicitud(valor: string): valor is EstadoSolicitud {
 
 const ETIQUETA_HITO: Record<string, string> = {
   registrar: "Registro de la solicitud",
+  suspension_solicitada: "Suspensión solicitada por la tripulación",
   evaluar: "Evaluación de la solicitud",
   programar: "Programación del traslado",
   rechazar: "Rechazo de la solicitud",

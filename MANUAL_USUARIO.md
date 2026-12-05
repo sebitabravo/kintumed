@@ -155,6 +155,9 @@ Lista de solicitudes visibles para su rol, con datos sintéticos. Permite buscar
 3. Para más filtros, presione «Más filtros»: «Tipo de móvil requerido», «Propietario», «Recibida desde» y «Recibida hasta».
 4. Presione «Filtrar». Para quitar los filtros, presione «Limpiar filtros».
 5. Si su rol es operadora, seleccione una fila para abrir su detalle.
+6. Si una fila muestra «Suspender: incidente impide continuar», la tripulación informó un incidente que impide continuar el traslado. Solo la operadora ve esa acción.
+7. Si aparece un aviso arriba de la bandeja con traslados en ruta con un incidente que impide continuar, cada folio lleva a su detalle.
+8. Para ver esas filas en la tabla, elija «Todos» en «Propietario».
 
 ### Resultado esperado
 
@@ -210,12 +213,13 @@ Ficha de una solicitud: su estado actual y las acciones que el estado permite. C
 
 1. Abra la solicitud desde la «Bandeja» o desde el enlace «Evaluar la solicitud» del registro.
 2. Revise el estado y los datos de la ficha.
-3. En «Evaluar la solicitud», elija una opción de «Acción»: «Evaluar factibilidad», «Programar traslado» o «Rechazar solicitud».
-4. Complete lo que pida la opción: «Fecha y hora de la programación», o «Motivo del rechazo» con «Servicio solicitante notificado» y «Observación». Guarde con el botón de envío de esa sección.
-5. Si la solicitud está programada sin fecha, use «Fijar la fecha de programación»: escriba la fecha y presione «Fijar fecha».
-6. Para asignar móvil, seleccione «Móvil disponible» y complete la «Tripulación (al menos un Tango y un Charly)». Use «Agregar funcionario» si hace falta y presione «Confirmar despacho».
-7. Para pausar el traslado, use «Suspender traslado»: seleccione el motivo, agregue una observación y presione «Suspender traslado».
-8. Para crear una solicitud nueva vinculada, use «Reprogramar traslado» y presione «Crear solicitud reprogramada».
+3. Si aparece «Un incidente en ruta impide continuar el traslado», lea el tipo de incidente. Si no puede continuar, use «Ir a suspender el traslado» y siga los pasos de «Suspender traslado».
+4. En «Evaluar la solicitud», elija una opción de «Acción»: «Evaluar factibilidad», «Programar traslado» o «Rechazar solicitud».
+5. Complete lo que pida la opción: «Fecha y hora de la programación», o «Motivo del rechazo» con «Servicio solicitante notificado» y «Observación». Guarde con el botón de envío de esa sección.
+6. Si la solicitud está programada sin fecha, use «Fijar la fecha de programación»: escriba la fecha y presione «Fijar fecha».
+7. Para asignar móvil, seleccione «Móvil disponible» y complete la «Tripulación (al menos un Tango y un Charly)». Use «Agregar funcionario» si hace falta y presione «Confirmar despacho».
+8. Para pausar el traslado, use «Suspender traslado»: seleccione el motivo, agregue una observación y presione «Suspender traslado».
+9. Para crear una solicitud nueva vinculada, use «Reprogramar traslado» y presione «Crear solicitud reprogramada».
 
 ### Resultado esperado
 
@@ -508,7 +512,7 @@ Registre los controles de signos y los incidentes ocurridos en ruta.
 
 ### Resultado esperado
 
-Aparece el aviso «Control registrado en este dispositivo: pendiente de sincronizar.» o el equivalente para el incidente.
+Aparece el aviso «Control registrado en este dispositivo: pendiente de sincronizar.» o el equivalente para el incidente. Si el incidente impide continuar, el aviso dice que la operadora será consultada para suspender el traslado: la suspensión la decide la operadora, no usted.
 
 ### ¿Qué hacer si se va el internet?
 

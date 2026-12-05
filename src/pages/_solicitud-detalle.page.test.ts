@@ -178,6 +178,56 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     expect(conCamaDeCama).not.toContain("Programar traslado");
   });
 
+  describe("aviso de suspensión por incidente y último evento (CU-19)", () => {
+    const EN_RUTA: Filas = {
+      ...FILAS,
+      solicitud_traslado: [{ ...(FILAS.solicitud_traslado[0] as Record<string, unknown>), estado: "en_curso" }],
+      tipo_incidente: [{ id: 3, nombre: "Vía cortada sintética" }],
+      evento: [
+        ...FILAS.evento,
+        {
+          agregado: "solicitud_traslado",
+          agregado_id: SOLICITUD_ID,
+          tipo: "suspension_solicitada",
+          datos: { incidenteId: "00000000-0000-4000-8000-000000000001", tipoIncidenteId: 3 },
+        },
+      ],
+    };
+
+    it("avisa con el tipo de incidente y un enlace para suspender", async () => {
+      const texto = await (await render(OPERADORA, EN_RUTA).renderizado).text();
+      expect(texto).toContain("Un incidente en ruta impide continuar el traslado (Vía cortada sintética)");
+      expect(texto).toContain('href="#suspender"');
+    });
+
+    it("lee los últimos eventos con un único orden: recibido_en descendente", async () => {
+      const { supabase, renderizado } = render(OPERADORA, EN_RUTA);
+      await (await renderizado).text();
+      const ordenes = supabase.ordenes.filter((orden) => orden.tabla === "evento");
+      expect(ordenes.length).toBeGreaterThan(0);
+      expect(ordenes.every((orden) => orden.campo === "recibido_en" && !orden.ascendente)).toBe(true);
+    });
+
+    it("muestra el error de carga si falla el catálogo de incidentes", async () => {
+      const supabase = crearSupabaseFalso(EN_RUTA);
+      const desde = supabase.from;
+      Object.assign(supabase, {
+        from: (tabla: string) =>
+          tabla === "tipo_incidente"
+            ? { select: () => ({ order: () => Promise.resolve({ data: null, error: { message: "boom" } }) }) }
+            : desde(tabla),
+      });
+      const respuesta = await container.renderToResponse(SolicitudDetallePage, {
+        request: new Request(`http://localhost:4321/consola/solicitudes/${SOLICITUD_ID}`),
+        params: { id: SOLICITUD_ID },
+        locals: { supabase, user: OPERADORA } as unknown as App.Locals,
+      });
+      const texto = await respuesta.text();
+      expect(texto).toContain("No se pudo cargar la solicitud. Intente nuevamente.");
+      expect(texto).not.toContain("Un incidente en ruta impide continuar");
+    });
+  });
+
   it("no ofrece el panel cuando la solicitud ya se resolvió", async () => {
     const programada = await (
       await render(OPERADORA, conClave(6, { estado: "programada", programada_para: "2026-10-22T17:00:00.000Z" }))

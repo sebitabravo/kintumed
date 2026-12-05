@@ -88,7 +88,7 @@ export default function RegistroSignosIncidente({
   const habilitado = enRuta(estado);
   const habilitadoControl = enControl(estado);
   const seguimientoControl = useRef<string[] | null>(null);
-  const seguimientoIncidente = useRef<string[] | null>(null);
+  const seguimientoIncidente = useRef<{ ids: string[]; clase: ClaseAvisoRegistro } | null>(null);
   const sinCatalogo = tipos !== null && tipos.length === 0;
   const puedeEnviar = habilitado && store !== null;
   const puedeEnviarControl = habilitadoControl && store !== null;
@@ -117,13 +117,13 @@ export default function RegistroSignosIncidente({
         desuscribir = nuevo.suscribirse(() => {
           const control = seguimientoControl.current;
           const incidente = seguimientoIncidente.current;
-          const ids = [...(control ?? []), ...(incidente ?? [])];
+          const ids = [...(control ?? []), ...(incidente?.ids ?? [])];
           if (ids.length === 0) return;
           void Promise.all([nuevo.leerEventos(), nuevo.leerAcuses(ids)]).then(([lista, acuses]) => {
             if (!activo) return;
             if (control === seguimientoControl.current) reflejar(control, "control", lista, { fijar: setAvisoControl, acuses });
-            if (incidente === seguimientoIncidente.current) {
-              reflejar(incidente, "incidente", lista, { fijar: setAvisoIncidente, acuses });
+            if (incidente && incidente === seguimientoIncidente.current) {
+              reflejar(incidente.ids, incidente.clase, lista, { fijar: setAvisoIncidente, acuses });
             }
           }).catch(() => undefined);
         });
@@ -214,13 +214,15 @@ export default function RegistroSignosIncidente({
     setAvisoIncidente(null);
     setEnviandoIncidente(true);
     try {
+      // Con impide continuar, el aviso dice que la operadora será consultada para suspender el traslado.
+      const clase: ClaseAvisoRegistro = resultado.datos.impideContinuar ? "incidente_impide" : "incidente";
       const id = await encolar("incidente", resultado.datos);
-      seguimientoIncidente.current = [id];
+      seguimientoIncidente.current = { ids: [id], clase };
       setTipoIncidente("");
       setImpideContinuar(false);
       setDescripcionIncidente("");
-      setAvisoIncidente(avisoRegistro("incidente", "pendiente"));
-      await reflejarTrasEncolar("incidente", [id]);
+      setAvisoIncidente(avisoRegistro(clase, "pendiente"));
+      await reflejarTrasEncolar(clase, [id]);
     } catch {
       seguimientoIncidente.current = null;
       setAvisoIncidente({ tono: "error", texto: MENSAJE_GUARDADO });

@@ -14,6 +14,7 @@ const fila = (estado: FilaBandeja["estado"], folio: number): FilaBandeja => ({
   recibidaEn: "2026-10-18T15:30:00.000Z",
   estado,
   claveRequiereCama: false,
+  suspensionPendiente: false,
 });
 
 describe("FranjaCifrasBandeja", () => {

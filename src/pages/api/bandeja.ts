@@ -46,7 +46,9 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(500, { error: "error_interno" });
   }
 
-  const resultado = await cargarBandeja(locals.supabase, validacion.filtros, claves);
+  const resultado = await cargarBandeja(locals.supabase, validacion.filtros, claves, {
+    conSuspensiones: usuario.rol === "operadora",
+  });
   if (!resultado.ok) {
     return json(500, { error: "error_interno" });
   }
@@ -57,5 +59,6 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     pagina: validacion.filtros.pagina,
     tamanoPagina: TAMANO_PAGINA,
     paginas: paginasBandeja(resultado.total),
+    suspensiones: resultado.suspensiones,
   });
 };

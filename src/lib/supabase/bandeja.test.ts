@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FiltrosBandeja } from "@/lib/solicitud/bandeja";
-import { cargarBandeja, cargarClaves } from "./bandeja";
+import { cargarBandeja, cargarClaves, cargarSuspensionesPendientes } from "./bandeja";
 
 const SOLICITUD_ID = "550e8400-e29b-41d4-a716-446655440000";
 const PACIENTE_ID = "550e8400-e29b-41d4-a716-446655440010";
@@ -114,6 +114,107 @@ const llamada = (llamadas: Llamada[], tabla: string, metodo: string, args: unkno
       actual.tabla === tabla && actual.metodo === metodo && JSON.stringify(actual.args) === JSON.stringify(args),
   );
 
+describe("cargarBandeja con suspensión pendiente por incidente", () => {
+  const EN_CURSO_ID = "550e8400-e29b-41d4-a716-446655440020";
+  const REGISTRADA_ID = "550e8400-e29b-41d4-a716-446655440030";
+  const TODAS: FiltrosBandeja = { q: "", propietario: "todas", pagina: 1 };
+  const filaCon = (id: string, estado: string) => ({ ...FILAS.solicitud_traslado[0], id, estado });
+
+  it("marca la suspensión pendiente solo en filas en ruta con un incidente que la pide", async () => {
+    const { supabase, llamadas } = crearSupabaseFalso({
+      ...FILAS,
+      solicitud_traslado: [
+        filaCon(SOLICITUD_ID, "despachada"),
+        filaCon(EN_CURSO_ID, "en_curso"),
+        filaCon(REGISTRADA_ID, "registrada"),
+      ],
+      evento: [
+        { agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOLICITUD_ID },
+        { agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: REGISTRADA_ID },
+      ],
+    });
+    const resultado = await cargarBandeja(supabase, TODAS, CLAVES, { conSuspensiones: true });
+    expect(resultado.ok).toBe(true);
+    expect(resultado).toMatchObject({ suspensiones: [{ id: SOLICITUD_ID, folio: 6001 }] });
+    const marcas = resultado.ok
+      ? Object.fromEntries(resultado.filas.map((fila) => [fila.id, fila.suspensionPendiente]))
+      : {};
+    expect(marcas).toEqual({ [SOLICITUD_ID]: true, [EN_CURSO_ID]: false, [REGISTRADA_ID]: false });
+    expect(llamadas.some((actual) => actual.tabla === "evento" && actual.metodo === "in")).toBe(true);
+  });
+
+  it("no consulta eventos cuando ninguna fila está en ruta", async () => {
+    const { supabase, llamadas } = crearSupabaseFalso(FILAS);
+    await cargarBandeja(supabase, FILTROS, CLAVES);
+    expect(llamadas.some((actual) => actual.tabla === "evento")).toBe(false);
+  });
+
+  it("muestra la bandeja sin aviso si falla la consulta de suspensiones", async () => {
+    const { supabase } = crearSupabaseFalso(
+      { ...FILAS, solicitud_traslado: [filaCon(SOLICITUD_ID, "despachada")] },
+      { evento: "boom" },
+    );
+    const resultado = await cargarBandeja(supabase, TODAS, CLAVES, { conSuspensiones: true });
+    expect(resultado).toMatchObject({ ok: true, suspensiones: [] });
+    expect(resultado.ok && resultado.filas[0]?.suspensionPendiente).toBe(false);
+  });
+});
+
+describe("cargarSuspensionesPendientes", () => {
+  const SOL_A = "550e8400-e29b-41d4-a716-446655440021";
+  const SOL_B = "550e8400-e29b-41d4-a716-446655440022";
+  const SOL_C = "550e8400-e29b-41d4-a716-446655440023";
+  const SOL_D = "550e8400-e29b-41d4-a716-446655440024";
+  const SOLICITUDES = [
+    { id: SOL_A, folio: 6003, estado: "en_curso" },
+    { id: SOL_B, folio: 6002, estado: "registrada" },
+    { id: SOL_C, folio: 6001, estado: "despachada" },
+    { id: SOL_D, folio: 6004, estado: "en_curso" },
+  ];
+
+  it("lista solo los traslados en ruta con suspensión pendiente, por folio", async () => {
+    const { supabase } = crearSupabaseFalso({
+      solicitud_traslado: SOLICITUDES,
+      evento: [
+        { agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOL_A },
+        { agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOL_B },
+        { agregado: "solicitud_traslado", tipo: "suspender", agregado_id: SOL_D },
+        { agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOL_C },
+      ],
+    });
+    expect(await cargarSuspensionesPendientes(supabase)).toEqual({
+      ok: true,
+      pendientes: [
+        { id: SOL_C, folio: 6001 },
+        { id: SOL_A, folio: 6003 },
+      ],
+    });
+  });
+
+  it("no consulta eventos cuando no hay traslados en ruta", async () => {
+    const { supabase, llamadas } = crearSupabaseFalso({
+      solicitud_traslado: [{ id: SOL_B, folio: 6002, estado: "registrada" }],
+      evento: [{ agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOL_B }],
+    });
+    expect(await cargarSuspensionesPendientes(supabase)).toEqual({ ok: true, pendientes: [] });
+    expect(llamadas.some((actual) => actual.tabla === "evento")).toBe(false);
+  });
+
+  it("devuelve ok false si falla la consulta de eventos o la de solicitudes", async () => {
+    const porEvento = crearSupabaseFalso({ solicitud_traslado: SOLICITUDES }, { evento: "boom" });
+    expect(await cargarSuspensionesPendientes(porEvento.supabase)).toEqual({ ok: false });
+
+    const porSolicitud = crearSupabaseFalso(
+      {
+        solicitud_traslado: SOLICITUDES,
+        evento: [{ agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: SOL_C }],
+      },
+      { solicitud_traslado: "boom" },
+    );
+    expect(await cargarSuspensionesPendientes(porSolicitud.supabase)).toEqual({ ok: false });
+  });
+});
+
 describe("cargarClaves", () => {
   it("devuelve el catálogo completo, incluidas las claves inactivas para resolver filas históricas", async () => {
     const ok = crearSupabaseFalso({ clave_traslado: CLAVES.map((clave) => ({
@@ -141,6 +242,7 @@ describe("cargarBandeja", () => {
     expect(await cargarBandeja(supabase, FILTROS, CLAVES)).toEqual({
       ok: true,
       total: 1,
+      suspensiones: [],
       filas: [
         {
           id: SOLICITUD_ID,
@@ -149,6 +251,7 @@ describe("cargarBandeja", () => {
           clave: "Clave demo con cama",
           destino: "Recinto demo",
           recibidaEn: "2026-10-18T15:30:00.000Z",
+          suspensionPendiente: false,
           estado: "registrada",
           claveRequiereCama: true,
         },
@@ -225,6 +328,7 @@ describe("cargarBandeja", () => {
       ok: true,
       filas: [],
       total: 0,
+      suspensiones: [],
     });
     expect(llamadas.some((actual) => actual.tabla === "solicitud_traslado")).toBe(false);
   });
@@ -241,6 +345,7 @@ describe("cargarBandeja", () => {
       ok: true,
       filas: [],
       total: 21,
+      suspensiones: [],
     });
     expect(llamadas.some((actual) => actual.tabla === "recinto")).toBe(false);
     expect(llamadas.some((actual) => actual.tabla === "paciente")).toBe(false);

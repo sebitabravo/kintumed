@@ -9,10 +9,12 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import ProgresoEstado from "@/components/ui/ProgresoEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { TARJETA } from "@/components/ui/clases";
+import { ENLACE, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
 import { accionesDisponibles } from "@/lib/solicitud/evaluacion";
+import { cargarTiposIncidente } from "@/lib/supabase/incidentes";
+import { suspensionPorIncidenteAplica, textoAvisoSuspensionPorIncidente } from "@/lib/solicitud/bandeja";
 import { puedeReprogramarSolicitud, puedeSuspenderSolicitud } from "@/lib/solicitud/suspension-presentacion";
 
 const { supabase, user } = Astro.locals;
@@ -32,6 +34,8 @@ let motivosSuspension: { id: number; nombre: string }[] = [];
 let motivoSuspension: string | null = null;
 let observacionSuspension: string | null = null;
 let errorCarga = false;
+let incidentePendiente = false;
+let tipoIncidente: string | null = null;
 
 // Un identificador que no es UUID no llega a la base: es una solicitud inexistente, no un fallo de carga.
 if (autorizado && !idValido) {
@@ -51,29 +55,34 @@ if (autorizado && idValido) {
     Astro.response.status = 404;
   } else {
     solicitud = solicitudResp.data as Record<string, unknown>;
-    const [clavesResp, recintosResp, eventosResp, motivosRechazoResp, suspensionesResp, motivosSuspensionResp] =
-      await Promise.all([
-      supabase.from("clave_traslado").select("id, descripcion, requiere_cama").eq("id", solicitud.clave_id),
-      supabase.from("recinto").select("id, nombre"),
+    // Último evento de un tipo de la solicitud: un único orden (recibido_en, hora del servidor) para todas las lecturas.
+    const ultimoEvento = (tipo: string) =>
       supabase
         .from("evento")
         .select("datos")
         .eq("agregado", "solicitud_traslado")
         .eq("agregado_id", id)
-        .eq("tipo", "rechazar")
-        .order("ocurrido_en", { ascending: false })
-        .limit(1),
+        .eq("tipo", tipo)
+        .order("recibido_en", { ascending: false })
+        .limit(1);
+    const [
+      clavesResp, recintosResp, eventosResp, motivosRechazoResp, suspensionesResp, motivosSuspensionResp,
+      incidenteResp,
+    ] = await Promise.all([
+      supabase.from("clave_traslado").select("id, descripcion, requiere_cama").eq("id", solicitud.clave_id),
+      supabase.from("recinto").select("id, nombre"),
+      ultimoEvento("rechazar"),
       supabase
         .from("motivo_rechazo")
         .select("id,nombre,exige_clave_con_cama,exige_observacion")
         .order("id"),
-      supabase.from("evento").select("datos").eq("agregado", "solicitud_traslado").eq("agregado_id", id)
-        .eq("tipo", "suspender").order("ocurrido_en", { ascending: false }).limit(1),
+      ultimoEvento("suspender"),
       supabase.from("motivo_suspension").select("id,nombre").order("id"),
+      ultimoEvento("suspension_solicitada"),
     ]);
 
     if (clavesResp.error || recintosResp.error || eventosResp.error || motivosRechazoResp.error ||
-        suspensionesResp.error || motivosSuspensionResp.error) {
+        suspensionesResp.error || motivosSuspensionResp.error || incidenteResp.error) {
       errorCarga = true;
     } else {
       const claveFila = Array.isArray(clavesResp.data)
@@ -121,6 +130,18 @@ if (autorizado && idValido) {
         .map((fila) => ({ id: Number(fila.id), nombre: String(fila.nombre) }));
       const ultimaSuspension = Array.isArray(suspensionesResp.data) ? suspensionesResp.data[0] : undefined;
       const datosSuspension = ultimaSuspension?.datos as { motivo?: unknown; observacion?: unknown } | undefined;
+      const ultimaSuspensionPorIncidente = Array.isArray(incidenteResp.data) ? incidenteResp.data[0] : undefined;
+      const datosIncidente = ultimaSuspensionPorIncidente?.datos as { tipoIncidenteId?: unknown } | null | undefined;
+      const tipoIncidenteId = Number(datosIncidente?.tipoIncidenteId);
+      if (
+        ultimaSuspensionPorIncidente &&
+        suspensionPorIncidenteAplica(solicitud.estado as Parameters<typeof suspensionPorIncidenteAplica>[0])
+      ) {
+        incidentePendiente = true;
+        const tipos = await cargarTiposIncidente(supabase);
+        if (tipos.ok) tipoIncidente = tipos.tipos.find((tipo) => tipo.id === tipoIncidenteId)?.nombre ?? null;
+        else errorCarga = true;
+      }
       if (solicitud.estado === "suspendida") {
         motivoSuspension = typeof datosSuspension?.motivo === "string" ? datosSuspension.motivo : null;
         observacionSuspension = typeof datosSuspension?.observacion === "string" && datosSuspension.observacion.trim()
@@ -239,6 +260,15 @@ const acciones = accionesDisponibles(
 
           <ProgresoEstado estado={estado} clase="border-t border-hairline p-5 sm:p-8" />
         </section>
+
+        {!errorCarga && incidentePendiente && (
+          <div class="bloque bloque-2">
+            <Aviso tono="alerta">
+              {textoAvisoSuspensionPorIncidente(tipoIncidente ?? "tipo no disponible")}{" "}
+              <a href="#suspender" class={ENLACE}>Ir a suspender el traslado</a>
+            </Aviso>
+          </div>
+        )}
 
         {!errorCarga && estado === "programada" && !solicitud.programada_para && (
           <section aria-labelledby="fijar-programacion" class={`bloque bloque-2 ${TARJETA} p-5 sm:p-8`}>

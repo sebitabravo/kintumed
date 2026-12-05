@@ -15,12 +15,9 @@ export const POST: APIRoute = async ({ request, url, locals, params }) => {
   const idValido = z.uuid().safeParse(params.id);
   if (!idValido.success) return redirigirAdminUsuarios(url, "datos_invalidos");
 
-  let formulario: Record<string, string>;
-  try {
-    formulario = await leerFormulario(request);
-  } catch {
-    return redirigirAdminUsuarios(url, "datos_invalidos");
-  }
+  const lectura = await leerFormulario(request);
+  if (!lectura.ok) return redirigirAdminUsuarios(url, lectura.codigo);
+  const formulario = lectura.datos;
 
   const activo = formulario.activo;
   if (activo !== undefined && !["", "true", "false"].includes(activo)) {

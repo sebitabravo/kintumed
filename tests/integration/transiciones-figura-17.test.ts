@@ -172,7 +172,9 @@ test("matches Figura 17 states, allowed transitions, and event invariants", asyn
       await client.query("SAVEPOINT update_attempt");
       // D-106: `cerrar` solo lo escribe el sync (SECURITY DEFINER). El UPDATE directo de un rol cliente se rechaza
       // en cierre-atencion.test.ts; aquí se valida la máquina y su evento con el dueño de la tabla.
-      const comoDueno = pair === "entregada->cerrada";
+      // D-121 (00068): igual para `hito_salida` y `registrar_entrega`, que escriben los triggers del hito y la
+      // entrega; el rechazo del UPDATE directo está en ataques-rls.test.ts.
+      const comoDueno = ["entregada->cerrada", "despachada->en_curso", "en_curso->entregada"].includes(pair);
       if (comoDueno) await client.query("RESET ROLE");
       let error: TransitionError | undefined;
       try {

@@ -147,6 +147,25 @@ describe("POST /api/sync (KIN-018, CU-22)", () => {
     expect(respuesta.rpc).not.toHaveBeenCalled();
   });
 
+  it("rechaza con 422 hora_fuera_de_rango un evento con hora futura (2099) sin llamar a la RPC", async () => {
+    const { respuesta, rpc } = await llamarSync({
+      cuerpo: { eventos: [eventoSync(1), eventoSync(2, { ocurridoEn: "2099-01-01T00:00:00.000Z" })] },
+    });
+    expect(respuesta.status).toBe(422);
+    expect(await respuesta.json()).toEqual({ error: "hora_fuera_de_rango" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("responde 400 datos_invalidos, sin lanzar, a datos anidados a gran profundidad", async () => {
+    const profundidad = 5_000;
+    const anidado = `${'{"a":'.repeat(profundidad)}1${"}".repeat(profundidad)}`;
+    const evento = JSON.stringify(eventoSync(1)).replace('{"tipoHito":"salida"}', anidado);
+    const { respuesta, rpc } = await llamarSync({ cuerpoCrudo: `{"eventos":[${evento}]}` });
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toEqual({ error: "datos_invalidos" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("rechaza el lote completo con 403 usuario_no_coincide si algún evento tiene otro usuarioId (N117-03)", async () => {
     const { respuesta, rpc } = await llamarSync({
       cuerpo: {

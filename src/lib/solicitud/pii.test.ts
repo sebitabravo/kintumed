@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectarPii } from "./pii";
+import { CASOS_PII } from "../../../tests/support/pii-casos";
 
 describe("detectarPii", () => {
   it("detecta un RUN con puntos y guion", () => {
@@ -90,5 +91,24 @@ describe("detectarPii", () => {
 
   it("no activa la detección de nombres sin marcador por defecto", () => {
     expect(detectarPii({ receptorCargo: "Juan Pérez" })).toEqual([]);
+  });
+});
+
+describe("detectarPii con evasiones (tabla compartida con el espejo SQL)", () => {
+  it.each(CASOS_PII)("$nombre", ({ texto, sinMarcador, bloquea }) => {
+    const opciones = sinMarcador ? { nombresSinMarcadorEn: ["texto"] } : {};
+
+    expect(detectarPii({ texto }, opciones).length > 0).toBe(bloquea);
+  });
+
+  it("informa una sola vez el nombre que sigue a un marcador", () => {
+    expect(detectarPii({ observaciones: "Paciente Juan Pérez" }, { nombresSinMarcadorEn: ["observaciones"] }))
+      .toEqual([{ campo: "observaciones", tipo: "nombre", fragmento: "Juan Pérez" }]);
+  });
+
+  it("devuelve el RUN con guion ASCII aunque el texto traiga un guion Unicode", () => {
+    expect(detectarPii({ observaciones: "Folio 00.000.000\u{2013}0" })).toEqual([
+      { campo: "observaciones", tipo: "run", fragmento: "00.000.000-0" },
+    ]);
   });
 });

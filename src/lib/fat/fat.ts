@@ -24,7 +24,7 @@ const ERRORES_NO_ENCONTRADO = new Set([
   "atencion_no_encontrada", "tipo_hito_no_encontrado", "item_no_encontrado",
 ]);
 const ERRORES_CONFLICTO = new Set([
-  "estado_invalido", "hito_duplicado", "hito_fuera_de_orden", "checklist_sin_cambio",
+  "estado_invalido", "hito_duplicado", "hito_fuera_de_orden", "hito_hora_incoherente", "checklist_sin_cambio",
 ]);
 
 export function traducirErrorFat(
@@ -37,7 +37,7 @@ export function traducirErrorFat(
   if (error.code === "P0002" && ERRORES_NO_ENCONTRADO.has(mensaje)) return { status: 404, codigo: mensaje };
   if (error.code === "P0001") {
     if (ERRORES_CONFLICTO.has(mensaje)) return { status: 409, codigo: mensaje };
-    if (mensaje === "item_no_vigente") return { status: 422, codigo: mensaje };
+    if (mensaje === "item_no_vigente" || mensaje === "hora_fuera_de_rango") return { status: 422, codigo: mensaje };
   }
   if (error.code === "23505") {
     return { status: 409, codigo: operacion === "hito" ? "hito_duplicado" : "checklist_sin_cambio" };

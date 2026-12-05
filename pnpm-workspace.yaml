@@ -23,6 +23,12 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 y GHSA-67mh-4wv8-2f99.
   "glob@>=9.0.0 <14.0.2": 14.0.6
   "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  # GHSA-ghv9-86vm-4v8m y GHSA-w3gc-668g-rf8f; parchea la ejecución de comandos en Windows.
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.2
+  # GHSA-7c32-79xj-j3jp y avisos asociados de extracción de archivos.
+  "@mapbox/node-pre-gyp>tar": 8.0.4
+  # GHSA-6jpm-p5cq-9q44; parchea la filtración desde sourcemaps.
+  "terser@>=5.0.0 <5.51.3": 5.51.4
   "@esbuild-kit/core-utils>esbuild": 0.25.12
   # D-109: el peer admite prereleases y #141 resolvió 2.0.0-beta.2, que rompe `astro check` junto a @emnapi/core 1.11.3.
   "@emnapi/runtime@>=2.0.0-0 <2.0.0": 1.11.3

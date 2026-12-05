@@ -3,12 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin } from "@/lib/login";
+import { leerFormularioAcotado, leerJsonAcotado } from "@/lib/cuerpo";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const MAX_BYTES_LOGIN = 16 * 1024;
 
 interface Rechazo {
   status: number;
@@ -31,6 +33,11 @@ const RECHAZOS = {
     codigo: "bloqueo_temporal",
     mensaje: "Cuenta bloqueada temporalmente por intentos fallidos",
   },
+  cuerpoDemasiadoGrande: {
+    status: 413,
+    codigo: "cuerpo_demasiado_grande",
+    mensaje: "El contenido supera el tamaño permitido",
+  },
   servicioNoDisponible: {
     status: 503,
     codigo: "servicio_no_disponible",
@@ -48,17 +55,20 @@ function rechazar(context: APIContext, esJson: boolean, rechazo: Rechazo): Respo
   return context.redirect(`/login?error=${rechazo.codigo}`);
 }
 
-// null = cuerpo ilegible; la validación de campos la hace esquemaLogin.
-async function leerEntrada(request: Request, esJson: boolean): Promise<unknown> {
-  try {
-    if (esJson) {
-      return await request.json();
-    }
-    const formData = await request.formData();
-    return { email: formData.get("email"), password: formData.get("password") };
-  } catch {
-    return null;
+type ResultadoEntrada =
+  | { ok: true; entrada: unknown }
+  | { ok: false; codigo: "cuerpo_demasiado_grande" | "datos_invalidos" };
+
+async function leerEntrada(request: Request, esJson: boolean): Promise<ResultadoEntrada> {
+  if (esJson) {
+    const resultado = await leerJsonAcotado(request, { maximoBytes: MAX_BYTES_LOGIN });
+    return resultado.ok ? { ok: true, entrada: resultado.entrada } : { ok: false, codigo: resultado.codigo };
   }
+
+  const resultado = await leerFormularioAcotado(request, { maximoBytes: MAX_BYTES_LOGIN });
+  if (!resultado.ok) return { ok: false, codigo: resultado.codigo };
+  const { formulario } = resultado;
+  return { ok: true, entrada: { email: formulario.get("email"), password: formulario.get("password") } };
 }
 async function auditar(admin: SupabaseClient, entrada: EntradaAuditoria): Promise<boolean> {
   try {
@@ -77,11 +87,14 @@ export const POST: APIRoute = async (context) => {
     return rechazar(context, esJson, RECHAZOS.origenInvalido);
   }
 
-  const entrada = await leerEntrada(context.request, esJson);
-  if (entrada === null) {
-    return rechazar(context, esJson, esJson ? RECHAZOS.jsonInvalido : RECHAZOS.datosInvalidos);
+  const resultadoEntrada = await leerEntrada(context.request, esJson);
+  if (!resultadoEntrada.ok) {
+    const rechazo = resultadoEntrada.codigo === "cuerpo_demasiado_grande"
+      ? RECHAZOS.cuerpoDemasiadoGrande
+      : esJson ? RECHAZOS.jsonInvalido : RECHAZOS.datosInvalidos;
+    return rechazar(context, esJson, rechazo);
   }
-  const datos = esquemaLogin.safeParse(entrada);
+  const datos = esquemaLogin.safeParse(resultadoEntrada.entrada);
   if (!datos.success) {
     return rechazar(context, esJson, RECHAZOS.datosInvalidos);
   }

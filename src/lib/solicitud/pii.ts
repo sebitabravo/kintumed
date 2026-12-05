@@ -11,25 +11,33 @@ export type HallazgoPii = {
   fragmento: string;
 };
 
-// Mismos formatos del guard de la semilla (KIN-006): con puntos y con guion.
+// Mismos formatos del guard de la semilla (KIN-006): con puntos y con guion. Los lookaround en vez de \b
+// dejan pasar un prefijo pegado («RUN12345678-5»), porque \b no ve frontera entre letra y dígito.
 const PATRONES_RUN: readonly RegExp[] = [
-  /\b\d{1,2}\.\d{3}\.\d{3}-[\dkK]\b/g,
-  /\b\d{7,8}-[\dkK]\b/g,
+  /(?<![0-9])\d{1,2}\.\d{3}\.\d{3}-[\dkK](?![0-9])/g,
+  /(?<![0-9])\d{7,8}-[\dkK](?![0-9])/g,
 ];
 
 // Sin diccionario de nombres, una seguidilla de palabras capitalizadas marcaría recintos y servicios.
 // Solo se advierte cuando un marcador de persona precede al nombre.
 const MARCADORES_NOMBRE = "nombre|paciente|se[ñn]or(?:a)?|srta?\\.?|sra?\\.?|don|do[ñn]a|madre|padre|hij[oa]";
 const PALABRA_CAPITALIZADA = "[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}";
+// Límites por lookaround: \b no reconoce como palabra a una inicial acentuada («Ángela»).
+const LIMITE_IZQ = "(?<![A-Za-z0-9ÁÉÍÓÚÑáéíóúñ])";
+const LIMITE_DER = "(?![A-Za-z0-9ÁÉÍÓÚÑáéíóúñ])";
 // El marcador se busca sin distinguir mayúsculas; el nombre conserva la exigencia de inicial mayúscula
 // para no marcar palabras comunes como «Paciente estable». El límite es (?=\s|:|$) y no \b porque
 // «Sra.» termina en punto y no hay transición de palabra.
 const PATRON_MARCADOR = new RegExp(`\\b(?:${MARCADORES_NOMBRE})(?=\\s|:|$)`, "gi");
+// Los nombres en mayúsculas o minúsculas no se buscan: sin diccionario, «PCR COVID NEGATIVO» o
+// «ALERGIA PENICILINA» son indistinguibles de un nombre y bloquearían observaciones clínicas legítimas.
 const PATRON_NOMBRE_DESPUES = new RegExp(
   `^[\\s:]+(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})?)`,
 );
-const PATRON_NOMBRE_SIN_MARCADOR = new RegExp(
-  `\\b(${PALABRA_CAPITALIZADA}\\s+${PALABRA_CAPITALIZADA})\\b`,
+// Se busca la secuencia entera de palabras capitalizadas: partirla en pares dejaba escapar «Juan Grave Pérez»,
+// porque el estado clínico cortaba la pareja.
+const PATRON_SECUENCIA_SIN_MARCADOR = new RegExp(
+  `${LIMITE_IZQ}(${PALABRA_CAPITALIZADA}(?:\\s+${PALABRA_CAPITALIZADA})+)${LIMITE_DER}`,
   "g",
 );
 
@@ -97,13 +105,26 @@ type OpcionesDeteccionPii = {
   nombresSinMarcadorEn?: readonly string[];
 };
 
-// Un par de palabras no es un nombre si ambas son cargo o si alguna es estado clínico/logística (D-57).
-function esNoNombre(candidato: string): boolean {
-  const palabras = candidato.split(/\s+/).map(normalizarPalabra);
-  return (
-    palabras.every((palabra) => VOCABULARIO_CARGO.has(palabra)) ||
-    palabras.some((palabra) => PALABRAS_CLINICAS_O_LOGISTICAS.has(palabra))
-  );
+// Una secuencia es nombre si, sin sus palabras de estado clínico o logística (D-57), quedan dos o más
+// y no todas son cargo. Quitar el estado clínico evita que «Juan Grave Pérez» se esconda tras «Grave».
+// Las palabras de marcador («Paciente», «Sra.») no son candidatas: «Paciente Diabético» no es un nombre.
+const PALABRA_MARCADOR = new RegExp(`^(?:${MARCADORES_NOMBRE})$`, "i");
+
+function esNombreSinMarcador(secuencia: string): boolean {
+  const palabras = secuencia
+    .split(/\s+/)
+    .filter((palabra) => !PALABRA_MARCADOR.test(palabra))
+    .map(normalizarPalabra)
+    .filter((palabra) => !PALABRAS_CLINICAS_O_LOGISTICAS.has(palabra));
+  return palabras.length >= 2 && !palabras.every((palabra) => VOCABULARIO_CARGO.has(palabra));
+}
+
+// NFKC pasa los dígitos de ancho completo y el guion U+FF0D a ASCII. Los guiones Unicode que NFKC no
+// cambia (U+2010 a U+2015 y U+2212) se unifican aquí, para que un RUN escrito con otro guion no escape.
+const GUIONES_UNICODE = /[\u{2010}-\u{2015}\u{2212}]/gu;
+
+function normalizarTexto(valor: string): string {
+  return valor.normalize("NFKC").replace(GUIONES_UNICODE, "-");
 }
 
 /** Devuelve un hallazgo por cada coincidencia; `[]` si el texto es limpio. */
@@ -115,16 +136,17 @@ export function detectarPii(
 
   for (const [campo, valor] of Object.entries(campos)) {
     if (!valor) continue;
+    const texto = normalizarTexto(valor);
 
     for (const patron of PATRONES_RUN) {
-      for (const coincidencia of valor.matchAll(patron)) {
+      for (const coincidencia of texto.matchAll(patron)) {
         hallazgos.push({ campo, tipo: "run", fragmento: coincidencia[0] });
       }
     }
 
     const nombresMarcados = new Set<string>();
-    for (const marcador of valor.matchAll(PATRON_MARCADOR)) {
-      const resto = valor.slice((marcador.index ?? 0) + marcador[0].length);
+    for (const marcador of texto.matchAll(PATRON_MARCADOR)) {
+      const resto = texto.slice((marcador.index ?? 0) + marcador[0].length);
       const nombre = PATRON_NOMBRE_DESPUES.exec(resto)?.[1];
       if (nombre && !PALABRAS_CLINICAS_O_LOGISTICAS.has(normalizarPalabra(nombre.split(/\s+/)[0]))) {
         nombresMarcados.add(nombre);
@@ -133,10 +155,11 @@ export function detectarPii(
     }
 
     if (opciones.nombresSinMarcadorEn?.includes(campo)) {
-      for (const coincidencia of valor.matchAll(PATRON_NOMBRE_SIN_MARCADOR)) {
-        const nombre = coincidencia[1];
-        if (nombre && !nombresMarcados.has(nombre) && !esNoNombre(nombre)) {
-          hallazgos.push({ campo, tipo: "nombre", fragmento: nombre });
+      for (const coincidencia of texto.matchAll(PATRON_SECUENCIA_SIN_MARCADOR)) {
+        const secuencia = coincidencia[1];
+        const yaInformado = [...nombresMarcados].some((nombre) => secuencia?.includes(nombre));
+        if (secuencia && !yaInformado && esNombreSinMarcador(secuencia)) {
+          hallazgos.push({ campo, tipo: "nombre", fragmento: secuencia });
         }
       }
     }

@@ -45,11 +45,15 @@ const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error"
     mensaje: "La cuenta se creó solo parcialmente. Avise al responsable técnico antes de reintentar.",
     tono: "error",
   },
+  cuerpo_demasiado_grande: {
+    mensaje: "El formulario supera el tamaño permitido. Revise los datos e inténtelo nuevamente.",
+    tono: "error",
+  },
   error_interno: { mensaje: "No se pudo completar la operación. Intente nuevamente.", tono: "error" },
 };
 
 const codigoAviso = Astro.url.searchParams.get("aviso");
-const aviso = codigoAviso !== null ? AVISOS[codigoAviso] : undefined;
+const aviso = codigoAviso !== null && Object.hasOwn(AVISOS, codigoAviso) ? AVISOS[codigoAviso] : undefined;
 const pagina = Math.max(1, Number.parseInt(Astro.url.searchParams.get("pagina") ?? "1", 10) || 1);
 
 let listado: PaginaUsuarios | null = null;

@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { z } from "zod";
 import { esquemaChecklist, puedeRegistrarHito, traducirErrorFat } from "@/lib/fat/fat";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 
 const esquemaId = z.uuid();
 const json = (status: number, body: unknown): Response =>
@@ -13,9 +14,9 @@ const cambiarChecklist = (marcado: boolean): APIRoute => async ({ request, url, 
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeRegistrarHito(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
-  let entrada: unknown;
-  try { entrada = await request.json(); }
-  catch { return json(400, { error: "datos_invalidos" }); }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
   const validado = esquemaChecklist.safeParse(entrada);
   const atencionId = esquemaId.safeParse(params.id);
   if (!validado.success || !atencionId.success || validado.data.marcado !== marcado) {

@@ -1,6 +1,7 @@
 // Exportación estadística agregada (KIN-027, CU-12). Genera archivos y registra hash en BD.
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerFormularioAcotado } from "@/lib/cuerpo";
 import {
   agregarConteosPorMes,
   contarFilasDatos,
@@ -57,7 +58,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeGenerarExportacion(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
-  const formulario = await request.formData().catch(() => null);
+  const lectura = await leerFormularioAcotado(request);
+  if (!lectura.ok && lectura.codigo === "cuerpo_demasiado_grande") return json(413, { error: lectura.codigo });
+  const formulario = lectura.ok ? lectura.formulario : null;
   const desde = formulario?.get("desde");
   const hasta = formulario?.get("hasta");
   const formatoRaw = formulario?.get("formato");

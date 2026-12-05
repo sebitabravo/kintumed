@@ -13,6 +13,8 @@ type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
   p_observaciones: string | null;
   p_requerimientos: number[];
   p_operacion_id: string;
+  p_solicitante_cargo?: string | null;
+  p_dias_espera?: number | null;
 }>;
 
 type ResultadoRegistrarSolicitud =
@@ -43,6 +45,8 @@ export async function registrarSolicitud(
     return { ok: false, estado: 422, codigo: "posible_pii", hallazgos };
   }
 
+  const cargo = datos.solicitanteCargo ?? null;
+  const dias = datos.diasEspera ?? null;
   const { data, error } = await registro.rpc("registrar_solicitud", {
     p_clave_id: datos.claveId,
     p_via_ingreso_id: datos.viaIngresoId,
@@ -54,6 +58,7 @@ export async function registrarSolicitud(
     p_observaciones: datos.observaciones ?? null,
     p_requerimientos: datos.requerimientoIds,
     p_operacion_id: operacionId,
+    ...(cargo !== null || dias !== null ? { p_solicitante_cargo: cargo, p_dias_espera: dias } : {}),
   });
 
   if (error) {

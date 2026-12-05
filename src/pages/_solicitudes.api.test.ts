@@ -111,6 +111,31 @@ describe("POST /api/solicitudes", () => {
     });
   });
 
+  it("envía el cargo sintético normalizado y conserva cero días de espera", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, solicitanteCargo: " coordinación de turno ", diasEspera: 0 },
+    }));
+    expect(res.status).toBe(201);
+    expect(mockRpc).toHaveBeenCalledWith("registrar_solicitud", expect.objectContaining({
+      p_solicitante_cargo: "coordinación de turno",
+      p_dias_espera: 0,
+    }));
+  });
+
+  it.each([-1, 1.5, 32768])("rechaza días de espera fuera del dominio: %s", async (diasEspera) => {
+    const res = await solicitudesPost(crearContexto({ cuerpo: { ...ALTA_VALIDA, diasEspera } }));
+    expect(res.status).toBe(400);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("bloquea el cargo si parece contener un nombre", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, solicitanteCargo: "Nombre Ejemplo" },
+    }));
+    expect(res.status).toBe(422);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
   it.each(["", "no-es-uuid"])("rechaza un alta sin clave de operación válida (%j)", async (clave) => {
     const res = await solicitudesPost(crearContexto({ clave }));
     expect(res.status).toBe(400);

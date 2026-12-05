@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
+  MAX_DIAS_ESPERA,
   esquemaAltaSolicitud,
   interpretarRespuestaAlta,
   revisarPiiAlta,
@@ -49,6 +50,8 @@ const prepararDatos = (valores: ValoresFormulario, requerimientoIds: number[]) =
   tipoMovilReqId: Number(valores.tipoMovilReqId),
   pacienteCodigo: valores.pacienteCodigo,
   salaCamaOrigen: valores.salaCamaOrigen,
+  solicitanteCargo: valores.solicitanteCargo,
+  diasEspera: valores.diasEspera === "" ? null : Number(valores.diasEspera),
   observaciones: valores.observaciones,
   requerimientoIds,
 });
@@ -62,6 +65,9 @@ function mensajeValidacion(
   }
   if (CAMPOS_CATALOGO.includes(campo)) {
     return "Seleccione una opción disponible.";
+  }
+  if (campo === "diasEspera") {
+    return `Ingrese un número entero entre 0 y ${MAX_DIAS_ESPERA}.`;
   }
   if (issue.code === "too_big" && issue.maximum !== undefined) {
     return `Reduzca el texto a ${issue.maximum} caracteres como máximo.`;
@@ -385,6 +391,42 @@ export default function FormularioAltaSolicitud({
               class={CAMPO}
             />
             <p id="salaCamaOrigen-error" class="text-base text-ink">{errores.salaCamaOrigen}</p>
+          </div>
+
+          <div class="grid gap-1">
+            <label for="solicitanteCargo" class={ETIQUETA_CAMPO}>Cargo del solicitante (opcional)</label>
+            <input
+              id="solicitanteCargo"
+              type="text"
+              maxlength={60}
+              autocomplete="off"
+              value={valores.solicitanteCargo}
+              onInput={actualizar("solicitanteCargo")}
+              onBlur={() => validarCampo("solicitanteCargo")}
+              aria-invalid={errores.solicitanteCargo ? "true" : undefined}
+              aria-describedby="solicitanteCargo-ayuda solicitanteCargo-error"
+              class={CAMPO}
+            />
+            <p id="solicitanteCargo-ayuda" class="text-base text-body">Ingrese solo el cargo de quien solicita.</p>
+            <p id="solicitanteCargo-error" class="text-base text-ink">{errores.solicitanteCargo}</p>
+          </div>
+          <div class="grid gap-1">
+            <label for="diasEspera" class={ETIQUETA_CAMPO}>Días de espera (opcional)</label>
+            <input
+              id="diasEspera"
+              type="number"
+              inputmode="numeric"
+              min={0}
+              max={MAX_DIAS_ESPERA}
+              step={1}
+              value={valores.diasEspera}
+              onInput={actualizar("diasEspera")}
+              onBlur={() => validarCampo("diasEspera")}
+              aria-invalid={errores.diasEspera ? "true" : undefined}
+              aria-describedby="diasEspera-error"
+              class={CAMPO}
+            />
+            <p id="diasEspera-error" class="text-base text-ink">{errores.diasEspera}</p>
           </div>
         </div>
       </fieldset>

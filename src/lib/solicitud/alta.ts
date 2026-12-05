@@ -10,6 +10,7 @@ export const idCatalogo = z.number().int().min(1).max(32767);
 
 // Replica el CHECK `^PAC-[0-9]+$` y el largo 12 de `paciente` en `src/db/schema.ts`.
 export const CODIGO_PACIENTE = /^PAC-[0-9]+$/;
+export const MAX_DIAS_ESPERA = 32767;
 
 export const esquemaAltaSolicitud = z.object({
   claveId: idCatalogo,
@@ -18,6 +19,8 @@ export const esquemaAltaSolicitud = z.object({
   destinoSolicitadoId: idCatalogo,
   tipoMovilReqId: idCatalogo,
   pacienteCodigo: z.string().trim().max(12).regex(CODIGO_PACIENTE, "Código sintético inválido (PAC-0000)"),
+  solicitanteCargo: z.string().trim().max(60).transform((valor) => valor || null).nullish(),
+  diasEspera: z.number().int().min(0).max(MAX_DIAS_ESPERA).nullish(),
   salaCamaOrigen: z
     .string()
     .trim()
@@ -49,11 +52,13 @@ export function puedeRegistrarSolicitud(rol: UserRole): boolean {
 export function revisarPiiAlta(datos: {
   salaCamaOrigen?: string | null;
   observaciones?: string | null;
+  solicitanteCargo?: string | null;
 }): HallazgoPii[] {
   // Las observaciones son texto libre: también marcan nombres sin marcador (D-57). La sala es una etiqueta.
   return [
     ...detectarPii({ observaciones: datos.observaciones }, { nombresSinMarcadorEn: ["observaciones"] }),
     ...detectarPii({ salaCamaOrigen: datos.salaCamaOrigen }),
+    ...detectarPii({ solicitanteCargo: datos.solicitanteCargo }, { nombresSinMarcadorEn: ["solicitanteCargo"] }),
   ];
 }
 

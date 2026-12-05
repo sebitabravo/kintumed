@@ -6,6 +6,8 @@ export const CAMPOS_ALTA = [
   { campo: "destinoSolicitadoId", etiqueta: "Recinto de destino" },
   { campo: "tipoMovilReqId", etiqueta: "Tipo de móvil requerido" },
   { campo: "salaCamaOrigen", etiqueta: "Sala o cama de origen" },
+  { campo: "solicitanteCargo", etiqueta: "Cargo del solicitante" },
+  { campo: "diasEspera", etiqueta: "Días de espera" },
   { campo: "observaciones", etiqueta: "Observaciones" },
 ] as const;
 

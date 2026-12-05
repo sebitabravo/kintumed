@@ -36,7 +36,11 @@ type PgError = { code?: string; message?: string; constraint?: string };
 
 type AltaRpc = Parameters<typeof registrarSolicitud>[1];
 type ParametrosRpc = Parameters<AltaRpc["rpc"]>[1];
-type ParametrosAlta = Omit<ParametrosRpc, "p_operacion_id"> & { p_operacion_id?: string };
+type ParametrosAlta = Omit<ParametrosRpc, "p_operacion_id"> & {
+  p_operacion_id?: string;
+  p_solicitante_cargo?: string | null;
+  p_dias_espera?: number | null;
+};
 
 const ALTA_VALIDA: ParametrosAlta = {
   p_clave_id: 30001,
@@ -87,7 +91,14 @@ async function intentarAlta(
 ): Promise<{ id?: string; folio?: number; error?: PgError }> {
   await client.query("SAVEPOINT alta_intento");
   try {
-    const resultado = await client.query(LLAMADA, ordenado(parametros));
+    const valores = ordenado(parametros);
+    const ampliada = "p_solicitante_cargo" in parametros || "p_dias_espera" in parametros;
+    const resultado = ampliada
+      ? await client.query(
+        LLAMADA.replace(/\)$/, ", p_solicitante_cargo => $11, p_dias_espera => $12)"),
+        [...valores, parametros.p_solicitante_cargo ?? null, parametros.p_dias_espera ?? null],
+      )
+      : await client.query(LLAMADA, valores);
     return resultado.rows[0];
   } catch (error) {
     await client.query("ROLLBACK TO SAVEPOINT alta_intento");
@@ -183,6 +194,50 @@ test("repite un alta con el mismo folio y conserva un solo evento", async () => 
     const despues = await contarEscriturasAlRolear(client);
     expect(despues.solicitudes).toBe(antes.solicitudes + 1);
     expect(despues.eventos).toBe(antes.eventos + 1);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("los datos logísticos se guardan con el alta y distinguen reintentos divergentes", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const datos = {
+      ...ALTA_VALIDA, p_operacion_id: nuevaOperacion(), p_solicitante_cargo: "coordinación de turno", p_dias_espera: 0,
+    };
+    const alta = await intentarAlta(client, datos);
+    expect(alta.id).toBeTruthy();
+    expect(await intentarAlta(client, datos)).toEqual(alta);
+    for (const cambio of [{ p_dias_espera: 1 }, { p_solicitante_cargo: "gestión de traslados" }]) {
+      const resultado = await intentarAlta(client, { ...datos, ...cambio });
+      expect(resultado.error).toMatchObject({ code: "23505", message: "operacion_en_conflicto" });
+    }
+    const anterior = await intentarAlta(client, { ...ALTA_VALIDA, p_operacion_id: datos.p_operacion_id });
+    expect(anterior.error).toMatchObject({ code: "23505", message: "operacion_en_conflicto" });
+    const { rows } = await client.query(
+      "SELECT solicitante_cargo, dias_espera FROM public.solicitud_traslado WHERE id = $1", [alta.id],
+    );
+    expect(rows).toEqual([{ solicitante_cargo: "coordinación de turno", dias_espera: 0 }]);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("la RPC ampliada recupera un alta sin datos logísticos y rechaza cargo con PII o espera negativa", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const datos = { ...ALTA_VALIDA, p_operacion_id: nuevaOperacion() };
+    const alta = await intentarAlta(client, datos);
+    expect(alta.id).toBeTruthy();
+    expect(await intentarAlta(client, { ...datos, p_solicitante_cargo: null, p_dias_espera: null })).toEqual(alta);
+    const antes = await contarEscriturasAlRolear(client);
+    const cargo = await intentarAlta(client, { ...ALTA_VALIDA, p_solicitante_cargo: "Nombre Ejemplo" });
+    expect(cargo.error).toMatchObject({ code: "P0001", message: "texto_con_pii" });
+    const dias = await intentarAlta(client, { ...ALTA_VALIDA, p_dias_espera: -1 });
+    expect(dias.error).toMatchObject({ code: "P0001", message: "dias_espera_invalidos" });
+    expect(await contarEscriturasAlRolear(client)).toEqual(antes);
   } finally {
     await cerrar(client);
   }

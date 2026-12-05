@@ -9,6 +9,8 @@ const FORMULARIO_VACIO = {
   destinoSolicitadoId: "",
   tipoMovilReqId: "",
   salaCamaOrigen: "",
+  solicitanteCargo: "",
+  diasEspera: "",
   observaciones: "",
 };
 
@@ -23,6 +25,8 @@ const esquemaBorrador = z.object({
     destinoSolicitadoId: opcion,
     tipoMovilReqId: opcion,
     salaCamaOrigen: z.string().max(20),
+    solicitanteCargo: z.string().max(60).default(""),
+    diasEspera: z.string().max(16).default(""),
     observaciones: z.string().max(2000),
   }),
   seleccion: esquemaAltaSolicitud.shape.requerimientoIds,
@@ -36,7 +40,7 @@ function depurarBorrador(borrador: BorradorAlta): BorradorAlta {
   const valores = { ...borrador.valores, pacienteCodigo: borrador.valores.pacienteCodigo.trim() };
   if (!codigoParcial.safeParse(valores.pacienteCodigo).success) valores.pacienteCodigo = "";
   for (const { campo } of revisarPiiAlta(valores)) {
-    if (campo === "salaCamaOrigen" || campo === "observaciones") valores[campo] = "";
+    if (campo === "salaCamaOrigen" || campo === "observaciones" || campo === "solicitanteCargo") valores[campo] = "";
   }
   return { ...borrador, valores };
 }

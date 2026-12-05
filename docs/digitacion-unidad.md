@@ -41,6 +41,8 @@ o edad del paciente, datos que la planilla contiene por ser un registro clínico
 
 Referencias al Informe 2 según la [trazabilidad del repositorio](requisitos.md#requisitos-funcionales-rf).
 
+- Cargo del solicitante y días de espera: el alta permite registrar ambos como datos logísticos opcionales
+  (Informe 1, Tabla 28, e Informe 2, Tabla 48). El cargo es sintético y se captura sin nombre.
 - Requerimientos del traslado (RF-31): el alta los registra en `solicitud_requerimiento` y la FAT los muestra.
 - Acompañante: el piloto no tiene un campo para registrarlo; falta cotejar el requisito aplicable en el Informe 2.
 - Signos vitales (RF-36): la tripulación registra controles en `control_signos`.

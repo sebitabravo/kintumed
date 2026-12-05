@@ -39,6 +39,8 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
   await page.getByLabel("Recinto de destino").selectOption({ index: 1 });
   await page.getByLabel("Tipo de móvil requerido").selectOption(String(tipo.rows[0]!.id));
   await page.getByLabel("Observaciones (opcional)").fill("traslado de prueba");
+  await page.getByLabel("Cargo del solicitante (opcional)").fill("coordinación de turno");
+  await page.getByLabel("Días de espera (opcional)").fill("0");
 
   const grupo = page.getByRole("group", { name: /Requerimientos y condiciones/ });
   await expect(grupo).toBeVisible();
@@ -72,6 +74,8 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
   await page.reload();
   await expect(page.getByLabel(/Código sintético del paciente/)).toHaveValue("PAC-820001");
   await expect(page.getByLabel("Observaciones (opcional)")).toHaveValue("traslado de prueba");
+  await expect(page.getByLabel("Cargo del solicitante (opcional)")).toHaveValue("coordinación de turno");
+  await expect(page.getByLabel("Días de espera (opcional)")).toHaveValue("0");
   await expect(casillas.nth(0)).toBeChecked();
   await expect(casillas.nth(1)).toBeChecked();
 
@@ -91,6 +95,11 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
     [solicitudId],
   );
   expect(rows[0]!.total).toBe(2);
+  const logistica = await db.query(
+    "SELECT solicitante_cargo, dias_espera FROM public.solicitud_traslado WHERE id = $1",
+    [solicitudId],
+  );
+  expect(logistica.rows).toEqual([{ solicitante_cargo: "coordinación de turno", dias_espera: 0 }]);
 
   await page.reload();
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);

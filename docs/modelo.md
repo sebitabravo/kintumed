@@ -22,6 +22,9 @@ El [índice de diagramas](diagramas/README.md) enlaza los archivos fuente de cad
 - El alta (RF-01/RF-02/RF-29, CU-02; RF-03 no aplica, D-46) entra por `public.registrar_solicitud` (`00021`, D-44): revalida rol,
   clave vigente y código sintético, resuelve o crea el paciente y escribe la solicitud y su evento `registrar` en la
   misma transacción. El `folio` es correlativo desde 10001 (`drizzle/0009`, D-43) y `via_ingreso` es catálogo base (`00020`).
+  `00072` agrega al alta el cargo sintético de quien solicita y los días de espera del traslado, ambos opcionales.
+  Conserva la firma y la huella de las altas sin esos datos (`00062`). Si se ingresan, la huella los incluye para
+  detectar cambios en un reintento con el mismo UUID. El cargo pasa el filtro de datos identificatorios de D-42.
 
 ## Historial de eventos (evento)
 

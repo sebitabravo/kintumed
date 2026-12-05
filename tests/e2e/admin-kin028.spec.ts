@@ -136,15 +136,15 @@ test("admin: crear cuenta desde /admin/usuarios responde 303 y queda en la lista
   await page.goto("/admin/usuarios");
 
   await page.getByLabel("Correo", { exact: true }).fill(CORREO_NUEVO);
-  await page.getByLabel("Contraseña inicial (mínimo 12 caracteres)").fill("clave-inicial-e2e-123");
   await page.getByLabel("Nombre visible").fill(NOMBRE_NUEVO);
   const respuesta = page.waitForResponse(
-    (resp) => resp.request().method() === "POST" && new URL(resp.url()).pathname === "/api/admin/usuarios",
+    (resp) => resp.request().method() === "POST" && new URL(resp.url()).pathname === "/admin/usuarios/nueva",
   );
   await page.getByRole("button", { name: "Crear cuenta" }).click();
-  expect((await respuesta).status(), "POST /api/admin/usuarios responde 303 (Post/Redirect/Get)").toBe(303);
+  expect((await respuesta).status(), "POST /admin/usuarios/nueva responde 200 con la clave temporal").toBe(200);
 
-  await expect(page.getByRole("status")).toContainText("Cuenta creada");
+  await expect(page.getByRole("heading", { name: "Contraseña temporal" })).toBeVisible();
+  expect((await page.getByTestId("clave-temporal").textContent())?.length ?? 0).toBeGreaterThanOrEqual(12);
   // La fila queda en la lista, quizá no en la página 1: con nombre único su posición es count(nombre_visible <)
   // + 1 sobre el mismo orden del listado (TAMANO_PAGINA = 50 en src/lib/supabase/admin-usuarios.ts).
   const { rows: posicion } = await db.query<{ previos: number }>(

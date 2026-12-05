@@ -159,7 +159,8 @@ describe("port visual Hanami de administración (T7)", () => {
 
     expect(inicio).toContain('href="/admin/usuarios"');
     expect(inicio).toContain('href="/admin/catalogos"');
-    expect(usuarios).toContain('action="/api/admin/usuarios"');
+    expect(usuarios).toContain('action="/admin/usuarios/nueva"');
+    expect(usuarios).toContain('action="/admin/usuarios/550e8400-e29b-41d4-a716-44665544000b/restablecer-clave"');
     expect(usuarios).toContain('action="/api/admin/usuarios/550e8400-e29b-41d4-a716-44665544000b/cambiar"');
     expect(usuarios).toContain('action="/api/admin/usuarios/550e8400-e29b-41d4-a716-44665544000b/revocar"');
     expect(catalogos).toContain('action="/api/admin/catalogos"');

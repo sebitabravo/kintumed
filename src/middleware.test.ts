@@ -271,6 +271,17 @@ describe("middleware helpers", () => {
 });
 
 describe("onRequest middleware", () => {
+  // Admin con factor TOTP verificado y sesión aal2 (ASVS V4.3.1): único estado que llega a /admin.
+  const crearUsuarioAdminConSegundoFactor = (id: string): User => ({
+    ...crearUsuario(id, "admin"),
+    factors: [{ id: "factor-totp", status: "verified", factor_type: "totp" }],
+  } as unknown as User);
+  const sesionAal2 = (id: string) => ({
+    user: { id },
+    expires_at: 1_900_000_000,
+    access_token: `x.${Buffer.from(JSON.stringify({ sub: id, aal: "aal2" })).toString("base64url")}.y`,
+  });
+
   let mockNext: MiddlewareNext;
   let mockRedirect: ReturnType<typeof vi.fn>;
   let mockGetUser: ReturnType<typeof vi.fn>;
@@ -683,8 +694,9 @@ describe("onRequest middleware", () => {
   });
 
   it("permite acceso a /admin únicamente a rol admin", async () => {
-    const userAdmin = crearUsuario("user-adm", "admin");
+    const userAdmin = crearUsuarioAdminConSegundoFactor("user-adm");
     mockGetUser.mockResolvedValueOnce({ data: { user: userAdmin }, error: null });
+    mockGetSession.mockResolvedValueOnce({ data: { session: sesionAal2("user-adm") }, error: null });
 
     const context = crearContexto("/admin");
     const res = await onRequest(context, mockNext);
@@ -817,7 +829,8 @@ describe("onRequest middleware", () => {
 
   it("no registra auditoría para visitas sin sesión ni para accesos permitidos", async () => {
     await onRequest(crearContexto("/admin"), mockNext);
-    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuario("user-adm", "admin") }, error: null });
+    mockGetUser.mockResolvedValueOnce({ data: { user: crearUsuarioAdminConSegundoFactor("user-adm") }, error: null });
+    mockGetSession.mockResolvedValueOnce({ data: { session: sesionAal2("user-adm") }, error: null });
     await onRequest(crearContexto("/admin"), mockNext);
 
     expect(mockNext).toHaveBeenCalledTimes(1);

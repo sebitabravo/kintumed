@@ -253,10 +253,10 @@ const API_ENDPOINTS: readonly ApiEndpoint[] = [
     allowedRoles: ROLES_AUDITORIA,
   },
   {
-    route: "/api/admin/usuarios",
+    route: "/api/cuenta/clave",
     method: "POST",
-    path: () => "/api/admin/usuarios",
-    allowedRoles: ["admin"],
+    path: () => "/api/cuenta/clave",
+    allowedRoles: ROLES,
   },
   {
     route: "/api/admin/usuarios/{id}/cambiar",
@@ -997,6 +997,12 @@ const CONSOLA_SIN_PWA: readonly Role[] = ["operadora", "gestor_cama", "jefatura"
 const VISTAS_PROTEGIDAS: readonly VistaProtegida[] = [
   { route: "/admin", path: () => "/admin", denegaciones: soloRedireccion(NO_ADMIN) },
   { route: "/admin/usuarios", path: () => "/admin/usuarios", denegaciones: soloRedireccion(NO_ADMIN) },
+  { route: "/admin/usuarios/nueva", path: () => "/admin/usuarios/nueva", denegaciones: soloRedireccion(NO_ADMIN) },
+  {
+    route: "/admin/usuarios/{id}/restablecer-clave",
+    path: () => `/admin/usuarios/${cuentas.operadora!.id}/restablecer-clave`,
+    denegaciones: soloRedireccion(NO_ADMIN),
+  },
   { route: "/admin/catalogos", path: () => "/admin/catalogos", denegaciones: soloRedireccion(NO_ADMIN) },
   {
     route: "/admin/auditoria",
@@ -1110,6 +1116,11 @@ const API_SIN_ROL = new Set([
   "GET /api/auth/logout",
   "POST /api/auth/logout",
   "GET /api/auth/token",
+  // Segundo factor (ASVS V4.3.1): sesión sin rol de negocio; cada endpoint exige su propio AAL en el middleware.
+  "POST /api/auth/mfa/alta",
+  "POST /api/auth/mfa/confirmar-alta",
+  "POST /api/auth/mfa/baja",
+  "POST /api/auth/mfa/verificar",
 ]);
 
 const inventarioApi = (): string[] =>

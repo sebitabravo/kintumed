@@ -6,7 +6,16 @@ import { esquemaFecha, MENSAJE_RANGO_FECHAS, refinarRangoFechas } from "@/lib/kp
 import type { ResultadoAcceso } from "@/lib/login";
 import { finDiaChile, inicioDiaChile } from "@/lib/solicitud/bandeja";
 
-export type AccionAuditada = "login" | "login_bloqueado" | "acceso_denegado" | "cierre_mes";
+export type AccionAuditada =
+  | "login"
+  | "login_bloqueado"
+  | "acceso_denegado"
+  | "cierre_mes"
+  | "usuario_clave_restablecida"
+  | "usuario_clave_cambiada"
+  | "mfa_verificar"
+  | "mfa_alta"
+  | "mfa_baja";
 
 export interface EntradaAuditoria {
   usuarioId: string | null;

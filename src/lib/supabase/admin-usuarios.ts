@@ -4,6 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UserRole } from "@/db/enums";
 import type { CambioCuenta } from "@/lib/admin/usuarios";
 import type { FilaUsuario, PuertoAdminUsuarios, UsuarioListado } from "@/lib/admin/servicio-usuarios";
+import { fijarMarcaCambioClave } from "@/lib/clave/exigencia";
+import { registrarAcceso } from "./auditoria";
+import { fijarClaveConMarca } from "./cambio-clave";
 
 const TAMANO_PAGINA = 50;
 // listUsers devuelve hasta 1000 cuentas por llamada; el piloto no supera ese volumen.
@@ -48,10 +51,12 @@ export function crearPuertoAdminUsuarios(admin: SupabaseClient): PuertoAdminUsua
     },
 
     async crearCuentaAuth(correo, contrasena) {
+      // La marca obliga a cambiar la clave en el primer ingreso (CU-13, cuentas con clave temporal).
       const { data, error } = await admin.auth.admin.createUser({
         email: correo,
         password: contrasena,
         email_confirm: true,
+        app_metadata: fijarMarcaCambioClave(undefined, true),
       });
       if (error) return { error: esCorreoDuplicado(error) ? "correo_duplicado" : "fallo_auth" };
       return { id: data.user.id };
@@ -60,6 +65,23 @@ export function crearPuertoAdminUsuarios(admin: SupabaseClient): PuertoAdminUsua
     async eliminarCuentaAuth(id) {
       const { error } = await admin.auth.admin.deleteUser(id);
       return !error;
+    },
+
+    async fijarClaveTemporal(objetivoId, contrasena) {
+      const fijada = await fijarClaveConMarca(admin, objetivoId, contrasena, true);
+      return fijada.ok ? fijada : { ok: false, codigo: "error_interno" };
+    },
+
+    async registrarOperacion(actorId, accion, recurso) {
+      await registrarAcceso(admin, {
+        usuarioId: actorId,
+        accion,
+        recurso,
+        resultado: "exito",
+        ip: null,
+        userAgent: null,
+        ocurridoEn: new Date(),
+      });
     },
 
     registrarUsuario(actorId, { id, rol, nombreVisible }) {

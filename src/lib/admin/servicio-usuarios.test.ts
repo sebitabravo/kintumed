@@ -4,6 +4,7 @@ import {
   cambiarCuenta,
   crearCuenta,
   listarCuentas,
+  restablecerClaveCuenta,
   revocarSesionesCuenta,
   type FilaUsuario,
   type PuertoAdminUsuarios,
@@ -12,9 +13,10 @@ import {
 const ADMIN_ID = "00000000-0000-4000-8000-00000000000a";
 const OPERADORA_ID = "00000000-0000-4000-8000-00000000000b";
 const NUEVA_ID = "00000000-0000-4000-8000-0000000000c1";
+const CLAVE_FIJA = "Clave-Temporal-0001";
+const generar = () => CLAVE_FIJA;
 const CUENTA = {
   correo: "nueva.sintetica@kintumed.test",
-  contrasenaInicial: "clave-inicial-123",
   rol: "operadora" as UserRole,
   nombreVisible: "Nueva sintética",
 };
@@ -33,7 +35,9 @@ const crearPuerto = (sobrescribe: Partial<PuertoAdminUsuarios> = {}): Puerto => 
     eliminarCuentaAuth: vi.fn(async () => true),
     registrarUsuario: vi.fn(async () => ({ ok: true as const })),
     cambiarUsuario: vi.fn(async () => ({ ok: true as const })),
+    fijarClaveTemporal: vi.fn(async () => ({ ok: true as const })),
     revocarSesiones: vi.fn(async () => ({ ok: true as const })),
+    registrarOperacion: vi.fn(async () => undefined),
     registrarRechazo: vi.fn(async () => undefined),
     listarUsuarios: vi.fn(async () => ({ filas: [], total: 0, tamanoPagina: 50 })),
     ...sobrescribe,
@@ -47,9 +51,10 @@ describe("crearCuenta", () => {
   it("crea la cuenta Auth y registra el usuario con su rol", async () => {
     const puerto = crearPuerto();
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
-    expect(res).toEqual({ ok: true, valor: { id: NUEVA_ID } });
+    expect(res).toEqual({ ok: true, valor: { id: NUEVA_ID, claveTemporal: CLAVE_FIJA } });
+    expect(puerto.crearCuentaAuth).toHaveBeenCalledWith("nueva.sintetica@kintumed.test", CLAVE_FIJA);
     expect(puerto.registrarUsuario).toHaveBeenCalledWith(ADMIN_ID, {
       id: NUEVA_ID,
       rol: "operadora",
@@ -57,10 +62,19 @@ describe("crearCuenta", () => {
     });
   });
 
+  it("nunca escribe la clave temporal en la auditoría", async () => {
+    const puerto = crearPuerto({ registrarUsuario: vi.fn(async () => ({ ok: false as const, codigo: "rol_invalido" })) });
+
+    await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
+
+    expect(JSON.stringify(puerto.registrarRechazo.mock.calls)).not.toContain(CLAVE_FIJA);
+    expect(JSON.stringify(puerto.registrarOperacion.mock.calls)).not.toContain(CLAVE_FIJA);
+  });
+
   it("responde 409 correo_duplicado, audita el rechazo y no registra nada", async () => {
     const puerto = crearPuerto({ crearCuentaAuth: vi.fn(async () => ({ error: "correo_duplicado" as const })) });
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 409, codigo: "correo_duplicado" });
     expect(puerto.registrarUsuario).not.toHaveBeenCalled();
@@ -72,7 +86,7 @@ describe("crearCuenta", () => {
       registrarUsuario: vi.fn(async () => ({ ok: false as const, codigo: "rol_invalido" })),
     });
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 422, codigo: "rol_invalido" });
     expect(puerto.eliminarCuentaAuth).toHaveBeenCalledWith(NUEVA_ID);
@@ -85,7 +99,7 @@ describe("crearCuenta", () => {
       eliminarCuentaAuth: vi.fn(async () => false),
     });
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 500, codigo: "limpieza_pendiente" });
   });
@@ -93,7 +107,7 @@ describe("crearCuenta", () => {
   it("no crea nada si el actor no es admin vigente", async () => {
     const puerto = crearPuerto();
 
-    const res = await crearCuenta(puerto, OPERADORA_ID, CUENTA);
+    const res = await crearCuenta(puerto, OPERADORA_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 403, codigo: "rol_no_autorizado" });
     expect(puerto.crearCuentaAuth).not.toHaveBeenCalled();
@@ -104,7 +118,7 @@ describe("crearCuenta", () => {
       leerUsuario: vi.fn(async () => ({ id: ADMIN_ID, rol: "admin" as UserRole, activo: false })),
     });
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 403, codigo: "rol_no_autorizado" });
     expect(puerto.crearCuentaAuth).not.toHaveBeenCalled();
@@ -238,7 +252,7 @@ describe("auditoría de rechazos", () => {
   it("audita también un fallo de Auth distinto de correo duplicado", async () => {
     const puerto = crearPuerto({ crearCuentaAuth: vi.fn(async () => ({ error: "fallo_auth" as const })) });
 
-    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA);
+    const res = await crearCuenta(puerto, ADMIN_ID, CUENTA, generar);
 
     expect(res).toEqual({ ok: false, estado: 500, codigo: "error_interno" });
     expect(puerto.registrarRechazo).toHaveBeenCalledWith(ADMIN_ID, "usuario_crear", "usuario:nueva");
@@ -257,5 +271,90 @@ describe("auditoría de rechazos", () => {
 
     expect(res).toEqual({ ok: false, estado: 409, codigo: "ultimo_admin_activo" });
     expect(consola).toHaveBeenCalledWith("auditoria_rechazo_fallida", "usuario_activo", expect.any(Error));
+  });
+});
+
+describe("restablecerClaveCuenta", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("fija una clave temporal, revoca sesiones y audita, en ese orden", async () => {
+    const puerto = crearPuerto();
+
+    const res = await restablecerClaveCuenta(puerto, ADMIN_ID, OPERADORA_ID, generar);
+
+    expect(res).toEqual({ ok: true, valor: { claveTemporal: CLAVE_FIJA } });
+    expect(puerto.fijarClaveTemporal).toHaveBeenCalledWith(OPERADORA_ID, CLAVE_FIJA);
+    expect(puerto.revocarSesiones).toHaveBeenCalledWith(ADMIN_ID, OPERADORA_ID);
+    expect(puerto.registrarOperacion).toHaveBeenCalledWith(ADMIN_ID, "usuario_clave_restablecida", `usuario:${OPERADORA_ID}`);
+    const orden = [
+      puerto.fijarClaveTemporal.mock.invocationCallOrder[0]!,
+      puerto.revocarSesiones.mock.invocationCallOrder[0]!,
+      puerto.registrarOperacion.mock.invocationCallOrder[0]!,
+    ];
+    expect(orden).toEqual([...orden].sort((a, b) => a - b));
+  });
+
+  it("rechaza que un admin restablezca su propia clave (409 autorestablecimiento)", async () => {
+    const puerto = crearPuerto();
+
+    const res = await restablecerClaveCuenta(puerto, ADMIN_ID, ADMIN_ID, generar);
+
+    expect(res).toEqual({ ok: false, estado: 409, codigo: "autorestablecimiento" });
+    expect(puerto.fijarClaveTemporal).not.toHaveBeenCalled();
+    expect(puerto.registrarRechazo).toHaveBeenCalledWith(ADMIN_ID, "usuario_clave_restablecida", `usuario:${ADMIN_ID}`);
+  });
+
+  it("no toca nada si el actor no es admin vigente", async () => {
+    const puerto = crearPuerto();
+
+    const res = await restablecerClaveCuenta(puerto, OPERADORA_ID, ADMIN_ID, generar);
+
+    expect(res).toEqual({ ok: false, estado: 403, codigo: "rol_no_autorizado" });
+    expect(puerto.fijarClaveTemporal).not.toHaveBeenCalled();
+    expect(puerto.revocarSesiones).not.toHaveBeenCalled();
+  });
+
+  it("responde 404 y no fija clave si la cuenta objetivo no existe", async () => {
+    const puerto = crearPuerto();
+
+    const res = await restablecerClaveCuenta(puerto, ADMIN_ID, NUEVA_ID, generar);
+
+    expect(res).toEqual({ ok: false, estado: 404, codigo: "usuario_no_encontrado" });
+    expect(puerto.fijarClaveTemporal).not.toHaveBeenCalled();
+  });
+
+  it("no revoca sesiones ni devuelve clave si fijar la clave falla", async () => {
+    const puerto = crearPuerto({
+      fijarClaveTemporal: vi.fn(async () => ({ ok: false as const, codigo: "error_interno" })),
+    });
+
+    const res = await restablecerClaveCuenta(puerto, ADMIN_ID, OPERADORA_ID, generar);
+
+    expect(res).toEqual({ ok: false, estado: 500, codigo: "error_interno" });
+    expect(puerto.revocarSesiones).not.toHaveBeenCalled();
+    expect(puerto.registrarOperacion).not.toHaveBeenCalled();
+    expect(puerto.registrarRechazo).toHaveBeenCalledWith(ADMIN_ID, "usuario_clave_restablecida", `usuario:${OPERADORA_ID}`);
+  });
+
+  it("no devuelve la clave si la revocación de sesiones falla", async () => {
+    const puerto = crearPuerto({
+      revocarSesiones: vi.fn(async () => ({ ok: false as const, codigo: "error_interno" })),
+    });
+
+    const res = await restablecerClaveCuenta(puerto, ADMIN_ID, OPERADORA_ID, generar);
+
+    expect(res.ok).toBe(false);
+    expect(JSON.stringify(res)).not.toContain(CLAVE_FIJA);
+    expect(puerto.registrarOperacion).not.toHaveBeenCalled();
+  });
+
+  it("propaga el error si la auditoría de éxito falla: la clave no llega a mostrarse", async () => {
+    const puerto = crearPuerto({
+      registrarOperacion: vi.fn(async () => {
+        throw new Error("auditoria caída");
+      }),
+    });
+
+    await expect(restablecerClaveCuenta(puerto, ADMIN_ID, OPERADORA_ID, generar)).rejects.toThrow("auditoria caída");
   });
 });

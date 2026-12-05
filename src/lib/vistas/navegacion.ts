@@ -16,6 +16,7 @@ export const ETIQUETA_ROL: Record<UserRole, string> = {
 
 const CERRAR_SESION: EnlaceNavegacion = { texto: "Cerrar sesión", href: "/logout" };
 const AYUDA_MANUAL: EnlaceNavegacion = { texto: "Ayuda", href: "/manual" };
+const MI_CUENTA: EnlaceNavegacion = { texto: "Mi cuenta", href: "/cuenta" };
 
 // Enlaces de la cabecera por rol. Los placeholders de vistas pendientes apuntan a su pantalla de inicio.
 export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
@@ -28,6 +29,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Usuarios", href: "/admin/usuarios" },
         { texto: "Auditoría", href: "/admin/auditoria" },
         { texto: "Catálogos", href: "/admin/catalogos" },
+        MI_CUENTA,
         AYUDA_MANUAL,
         CERRAR_SESION,
       ];
@@ -35,6 +37,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
       return [
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Nueva solicitud", href: "/consola/solicitudes/nueva" },
+        MI_CUENTA,
         AYUDA_MANUAL,
         CERRAR_SESION,
       ];
@@ -42,6 +45,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
       return [
         { texto: "Gestión de cama", href: "/consola/cama" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
+        MI_CUENTA,
         AYUDA_MANUAL,
         CERRAR_SESION,
       ];
@@ -51,6 +55,7 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
         { texto: "Auditoría", href: "/admin/auditoria" },
+        MI_CUENTA,
         AYUDA_MANUAL,
         CERRAR_SESION,
       ];
@@ -59,10 +64,11 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         { texto: "Inicio", href: "/consola" },
         { texto: "Bandeja", href: "/consola/solicitudes" },
         { texto: "Exportación", href: "/consola/exportacion" },
+        MI_CUENTA,
         AYUDA_MANUAL,
         CERRAR_SESION,
       ];
     case "tripulacion":
-      return [{ texto: "Inicio", href: "/pwa" }, AYUDA_MANUAL, CERRAR_SESION];
+      return [{ texto: "Inicio", href: "/pwa" }, MI_CUENTA, AYUDA_MANUAL, CERRAR_SESION];
   }
 }

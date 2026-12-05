@@ -80,12 +80,11 @@ describe("asegurarUsuarioSintetico", () => {
       usuario: usuariosPublicos.get(primera.id),
     };
 
-    const segunda = await asegurarUsuarioSintetico(db, {
-      correo: correoBase,
-      rol: "admin",
-      nombre: "Administrador sintético",
-      cargo: "Prueba",
-    });
+    const segunda = await asegurarUsuarioSintetico(
+      db,
+      { correo: correoBase, rol: "admin", nombre: "Administrador sintético", cargo: "Prueba" },
+      { sinSegundoFactor: true },
+    );
 
     expect(usuariosAuth.get(correoPrimero)).toEqual(cuentaPrimeraAntes.auth);
     expect(usuariosPublicos.get(primera.id)).toEqual(cuentaPrimeraAntes.usuario);

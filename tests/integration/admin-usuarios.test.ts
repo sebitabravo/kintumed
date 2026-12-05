@@ -69,7 +69,6 @@ const adminsActivosExcepto = async (excluidos: string[]): Promise<string[]> => {
 const crearTemporal = async (correo: string, rol: "admin" | "operadora") => {
   const res = await crearCuenta(puerto, fixtures.users.admin, {
     correo,
-    contrasenaInicial: "clave-inicial-kin028",
     rol,
     nombreVisible: "Cuenta temporal sintética",
   });
@@ -140,7 +139,6 @@ it("rechaza con correo_duplicado una segunda cuenta con el mismo correo", async 
 
   const segunda = await crearCuenta(puerto, fixtures.users.admin, {
     correo,
-    contrasenaInicial: "clave-inicial-kin028",
     rol: "operadora",
     nombreVisible: "Duplicada",
   });
@@ -157,7 +155,6 @@ it("borra la cuenta Auth si el registro en usuario falla (compensación real)", 
 
   const res = await crearCuenta(puertoFallido, fixtures.users.admin, {
     correo,
-    contrasenaInicial: "clave-inicial-kin028",
     rol: "operadora",
     nombreVisible: "Compensación",
   });

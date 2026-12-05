@@ -28,6 +28,12 @@ describe("supabase/config.toml (Auth del stack local)", () => {
     expect(Number(valor(seccion("auth"), "minimum_password_length"))).toBeGreaterThanOrEqual(12);
   });
 
+  it("activa el factor TOTP (enroll y verify) para el segundo factor de Auth", () => {
+    // Supabase lo incluye en todos los planes (docs de Auth MFA). Sin estas dos banderas el alta y la verificación fallan.
+    expect(valor(seccion("auth.mfa.totp"), "enroll_enabled")).toBe("true");
+    expect(valor(seccion("auth.mfa.totp"), "verify_enabled")).toBe("true");
+  });
+
   it("apunta site_url y las redirecciones al puerto de Astro (4321)", () => {
     expect(valor(seccion("auth"), "site_url")).toBe('"http://127.0.0.1:4321"');
     expect(valor(seccion("auth"), "additional_redirect_urls")).toBe('["http://127.0.0.1:4321"]');

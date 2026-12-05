@@ -17,7 +17,7 @@ import { POST as programacion } from "@/pages/api/solicitudes/programacion";
 import { POST as despacho } from "@/pages/api/solicitudes/despacho";
 import { POST as exportacion } from "@/pages/api/exportacion";
 import { POST as logout } from "@/pages/api/auth/logout";
-import { POST as altaCuenta } from "@/pages/api/admin/usuarios/index";
+import { procesarAltaCuenta } from "@/lib/admin/clave-http";
 import { POST as cambioCuenta } from "@/pages/api/admin/usuarios/[id]/cambiar";
 import { POST as altaCatalogo } from "@/pages/api/admin/catalogos/index";
 import { POST as vigenciaCatalogo } from "@/pages/api/admin/catalogos/[catalogo]/[id]/vigencia";
@@ -45,6 +45,22 @@ interface FilaBase {
 // Espacios de relleno: el cuerpo supera el tope aunque el JSON o el formulario sean válidos.
 const cuerpoJson = () => `{}${" ".repeat(EXCESO)}`;
 const cuerpoFormulario = () => `campo=${"x".repeat(EXCESO)}`;
+
+// Mismo flujo que src/pages/admin/usuarios/nueva.astro: el formulario se lee antes de crear el cliente admin.
+const altaCuenta: Manejador = async (contexto) => {
+  const resultado = await procesarAltaCuenta({
+    request: contexto.request,
+    actorId: USUARIO,
+    // Si el cuerpo ya fue rechazado, la fábrica no debe ejecutarse: lanzar aquí rompe la prueba.
+    obtenerPuerto: () => {
+      throw new Error("cliente admin construido antes de validar el cuerpo");
+    },
+  });
+  if (resultado.tipo === "aviso") {
+    return new Response(null, { status: 303, headers: { Location: `/admin/usuarios?aviso=${resultado.codigo}` } });
+  }
+  return new Response(null, { status: 500 });
+};
 
 const FILAS_JSON: FilaBase[] = [
   {
@@ -132,10 +148,10 @@ const FILAS_JSON: FilaBase[] = [
 
 const FILAS_FORMULARIO_ADMIN: FilaBase[] = [
   {
-    nombre: "POST /api/admin/usuarios",
+    nombre: "POST /admin/usuarios/nueva",
     manejador: altaCuenta,
     metodo: "POST",
-    ruta: "/api/admin/usuarios",
+    ruta: "/admin/usuarios/nueva",
     rol: "admin",
   },
   {

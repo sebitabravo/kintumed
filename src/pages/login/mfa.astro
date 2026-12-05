@@ -1,0 +1,90 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import { MINUTOS_BLOQUEO } from "@/lib/login";
+
+const errorParam = Astro.url.searchParams.get("error");
+
+const MENSAJES_ERROR: Record<string, string> = {
+  codigo_invalido:
+    "El código no es válido o ya venció. Ingrese el código que muestra su aplicación autenticadora.",
+  datos_invalidos: "Ingrese un código de seis dígitos.",
+  bloqueo_temporal: `Demasiados intentos fallidos; intente en ${MINUTOS_BLOQUEO} minutos.`,
+  servicio_no_disponible: "No se pudo verificar el código. Intente nuevamente en unos minutos.",
+  origen_invalido: "Solicitud rechazada por seguridad. Recargue la página e inténtelo nuevamente.",
+  cuerpo_demasiado_grande: "La solicitud supera el tamaño permitido. Recargue la página e inténtelo nuevamente.",
+};
+
+const mensajeError = errorParam
+  ? (Object.hasOwn(MENSAJES_ERROR, errorParam)
+    ? MENSAJES_ERROR[errorParam]
+    : "Ha ocurrido un error al verificar el código. Inténtelo nuevamente.")
+  : null;
+---
+
+<BaseLayout title="Verificación en dos pasos | Kintumed">
+  <main class="flex min-h-screen items-center justify-center bg-washi p-4">
+    <div class={`${TARJETA} grid w-full max-w-md content-start gap-4 p-6 sm:p-8`}>
+      <div>
+        <h1 class="text-heading-large font-semibold tracking-tight text-ink">Verificación en dos pasos</h1>
+        <p class="mt-1 text-base text-body">
+          Ingrese el código de seis dígitos que muestra su aplicación autenticadora.
+        </p>
+      </div>
+
+      {
+        mensajeError && (
+          <div
+            role="alert"
+            tabindex="-1"
+            class={`${AVISO_BASE} border-alert-accent bg-alert-background focus-visible:outline-none ${ANILLO_FOCO}`}
+            data-testid="mfa-error-alert"
+          >
+            <span>{mensajeError}</span>
+          </div>
+        )
+      }
+
+      <form
+        class="grid gap-4"
+        action="/api/auth/mfa/verificar"
+        method="POST"
+        novalidate
+        data-testid="mfa-form"
+      >
+        <div class="grid gap-1.5">
+          <label for="codigo" class={ETIQUETA_CAMPO}>Código de verificación</label>
+          <input
+            id="codigo"
+            name="codigo"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            required
+            class={CAMPO}
+            data-testid="mfa-codigo-input"
+          />
+        </div>
+        <button type="submit" class={`${BOTON_PRIMARIO} w-full`} data-testid="mfa-submit-button">
+          Verificar código
+        </button>
+      </form>
+
+      <form action="/api/auth/logout" method="POST" class="grid gap-3 border-t border-hairline pt-4">
+        <input type="hidden" name="confirmar" value="si" />
+        <p class="text-base text-body">¿No puede completar la verificación? Puede cerrar la sesión y volver a iniciarla.</p>
+        <button type="submit" class={`${BOTON_SECUNDARIO} w-full`}>Cerrar sesión</button>
+      </form>
+
+      <Aviso tono="info">Si perdió el acceso a su aplicación, contacte al administrador de su unidad.</Aviso>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  const alerta = document.querySelector<HTMLElement>('[data-testid="mfa-error-alert"]');
+  alerta?.focus();
+</script>

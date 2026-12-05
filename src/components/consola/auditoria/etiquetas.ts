@@ -16,7 +16,12 @@ const ACCIONES: Record<string, string> = {
   usuario_crear: "Creación de cuenta",
   usuario_activo: "Cambio de estado de cuenta",
   usuario_rol: "Cambio de rol",
+  usuario_clave_restablecida: "Restablecimiento de contraseña",
+  usuario_clave_cambiada: "Cambio de contraseña",
   cierre_mes: "Cierre mensual de indicadores",
+  mfa_verificar: "Verificación en dos pasos",
+  mfa_alta: "Alta de verificación en dos pasos",
+  mfa_baja: "Baja de verificación en dos pasos",
 };
 
 function humanizar(valor: string): string {

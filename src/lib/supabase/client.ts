@@ -22,21 +22,20 @@ export function crearClienteBrowser(
   return createBrowserClient(url, anonKey);
 }
 
-export function crearClienteRealtime(
-  supabaseUrl?: string,
-  supabaseAnonKey?: string,
-): SupabaseClient {
+// Cliente anon que no guarda ni renueva sesión: lo que se autentique con él vive solo en memoria.
+export function crearClienteSinSesion(supabaseUrl?: string, supabaseAnonKey?: string): SupabaseClient {
   const config = obtenerConfiguracionSupabase();
-  const url = supabaseUrl || config.url;
-  const anonKey = supabaseAnonKey || config.anonKey;
-
-  // La cookie HttpOnly no es legible desde la isla: el token llega por /api/auth/token y se
-  // mantiene solo en memoria (D-37). Nunca se persiste en localStorage.
-  return createClient(url, anonKey, {
+  return createClient(supabaseUrl || config.url, supabaseAnonKey || config.anonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
   });
+}
+
+// La cookie HttpOnly no es legible desde la isla: el token llega por /api/auth/token y se
+// mantiene solo en memoria (D-37). Nunca se persiste en localStorage.
+export function crearClienteRealtime(supabaseUrl?: string, supabaseAnonKey?: string): SupabaseClient {
+  return crearClienteSinSesion(supabaseUrl, supabaseAnonKey);
 }

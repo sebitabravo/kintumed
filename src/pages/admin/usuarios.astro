@@ -1,4 +1,5 @@
 ---
+import FormularioRestablecerClave from "@/components/consola/admin/FormularioRestablecerClave.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import Contador from "@/components/ui/Contador.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
@@ -24,7 +25,6 @@ import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
 import { ETIQUETA_ROL } from "@/lib/vistas/navegacion";
 
 const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error" }> = {
-  cuenta_creada: { mensaje: "Cuenta creada. Entregue la contraseña inicial por un canal seguro.", tono: "exito" },
   correo_duplicado: { mensaje: "Ese correo ya tiene una cuenta. Use otro correo.", tono: "error" },
   cambio_guardado: { mensaje: "Cambios guardados.", tono: "exito" },
   sin_cambios: { mensaje: "No hay cambios para guardar.", tono: "info" },
@@ -33,7 +33,15 @@ const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error"
     tono: "exito",
   },
   datos_invalidos: {
-    mensaje: "Revise los datos del formulario. La contraseña inicial debe tener al menos 12 caracteres.",
+    mensaje: "Revise los datos del formulario.",
+    tono: "error",
+  },
+  autorestablecimiento: {
+    mensaje: "No puede restablecer su propia contraseña desde esta pantalla. Pida a otro administrador que lo haga.",
+    tono: "error",
+  },
+  confirmacion_requerida: {
+    mensaje: "Marque la casilla para confirmar el restablecimiento de la contraseña.",
     tono: "error",
   },
   rol_no_autorizado: { mensaje: "Su cuenta no tiene permiso para administrar usuarios.", tono: "error" },
@@ -88,7 +96,7 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
     <section class="bloque bloque-3">
       <EncabezadoPagina
         titulo="Usuarios"
-        descripcion="Cree cuentas institucionales, ajuste el rol y el estado, o cierre las sesiones activas de una cuenta."
+        descripcion="Cree cuentas institucionales, restablezca contraseñas, ajuste el rol y el estado, o cierre las sesiones activas de una cuenta."
       />
     </section>
 
@@ -111,26 +119,14 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
             </span>
             <div class="min-w-0">
               <h2 id="crear-cuenta" class="text-heading-small font-semibold text-ink">Crear cuenta</h2>
-              <p class="text-base text-body">Entregue la contraseña inicial por un canal seguro.</p>
+              <p class="text-base text-body">Se asigna una contraseña temporal que se muestra una sola vez.</p>
             </div>
           </div>
 
-          <form method="post" action="/api/admin/usuarios" data-astro-reload class="mt-5 grid gap-4 md:grid-cols-2">
+          <form method="post" action="/admin/usuarios/nueva" data-astro-reload class="mt-5 grid gap-4 md:grid-cols-2">
             <label class="flex flex-col gap-1">
               <span class={ETIQUETA_CAMPO}>Correo</span>
               <input name="correo" type="email" required autocomplete="off" class={CAMPO} />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class={ETIQUETA_CAMPO}>Contraseña inicial (mínimo 12 caracteres)</span>
-              <input
-                name="contrasenaInicial"
-                type="password"
-                minlength="12"
-                maxlength="128"
-                required
-                autocomplete="new-password"
-                class={CAMPO}
-              />
             </label>
             <label class="flex flex-col gap-1">
               <span class={ETIQUETA_CAMPO}>Nombre visible</span>
@@ -236,6 +232,7 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
                             </button>
                           </form>
                         </div>
+                        <FormularioRestablecerClave cuentaId={cuenta.id} nombre={cuenta.nombreVisible} />
                       </details>
                     </td>
                   </tr>
@@ -306,7 +303,8 @@ const totalPaginas = listado ? Math.max(1, Math.ceil(listado.total / listado.tam
                         </button>
                       </form>
                     </div>
-                  </details>
+                    <FormularioRestablecerClave cuentaId={cuenta.id} nombre={cuenta.nombreVisible} />
+                      </details>
                 </li>
               ))}
             </ul>

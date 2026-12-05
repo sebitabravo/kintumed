@@ -1,6 +1,5 @@
 import type { APIContext } from "astro";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as crearPost } from "./api/admin/usuarios/index";
 import { POST as cambiarPost } from "./api/admin/usuarios/[id]/cambiar";
 import { POST as revocarPost } from "./api/admin/usuarios/[id]/revocar";
 
@@ -54,62 +53,6 @@ describe("administración de cuentas por formulario", () => {
     puertoMock.cambiarUsuario.mockResolvedValue({ ok: true });
     puertoMock.revocarSesiones.mockResolvedValue({ ok: true });
     puertoMock.registrarRechazo.mockResolvedValue(undefined);
-  });
-
-  describe("POST /api/admin/usuarios", () => {
-    const CUENTA = {
-      correo: "nueva.sintetica@kintumed.test",
-      contrasenaInicial: "clave-inicial-123",
-      rol: "operadora",
-      nombreVisible: "Nueva sintética",
-    };
-
-    it("redirige a /admin/usuarios con aviso cuenta_creada", async () => {
-      const res = await crearPost(contexto("/api/admin/usuarios", CUENTA));
-
-      expect(res.status).toBe(303);
-      expect(new URL(res.headers.get("Location") ?? "", ORIGEN).pathname).toBe("/admin/usuarios");
-      expect(avisoDe(res)).toBe("cuenta_creada");
-    });
-
-    it("responde 403 si el origen no coincide con el host", async () => {
-      const res = await crearPost(contexto("/api/admin/usuarios", CUENTA, { origen: "https://sitio-ajeno.test" }));
-
-      expect(res.status).toBe(403);
-      expect(puertoMock.crearCuentaAuth).not.toHaveBeenCalled();
-    });
-
-    it("redirige a login si no hay sesión", async () => {
-      const res = await crearPost(contexto("/api/admin/usuarios", CUENTA, { usuario: null }));
-
-      expect(res.status).toBe(303);
-      expect(res.headers.get("Location")).toBe("/login");
-    });
-
-    it("redirige con aviso datos_invalidos si la contraseña inicial es corta", async () => {
-      const res = await crearPost(contexto("/api/admin/usuarios", { ...CUENTA, contrasenaInicial: "corta" }));
-
-      expect(avisoDe(res)).toBe("datos_invalidos");
-      expect(puertoMock.crearCuentaAuth).not.toHaveBeenCalled();
-    });
-
-    it("redirige con aviso correo_duplicado sin registrar usuario", async () => {
-      puertoMock.crearCuentaAuth.mockResolvedValue({ error: "correo_duplicado" });
-
-      const res = await crearPost(contexto("/api/admin/usuarios", CUENTA));
-
-      expect(avisoDe(res)).toBe("correo_duplicado");
-      expect(puertoMock.registrarUsuario).not.toHaveBeenCalled();
-    });
-
-    it("redirige con aviso rol_no_autorizado si el actor no es admin", async () => {
-      puertoMock.leerUsuario.mockResolvedValue({ id: ADMIN.id, rol: "operadora", activo: true });
-
-      const res = await crearPost(contexto("/api/admin/usuarios", CUENTA));
-
-      expect(avisoDe(res)).toBe("rol_no_autorizado");
-      expect(puertoMock.crearCuentaAuth).not.toHaveBeenCalled();
-    });
   });
 
   describe("POST /api/admin/usuarios/[id]/cambiar", () => {

@@ -4,7 +4,7 @@ import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import ManualPage from "./manual.astro";
 import { esRutaPublica } from "../middleware";
-import { ETIQUETA_ROL_MANUAL, SECCIONES_MANUAL } from "../manual/contenido";
+import { BLOQUES_MANUAL, ETIQUETA_ROL_MANUAL, SECCIONES_MANUAL } from "../manual/contenido";
 import { ANILLO_FOCO } from "../components/ui/clases";
 
 // Página /manual (T2/S6): índice agrupado por rol, buscador y textos reales de la cola.
@@ -26,11 +26,12 @@ describe("página del manual de usuario /manual (T2)", () => {
 
   it("expone un ancla por cada sección del módulo", async () => {
     const html = await renderManual();
-    expect(SECCIONES_MANUAL).toHaveLength(18);
+    expect(SECCIONES_MANUAL).toHaveLength(23);
     for (const seccion of SECCIONES_MANUAL) {
       expect(html).toContain(`id="${seccion.id}"`);
     }
-    expect(html.match(/data-seccion-manual\s/g)).toHaveLength(18);
+    // Las secciones más el glosario, que también es un bloque buscable.
+    expect(html.match(/data-seccion-manual\s/g)).toHaveLength(BLOQUES_MANUAL.length);
   });
 
   it("muestra el índice agrupado por rol y el campo de búsqueda", async () => {
@@ -143,7 +144,7 @@ describe("filtros del manual: cableado de la página (T2/S6)", () => {
       if (!(coincidencia[1] ?? "").includes("data-seccion-manual")) continue;
       expect(coincidencia[1] ?? "").not.toContain("hidden");
     }
-    expect(html).toContain("18 secciones en total.");
+    expect(html).toContain(`${BLOQUES_MANUAL.length} secciones en total.`);
   });
 
   it("el contador anuncia con role=status y aria-live", () => {
@@ -152,12 +153,12 @@ describe("filtros del manual: cableado de la página (T2/S6)", () => {
   });
 
   it("declara los roles y los títulos destacables en el HTML", () => {
-    expect(html.match(/data-roles-manual="[^"]*"/g)).toHaveLength(18);
+    expect(html.match(/data-roles-manual="[^"]*"/g)).toHaveLength(BLOQUES_MANUAL.length);
     for (const seccion of SECCIONES_MANUAL) {
       expect(html).toContain(`data-roles-manual="${seccion.roles.join(" ")}"`);
     }
     // Un h2 por sección más un enlace por sección en cada copia del índice (móvil y escritorio).
-    expect(html.match(/data-titulo-manual="[^"]+"/g)).toHaveLength(18 * 3);
+    expect(html.match(/data-titulo-manual="[^"]+"/g)).toHaveLength(BLOQUES_MANUAL.length * 3);
     expect(html.match(/<select\b[^>]*data-filtro-rol-manual/g)).toHaveLength(2);
   });
 

@@ -112,7 +112,7 @@ const textosSeccion = (id: string): string[] => {
 };
 
 describe("sonda «contrasena»", () => {
-  it("deja visibles 2 secciones con 6 marcas de «contraseña»", () => {
+  it("deja visibles 2 secciones con 11 marcas de «contraseña»", () => {
     const visibles = SECCIONES_MANUAL.filter((seccion) =>
       seccionVisible(seccion.roles, "", textosSeccion(seccion.id).join("\n"), "contrasena"),
     ).map((seccion) => seccion.id);
@@ -122,11 +122,11 @@ describe("sonda «contrasena»", () => {
     for (const id of visibles) {
       for (const texto of textosSeccion(id)) {
         for (const rango of rangosEnTexto(texto, "contrasena")) {
-          expect(texto.slice(rango.inicio, rango.fin)).toBe("contraseña");
+          expect(normalizarBusqueda(texto.slice(rango.inicio, rango.fin))).toBe("contrasena");
           total += 1;
         }
       }
     }
-    expect(total).toBe(6);
+    expect(total).toBe(11);
   });
 });

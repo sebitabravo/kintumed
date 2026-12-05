@@ -1,7 +1,7 @@
 # Trazabilidad de requisitos
 
 Matriz de equivalencia y estado entre el Informe 1 (Inf. 1), el Informe 2 (Inf. 2) y el repositorio, para la defensa del
-proyecto. Estado a 5-dic-2026, rama `feat/defense-readiness`.
+proyecto. Estado al 5-dic-2026.
 
 **Fuentes.** Inf. 1: RF-01 a RF-33 y RNF-01 a RNF-12 (Anexo A, Tablas 23 y 24); HU-01 a HU-10 (§3.2). Inf. 2: CU-01 a
 CU-23 (Tabla 13), CP-01 a CP-17 (Tabla 33), HU-01 a HU-10 (Tabla 84), y RF-34 a RF-42 y RNF-13 a RNF-16 (Anexo C, Tabla
@@ -213,7 +213,7 @@ Inf. 1 no define CP. La referencia es la Tabla 33 del Inf. 2.
 
 | CP (Inf. 2, Tabla 33) | Tipo | Qué verifica (resumen) | CU / RF / RNF (Tabla 33) | Estado | Implementación | Prueba |
 |---|---|---|---|---|---|---|
-| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio y evento; visible en bandeja en ≤ 5 s | CU-02 / RF-01 | Cumple | `src/actions/registrar-solicitud.ts` | `tests/e2e/bandeja.spec.ts` mide desde el envío hasta comprobar folio y estado Registrada en la bandeja, y consulta el evento de alta en PostgreSQL |
+| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio y evento; visible en bandeja en ≤ 5 s | CU-02 / RF-01 | Cumple | `src/actions/registrar-solicitud.ts` | `tests/e2e/bandeja.spec.ts` mide desde el envío hasta comprobar folio y estado Registrada en una bandeja filtrada por el código sintético, y consulta el evento de alta en PostgreSQL |
 | CP-02 | Unitaria | Valor con formato de RUT en observaciones: advertencia y no se guarda sin confirmación | CU-02 / RNF-01 | Obsoleto (D-42) | `src/lib/solicitud/pii.ts` | `src/lib/solicitud/pii.test.ts` («detecta un RUN con puntos y guion»). D-42: bloqueo 422 sin confirmación |
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | CU-05 / RF-41 | Cumple | `src/lib/cama/intento.ts`; `supabase/migrations/00024_intento_cama_rpc_unica_via.sql` | `tests/e2e/gestion-cama.spec.ts` |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una confirma y la otra falla | CU-07 / RF-09 | Cumple | `src/lib/despacho/despacho.ts`; `supabase/migrations/00035_despacho_atomico.sql` | `tests/integration/despacho-concurrencia.test.ts` |

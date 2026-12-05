@@ -515,33 +515,13 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
 });
 
 test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", async ({ page }) => {
-  const { id } = await crearSolicitud();
   const codigoPaciente = `PAC-9${randomInt(10_000, 99_999)}`;
-  await crearPaciente(codigoPaciente);
+  const pacienteId = await crearPaciente(codigoPaciente);
+  const { id } = await crearSolicitud("registrada", pacienteId);
   await iniciarSesion(page, correoEfectivo, clave);
-  await abrirBandeja(page, "/consola/solicitudes");
+  // El orden FIFO coloca las altas junto a otras solicitudes según su fecha, no siempre en la última página.
+  await abrirBandeja(page, `/consola/solicitudes?q=${codigoPaciente}`);
 
-  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
-    timeout: 15_000,
-  });
-  const paginacion = page.getByRole("navigation", { name: "Paginación de la bandeja" });
-  const textoPagina = (await paginacion.textContent()) ?? "";
-  const [, paginaInicialTexto, paginasTexto] = textoPagina.match(/Página (\d+) de (\d+)/) ?? [];
-  const paginas = Number(paginasTexto);
-  let paginaActual = Number(paginaInicialTexto);
-  expect(paginaActual).toBeGreaterThan(0);
-  expect(paginas).toBeGreaterThan(0);
-  while (paginaActual < paginas) {
-    await paginacion.getByRole("link", { name: "Siguiente" }).click();
-    paginaActual += 1;
-    await page.waitForURL(new RegExp(`pagina=${paginaActual}`));
-    await expect(paginacion).toContainText(`Página ${paginaActual} de ${paginas}`);
-  }
-  const textoUltimaPagina = (await paginacion.textContent()) ?? "";
-  const [, , paginasFinalesTexto] =
-    textoUltimaPagina.match(/Página (\d+) de (\d+) · (?:\d+) solicitudes?/) ?? [];
-  expect(paginaActual).toBe(Number(paginasFinalesTexto));
-  // Lo que importa: la solicitud recién creada aparece en la bandeja, sin depender del total acumulado.
   await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
     timeout: 15_000,
@@ -557,19 +537,20 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   await formulario.getByLabel("Recinto de destino").selectOption({ index: 1 });
   await formulario.getByLabel("Tipo de móvil requerido").selectOption({ index: 1 });
   await formulario.getByLabel("Observaciones (opcional)").fill(MARCA);
-  await formulario.evaluate(() => {
-    const form = document.querySelector("form");
+  const registrar = formulario.getByRole("button", { name: "Registrar solicitud" });
+  await registrar.evaluate((boton: HTMLButtonElement) => {
+    const form = boton.form;
     if (!form) throw new Error("No se encontró el formulario de alta.");
     form.addEventListener(
       "submit",
       () => {
-        document.documentElement.dataset.cp01SubmitAt = String(performance.now());
+        performance.mark("cp01-envio-alta");
       },
-      { once: true },
+      { once: true, capture: true },
     );
   });
 
-  await formulario.getByRole("button", { name: "Registrar solicitud" }).click();
+  await registrar.click();
   const estadoAlta = formulario.getByRole("status");
   await expect(estadoAlta).toContainText("Solicitud registrada. Folio N.º");
   const textoAlta = (await estadoAlta.textContent()) ?? "";
@@ -584,7 +565,7 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   await expect(fila.getByText("Registrada", { exact: true })).toBeVisible({ timeout: 5000 });
   await expect(fila.getByText(new RegExp(`^(?:Solicitud )?${folio}$`))).toBeVisible({ timeout: 5000 });
   const transcurridoMs = await formulario.evaluate(() =>
-    performance.now() - Number(document.documentElement.dataset.cp01SubmitAt),
+    performance.measure("cp01-alta-visible", "cp01-envio-alta").duration,
   );
   expect(transcurridoMs).toBeLessThanOrEqual(5000);
 

@@ -141,6 +141,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-126 | Filtros de la auditoría (CU-15): usuario, rango de fechas y resultado. | Cierra la brecha de RF-17 frente al Anexo B. | [Dueño, 2026-12-05](#d-126) |
 | D-127 | Lista de verificación OWASP ASVS 4.0.3 nivel 1; Ley 21.719 rige desde el 15-oct-2027. | Cumplir lo prometido en la Tabla 32 y la Ley 21.855. | [Dueño, 2026-12-05](#d-127) |
 | D-128 | El tipo de móvil AEM (aeromédico) se mantiene provisorio hasta KIN-042. | Lo exige la planilla de digitación; el Informe 2 solo lista ATS, BAS y AVA. | [Planilla de digitación](digitacion-unidad.md) |
+| D-129 | Un incidente que impide continuar pide la suspensión a la operadora (CU-19). | Flujo alterno del Anexo B del Informe 2. | [Dueño, 2026-12-05](#d-129) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -477,6 +478,24 @@ El Informe 2 (Tabla 32) prometía una lista OWASP ASVS nivel 1 «completa y arch
 34 parciales, 11 no cumplen y 27 no aplican, con evidencia. Los incumplimientos son riesgos residuales conocidos
 (`docs/seguridad.md`). La Ley 21.855 (publicada el 23-nov-2026) posterga la vigencia de la Ley 21.719 al
 15-oct-2027; el Informe 2 decía 1-dic-2026. Falta confirmar la fecha en el Diario Oficial.
+
+### D-129
+
+El Anexo B del Informe 2 define para CU-19: «Impide continuar: se solicita la suspensión (CU-09)», y la descripción
+de P2 dice que ese incidente «deriva a la suspensión en P3». Antes, el incidente se guardaba con
+`impide_continuar = true`, pero nadie le pedía nada a la operadora.
+
+Ahora el trigger `incidente_solicitar_suspension` (migración `00071`) deja, en la misma transacción, un evento
+append-only `suspension_solicitada` en la solicitud, con la tripulación como actor y origen `pwa`. El id del evento
+se deriva del id del incidente, así que un reenvío del sync no lo duplica. La solicitud **no cambia de estado**: la
+suspensión la decide la operadora por CU-09, con motivo obligatorio (RF-42). Se considera pendiente mientras la
+solicitud siga `despachada` o `en_curso`.
+
+La operadora lo ve en tres lugares: un aviso arriba de la bandeja, con cualquier filtro (su vista por defecto no
+lista los traslados en ruta, que pertenecen a la tripulación, KIN-025); la próxima acción «Suspender: incidente
+impide continuar» en la fila; y una alerta en el detalle de la solicitud. La PWA le dice a la tripulación que se
+pidió la suspensión, o que se pedirá al sincronizar si está sin conexión. `evento_select` niega estos eventos a
+`gestor_cama`, porque incluyen el tipo de incidente (Tabla 20, D-121).
 
 ## Aclaraciones por resolver
 

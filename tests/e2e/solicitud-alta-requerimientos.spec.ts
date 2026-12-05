@@ -22,7 +22,7 @@ test.afterAll(async () => {
   await db?.end();
 });
 
-test("CU-02: registra la solicitud con requerimientos y condiciones elegidos", async ({ page }) => {
+test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del alta", async ({ page }) => {
   test.setTimeout(120_000);
   await iniciarSesion(page, operadora.correo, operadora.clave);
   await page.goto("/consola/solicitudes/nueva");
@@ -38,6 +38,7 @@ test("CU-02: registra la solicitud con requerimientos y condiciones elegidos", a
   await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
   await page.getByLabel("Recinto de destino").selectOption({ index: 1 });
   await page.getByLabel("Tipo de móvil requerido").selectOption(String(tipo.rows[0]!.id));
+  await page.getByLabel("Observaciones (opcional)").fill("traslado de prueba");
 
   const grupo = page.getByRole("group", { name: /Requerimientos y condiciones/ });
   await expect(grupo).toBeVisible();
@@ -47,8 +48,37 @@ test("CU-02: registra la solicitud con requerimientos y condiciones elegidos", a
   await casillas.nth(1).check();
   await expectSinViolacionesAxe(page);
 
+  const operaciones: string[] = [];
+  let respuestaPerdida: { estado: number; folio: number } | undefined;
+  await page.route("**/api/solicitudes", async (route) => {
+    operaciones.push(route.request().headers()["idempotency-key"] ?? "");
+    if (operaciones.length > 1) {
+      await route.continue();
+      return;
+    }
+    const respuesta = await route.fetch();
+    respuestaPerdida = { estado: respuesta.status(), folio: (await respuesta.json()).folio };
+    await route.abort("internetdisconnected");
+  });
+
+  await page.locator("form").filter({ has: page.getByRole("button", { name: "Registrar solicitud" }) })
+    .evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+  await expect(page.getByRole("alert")).toContainText("No se pudo registrar la solicitud");
+  expect(operaciones).toHaveLength(1);
+  expect(respuestaPerdida?.estado).toBe(201);
+  await page.reload();
+  await expect(page.getByLabel(/Código sintético del paciente/)).toHaveValue("PAC-820001");
+  await expect(page.getByLabel("Observaciones (opcional)")).toHaveValue("traslado de prueba");
+  await expect(casillas.nth(0)).toBeChecked();
+  await expect(casillas.nth(1)).toBeChecked();
+
   await page.getByRole("button", { name: "Registrar solicitud" }).click();
-  await expect(page.getByRole("status")).toContainText("Solicitud registrada. Folio N.º");
+  await expect(page.getByRole("status")).toContainText(`Solicitud registrada. Folio N.º ${respuestaPerdida?.folio}.`);
+  expect(operaciones[0]).toMatch(/^[a-f0-9-]{36}$/i);
+  expect(operaciones).toEqual([operaciones[0], operaciones[0]]);
 
   const enlace = await page.getByRole("link", { name: "Evaluar la solicitud" }).getAttribute("href");
   const solicitudId = enlace?.split("/").at(-1);
@@ -61,4 +91,34 @@ test("CU-02: registra la solicitud con requerimientos y condiciones elegidos", a
     [solicitudId],
   );
   expect(rows[0]!.total).toBe(2);
+
+  await page.reload();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await expect(page.getByLabel(/Código sintético del paciente/)).toHaveValue("");
+  await expect(casillas.nth(0)).not.toBeChecked();
+});
+
+test("CU-02: conserva el borrador parcial y descarta texto con apariencia de dato personal", async ({ page }) => {
+  await iniciarSesion(page, operadora.correo, operadora.clave);
+  await page.goto("/consola/solicitudes/nueva");
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await page.getByLabel(/Código sintético del paciente/).fill("PAC-82");
+  await page.getByLabel("Observaciones (opcional)").fill("Nombre Ejemplo");
+  const almacenado = await page.evaluate(() => Object.values(sessionStorage).join("\n"));
+  expect(almacenado).not.toContain("Nombre Ejemplo");
+  await page.reload();
+  await expect(page.getByLabel(/Código sintético del paciente/)).toHaveValue("PAC-82");
+  await expect(page.getByLabel("Observaciones (opcional)")).toHaveValue("");
+});
+
+test("CU-02: muestra la fecha y hora actuales de Chile al abrir el alta", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await iniciarSesion(page, operadora.correo, operadora.clave);
+  await page.goto("/consola/solicitudes/nueva");
+
+  const fecha = page.getByRole("group", { name: "Fecha y hora actuales" }).locator("time");
+  await expect(fecha).toBeVisible();
+  await expect(fecha).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  await expect(fecha).toHaveText(/\d{2}-\d{2}-\d{4}.+\d{2}:\d{2}/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

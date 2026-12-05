@@ -1,6 +1,6 @@
 // Alta de solicitud en la consola (CU-02, KIN-007). La isla no conoce catálogos: todo llega por props
 // desde la página, que los lee de la base (KIN-008). El bloqueo de PII es el mismo módulo del servidor.
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
@@ -9,6 +9,7 @@ import {
   revisarPiiAlta,
 } from "@/lib/solicitud/alta";
 import type { HallazgoPii } from "@/lib/solicitud/pii";
+import { BORRADOR_VACIO, guardarBorrador, leerBorrador, type BorradorAlta } from "./borrador-alta";
 import {
   CAMPOS_ALTA,
   crearResumenErroresAlta,
@@ -20,6 +21,7 @@ export type Opcion = { id: number; etiqueta: string };
 export type OpcionRequerimiento = Opcion & { categoria: string };
 
 interface Props {
+  cuentaId: string;
   claves: Opcion[];
   vias: Opcion[];
   servicios: Opcion[];
@@ -29,18 +31,7 @@ interface Props {
   requerimientos?: OpcionRequerimiento[];
 }
 
-const FORMULARIO_VACIO = {
-  pacienteCodigo: "",
-  claveId: "",
-  viaIngresoId: "",
-  servicioOrigenId: "",
-  destinoSolicitadoId: "",
-  tipoMovilReqId: "",
-  salaCamaOrigen: "",
-  observaciones: "",
-};
-
-type ValoresFormulario = typeof FORMULARIO_VACIO;
+type ValoresFormulario = BorradorAlta["valores"];
 
 const CAMPOS_CATALOGO: CampoAlta[] = [
   "claveId",
@@ -93,6 +84,7 @@ function obtenerErrores(
 }
 
 export default function FormularioAltaSolicitud({
+  cuentaId,
   claves,
   vias,
   servicios,
@@ -100,20 +92,30 @@ export default function FormularioAltaSolicitud({
   tiposMovil,
   requerimientos = [],
 }: Props) {
-  const [valores, setValores] = useState(FORMULARIO_VACIO);
-  const [seleccion, setSeleccion] = useState<number[]>([]);
+  const claveBorrador = `kintumed:alta:v1:${cuentaId}`;
+  const [borrador, setBorrador] = useState(BORRADOR_VACIO);
+  const { valores, seleccion, operacion } = borrador;
   const [errores, setErrores] = useState<ErroresAlta>({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [folio, setFolio] = useState<{ id: string; folio: number } | null>(null);
   const [hallazgos, setHallazgos] = useState<HallazgoPii[] | null>(null);
-  const operacion = useRef<string | null>(null);
+  const envioEnCurso = useRef(false);
+
+  useEffect(() => {
+    setBorrador(leerBorrador(claveBorrador) ?? BORRADOR_VACIO);
+  }, [claveBorrador]);
+
+  const conservar = (siguiente: BorradorAlta) => {
+    setBorrador(siguiente);
+    guardarBorrador(claveBorrador, siguiente);
+  };
 
   const actualizar =
     (campo: CampoAlta) =>
     (evento: { currentTarget: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement }) => {
       const { value } = evento.currentTarget;
-      setValores((previos) => ({ ...previos, [campo]: value }));
+      conservar({ ...borrador, valores: { ...valores, [campo]: value } });
       setErrores((previos) => {
         if (!previos[campo]) return previos;
         const siguientes = { ...previos };
@@ -139,7 +141,7 @@ export default function FormularioAltaSolicitud({
 
   const enviar = async (evento: Event) => {
     evento.preventDefault();
-    if (enviando) return;
+    if (envioEnCurso.current) return;
     setError(null);
     setHallazgos(null);
 
@@ -160,12 +162,15 @@ export default function FormularioAltaSolicitud({
       return;
     }
 
+    envioEnCurso.current = true;
     setEnviando(true);
     try {
-      operacion.current ??= crypto.randomUUID();
+      const claveOperacion = operacion ?? crypto.randomUUID();
+      // Un reintento tras recargar debe poder recuperar el folio aunque el servidor ya haya escrito el alta.
+      conservar({ ...borrador, operacion: claveOperacion });
       const respuesta = await fetch("/api/solicitudes", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": operacion.current },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": claveOperacion },
         body: JSON.stringify(validado.data),
       });
       const cuerpo = await respuesta.json().catch(() => null);
@@ -176,7 +181,8 @@ export default function FormularioAltaSolicitud({
       });
 
       if (resultado.tipo === "exito") {
-        operacion.current = null;
+        guardarBorrador(claveBorrador, null);
+        setBorrador(BORRADOR_VACIO);
         setFolio({ id: resultado.id, folio: resultado.folio });
       } else if (resultado.tipo === "pii") {
         setHallazgos(resultado.hallazgos);
@@ -186,6 +192,7 @@ export default function FormularioAltaSolicitud({
     } catch {
       setError("No se pudo registrar la solicitud. Intente nuevamente.");
     } finally {
+      envioEnCurso.current = false;
       setEnviando(false);
     }
   };
@@ -208,8 +215,6 @@ export default function FormularioAltaSolicitud({
             onClick={() => {
               setFolio(null);
               setErrores({});
-              setValores(FORMULARIO_VACIO);
-              setSeleccion([]);
             }}
           >
             Registrar otra solicitud
@@ -446,11 +451,12 @@ export default function FormularioAltaSolicitud({
                           class={`h-5 w-5 ${ANILLO_FOCO}`}
                           checked={seleccion.includes(item.id)}
                           onChange={(evento) =>
-                            setSeleccion((actual) =>
-                              evento.currentTarget.checked
-                                ? [...actual, item.id]
-                                : actual.filter((id) => id !== item.id),
-                            )
+                            conservar({
+                              ...borrador,
+                              seleccion: evento.currentTarget.checked
+                                ? [...seleccion, item.id]
+                                : seleccion.filter((id) => id !== item.id),
+                            })
                           }
                         />
                         {item.etiqueta}
@@ -470,7 +476,7 @@ export default function FormularioAltaSolicitud({
           rows={3}
           maxlength={2000}
           value={valores.observaciones}
-          onChange={actualizar("observaciones")}
+          onInput={actualizar("observaciones")}
           onBlur={() => validarCampo("observaciones")}
           aria-invalid={errores.observaciones ? "true" : undefined}
           aria-describedby="observaciones-error"

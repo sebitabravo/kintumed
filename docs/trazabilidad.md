@@ -34,7 +34,7 @@ tests/e2e/<archivo>` para `*.spec.ts`, y `pnpm test <ruta>` para las unitarias.
 
 Pendientes que condicionan «Cumple»: RF-18 y CU-11 (D-108), RF-22 y CU-13 (D-61), RF-34 (sin iPhone
 físico), RF-39 (D-108), CU-16 (consulta sin caché), RNF-05 y RNF-06
-(sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't; no verificable), CP-01, CP-06, CP-14 (D-123) y CP-15
+(sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't; no verificable), CP-06, CP-14 (D-123) y CP-15
 (staging descartado).
 
 ## Requisitos funcionales (RF)
@@ -170,7 +170,7 @@ Anexo B (Tabla 76).
 | CU | Caso de uso (Inf. 2, Tabla 13) | Estado | Implementación | Prueba |
 |---|---|---|---|---|
 | CU-01 | Iniciar sesión | Cumple | `src/lib/login.ts`; `src/pages/api/auth/login.ts`; `src/middleware.ts` | `tests/integration/bloqueo-login.test.ts`; `tests/integration/auditoria-login.test.ts`; `src/pages/_login.api.test.ts` |
-| CU-02 | Registrar solicitud de traslado | Cumple | `src/actions/registrar-solicitud.ts`; `src/pages/api/solicitudes.ts`; `src/components/consola/FormularioAltaSolicitud.tsx` | `tests/integration/registrar-solicitud.test.ts`; `tests/e2e/solicitud-alta-requerimientos.spec.ts`; `src/components/consola/validacion-alta.test.ts`. Pasos 4b y 6 difieren del Informe 2 (ver erratas) |
+| CU-02 | Registrar solicitud de traslado | Cumple | `src/actions/registrar-solicitud.ts`; `src/pages/api/solicitudes.ts`; `src/components/consola/FormularioAltaSolicitud.tsx` | `tests/integration/registrar-solicitud.test.ts`; `tests/e2e/solicitud-alta-requerimientos.spec.ts` (fecha y hora, borrador tras recarga y reintento que recupera el mismo folio); `src/components/consola/validacion-alta.test.ts`. Pasos 4b y 6 difieren del Informe 2 (ver erratas) |
 | CU-03 | Evaluar factibilidad de la solicitud | Cumple | `src/lib/solicitud/evaluacion.ts`; `src/pages/api/solicitudes/evaluacion.ts` | `src/lib/solicitud/evaluacion.test.ts`; `tests/integration/programar-rechazar.test.ts` |
 | CU-04 | Rechazar solicitud con motivo | Cumple | `src/lib/solicitud/evaluacion.ts` | `tests/integration/programar-rechazar.test.ts` |
 | CU-05 | Gestionar solicitud de cama (clave 4) | Cumple | `src/actions/registrar-intento-cama.ts`; `src/lib/cama/intento.ts`; `src/pages/api/intentos-cama.ts`; `src/pages/api/suspensiones-cama.ts` | `tests/e2e/gestion-cama.spec.ts` (CP-03); `tests/integration/gestion-cama.test.ts` |
@@ -214,7 +214,7 @@ Inf. 1 no define CP. La referencia es la Tabla 33 del Inf. 2.
 
 | CP (Inf. 2, Tabla 33) | Tipo | Qué verifica (resumen) | CU / RF / RNF (Tabla 33) | Estado | Implementación | Prueba |
 |---|---|---|---|---|---|---|
-| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio y evento; visible en bandeja en ≤ 5 s | CU-02 / RF-01 | Parcial | `src/actions/registrar-solicitud.ts` | `tests/e2e/solicitud-alta-requerimientos.spec.ts` (alta desde la consola; no comprueba estado ni el plazo de 5 s); `tests/integration/registrar-solicitud.test.ts` (folio) |
+| CP-01 | E2E | Registrar solicitud clave 6: estado Registrada, folio y evento; visible en bandeja en ≤ 5 s | CU-02 / RF-01 | Cumple | `src/actions/registrar-solicitud.ts` | `tests/e2e/bandeja.spec.ts` mide desde el envío hasta comprobar folio y estado Registrada en la bandeja, y consulta el evento de alta en PostgreSQL |
 | CP-02 | Unitaria | Valor con formato de RUT en observaciones: advertencia y no se guarda sin confirmación | CU-02 / RNF-01 | Obsoleto (D-42) | `src/lib/solicitud/pii.ts` | `src/lib/solicitud/pii.test.ts` («detecta un RUN con puntos y guion»). D-42: bloqueo 422 sin confirmación |
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | CU-05 / RF-41 | Cumple | `src/lib/cama/intento.ts`; `supabase/migrations/00024_intento_cama_rpc_unica_via.sql` | `tests/e2e/gestion-cama.spec.ts` |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una confirma y la otra falla | CU-07 / RF-09 | Cumple | `src/lib/despacho/despacho.ts`; `supabase/migrations/00035_despacho_atomico.sql` | `tests/integration/despacho-concurrencia.test.ts` |

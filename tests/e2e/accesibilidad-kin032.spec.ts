@@ -69,6 +69,9 @@ const RUTAS_AUDITADAS: readonly RutaAuditada[] = [
   { patron: "/manual", rol: null, ruta: () => "/manual", encabezado: "Manual de usuario de Kintumed" },
   { patron: "/pwa/sin-conexion", rol: null, ruta: () => "/pwa/sin-conexion", encabezado: "Sin conexión" },
   { patron: "/logout", rol: "operadora", ruta: () => "/logout", encabezado: "Cerrar sesión" },
+  { patron: "/cuenta", rol: "operadora", ruta: () => "/cuenta", encabezado: "Mi cuenta" },
+  { patron: "/cuenta/clave", rol: "operadora", ruta: () => "/cuenta/clave", encabezado: "Cambiar contraseña" },
+  { patron: "/cuenta/mfa", rol: "operadora", ruta: () => "/cuenta/mfa", encabezado: "Verificación en dos pasos" },
   { patron: "/admin", rol: "admin", ruta: () => "/admin", encabezado: "Administración" },
   { patron: "/admin/usuarios", rol: "admin", ruta: () => "/admin/usuarios", encabezado: "Usuarios" },
   { patron: "/admin/catalogos", rol: "admin", ruta: () => "/admin/catalogos", encabezado: "Catálogos" },
@@ -148,7 +151,14 @@ const RUTAS_AUDITADAS: readonly RutaAuditada[] = [
 ];
 
 // `/pwa` redirige a la vista inicial del rol (`tripulacion` -> `/pwa/atenciones`, `admin` -> `/admin`).
-const RUTAS_REDIRECCION = ["/pwa"] as const;
+// `/login/mfa` solo se muestra con el segundo factor pendiente (lo cubre mfa.spec.ts); `/admin/usuarios/nueva` y
+// `/admin/usuarios/{id}/restablecer-clave` solo responden a un POST y muestran la clave una vez (clave.spec.ts).
+const RUTAS_REDIRECCION = [
+  "/pwa",
+  "/login/mfa",
+  "/admin/usuarios/nueva",
+  "/admin/usuarios/{id}/restablecer-clave",
+] as const;
 
 test.beforeAll(async ({ browser }, testInfo) => {
   db = new pg.Client({ connectionString: process.env.DATABASE_URL });

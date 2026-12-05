@@ -19,9 +19,16 @@ describe("enlacesDeNavegacion", () => {
     }
   });
 
-  it("da a tripulación Inicio y Ayuda antes de cerrar sesión", () => {
+  it("ofrece Mi cuenta antes de Ayuda a todos los roles (contraseña y verificación en dos pasos)", () => {
+    for (const rol of USER_ROLES) {
+      expect(enlacesDeNavegacion(rol).at(-3), rol).toEqual({ texto: "Mi cuenta", href: "/cuenta" });
+    }
+  });
+
+  it("da a tripulación Inicio, Mi cuenta y Ayuda antes de cerrar sesión", () => {
     expect(enlacesDeNavegacion("tripulacion")).toEqual([
       { texto: "Inicio", href: "/pwa" },
+      { texto: "Mi cuenta", href: "/cuenta" },
       { texto: "Ayuda", href: "/manual" },
       { texto: "Cerrar sesión", href: "/logout" },
     ]);
@@ -35,6 +42,7 @@ describe("enlacesDeNavegacion", () => {
       "/admin/usuarios",
       "/admin/auditoria",
       "/admin/catalogos",
+      "/cuenta",
       "/manual",
       "/logout",
     ]);
@@ -61,6 +69,7 @@ describe("enlacesDeNavegacion", () => {
       "/consola/solicitudes",
       "/consola/exportacion",
       "/admin/auditoria",
+      "/cuenta",
       "/manual",
       "/logout",
     ]);
@@ -68,6 +77,7 @@ describe("enlacesDeNavegacion", () => {
       "/consola",
       "/consola/solicitudes",
       "/consola/exportacion",
+      "/cuenta",
       "/manual",
       "/logout",
     ]);

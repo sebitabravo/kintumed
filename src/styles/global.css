@@ -781,6 +781,90 @@ input.peer:focus-visible {
   gap: 0;
 }
 
+/* Impresión de registros (RF-21, D-122): el papel conserva el aviso no clínico y el encabezado de impresión.
+   La navegación, los controles y los estados de red no van al papel. */
+.solo-imprimir {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .solo-imprimir {
+    display: block;
+  }
+
+  .consola-shell {
+    display: block;
+  }
+
+  [data-barra-lateral],
+  .consola-shell > div > header,
+  a[href="#contenido"],
+  [data-primeros-pasos],
+  [data-indicador-cola],
+  [data-aviso-conexion],
+  [data-actualizacion-pwa],
+  [data-barra-carga],
+  [data-sesion-vencida],
+  [role="status"],
+  .no-imprimir,
+  button {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: var(--color-canvas) !important;
+    color: var(--color-ink) !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    color: var(--color-ink) !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-entrar],
+  [data-revelar],
+  .bloque {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  section,
+  li,
+  tr,
+  dl,
+  .bloque {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  section,
+  table,
+  th,
+  td {
+    border-color: var(--color-ink) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-new(root) {
     animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;

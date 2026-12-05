@@ -1,5 +1,6 @@
 // Casos de uso de administración de cuentas (CU-13). Recibe un puerto: el adaptador Supabase vive en src/lib/supabase/.
 import type { UserRole } from "@/db/enums";
+import { generarClaveTemporal } from "@/lib/clave/temporal";
 import type { CambioCuenta } from "./usuarios";
 
 export interface FilaUsuario {
@@ -28,7 +29,8 @@ export type AccionAdmin =
   | "usuario_activo"
   | "sesiones_revocar"
   | "catalogo_agregar"
-  | "catalogo_vigencia";
+  | "catalogo_vigencia"
+  | "usuario_clave_restablecida";
 
 type ResultadoPuerto = { ok: true } | { ok: false; codigo: string };
 
@@ -36,6 +38,8 @@ export interface PuertoAdminUsuarios {
   leerUsuario(id: string): Promise<FilaUsuario | null>;
   crearCuentaAuth(correo: string, contrasena: string): Promise<{ id: string } | { error: "correo_duplicado" | "fallo_auth" }>;
   eliminarCuentaAuth(id: string): Promise<boolean>;
+  fijarClaveTemporal(objetivoId: string, contrasena: string): Promise<ResultadoPuerto>;
+  registrarOperacion(actorId: string, accion: "usuario_clave_restablecida", recurso: string): Promise<void>;
   registrarUsuario(actorId: string, fila: { id: string; rol: UserRole; nombreVisible: string }): Promise<ResultadoPuerto>;
   cambiarUsuario(actorId: string, objetivoId: string, cambio: CambioCuenta): Promise<ResultadoPuerto>;
   revocarSesiones(actorId: string, objetivoId: string): Promise<ResultadoPuerto>;
@@ -57,6 +61,7 @@ const ESTADO_POR_CODIGO: Record<string, number> = {
   datos_invalidos: 422,
   referencia_invalida: 422,
   catalogo_inactivo: 409,
+  autorestablecimiento: 409,
 };
 
 const fallo = (codigo: string): { ok: false; estado: number; codigo: string } => ({
@@ -102,12 +107,14 @@ export async function listarCuentas(
 export async function crearCuenta(
   puerto: PuertoAdminUsuarios,
   actorId: string,
-  entrada: { correo: string; contrasenaInicial: string; rol: UserRole; nombreVisible: string },
-): Promise<Resultado<{ id: string }>> {
+  entrada: { correo: string; rol: UserRole; nombreVisible: string },
+  generar: () => string = () => generarClaveTemporal(),
+): Promise<Resultado<{ id: string; claveTemporal: string }>> {
   const acceso = await verificarAdminVigente(puerto, actorId);
   if (!acceso.ok) return acceso;
 
-  const cuenta = await puerto.crearCuentaAuth(entrada.correo, entrada.contrasenaInicial);
+  const claveTemporal = generar();
+  const cuenta = await puerto.crearCuentaAuth(entrada.correo, claveTemporal);
   if ("error" in cuenta) {
     await auditarRechazo(puerto, actorId, "usuario_crear", "usuario:nueva");
     return cuenta.error === "correo_duplicado" ? fallo("correo_duplicado") : fallo("error_interno");
@@ -124,7 +131,45 @@ export async function crearCuenta(
     await auditarRechazo(puerto, actorId, "usuario_crear", "usuario:nueva");
     return limpiada ? fallo(registrado.codigo) : fallo("limpieza_pendiente");
   }
-  return { ok: true, valor: { id: cuenta.id } };
+  return { ok: true, valor: { id: cuenta.id, claveTemporal } };
+}
+
+// La clave temporal se fija antes de revocar: las sesiones anteriores caen con la clave vieja, no entre medias.
+// Si la auditoría de éxito falla, la excepción sube y la clave no llega a mostrarse (cierre fallido).
+export async function restablecerClaveCuenta(
+  puerto: PuertoAdminUsuarios,
+  actorId: string,
+  objetivoId: string,
+  generar: () => string = () => generarClaveTemporal(),
+): Promise<Resultado<{ claveTemporal: string }>> {
+  const recurso = `usuario:${objetivoId}`;
+  const acceso = await verificarAdminVigente(puerto, actorId);
+  if (!acceso.ok) return acceso;
+
+  if (actorId === objetivoId) {
+    await auditarRechazo(puerto, actorId, "usuario_clave_restablecida", recurso);
+    return fallo("autorestablecimiento");
+  }
+  if (!(await puerto.leerUsuario(objetivoId))) {
+    await auditarRechazo(puerto, actorId, "usuario_clave_restablecida", recurso);
+    return fallo("usuario_no_encontrado");
+  }
+
+  const claveTemporal = generar();
+  const fijada = await puerto.fijarClaveTemporal(objetivoId, claveTemporal);
+  if (!fijada.ok) {
+    await auditarRechazo(puerto, actorId, "usuario_clave_restablecida", recurso);
+    return fallo(fijada.codigo);
+  }
+
+  const revocadas = await puerto.revocarSesiones(actorId, objetivoId);
+  if (!revocadas.ok) {
+    await auditarRechazo(puerto, actorId, "usuario_clave_restablecida", recurso);
+    return fallo(revocadas.codigo);
+  }
+
+  await puerto.registrarOperacion(actorId, "usuario_clave_restablecida", recurso);
+  return { ok: true, valor: { claveTemporal } };
 }
 
 export async function cambiarCuenta(

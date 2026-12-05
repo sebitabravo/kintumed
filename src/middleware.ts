@@ -1,10 +1,25 @@
 import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
-import type { UserRole } from "@/db/enums";
+import { USER_ROLES, type UserRole } from "@/db/enums";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearSesionUsuario, obtenerRolDesdeUsuario } from "@/lib/auth";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
+import {
+  CODIGO_CAMBIO_CLAVE_REQUERIDO,
+  RUTA_CAMBIO_CLAVE,
+  debeCambiarClave,
+  esRutaExentaDeCambioClave,
+} from "@/lib/clave/exigencia";
+import { adjuntarIdPeticion, generarIdPeticion } from "@/lib/peticion";
+import {
+  leerNivelAal,
+  requiereEnrolamientoAdmin,
+  requiereVerificacionSegundoFactor,
+  SIN_MFA,
+  segundoFactorPendiente,
+  tieneFactorVerificado,
+} from "@/lib/mfa/aal";
 
 /**
  * Matriz de reglas de acceso por rol según prefijo de ruta protegida.
@@ -32,6 +47,9 @@ export const REGLAS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
   "/api/exportacion": ["jefatura", "admin", "auditor"],
   // KIN-028 (CU-13, CU-14): excepción autorizada por el dueño; las RPC de administración revalidan al admin en BD.
   "/api/admin": ["admin"],
+  // Cuenta propia (clave y segundo factor): cualquier rol autenticado. El código se exige en resolverAcceso.
+  "/cuenta": USER_ROLES,
+  "/api/cuenta": USER_ROLES,
 };
 
 // Algunas rutas comparten URL, pero restringen la escritura más que la lectura.
@@ -42,7 +60,16 @@ export const REGLAS_METODOS_RUTAS_ROLES: Record<string, readonly UserRole[]> = {
 const RUTAS_SIN_SESION = new Set(["/estado", "/manual", "/api/health", "/api/cron/keep-alive", "/api/cron/cierre-mes"]);
 
 // Rutas que solo exigen sesión, sin rol específico.
-const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set(["/logout", "/api/auth/token"]);
+const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set([
+  "/logout",
+  "/api/auth/token",
+  // Alta, baja y verificación del segundo factor: cualquier rol con sesión. Cada una exige su propio AAL.
+  "/api/auth/mfa/alta",
+  "/api/auth/mfa/confirmar-alta",
+  "/api/auth/mfa/baja",
+  "/api/auth/mfa/verificar",
+]);
+
 
 const respuestaErrorApi = (estado: number, error: string): Response =>
   new Response(JSON.stringify({ error }), {
@@ -179,30 +206,62 @@ async function registrarAccesoDenegado(context: APIContext, usuarioId: string): 
 
 async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const rutaNormalizada = normalizarRuta(context.url.pathname);
+  const usuario = context.locals.user;
+  const mfa = context.locals.mfa ?? SIN_MFA;
+  const esApi = rutaNormalizada.startsWith("/api/");
 
-  // Redirigir a usuario autenticado fuera de /login a su vista de inicio
-  if (rutaNormalizada === "/login" && context.locals.user) {
-    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
+  // Redirigir a usuario autenticado fuera de /login a su vista de inicio, o al código si falta el segundo factor.
+  if (rutaNormalizada === "/login" && usuario) {
+    return context.redirect(segundoFactorPendiente(mfa) ? "/login/mfa" : obtenerRutaInicioPorRol(usuario.rol));
   }
 
   if (esRutaPublica(context.url.pathname)) {
     return next();
   }
 
-  if (!context.locals.user) {
-    if (rutaNormalizada.startsWith("/api/")) {
+  if (rutaNormalizada === "/login/mfa") {
+    if (!usuario) return context.redirect("/login");
+    return segundoFactorPendiente(mfa) ? next() : context.redirect(obtenerRutaInicioPorRol(usuario.rol));
+  }
+
+  if (!usuario) {
+    if (esApi) {
       return respuestaErrorApi(401, "sesion_requerida");
     }
     return context.redirect("/login");
   }
 
+  // El segundo factor va antes que el RBAC: con el código pendiente, ninguna ruta responde según el rol.
+  if (requiereVerificacionSegundoFactor({ ruta: rutaNormalizada, ...mfa })) {
+    return esApi ? respuestaErrorApi(403, "mfa_requerido") : context.redirect("/login/mfa");
+  }
+
+  // Cambio de clave obligatorio. Con el segundo factor pendiente el código va primero: si la clave fuera
+  // primero, /login/mfa y /cuenta/clave se redirigirían entre sí sin fin.
+  if (
+    !segundoFactorPendiente(mfa) &&
+    debeCambiarClave(usuario.user) &&
+    !esRutaExentaDeCambioClave(context.url.pathname)
+  ) {
+    return esApi
+      ? respuestaErrorApi(403, CODIGO_CAMBIO_CLAVE_REQUERIDO)
+      : context.redirect(RUTA_CAMBIO_CLAVE);
+  }
+
   // Control de autorización por roles (RBAC)
-  if (!tienePermisoRuta(context.url.pathname, context.locals.user.rol, context.request.method)) {
-    await registrarAccesoDenegado(context, context.locals.user.id);
-    if (rutaNormalizada.startsWith("/api/")) {
+  if (!tienePermisoRuta(context.url.pathname, usuario.rol, context.request.method)) {
+    await registrarAccesoDenegado(context, usuario.id);
+    if (esApi) {
       return respuestaErrorApi(403, "rol_no_autorizado");
     }
-    return context.redirect(obtenerRutaInicioPorRol(context.locals.user.rol));
+    return context.redirect(obtenerRutaInicioPorRol(usuario.rol));
+  }
+
+  // ASVS V4.3.1: el administrador opera /admin y /api/admin solo con un segundo factor enrolado y verificado.
+  if (requiereEnrolamientoAdmin({ rol: usuario.rol, ruta: rutaNormalizada, ...mfa })) {
+    return esApi
+      ? respuestaErrorApi(403, "mfa_requerido")
+      : context.redirect("/cuenta/mfa?motivo=mfa_requerido");
   }
 
   return next();
@@ -218,14 +277,18 @@ function withSecurityHeaders(response: Response): Response {
  * inyección de sesión en locals y control de acceso basado en roles (RBAC).
  */
 export const onRequest = defineMiddleware(async (context, next) => {
+  const idPeticion = generarIdPeticion();
+  context.locals.idPeticion = idPeticion;
+
   if (esRecursoEstatico(context.url.pathname) || RUTAS_SIN_SESION.has(normalizarRuta(context.url.pathname))) {
-    return withSecurityHeaders(await next());
+    return withSecurityHeaders(await adjuntarIdPeticion(await next(), idPeticion));
   }
 
   const cabeceras = new Headers();
   const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
   context.locals.supabase = supabase;
   context.locals.user = null;
+  context.locals.mfa = SIN_MFA;
   context.locals.sesionExpiraEn = undefined;
 
   try {
@@ -238,11 +301,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const rol = obtenerRolDesdeUsuario(authUser);
       if (rol) {
         context.locals.user = crearSesionUsuario(authUser, rol);
+        context.locals.mfa = { aal: null, factorVerificado: tieneFactorVerificado(authUser.factors) };
         // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado. La comparación de
         // usuario evita publicar el vencimiento de otra sesión si la cookie no coincide con el usuario validado.
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user.id === authUser.id) {
           context.locals.sesionExpiraEn = session.expires_at;
+          context.locals.mfa = { ...context.locals.mfa, aal: leerNivelAal(session.access_token) };
         }
       }
     }
@@ -250,10 +315,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.user = null;
   }
 
-  const respuesta = await resolverAcceso(context, next);
+  let respuesta: Response;
+  try {
+    respuesta = await resolverAcceso(context, next);
+  } catch (error) {
+    console.error("[middleware] error no controlado", {
+      idPeticion,
+      causa: error instanceof Error ? error.name : "desconocida",
+    });
+    throw error;
+  }
   cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
   if (context.locals.user && !respuesta.headers.get("Cache-Control")?.includes("no-store")) {
     respuesta.headers.set("Cache-Control", "private, no-store");
   }
-  return withSecurityHeaders(respuesta);
+  return withSecurityHeaders(await adjuntarIdPeticion(respuesta, idPeticion));
 });

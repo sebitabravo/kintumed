@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { APIContext, MiddlewareNext } from "astro";
+import type { User } from "@supabase/supabase-js";
+import { onRequest } from "./middleware";
+import * as serverSupabase from "./lib/supabase/server";
+import * as adminSupabase from "./lib/supabase/admin";
+
+const base64Url = (objeto: unknown): string => Buffer.from(JSON.stringify(objeto), "utf8").toString("base64url");
+const accessToken = (aal: string): string => `${base64Url({ alg: "HS256" })}.${base64Url({ sub: "u", aal })}.firma`;
+
+describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
+  let mockNext: MiddlewareNext;
+  let mockGetUser: ReturnType<typeof vi.fn>;
+  let mockGetSession: ReturnType<typeof vi.fn>;
+
+  const usuario = (id: string, rol: string, verificado: boolean): User => ({
+    id,
+    app_metadata: { role: rol },
+    user_metadata: {},
+    aud: "authenticated",
+    created_at: new Date().toISOString(),
+    email: `${rol}@kintumed.local`,
+    factors: verificado ? [{ id: "factor-1", status: "verified", factor_type: "totp" }] : [],
+  } as unknown as User);
+
+  const sesionCon = (authUser: User, aal: string | null, idSesion = authUser.id) => ({
+    user: { id: idSesion },
+    access_token: aal ? accessToken(aal) : "no-es-jwt",
+    expires_at: 1_900_000_000,
+  });
+
+  const configurarSesion = (authUser: User, aal: string | null, idSesion?: string) => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: authUser }, error: null });
+    mockGetSession.mockResolvedValueOnce({ data: { session: sesionCon(authUser, aal, idSesion) }, error: null });
+  };
+
+  const peticion = (pathname: string, method = "GET"): { context: APIContext; respuesta: Promise<Response> } => {
+    const url = new URL(`http://localhost:4321${pathname}`);
+    const context = {
+      url,
+      request: new Request(url, { method }),
+      cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+      locals: {} as App.Locals,
+      redirect: (destino: string, status = 302) => new Response(null, { status, headers: { Location: destino } }),
+    } as unknown as APIContext;
+    return { context, respuesta: onRequest(context, mockNext) as Promise<Response> };
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
+    mockGetUser = vi.fn().mockResolvedValue({ data: { user: null }, error: null });
+    mockGetSession = vi.fn().mockResolvedValue({ data: { session: null }, error: null });
+    vi.spyOn(serverSupabase, "crearClienteServidor").mockReturnValue({
+      auth: { getUser: mockGetUser, getSession: mockGetSession },
+    } as unknown as ReturnType<typeof serverSupabase.crearClienteServidor>);
+    vi.spyOn(adminSupabase, "crearClienteAdmin").mockReturnValue({
+      from: vi.fn(() => ({ insert: vi.fn().mockResolvedValue({ error: null }) })),
+    } as unknown as ReturnType<typeof adminSupabase.crearClienteAdmin>);
+  });
+
+  describe("con factor verificado y sesión aal1 (pendiente de código)", () => {
+    it.each(["/consola", "/pwa", "/cuenta/mfa", "/api/bandeja", "/admin"])(
+      "envía %s a la pantalla del código", async (ruta) => {
+        configurarSesion(usuario("u", "operadora", true), "aal1");
+        const { respuesta } = peticion(ruta);
+        const res = await respuesta;
+        expect(res.headers.get("Location") ?? "").toBe(ruta.startsWith("/api/") ? "" : "/login/mfa");
+        expect(mockNext).not.toHaveBeenCalled();
+      },
+    );
+
+    it("responde 403 mfa_requerido a la API en lugar de redirigir", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      const res = await peticion("/api/bandeja").respuesta;
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "mfa_requerido" });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("rechaza la API de administración con mfa_requerido antes que con rol_no_autorizado", async () => {
+      configurarSesion(usuario("u", "tripulacion", true), "aal1");
+      const res = await peticion("/api/admin/usuarios", "POST").respuesta;
+      expect(await res.json()).toEqual({ error: "mfa_requerido" });
+    });
+
+    it("deja abierta la pantalla del código", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      const res = await peticion("/login/mfa").respuesta;
+      expect(res.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("deja abierta la verificación del código y el cierre de sesión", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      await peticion("/api/auth/mfa/verificar", "POST").respuesta;
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      await peticion("/logout").respuesta;
+      expect(mockNext).toHaveBeenCalledTimes(2);
+    });
+
+    it("lleva a la pantalla del código desde el inicio de sesión", async () => {
+      configurarSesion(usuario("u", "admin", true), "aal1");
+      const res = await peticion("/login").respuesta;
+      expect(res.headers.get("Location")).toBe("/login/mfa");
+    });
+
+    it("falla cerrado si la sesión no coincide con el usuario validado", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal2", "otro-usuario");
+      const res = await peticion("/consola").respuesta;
+      expect(res.headers.get("Location")).toBe("/login/mfa");
+    });
+  });
+
+  describe("con sesión aal2", () => {
+    it("permite las rutas del rol", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal2");
+      const res = await peticion("/consola").respuesta;
+      expect(res.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("manda a la pantalla del código a quien ya la completó hacia /login/mfa", async () => {
+      configurarSesion(usuario("u", "operadora", true), "aal2");
+      const res = await peticion("/login/mfa").respuesta;
+      expect(res.headers.get("Location")).toBe("/consola");
+    });
+  });
+
+  describe("administrador sin factor verificado", () => {
+    it("redirige las páginas de administración a la cuenta para enrolar el factor", async () => {
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      const res = await peticion("/admin/usuarios").respuesta;
+      expect(res.headers.get("Location")).toBe("/cuenta/mfa?motivo=mfa_requerido");
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("responde 403 mfa_requerido a la API de administración", async () => {
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      const res = await peticion("/api/admin/usuarios", "POST").respuesta;
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "mfa_requerido" });
+    });
+
+    it("deja abierta la cuenta para dar de alta el factor", async () => {
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      const res = await peticion("/cuenta/mfa").respuesta;
+      expect(res.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("deja abierta la API de alta del factor", async () => {
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      await peticion("/api/auth/mfa/alta", "POST").respuesta;
+      expect(mockNext).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("administrador con factor verificado y sesión aal2", () => {
+    it("entra a /admin", async () => {
+      configurarSesion(usuario("u", "admin", true), "aal2");
+      const res = await peticion("/admin").respuesta;
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe("sin sesión verificada en la pantalla del código", () => {
+    it("redirige a /login a quien no tiene sesión", async () => {
+      const res = await peticion("/login/mfa").respuesta;
+      expect(res.headers.get("Location")).toBe("/login");
+    });
+  });
+
+  describe("cuenta propia para todos los roles", () => {
+    it.each(["operadora", "tripulacion", "admin", "auditor"])("permite /cuenta/mfa a %s", async (rol) => {
+      configurarSesion(usuario("u", rol, false), "aal1");
+      const res = await peticion("/cuenta/mfa").respuesta;
+      expect(res.status).toBe(200);
+    });
+  });
+});

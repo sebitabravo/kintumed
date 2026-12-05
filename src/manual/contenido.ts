@@ -100,6 +100,7 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       "Escriba su «Correo electrónico institucional».",
       "Escriba su «Contraseña». Para verla, presione el botón con el ícono de ojo, a la derecha del campo.",
       "Presione «Iniciar sesión».",
+      "Si su cuenta tiene verificación en dos pasos, escriba el código de seis dígitos en «Código de verificación» y presione «Verificar código».",
     ],
     resultado:
       "Se abre la pantalla inicial de su rol: la consola (operadora, gestor de cama, jefatura o auditor), " +
@@ -108,7 +109,8 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       {
         situacion: "Olvidé mi contraseña",
         salida:
-          "Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad. " +
+          "Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad: " +
+          "puede generarle una contraseña temporal. " +
           "La pantalla indica: «Si no puede acceder, contacte al administrador de su unidad.»",
       },
       {
@@ -185,6 +187,120 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
         salida:
           "Vuelva a ingresar con la misma cuenta en el mismo dispositivo. El registro sigue guardado: " +
           "«Este dispositivo tiene 1 evento sin sincronizar.» y se enviará al volver a ingresar.",
+      },
+    ],
+  },
+  {
+    id: "cambiar-contrasena",
+    titulo: "Cambiar contraseña",
+    roles: TODOS_LOS_ROLES,
+    parrafo:
+      "Cambie la contraseña de su cuenta desde «Mi cuenta». Si la contraseña es temporal, " +
+      "la aplicación lo lleva a esta pantalla y no permite abrir otras hasta que la cambie.",
+    pasos: [
+      "Presione «Mi cuenta» en el menú y luego «Cambiar contraseña».",
+      "Escriba su «Contraseña actual».",
+      "Escriba la «Contraseña nueva (mínimo {minimo} caracteres)» y repítala en «Repita la contraseña nueva».",
+      "Presione «Guardar nueva contraseña».",
+    ],
+    resultado: "Tras guardar, la aplicación lo lleva a «Iniciar sesión». Ingrese con la contraseña nueva.",
+    errores: [
+      {
+        situacion: "Aparece «La contraseña actual no coincide. Verifique e inténtelo nuevamente.»",
+        salida: "Escriba la contraseña que usa hoy. Si no la recuerda, contacte a la persona administradora de su unidad.",
+      },
+      {
+        situacion: "Aparece «La contraseña nueva debe tener al menos 12 caracteres.»",
+        salida: "Elija una contraseña nueva de al menos 12 caracteres.",
+      },
+      {
+        situacion: "Aparece «La confirmación no coincide con la contraseña nueva.»",
+        salida: "Escriba la misma contraseña nueva en «Contraseña nueva» y en «Repita la contraseña nueva».",
+      },
+      {
+        situacion: "Aparece «La contraseña nueva debe ser distinta de la actual.»",
+        salida: "Elija otra contraseña, distinta de la actual.",
+      },
+      {
+        situacion: "Aparece «La contraseña nueva coincide con una anterior. Elija otra.»",
+        salida: "Elija una contraseña que no haya usado antes.",
+      },
+    ],
+  },
+  {
+    id: "verificacion-dos-pasos",
+    titulo: "Verificación en dos pasos",
+    roles: TODOS_LOS_ROLES,
+    parrafo:
+      "Al iniciar sesión, Kintumed pide un código de seis dígitos de su aplicación autenticadora. " +
+      "Para activarla, abra «Mi cuenta», genere el código QR, escanéelo y confirme con el código que muestra " +
+      "la aplicación. Las cuentas de administración deben tenerla activa para entrar a la administración.",
+    pasos: [
+      "Presione «Mi cuenta» en el menú y luego «Verificación en dos pasos».",
+      "En «Agregar una aplicación autenticadora», presione «Generar código QR».",
+      "Escanee el código QR con su aplicación. Si no puede escanearlo, use el secreto que muestra la pantalla.",
+      "Escriba en «Código de la aplicación» el código de seis dígitos y presione «Confirmar y activar».",
+      "Para quitar una verificación, presione «Quitar verificación» en la lista «Verificaciones activas».",
+    ],
+    resultado:
+      "Aparece «Verificación en dos pasos activada. Desde ahora se pedirá el código al iniciar sesión.»",
+    errores: [
+      {
+        situacion:
+          "Aparece «El código no es válido o ya venció. Ingrese el código que muestra su aplicación autenticadora.»",
+        salida: "Escriba el código que muestra la aplicación en este momento. Un código vencido ya no sirve.",
+      },
+      {
+        situacion: "Aparece «Demasiados intentos fallidos; intente en {minutos} minutos.»",
+        salida: "Espere los minutos indicados y vuelva a intentarlo.",
+      },
+      {
+        situacion:
+          "Aparece «Es la única verificación de esta cuenta de administración. Agregue otra antes de quitarla.»",
+        salida: "Agregue otra verificación con «Generar código QR» y, después, quite esta.",
+      },
+      {
+        situacion: "Aparece «Verifique su identidad con el código antes de quitar una verificación.»",
+        salida: "Cierre sesión, vuelva a ingresar y escriba el código de su aplicación cuando se lo pida.",
+      },
+      {
+        situacion: "Aparece «No se pudo generar el código QR. Recargue la página e inténtelo nuevamente.»",
+        salida: "Recargue la página y presione «Generar código QR» otra vez.",
+      },
+      {
+        situacion: "Perdí el acceso a mi aplicación autenticadora",
+        salida:
+          "Contacte al administrador de su unidad, como indica la pantalla: «Si perdió el acceso a su aplicación, " +
+          "contacte al administrador de su unidad.» Esa pantalla solo permite ingresar un código o cerrar sesión.",
+      },
+    ],
+  },
+  {
+    id: "cierre-por-inactividad",
+    titulo: "Cierre por inactividad",
+    roles: ["operadora", "gestor_cama", "jefatura", "admin", "auditor"],
+    parrafo:
+      "Si la consola no recibe actividad durante 30 minutos, aparece el aviso «Sesión por cerrarse». " +
+      "Tiene 60 segundos: elija «Seguir conectado» para mantener la sesión, o «Cerrar sesión ahora». " +
+      "Si no responde, la sesión se cierra y deberá ingresar nuevamente. " +
+      "El uso de otra pestaña de Kintumed también cuenta como actividad. " +
+      "La tecla Esc equivale a «Seguir conectado». Las pantallas de la PWA no muestran este aviso.",
+    pasos: [
+      "Si aparece «Sesión por cerrarse», lea el tiempo que indica el aviso.",
+      "Para seguir trabajando, presione «Seguir conectado».",
+      "Para salir ahora, presione «Cerrar sesión ahora».",
+    ],
+    resultado:
+      "Con «Seguir conectado», el aviso se cierra y la espera de 30 minutos empieza de nuevo. " +
+      "Sin respuesta, la sesión termina.",
+    errores: [
+      {
+        situacion: "Aparece «Sesión por cerrarse» mientras trabaja",
+        salida: "Presione «Seguir conectado». Si la sesión ya se cerró, vuelva a ingresar con su cuenta.",
+      },
+      {
+        situacion: "Cerré la sesión sin querer con «Cerrar sesión ahora»",
+        salida: "Vuelva a ingresar con su cuenta.",
       },
     ],
   },
@@ -452,18 +568,24 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
     id: "administracion-usuarios",
     titulo: "Administrar usuarios",
     roles: ["admin"],
-    parrafo: "Cree cuentas, cambie el rol o el estado de cada cuenta y cierre sus sesiones activas.",
+    parrafo:
+      "Cree cuentas, cambie el rol o el estado de cada cuenta, restablezca contraseñas y cierre sus " +
+      "sesiones activas. Al crear una cuenta, la consola genera una contraseña temporal que se muestra una sola " +
+      "vez. Entréguela por un canal seguro; la persona la cambia en su primer ingreso, en «Cambiar contraseña». " +
+      "Al restablecer una contraseña, la anterior deja de funcionar y las sesiones de la cuenta se cierran; " +
+      "un acceso ya abierto puede seguir activo hasta que venza su token.",
     pasos: [
       "Abra «Usuarios» en el menú.",
-      "Para crear una cuenta, complete «Correo», «Contraseña inicial (mínimo 12 caracteres)», " +
-        "«Nombre visible» y «Rol», y presione «Crear cuenta». Entregue la contraseña por un canal seguro.",
+      "Para crear una cuenta, complete «Correo», «Nombre visible» y «Rol», y presione «Crear cuenta».",
+      "Lea la «Contraseña temporal» que muestra la pantalla «Cuenta creada». Entréguela por un canal seguro.",
       "Para cambiar el rol o el estado, presione «Gestionar cuenta» en la fila, elija «Rol de» o " +
         "«Estado de» (Activa o Inactiva) y presione «Guardar cambios de» la cuenta.",
+      "Para restablecer una contraseña olvidada, presione «Gestionar cuenta» en la fila, marque «Confirmo que quiero restablecer la contraseña de {nombre}» y presione «Restablecer contraseña de {nombre}».",
       "Para cortar los accesos abiertos, presione «Cerrar sesiones de» la cuenta, dentro de la misma fila.",
     ],
     resultado:
-      "Aparece «Cuenta creada.» o el cambio queda guardado en la fila. Con «Cerrar sesiones» " +
-      "aparece la confirmación de la cuenta.",
+      "Aparece «Cuenta creada» con la «Contraseña temporal» de la cuenta, o «Contraseña restablecida» tras un " +
+      "restablecimiento. En los cambios de la fila, el cambio queda guardado.",
     errores: [
       {
         situacion: "Aparece «Ese correo ya tiene una cuenta. Use otro correo.»",
@@ -478,9 +600,13 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
         salida: "Pida a otra persona administradora que realice ese cambio.",
       },
       {
+        situacion: "Aparece «Revise los datos del formulario.»",
+        salida: "Revise «Correo», «Nombre visible» y «Rol», corrija el dato que falte y presione «Crear cuenta» otra vez.",
+      },
+      {
         situacion:
-          "Aparece «Revise los datos del formulario. La contraseña inicial debe tener al menos 12 caracteres.»",
-        salida: "Escriba una contraseña inicial de al menos 12 caracteres y vuelva a crear la cuenta.",
+          "Aparece «No puede restablecer su propia contraseña desde esta pantalla. Pida a otro administrador que lo haga.»",
+        salida: "Pida a otra persona administradora que restablezca la contraseña de su cuenta.",
       },
       {
         situacion: "Aparece «Se cerraron las sesiones de la cuenta.»",
@@ -732,6 +858,34 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
     ],
   },
   {
+    id: "imprimir-registro",
+    titulo: "Imprimir registro",
+    roles: TODOS_LOS_ROLES,
+    parrafo:
+      "En el historial de una solicitud o en la ficha de atención, presione «Imprimir registro». " +
+      "El papel incluye el número de folio o de FAT, la fecha y hora de impresión, y el aviso de piloto " +
+      "con datos sintéticos. No se imprimen el menú, los botones ni los bloques de control de signos e " +
+      "incidentes, entrega y cierre de la atención.",
+    pasos: [
+      "Abra el historial de la solicitud o la ficha de atención (FAT).",
+      "Presione «Imprimir registro».",
+      "En el diálogo de impresión del navegador, elija la impresora y confirme.",
+    ],
+    resultado: "Se abre el diálogo de impresión con el encabezado de Kintumed, el folio y la fecha y hora.",
+    errores: [
+      {
+        situacion: "No veo «Imprimir registro»",
+        salida:
+          "El botón aparece solo cuando la solicitud o la ficha cargan por completo. Recargue la página; " +
+          "si sigue sin aparecer, avise a coordinación.",
+      },
+      {
+        situacion: "Aparece «No se pudo cargar el historial. Recargue la página para volver a intentarlo.»",
+        salida: "Recargue la página. Si vuelve a aparecer, avise a coordinación con el folio de la solicitud.",
+      },
+    ],
+  },
+  {
     id: "conexion-sin-internet",
     titulo: "Conexión y guardado sin internet",
     roles: ["tripulacion"],
@@ -846,6 +1000,10 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       {
         situacion: "Aparece «El estado reconstruido no coincide con el estado actual de la solicitud.»",
         salida: "Avise a coordinación con el folio de la solicitud. Desde la pantalla no se corrige el historial.",
+      },
+      {
+        situacion: "Aparece «Su contraseña es temporal. Debe cambiarla antes de continuar.»",
+        salida: "Cambie la contraseña en «Cambiar contraseña». Mientras sea temporal, no se abren otras pantallas.",
       },
     ],
   },
@@ -986,10 +1144,32 @@ export const GLOSARIO_MANUAL: readonly EntradaGlosario[] = [
       "Constancia de un ingreso o de un intento denegado, con usuario, fecha y resultado. " +
       "No incluye el contenido de los eventos.",
   },
+  {
+    termino: "Contraseña temporal",
+    definicion:
+      "Clave que la consola genera al crear una cuenta o restablecer una contraseña. " +
+      "Se muestra una sola vez y la persona la cambia en su primer ingreso.",
+  },
+  {
+    termino: "Verificación en dos pasos",
+    definicion:
+      "Segundo factor: un código de seis dígitos de una aplicación autenticadora que se pide al iniciar sesión.",
+  },
 ];
 
 export const GRUPOS_INDICE: readonly GrupoIndiceManual[] = [
-  { titulo: "Acceso", ids: ["antes-de-empezar", "iniciar-sesion", "portada", "cerrar-sesion"] },
+  {
+    titulo: "Acceso",
+    ids: [
+      "antes-de-empezar",
+      "iniciar-sesion",
+      "portada",
+      "cerrar-sesion",
+      "cambiar-contrasena",
+      "verificacion-dos-pasos",
+      "cierre-por-inactividad",
+    ],
+  },
   {
     titulo: "Consola de solicitudes",
     ids: ["bandeja-solicitudes", "nueva-solicitud", "detalle-solicitud", "gestion-cama", "historial-solicitud"],
@@ -1011,7 +1191,7 @@ export const GRUPOS_INDICE: readonly GrupoIndiceManual[] = [
   { titulo: "Modo sin conexión", ids: ["conexion-sin-internet"] },
   { titulo: "Solución de problemas", ids: ["solucion-problemas"] },
   { titulo: "Seguridad y accesibilidad", ids: ["limites-piloto", "accesibilidad"] },
-  { titulo: "Referencia", ids: ["glosario"] },
+  { titulo: "Referencia", ids: ["imprimir-registro", "glosario"] },
 ];
 
 export const ID_GLOSARIO_MANUAL = "glosario";

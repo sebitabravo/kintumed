@@ -169,6 +169,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
   const deshabilitado = estado === "cerrada" || ocupado || (!vigente && !item.marcado);
   const razonId = estado === "cerrada" ? `checklist-${tipo}-cerrada` : `checklist-${tipo}-${item.id}-estado`;
   const accion = item.marcado ? "Desmarcar" : "Marcar";
+  const estadoTexto = item.marcado ? "Marcado" : "Sin marcar";
 
   const cambiar = async (): Promise<void> => {
     setError(false);
@@ -196,11 +197,12 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
       >
         <span class="min-w-0 break-words">{item.nombre}</span>
         <span class="shrink-0 text-label font-medium text-body">
-          {item.marcado ? "Marcado" : "Sin marcar"}
+          {estadoTexto}
         </span>
       </button>
+      <span class="solo-imprimir text-label text-ink">{`${item.nombre}: ${estadoTexto}`}</span>
       {estado !== "cerrada" && (
-        <p id={razonId} class="mt-1 text-label text-body">
+        <p id={razonId} class="mt-1 text-label text-body no-imprimir">
           {error
             ? errorChecklist
             : !vigente && !item.marcado

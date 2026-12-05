@@ -1,0 +1,139 @@
+---
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
+---
+
+<div data-inactividad>
+  <dialog
+    data-inactividad-aviso
+    role="alertdialog"
+    aria-labelledby="inactividad-titulo"
+    aria-describedby="inactividad-descripcion"
+    class="m-auto w-full max-w-md rounded-surface border border-hairline bg-canvas p-6 text-body sombra-suave backdrop:bg-ink/50"
+  >
+    <h2 id="inactividad-titulo" class="text-heading-small font-semibold text-ink">Sesión por cerrarse</h2>
+    <p id="inactividad-descripcion" class="mt-2 text-base text-body">
+      Por inactividad, la sesión se cerrará en <span data-inactividad-segundos>60</span> segundos.
+      Si no responde, el cierre se hará de forma automática.
+    </p>
+    <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <button type="button" data-inactividad-cerrar class={BOTON_SECUNDARIO}>Cerrar sesión ahora</button>
+      <button type="button" data-inactividad-seguir class={BOTON_PRIMARIO}>Seguir conectado</button>
+    </div>
+  </dialog>
+</div>
+
+<script>
+  import {
+    crearTemporizadorInactividad,
+    segundosRestantesAviso,
+    type EstadoInactividad,
+  } from "@/lib/sesion/inactividad";
+
+  // Clave compartida entre pestañas del mismo origen: la cookie de sesión también lo es.
+  const CLAVE_ACTIVIDAD = "kintumed:ultima-actividad";
+  // Escribir en localStorage en cada movimiento del mouse sería ruido; con 10 s basta para mantener vivas las demás pestañas.
+  const INTERVALO_ESCRITURA_MS = 10_000;
+  const EVENTOS_ACTIVIDAD = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
+
+  let fase: EstadoInactividad["fase"] = "activa";
+  let ultimaEscritura = Number.NEGATIVE_INFINITY;
+
+  const dialogo = () => document.querySelector<HTMLDialogElement>("[data-inactividad-aviso]");
+
+  function publicarActividad(ahoraMs: number, forzar = false): void {
+    if (!forzar && ahoraMs - ultimaEscritura < INTERVALO_ESCRITURA_MS) return;
+    ultimaEscritura = ahoraMs;
+    try {
+      localStorage.setItem(CLAVE_ACTIVIDAD, String(ahoraMs));
+    } catch {
+      // Sin almacenamiento, cada pestaña cuenta su propia inactividad.
+    }
+  }
+
+  function renderizar(estado: EstadoInactividad): void {
+    const el = dialogo();
+    if (!el) return;
+    if (estado.fase === "aviso") {
+      const cuenta = el.querySelector<HTMLElement>("[data-inactividad-segundos]");
+      if (cuenta) cuenta.textContent = String(segundosRestantesAviso(estado, Date.now()));
+      if (!el.open) {
+        el.showModal();
+        el.querySelector<HTMLButtonElement>("[data-inactividad-seguir]")?.focus();
+      }
+    } else if (el.open) {
+      el.close();
+    }
+  }
+
+  function cerrarSesion(): void {
+    // ClientRouter no vuelve a ejecutar este script: tras navegar a una página sin el control (la PWA) el reloj
+    // sigue vivo. Ahí no se cierra la sesión: la PWA avisa de los eventos pendientes antes de salir.
+    if (!document.querySelector("[data-inactividad]")) {
+      temporizador.seguir();
+      return;
+    }
+    temporizador.detener();
+    // El formulario se crea al cerrar: las páginas no exponen formularios que su rol no usa.
+    const formulario = document.createElement("form");
+    formulario.method = "POST";
+    formulario.action = "/api/auth/logout";
+    formulario.dataset.astroReload = "";
+    formulario.hidden = true;
+    const confirmar = document.createElement("input");
+    confirmar.type = "hidden";
+    confirmar.name = "confirmar";
+    confirmar.value = "si";
+    formulario.append(confirmar);
+    document.body.append(formulario);
+    formulario.requestSubmit();
+  }
+
+  const temporizador = crearTemporizadorInactividad({
+    alCambiar(estado) {
+      fase = estado.fase;
+      renderizar(estado);
+    },
+    alVencer: cerrarSesion,
+  });
+
+  function seguir(): void {
+    temporizador.seguir();
+    publicarActividad(Date.now(), true);
+  }
+
+  for (const tipo of EVENTOS_ACTIVIDAD) {
+    // Captura: un island que detenga la propagación no debe ocultar la actividad.
+    window.addEventListener(
+      tipo,
+      () => {
+        if (fase !== "activa") return;
+        temporizador.actividadLocal();
+        publicarActividad(Date.now());
+      },
+      { capture: true, passive: true },
+    );
+  }
+
+  window.addEventListener("storage", (evento) => {
+    if (evento.key !== CLAVE_ACTIVIDAD || evento.newValue === null) return;
+    const marcaMs = Number(evento.newValue);
+    if (Number.isFinite(marcaMs)) temporizador.actividadExterna(marcaMs);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) temporizador.reevaluar();
+  });
+
+  // Esc cuenta como "seguir conectado": un cierre accidental por tecla no debe pasar sin confirmación.
+  document.addEventListener("cancel", (evento) => {
+    if (!(evento.target instanceof HTMLDialogElement) || !evento.target.hasAttribute("data-inactividad-aviso")) return;
+    evento.preventDefault();
+    seguir();
+  }, true);
+
+  document.addEventListener("click", (evento) => {
+    if (!(evento.target instanceof Element)) return;
+    if (evento.target.closest("[data-inactividad-seguir]")) seguir();
+    if (evento.target.closest("[data-inactividad-cerrar]")) cerrarSesion();
+  });
+</script>

@@ -1,6 +1,7 @@
 import type { APIContext, APIRoute } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
+import { tieneFactorVerificado } from "@/lib/mfa/aal";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin } from "@/lib/login";
 import { leerFormularioAcotado, leerJsonAcotado } from "@/lib/cuerpo";
@@ -167,7 +168,8 @@ export const POST: APIRoute = async (context) => {
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }
 
-  const redirectUrl = obtenerRutaInicioPorRol(rol);
+  // El middleware vuelve a exigir el código si la sesión queda aal1; aquí solo se evita el salto intermedio.
+  const redirectUrl = tieneFactorVerificado(autenticado.factors) ? "/login/mfa" : obtenerRutaInicioPorRol(rol);
   if (esJson) {
     return new Response(JSON.stringify({ ok: true, redirectUrl }), { status: 200, headers: JSON_HEADERS });
   }

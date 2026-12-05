@@ -1,0 +1,33 @@
+---
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PanelClaveTemporal from "@/components/consola/admin/PanelClaveTemporal.astro";
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import { procesarRestablecimiento } from "@/lib/admin/clave-http";
+import { redirigirAdminUsuarios } from "@/lib/admin/respuesta";
+import { validarOrigenPeticion } from "@/lib/origen";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
+
+// Misma regla que el alta: la clave temporal sale solo en la respuesta del POST confirmado.
+if (Astro.request.method !== "POST") return Astro.redirect("/admin/usuarios");
+if (!validarOrigenPeticion(Astro.request, Astro.url)) return new Response(null, { status: 403 });
+const usuario = Astro.locals.user;
+if (!usuario) return Astro.redirect("/login", 303);
+
+const resultado = await procesarRestablecimiento({
+  request: Astro.request,
+  actorId: usuario.id,
+  objetivoId: Astro.params.id ?? "",
+  obtenerPuerto: () => crearPuertoAdminUsuarios(crearClienteAdmin()),
+});
+if (resultado.tipo === "aviso") return redirigirAdminUsuarios(Astro.url, resultado.codigo);
+---
+
+<ConsolaLayout title="Contraseña restablecida">
+  <div data-entrar class="space-y-6">
+    <section class="bloque bloque-1">
+      <EncabezadoPagina titulo="Contraseña restablecida" descripcion="Las sesiones de la cuenta se cerraron." />
+    </section>
+    <PanelClaveTemporal claveTemporal={resultado.claveTemporal} />
+  </div>
+</ConsolaLayout>

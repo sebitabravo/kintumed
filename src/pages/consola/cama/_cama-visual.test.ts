@@ -99,7 +99,8 @@ describe("port visual Hanami de gestión y detalle de cama (T5)", () => {
   it("la tabla de escritorio es densa de 48 px con sombra suave y fila remarcada con brand soft", async () => {
     const html = await renderIndex();
     const escritorio = html.split('data-vista-adaptable="escritorio"')[1] ?? "";
-    const movil = html.split('data-vista-adaptable="movil"')[1] ?? "";
+    // Solo la lista móvil: el diálogo de inactividad de la consola (D-133) va después y usa sus propios botones.
+    const movil = (html.split('data-vista-adaptable="movil"')[1] ?? "").split("<dialog")[0];
 
     expect(escritorio).toContain("sombra-suave");
     expect(escritorio).toContain("h-12 align-middle");

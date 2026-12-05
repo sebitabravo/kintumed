@@ -107,13 +107,13 @@ test("variantes codificadas de una ruta de admin no la abren a otro rol", async 
   await iniciarSesion(page, operadora.correo, operadora.clave);
   for (const ruta of ["/adm%69n/usuarios", "/admin//usuarios", "/admin/usuarios/", "/ADMIN/usuarios", "/admin/./usuarios"]) {
     await page.goto(ruta);
-    await expect(page.locator('form[action="/api/admin/usuarios"]'), ruta).toHaveCount(0);
+    await expect(page.locator('form[action="/admin/usuarios/nueva"]'), ruta).toHaveCount(0);
   }
   // Control: el mismo marcador sí aparece para el rol que tiene acceso.
   await page.context().clearCookies();
   await iniciarSesion(page, admin.correo, admin.clave);
   await page.goto("/adm%69n/usuarios");
-  await expect(page.locator('form[action="/api/admin/usuarios"]')).toHaveCount(1);
+  await expect(page.locator('form[action="/admin/usuarios/nueva"]')).toHaveCount(1);
 });
 
 test("?aviso= con nombres de Object.prototype no muestra un aviso vacío", async ({ page }) => {

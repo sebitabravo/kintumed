@@ -1,0 +1,214 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import {
+  AVISO_BASE,
+  BOTON_PRIMARIO,
+  BOTON_SECUNDARIO,
+  CAMPO,
+  ETIQUETA_CAMPO,
+  TARJETA,
+} from "@/components/ui/clases";
+import { esUltimoFactorAdmin } from "@/lib/mfa/aal";
+
+const usuario = Astro.locals.user;
+if (!usuario) return Astro.redirect("/login");
+
+const { data: factoresData, error: errorFactores } = await Astro.locals.supabase.auth.mfa.listFactors();
+const verificados = factoresData?.totp.filter((factor) => factor.status === "verified") ?? [];
+const esAdmin = usuario.rol === "admin";
+const unicaVerificacionAdmin = esUltimoFactorAdmin(usuario.rol, verificados.length);
+
+const motivo = Astro.url.searchParams.get("motivo");
+const estado = Astro.url.searchParams.get("estado");
+const error = Astro.url.searchParams.get("error");
+
+const MENSAJES_ESTADO: Record<string, string> = {
+  activada: "Verificación en dos pasos activada. Desde ahora se pedirá el código al iniciar sesión.",
+  quitada: "La verificación en dos pasos se quitó de esta cuenta.",
+};
+
+const MENSAJES_ERROR: Record<string, string> = {
+  codigo_invalido: "El código no es válido. Ingrese el código actual de su aplicación autenticadora.",
+  datos_invalidos: "Ingrese un código de seis dígitos.",
+  factor_no_encontrado: "No se encontró la verificación seleccionada. Recargue la página e inténtelo nuevamente.",
+  ultimo_factor_admin: "Es la única verificación de esta cuenta de administración. Agregue otra antes de quitarla.",
+  mfa_requerido: "Verifique su identidad con el código antes de quitar una verificación.",
+  servicio_no_disponible: "No se pudo completar la operación. Intente nuevamente en unos minutos.",
+  origen_invalido: "Solicitud rechazada por seguridad. Recargue la página e inténtelo nuevamente.",
+};
+
+const mensajeEstado = estado && Object.hasOwn(MENSAJES_ESTADO, estado) ? MENSAJES_ESTADO[estado] : null;
+const mensajeError = error
+  ? (Object.hasOwn(MENSAJES_ERROR, error) ? MENSAJES_ERROR[error] : "No se pudo completar la operación. Inténtelo nuevamente.")
+  : null;
+---
+
+<ConsolaLayout title="Verificación en dos pasos">
+  <div data-entrar class="space-y-8">
+    <section class="bloque bloque-3">
+      <EncabezadoPagina
+        titulo="Verificación en dos pasos"
+        descripcion="Use una aplicación autenticadora para confirmar su identidad al iniciar sesión."
+      />
+    </section>
+
+    {
+      esAdmin && motivo === "mfa_requerido" && (
+        <Aviso tono="alerta">
+          Para administrar Kintumed debe activar la verificación en dos pasos. Mientras no la active, la administración permanece cerrada.
+        </Aviso>
+      )
+    }
+
+    {mensajeEstado && <Aviso tono="exito">{mensajeEstado}</Aviso>}
+
+    {
+      mensajeError && (
+        <div role="alert" tabindex="-1" class={`${AVISO_BASE} border-alert-accent bg-alert-background`}>
+          <span>{mensajeError}</span>
+        </div>
+      )
+    }
+
+    {errorFactores && <Aviso tono="error">No se pudo consultar la verificación en dos pasos. Recargue la página.</Aviso>}
+
+    <section aria-labelledby="factores-titulo" class={`${TARJETA} grid gap-4 p-5 sm:p-6`}>
+      <h2 id="factores-titulo" class="text-heading-small font-semibold text-ink">Verificaciones activas</h2>
+      {
+        verificados.length === 0 ? (
+          <p class="text-base text-body">Esta cuenta no tiene una verificación en dos pasos activa.</p>
+        ) : (
+          <ul class="grid gap-3">
+            {verificados.map((factor) => (
+              <li class="flex flex-wrap items-center justify-between gap-3">
+                <span class="text-base text-ink">{factor.friendly_name ?? "Aplicación autenticadora"}</span>
+                {unicaVerificacionAdmin ? (
+                  <p class="text-base text-body">
+                    Es la única verificación de esta cuenta de administración. Agregue otra antes de quitarla.
+                  </p>
+                ) : (
+                  <form action="/api/auth/mfa/baja" method="POST">
+                    <input type="hidden" name="factorId" value={factor.id} />
+                    <button type="submit" class={BOTON_SECUNDARIO}>Quitar verificación</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </section>
+
+    <section aria-labelledby="alta-titulo" class={`${TARJETA} grid gap-4 p-5 sm:p-6`} data-alta>
+      <h2 id="alta-titulo" class="text-heading-small font-semibold text-ink">Agregar una aplicación autenticadora</h2>
+      <p class="text-base text-body">
+        Instale una aplicación autenticadora, por ejemplo Google Authenticator o Microsoft Authenticator. Genere el código QR,
+        escanéelo con la aplicación y confirme con el código que muestra.
+      </p>
+      <div>
+        <button type="button" class={BOTON_PRIMARIO} data-testid="mfa-generar" data-mfa-generar>
+          Generar código QR
+        </button>
+      </div>
+      <p class="text-base text-body" role="status" data-mfa-estado></p>
+
+      <div class="grid gap-4" data-mfa-alta hidden>
+        <div data-mfa-qr class="size-52 rounded-control border border-hairline bg-canvas p-2"></div>
+        <p class="text-base text-body">Si no puede escanear el código, ingrese este secreto en la aplicación:</p>
+        <code
+          class="break-all rounded-control bg-washi p-2 text-base text-ink"
+          data-testid="mfa-secreto"
+          data-mfa-secreto
+        ></code>
+
+        <form action="/api/auth/mfa/confirmar-alta" method="POST" class="grid gap-4" data-mfa-confirmar>
+          <input type="hidden" name="factorId" data-mfa-factor />
+          <div class="grid gap-1.5">
+            <label for="codigo-alta" class={ETIQUETA_CAMPO}>Código de la aplicación</label>
+            <input
+              id="codigo-alta"
+              name="codigo"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              required
+              class={CAMPO}
+            />
+          </div>
+          <div>
+            <button type="submit" class={BOTON_PRIMARIO}>Confirmar y activar</button>
+          </div>
+        </form>
+      </div>
+      <noscript>
+        <p class="text-base text-body">Esta función requiere JavaScript habilitado en el navegador.</p>
+      </noscript>
+    </section>
+  </div>
+</ConsolaLayout>
+
+<script>
+  const MENSAJE_FALLO = "No se pudo generar el código QR. Recargue la página e inténtelo nuevamente.";
+
+  const iniciarAlta = () => {
+    const boton = document.querySelector<HTMLButtonElement>("[data-mfa-generar]");
+    if (!boton || boton.dataset.iniciado === "1") return;
+    boton.dataset.iniciado = "1";
+
+    const estado = document.querySelector<HTMLElement>("[data-mfa-estado]");
+    const alta = document.querySelector<HTMLElement>("[data-mfa-alta]");
+    const contenedorQr = document.querySelector<HTMLElement>("[data-mfa-qr]");
+    const secreto = document.querySelector<HTMLElement>("[data-mfa-secreto]");
+    const campoFactor = document.querySelector<HTMLInputElement>("[data-mfa-factor]");
+    const campoCodigo = document.querySelector<HTMLInputElement>("#codigo-alta");
+
+    boton.addEventListener("click", async () => {
+      boton.disabled = true;
+      if (estado) estado.textContent = "Generando el código QR…";
+      try {
+        const respuesta = await fetch("/api/auth/mfa/alta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          credentials: "same-origin",
+        });
+        const datos = (await respuesta.json()) as { factorId?: unknown; qr?: unknown; secreto?: unknown };
+        // El QR llega como data URI SVG: se asigna como imagen con DOM, nunca como HTML.
+        if (
+          !respuesta.ok ||
+          typeof datos.factorId !== "string" ||
+          typeof datos.qr !== "string" ||
+          !datos.qr.startsWith("data:image/svg+xml") ||
+          typeof datos.secreto !== "string"
+        ) {
+          throw new Error("alta_rechazada");
+        }
+        const imagen = document.createElement("img");
+        imagen.alt = "Código QR para agregar la cuenta en la aplicación autenticadora";
+        imagen.width = 200;
+        imagen.height = 200;
+        imagen.src = datos.qr;
+        contenedorQr?.replaceChildren(imagen);
+        if (secreto) secreto.textContent = datos.secreto;
+        if (campoFactor) campoFactor.value = datos.factorId;
+        if (alta) alta.hidden = false;
+        if (estado) {
+          estado.textContent =
+            "Escanee el código QR y escriba el código de seis dígitos que muestra la aplicación.";
+        }
+        campoCodigo?.focus();
+      } catch {
+        if (estado) estado.textContent = MENSAJE_FALLO;
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  };
+
+  document.addEventListener("astro:page-load", iniciarAlta);
+  iniciarAlta();
+</script>

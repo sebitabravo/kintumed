@@ -1,0 +1,35 @@
+---
+import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import { ENLACE, TARJETA } from "@/components/ui/clases";
+
+// Cualquier rol autenticado (middleware: /cuenta). Solo enlaces: cada acción vive en su propia página.
+const OPCIONES = [
+  {
+    href: "/cuenta/clave",
+    titulo: "Cambiar contraseña",
+    descripcion: "Ingrese su contraseña actual y elija una nueva.",
+  },
+  {
+    href: "/cuenta/mfa",
+    titulo: "Verificación en dos pasos",
+    descripcion: "Pida un código de su aplicación autenticadora al iniciar sesión.",
+  },
+] as const;
+---
+
+<ConsolaLayout title="Mi cuenta">
+  <div data-entrar class="space-y-8">
+    <section class="bloque bloque-1">
+      <EncabezadoPagina titulo="Mi cuenta" descripcion="Gestione el acceso a su cuenta." />
+    </section>
+    <ul class="bloque bloque-2 grid gap-4 md:grid-cols-2">
+      {OPCIONES.map((opcion) => (
+        <li class={`${TARJETA} grid gap-2 p-4 sm:p-6`}>
+          <a href={opcion.href} class={`${ENLACE} text-lg font-semibold`}>{opcion.titulo}</a>
+          <p class="text-body">{opcion.descripcion}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</ConsolaLayout>

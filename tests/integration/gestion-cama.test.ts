@@ -217,6 +217,22 @@ test("programs the request only through the accepted attempt and stores the acce
   }
 });
 
+// RF-28 (Informe 1, Anexo A): el autorizador se identifica por su rol, no por su nombre. La base lo exige aunque
+// la llamada llegue directo por PostgREST, sin pasar por el filtro del endpoint.
+test("rejects a person's name as the authorizing role with posible_pii and writes no attempt (RF-28)", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarComo("gestor_cama");
+  try {
+    await dejarEnGestionCama(client);
+    const error = await capturarError(client, LLAMAR_RPC, [SOLICITUD, RECINTO_ORIGEN, "rechazada", "Juan Pérez", null]);
+    expect(error).toMatchObject({ code: "P0001", message: "posible_pii" });
+    expect(await contarIntentos(client)).toBe(0);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
 test("rejects every role except gestor_cama with rol_no_autorizado and writes no attempt", async () => {
   assertSetupReady(setupError);
   const client = await iniciarComo("gestor_cama");

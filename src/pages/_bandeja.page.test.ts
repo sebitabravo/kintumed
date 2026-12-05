@@ -248,6 +248,13 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     expect(html).toContain("No hay solicitudes con estos filtros.");
   });
 
+  it("indica cómo ampliar la búsqueda cuando no hay filas en la primera página", async () => {
+    const { html } = await render("operadora", {
+      tablas: { ...FILAS_BASE, solicitud_traslado: [] },
+    });
+    expect(html).toContain("Revise los filtros o límpielos para ver todas las solicitudes de su rol.");
+  });
+
   it("muestra el error de carga con reintento", async () => {
     const { html } = await render("operadora", { errores: { clave_traslado: "boom" } });
     expect(html).toContain("No se pudo cargar la bandeja. Intente nuevamente.");

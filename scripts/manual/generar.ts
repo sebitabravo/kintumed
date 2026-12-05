@@ -5,7 +5,11 @@
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
+  CONVENCIONES_MANUAL,
   ETIQUETA_ROL_MANUAL,
+  GLOSARIO_MANUAL,
+  BLOQUES_MANUAL,
+  ID_GLOSARIO_MANUAL,
   PROPOSITO_MANUAL,
   SECCIONES_MANUAL,
   TITULO_MANUAL,
@@ -35,6 +39,7 @@ function bloqueSeccion(seccion: SeccionManual): string[] {
     lineas.push(`${indice + 1}. ${paso}`);
   });
   lineas.push("");
+  lineas.push("### Resultado esperado", "", seccion.resultado, "");
   if (seccion.offline !== undefined) {
     lineas.push("### ¿Qué hacer si se va el internet?", "", seccion.offline, "");
   }
@@ -46,16 +51,35 @@ function bloqueSeccion(seccion: SeccionManual): string[] {
   return lineas;
 }
 
+function bloqueGlosario(): string[] {
+  const lineas: string[] = [`<a id="${ID_GLOSARIO_MANUAL}"></a>`, "", "## Glosario", ""];
+  for (const entrada of GLOSARIO_MANUAL) {
+    lineas.push(`- **${entrada.termino}**: ${entrada.definicion}`);
+  }
+  lineas.push("");
+  return lineas;
+}
+
 /** Arma el Markdown completo del manual a partir del módulo canónico. */
 export function generarMarkdown(): string {
-  const lineas: string[] = [`# ${TITULO_MANUAL}`, "", PROPOSITO_MANUAL, "", "## Índice", ""];
-  for (const seccion of SECCIONES_MANUAL) {
-    lineas.push(`- [${seccion.titulo}](#${seccion.id})`);
+  const lineas: string[] = [
+    `# ${TITULO_MANUAL}`,
+    "",
+    PROPOSITO_MANUAL,
+    "",
+    CONVENCIONES_MANUAL,
+    "",
+    "## Índice",
+    "",
+  ];
+  for (const bloque of BLOQUES_MANUAL) {
+    lineas.push(`- [${bloque.titulo}](#${bloque.id})`);
   }
   lineas.push("");
   for (const seccion of SECCIONES_MANUAL) {
     lineas.push(...bloqueSeccion(seccion));
   }
+  lineas.push(...bloqueGlosario());
   return lineas.join("\n").trimEnd();
 }
 

@@ -2,8 +2,8 @@
 
 Esta guía ayuda a empezar con Kintumed sin confundir lo diseñado con lo construido. El software
 es el desarrollo final del proyecto; la primera puesta en marcha es un piloto académico con datos
-sintéticos. No es una aplicación clínica ni está conectada al HHHA. El aviso no clínico RF-21 fue
-retirado por la decisión D-26.
+sintéticos. No es una aplicación clínica ni está conectada al HHHA. El aviso no clínico RF-21 está en
+toda vista (D-122, que revierte D-26).
 
 ## Qué es Kintumed
 
@@ -34,8 +34,8 @@ la historia. Este ejemplo explica el modelo, no describe una pantalla o flujo ya
 Hoy existe la base técnica Astro/Preact/TypeScript, estilos, pruebas y CI. La página inicial
 (`src/pages/index.astro`) es una pantalla de bienvenida; también hay páginas de login y logout,
 endpoints de autenticación, una máquina de estados, autenticación con Supabase, autorización por
-roles y políticas RLS. `src/db/schema.ts` define 33 tablas. El aviso RF-21 y su componente fueron
-retirados por D-26.
+roles y políticas RLS. `src/db/schema.ts` define 35 tablas. El aviso RF-21 vive en
+`src/components/ui/AvisoNoClinico.astro` (D-122).
 
 Esto no equivale al flujo completo de gestión de solicitudes, FAT, sincronización y exportación,
 ni demuestra aptitud clínica. Un build correcto no prueba por sí solo esos flujos.
@@ -70,9 +70,9 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
 |---|---|---|
 | Páginas | `src/pages/` | Astro; incluye bienvenida, login, logout y endpoints de autenticación. |
 | Dominio | `src/lib/` | Incluye la máquina de estados en `src/lib/estados.ts`; evita imports de infraestructura según D-07. |
-| UI | `src/components/` | Estructura de componentes de consola y PWA; el aviso no clínico se retiró por D-26. |
-| Acciones | `src/actions/` | Puerto de entrada previsto; placeholder actualmente. |
-| Persistencia | `src/db/schema.ts` | Fuente del esquema Drizzle; define 33 tablas. |
+| UI | `src/components/` | Estructura de componentes de consola y PWA; el aviso no clínico se muestra en toda vista (D-122). |
+| Acciones | `src/actions/` | Casos de uso que llaman a las RPC: alta, intento de cama y sincronización (D-117). |
+| Persistencia | `src/db/schema.ts` | Fuente del esquema Drizzle; define 35 tablas. |
 | Migraciones | `drizzle/`, `supabase/migrations/` | Contienen migraciones del esquema y de RLS; sigue la ruta única de `AGENTS.md`. |
 | Requisitos y modelo | `docs/requisitos.md`, `docs/modelo.md` | Mapa parcial; diseño pendiente de implementar. |
 | Decisiones | `docs/decisiones.md`, `docs/adr/` | Decisiones, límites y pendientes humanos. |

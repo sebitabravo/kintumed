@@ -1,0 +1,112 @@
+---
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
+import { RESULTADOS_AUDITORIA } from "@/lib/auditoria/resultados";
+import type { CampoAuditoria, ErrorAuditoria } from "@/lib/supabase/auditoria";
+
+// Formulario GET: sin JavaScript, los filtros viajan en la URL y la paginación los conserva.
+interface Props {
+  // null: la carga de usuarios falló; el listado sigue y el selector queda deshabilitado.
+  usuarios: readonly { id: string; nombre: string }[] | null;
+  valores: Record<string, string>;
+  errores: readonly ErrorAuditoria[];
+}
+
+const { usuarios, valores, errores } = Astro.props;
+const CAMPOS_FORMULARIO: readonly CampoAuditoria[] = ["usuario", "resultado", "desde", "hasta"];
+const errorDe = (campo: CampoAuditoria): string | undefined =>
+  errores.find((error) => error.campo === campo)?.mensaje;
+const primerError = errores.find((error) => CAMPOS_FORMULARIO.includes(error.campo))?.campo;
+const describedbyUsuario = [usuarios === null && "aviso-usuarios", errorDe("usuario") && "error-usuario"]
+  .filter(Boolean)
+  .join(" ");
+---
+
+<form
+  method="get"
+  action="/admin/auditoria"
+  aria-label="Filtros de auditoría"
+  class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-4`}
+>
+  <div class="space-y-1">
+    <label for="filtro-usuario" class={`block ${ETIQUETA_CAMPO}`}>Usuario</label>
+    <select
+      id="filtro-usuario"
+      name="usuario"
+      disabled={usuarios === null}
+      autofocus={primerError === "usuario"}
+      aria-invalid={errorDe("usuario") ? "true" : undefined}
+      aria-describedby={describedbyUsuario || undefined}
+      class={`${CAMPO} aria-invalid:border-alert-accent`}
+    >
+      <option value="">Todos los usuarios</option>
+      {usuarios?.map((usuario) => (
+        <option value={usuario.id} selected={usuario.id === valores.usuario}>{usuario.nombre}</option>
+      ))}
+    </select>
+    {usuarios === null && valores.usuario && <input type="hidden" name="usuario" value={valores.usuario} />}
+    {usuarios === null && (
+      <p id="aviso-usuarios" role="alert" class="text-label text-ink">
+        No se pudo cargar la lista de usuarios. Recargue la página para filtrar por usuario.
+      </p>
+    )}
+    {errorDe("usuario") && <p id="error-usuario" role="alert" class="text-label text-ink">{errorDe("usuario")}</p>}
+  </div>
+
+  <div class="space-y-1">
+    <label for="filtro-resultado" class={`block ${ETIQUETA_CAMPO}`}>Resultado</label>
+    <select
+      id="filtro-resultado"
+      name="resultado"
+      autofocus={primerError === "resultado"}
+      aria-invalid={errorDe("resultado") ? "true" : undefined}
+      aria-describedby={errorDe("resultado") ? "error-resultado" : undefined}
+      class={`${CAMPO} aria-invalid:border-alert-accent`}
+    >
+      <option value="">Todos los resultados</option>
+      {Object.entries(RESULTADOS_AUDITORIA).map(([valor, opcion]) => (
+        <option value={valor} selected={valores.resultado === valor}>{opcion.etiquetaFiltro}</option>
+      ))}
+    </select>
+    {errorDe("resultado") && (
+      <p id="error-resultado" role="alert" class="text-label text-ink">{errorDe("resultado")}</p>
+    )}
+  </div>
+
+  <div class="space-y-1">
+    <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Desde</label>
+    <input
+      id="filtro-desde"
+      name="desde"
+      type="date"
+      value={valores.desde ?? ""}
+      autofocus={primerError === "desde"}
+      aria-invalid={errorDe("desde") ? "true" : undefined}
+      aria-describedby={errorDe("desde") ? "error-desde" : undefined}
+      class={`${CAMPO} aria-invalid:border-alert-accent`}
+    />
+    {errorDe("desde") && <p id="error-desde" role="alert" class="text-label text-ink">{errorDe("desde")}</p>}
+  </div>
+
+  <div class="space-y-1">
+    <label for="filtro-hasta" class={`block ${ETIQUETA_CAMPO}`}>Hasta</label>
+    <input
+      id="filtro-hasta"
+      name="hasta"
+      type="date"
+      value={valores.hasta ?? ""}
+      autofocus={primerError === "hasta"}
+      aria-invalid={errorDe("hasta") ? "true" : undefined}
+      aria-describedby={errorDe("hasta") ? "error-hasta" : undefined}
+      class={`${CAMPO} aria-invalid:border-alert-accent`}
+    />
+    {errorDe("hasta") && <p id="error-hasta" role="alert" class="text-label text-ink">{errorDe("hasta")}</p>}
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2 md:col-span-2 lg:col-span-4">
+    <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
+      <ContenidoEnvio textoCarga="Consultando…">Aplicar filtros</ContenidoEnvio>
+    </button>
+    <a href="/admin/auditoria" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
+  </div>
+</form>

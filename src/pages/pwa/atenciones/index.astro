@@ -1,6 +1,7 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
@@ -34,6 +35,8 @@ const fechaHora = (valor: string | null): string => {
         descripcion="Revise las atenciones asignadas a su equipo de traslado."
       />
     </div>
+
+    {usuario && <PrimerosPasos rol={usuario.rol} usuarioId={usuario.id} />}
 
     {!autorizado && <Aviso tono="error">Esta pantalla está disponible para la tripulación asignada.</Aviso>}
 

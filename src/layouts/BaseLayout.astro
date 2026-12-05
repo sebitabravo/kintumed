@@ -2,6 +2,7 @@
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
 import { ClientRouter } from "astro:transitions";
+import AvisoNoClinico from "@/components/ui/AvisoNoClinico.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import { BOTON_SECUNDARIO, ENLACE } from "@/components/ui/clases";
 import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
@@ -122,6 +123,7 @@ const themeColor = "#2C3A8A";
         </button>
       </div>
     </div>
+    <AvisoNoClinico />
     <slot />
     {Astro.url.pathname.replace(/\/$/, "") === "/login" && (
       <footer class="mx-auto mb-6 flex justify-center px-4">

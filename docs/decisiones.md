@@ -31,7 +31,7 @@ Fuente de las decisiones de arquitectura: guía `kintumed_arquitectura_mvp.md` (
 | D-23 | Estados: `suspendida` es terminal, según la máquina de estados de la figura 17 del Informe 2. El cierre administrativo de la figura 10 aplica a atenciones completas, no a solicitudes suspendidas. | La figura 17 es la especificación formal de transiciones. Las figuras 10 y 12 cierran la suspensión con clave final: hay contradicción entre diagramas. | Confirmada por el dueño, 16-oct-2026 |
 | D-24 | KIN-002: el teléfono del solicitante sí se modela; el teléfono familiar no. El límite de 20 caracteres es técnico. La base que ejecuta el traslado sigue siendo la del móvil (`movil.base_id`); la formulación del owner «base por atención» queda pendiente. | El Informe 1, «Solicitud de Traslado de Paciente», incluye teléfono entre los antecedentes; la figura 19 del Informe 2 no lo incluye. La figura 22 usa la base del móvil. | Informe 1, Solicitud de Traslado de Paciente; Informe 2, figuras 19 y 22; decisión del dueño, 16-oct-2026 |
 | D-25 | Historia canónica y reejecución segura de la semilla. | No mezclar versiones. | PR #82 (`ddacdf1`) |
-| D-26 | Retiro total del aviso no clínico (RF-21): se elimina el banner de todas las vistas (`BaseLayout`, `BannerNoClinico.astro`, `src/lib/aviso.ts`), su línea en `NOTICE` y su exigencia en `AGENTS.md` y la plantilla de PR. Sustituye el último enunciado de D-09. El usuario asume la responsabilidad RF-21/legal. | Excepción escrita del usuario, 16-oct-2026: «doy excepción escrita a la restricción del aviso no-clínico y asumo la responsabilidad RF-21/legal». Alcance ampliado el mismo día: «Retiro total» + «Quitar regla». Sin esta excepción el retiro estaba bloqueado por AGENTS.md. Riesgo residual: RF-21 es requisito Must del Informe y el aviso protegía legalmente al piloto. | Excepción escrita del usuario, 16-oct-2026 |
+| D-26 | **Revertida por D-122 (5-dic-2026).** Retiro total del aviso no clínico (RF-21): se elimina el banner de todas las vistas (`BaseLayout`, `BannerNoClinico.astro`, `src/lib/aviso.ts`), su línea en `NOTICE` y su exigencia en `AGENTS.md` y la plantilla de PR. Sustituye el último enunciado de D-09. El usuario asume la responsabilidad RF-21/legal. | Excepción escrita del usuario, 16-oct-2026: «doy excepción escrita a la restricción del aviso no-clínico y asumo la responsabilidad RF-21/legal». Alcance ampliado el mismo día: «Retiro total» + «Quitar regla». Sin esta excepción el retiro estaba bloqueado por AGENTS.md. Riesgo residual: RF-21 es requisito Must del Informe y el aviso protegía legalmente al piloto. | Excepción escrita del usuario, 16-oct-2026 |
 | D-27 | Logout opción (b): mostrar un aviso genérico y exigir confirmación explícita antes de cerrar sesión; usar `signOut` con `scope: 'local'`. No se informa un contador de eventos pendientes: queda para KIN-017 (cola PWA). La revocación global está fuera de alcance. | La confirmación evita cerrar por accidente; el alcance local no cierra la sesión de otros dispositivos. El contador depende de la cola PWA de KIN-017. | Decisión del dueño, 16-oct-2026 |
 | D-28 | Se conserva `validarOrigenPeticion` y se aplica también a `/api/auth/logout` (POST JSON no queda cubierto por el `checkOrigin` de Astro, que solo mira cabeceras de formulario). Se fija `security.checkOrigin: true` en `astro.config.mjs`. | POST JSON no queda cubierto por el `checkOrigin` de Astro, que solo mira cabeceras de formulario. | Decisión del orquestador con delegación del owner, 16-oct-2026 |
 | D-29 | Se conserva el job `windows` (Luis usa Windows 11). Sin cambio. | Sin cambio. | Decisión del orquestador con delegación del owner, 16-oct-2026 |
@@ -134,6 +134,13 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-119 | `lighthouse` + `chrome-launcher` (dev). | RNF-08 e Informe 2. | [Dueño, 2026-11-24](#d-119) |
 | D-120 | Clave 11 vigente; 3, 5 y 8 inactivas. | Ajuste parcial de D-31. | [Digitación de la unidad](#d-120) |
 | D-121 | Cuatro escrituras y lecturas directas por PostgREST pasan solo por RPC o quedan fuera del rol. | Pruebas adversariales previas a la defensa. | [Dueño, 2026-12-04](#d-121) |
+| D-122 | Vuelve el aviso no clínico (RF-21) en toda vista; revierte D-26. | RF-21 es Must y sostiene el argumento ético. | [Dueño, 2026-12-05](#d-122) |
+| D-123 | CP-14 se informa como no cumplido frente al 0 % nominal; el SLA operativo es ≤ 0,05 %. | Ráfagas `EOF` de la plataforma, sin errores de aplicación. | [Dueño, 2026-12-05](#d-123) |
+| D-124 | El piloto opera solo con producción; no hay staging. | Una sola base gratuita; staging duplicaba el mantenimiento. | [Dueño, 2026-12-05](#d-124) |
+| D-125 | «Primeros pasos» por rol en la vista inicial, solo presentacional. | Incorporar usuarios nuevos sin un entorno demo aparte. | [Dueño, 2026-12-05](#d-125) |
+| D-126 | Filtros de la auditoría (CU-15): usuario, rango de fechas y resultado. | Cierra la brecha de RF-17 frente al Anexo B. | [Dueño, 2026-12-05](#d-126) |
+| D-127 | Lista de verificación OWASP ASVS 4.0.3 nivel 1; Ley 21.719 rige desde el 15-oct-2027. | Cumplir lo prometido en la Tabla 32 y la Ley 21.855. | [Dueño, 2026-12-05](#d-127) |
+| D-128 | El tipo de móvil AEM (aeromédico) se mantiene provisorio hasta KIN-042. | Lo exige la planilla de digitación; el Informe 2 solo lista ATS, BAS y AVA. | [Planilla de digitación](digitacion-unidad.md) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -409,6 +416,67 @@ Pruebas que cambian: en `rls.test.ts`, el UPDATE directo del admin sobre `usuari
 ya usaba solo RPC para estas escrituras, así que el cambio no altera ningún flujo de la aplicación. El historial del
 gestor de cama deja de mostrar los hitos de la atención, que la Tabla 20 ya le negaba en `hito_atencion`, y
 conserva las transiciones de la solicitud.
+
+### D-122
+
+D-26 retiró el aviso «prototipo no clínico» de todas las vistas por excepción escrita del dueño (16-oct-2026). El
+Informe 1 lo define como requisito Must (RF-21, «banner permanente en prototipo») y el Informe 2 (§5.1.6) afirma que
+la PWA lo muestra. Sin el aviso, quien vea la aplicación puede tomarla por un sistema clínico, y eso debilita el
+argumento ético de la defensa (criterio 3.1.3). El dueño autorizó revertir las decisiones pasadas que entorpezcan el
+objetivo del producto (2026-12-05, en el chat).
+
+El aviso vive en `src/components/ui/AvisoNoClinico.astro` (texto único en `src/lib/aviso.ts`), lo incluye
+`BaseLayout` y por eso aparece en la consola, la PWA, el login y el manual. Es una nota (`role="note"`) sin
+botón de cierre, con texto `{colors.ink}` sobre el fondo neutro `{colors.fuji.background}` (12,8:1). `NOTICE` no cambia.
+
+### D-123
+
+CP-14 pide «0 % de errores» con 50 usuarios virtuales durante 10 minutos. En producción se midió p95 de 920 a 996 ms
+(cumple el límite de 2.000 ms) con 0,0216 % y 0,0390 % de fallos (`docs/rendimiento.md`). Los fallos fueron `EOF` en
+ráfagas sobre `GET /api/bandeja`, sin errores de aplicación en los logs. Frente al criterio nominal, CP-14 **no se
+cumple** y así se informa. Como objetivo operativo del piloto, el dueño adopta un SLA de fallos ≤ 0,05 %, ya citado
+en `docs/requisitos.md` (RNF-08) al cerrar KIN-031. Esta decisión no cambia el criterio de aceptación del informe:
+deja por escrito la diferencia.
+
+### D-124
+
+`docs/requisitos.md` ya decía «se descartó staging» sin una decisión que lo respaldara. El piloto opera solo con
+`kintumed-prod` y la base local en Docker. Un segundo proyecto en el plan gratuito duplicaba el mantenimiento de
+migraciones, variables y cron, y se pausa por inactividad igual que producción. Consecuencias: CP-15 (restauración
+en staging) y la línea base de ZAP en staging quedan sin acreditar; la restauración se ensaya contra la base local
+(`docs/operacion/runbooks.md`), lo que no acredita RPO ni RTO de producción. Las migraciones nuevas se prueban en
+local y se aplican a producción una por una, con respaldo previo (`docs/TODO-de-la-IA.md`).
+
+### D-125
+
+Para que las cuentas nuevas entiendan la aplicación sin un entorno de demostración aparte (el dueño descartó separar
+un entorno de capacitación), la vista inicial de cada rol muestra un panel «Primeros pasos» con 3 a 5 pasos de su
+flujo, cada uno enlazado a su sección del [manual](../src/pages/manual.astro). Vistas: operadora en la bandeja,
+gestor de cama en cama, jefatura en indicadores, administración en `/admin`, auditoría en `/consola` y
+tripulación en `/pwa/atenciones`. Se muestra solo al rol dueño de la vista.
+
+El panel es solo presentacional: se renderiza en el servidor, no consulta ni escribe datos, no agrega rutas ni
+permisos. Ocultarlo se recuerda en el navegador (`localStorage`, clave `kintumed.primerosPasos.<id de usuario>`)
+y el botón «Ver primeros pasos» lo vuelve a mostrar. Código: `src/lib/vistas/primeros-pasos.ts` y
+`src/components/ui/PrimerosPasos.astro`.
+
+### D-126
+
+CU-15 (Informe 2, Anexo B) pide filtrar la auditoría por usuario, fecha y resultado; la consulta solo paginaba.
+`/admin/auditoria` y `/api/admin/auditoria` aceptan `usuario` (UUID), `desde` y `hasta` (días calendario de
+America/Santiago, rango `[inicio, fin)`, tope de 366 días cuando llegan ambos) y `resultado` (`exito` o `rechazo`).
+Cada opción de resultado abarca las variantes que escriben triggers y RPC (`ok`, `correcto`, `rechazado`). Los
+parámetros inválidos responden 400 con el error junto al campo. El acceso no cambia (jefatura y administración,
+D-115). No hay migración: los índices existentes cubren usuario y rango. El filtro por acción queda pendiente porque
+el dominio de acciones no tiene catálogo.
+
+### D-127
+
+El Informe 2 (Tabla 32) prometía una lista OWASP ASVS nivel 1 «completa y archivada»; no existía.
+[`docs/asvs-l1.md`](asvs-l1.md) evalúa los 127 requisitos L1 de ASVS 4.0.3, tomados del CSV oficial: 55 cumplen,
+34 parciales, 11 no cumplen y 27 no aplican, con evidencia. Los incumplimientos son riesgos residuales conocidos
+(`docs/seguridad.md`). La Ley 21.855 (publicada el 23-nov-2026) posterga la vigencia de la Ley 21.719 al
+15-oct-2027; el Informe 2 decía 1-dic-2026. Falta confirmar la fecha en el Diario Oficial.
 
 ## Aclaraciones por resolver
 

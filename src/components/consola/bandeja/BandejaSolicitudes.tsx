@@ -366,7 +366,10 @@ export default function BandejaSolicitudes({
       ) : null}
       {sinFilas ? (
         <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
-          {pagina > 1 ? "No hay solicitudes en esta página." : "No hay solicitudes con estos filtros."}{" "}
+          {pagina > 1
+            ? "No hay solicitudes en esta página."
+            : "No hay solicitudes con estos filtros. " +
+              "Revise los filtros o límpielos para ver todas las solicitudes de su rol."}{" "}
           {pagina > 1 ? (
             <a
               href={enlacePagina(1, consulta)}

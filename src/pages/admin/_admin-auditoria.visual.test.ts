@@ -6,11 +6,16 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // paginados, con estado vacío y aviso para roles sin permiso. El adaptador de BD va mockeado.
 const adaptador = vi.hoisted(() => ({
   cargarAuditoria: vi.fn(),
+  cargarActoresAuditoria: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/auditoria", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/supabase/auditoria")>();
-  return { ...actual, cargarAuditoria: adaptador.cargarAuditoria };
+  return {
+    ...actual,
+    cargarAuditoria: adaptador.cargarAuditoria,
+    cargarActoresAuditoria: adaptador.cargarActoresAuditoria,
+  };
 });
 
 import AuditoriaPage from "./auditoria.astro";
@@ -49,6 +54,7 @@ describe("página /admin/auditoria (KIN-029)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adaptador.cargarAuditoria.mockResolvedValue({ ok: true, filas: FILAS, total: 41 });
+    adaptador.cargarActoresAuditoria.mockResolvedValue([]);
   });
 
   const render = (usuario: typeof JEFATURA | typeof OPERADORA | null, query = "") =>
@@ -90,10 +96,66 @@ describe("página /admin/auditoria (KIN-029)", () => {
     expect(adaptador.cargarAuditoria).not.toHaveBeenCalled();
   });
 
+  it("ofrece usuario, resultado y fechas con etiquetas asociadas y nombres visibles", async () => {
+    adaptador.cargarActoresAuditoria.mockResolvedValue([
+      { id: "00000000-0000-4000-8000-000000000001", nombre: "Operadora demo" },
+    ]);
+    const html = await render(JEFATURA);
+    for (const campo of ["usuario", "resultado", "desde", "hasta"]) {
+      expect(html).toContain("for=\"filtro-" + campo + "\"");
+    }
+    expect(html).toContain("Todos los usuarios");
+    expect(html).toMatch(/<option[^>]*>Operadora demo<\/option>/);
+    expect(html).toContain("Solo rechazados");
+  });
+
+  it("conserva los filtros activos en el enlace de la página siguiente", async () => {
+    const html = await render(JEFATURA, "/admin/auditoria?resultado=rechazo&desde=2029-03-01");
+    expect(html).toMatch(/href="\/admin\/auditoria\?[^"]*resultado=rechazo[^"]*pagina=2"/);
+    expect(html).toMatch(/href="\/admin\/auditoria\?[^"]*desde=2029-03-01[^"]*pagina=2"/);
+    expect(adaptador.cargarAuditoria).toHaveBeenCalledWith(expect.anything(), {
+      pagina: 1,
+      tamano: 20,
+      desde: "2029-03-01",
+      resultado: "rechazo",
+    });
+  });
+
+  it("marca la fecha inexistente con su error y no consulta la auditoría", async () => {
+    const html = await render(JEFATURA, "/admin/auditoria?desde=2029-02-30");
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain("Ingrese una fecha válida");
+    expect(adaptador.cargarAuditoria).not.toHaveBeenCalled();
+  });
+
+  it("explica que ningún registro coincide cuando los filtros no devuelven filas", async () => {
+    adaptador.cargarAuditoria.mockResolvedValue({ ok: true, filas: [], total: 0 });
+    const html = await render(JEFATURA, "/admin/auditoria?resultado=exito");
+    expect(html).toContain("Ningún registro coincide con los filtros");
+    expect(html).not.toContain("Todavía no hay registros de auditoría");
+  });
+
   it("muestra un aviso genérico si la consulta falla", async () => {
     adaptador.cargarAuditoria.mockResolvedValue({ ok: false });
     const html = await render(JEFATURA);
     expect(html).toContain("No se pudo cargar");
     expect(html).not.toContain("Operadora demo");
+  });
+
+  it("si falla la carga de usuarios, el listado sigue y el selector queda deshabilitado con aviso", async () => {
+    adaptador.cargarActoresAuditoria.mockResolvedValue(null);
+    const html = await render(JEFATURA, "/admin/auditoria?resultado=rechazo&usuario=550e8400-e29b-41d4-a716-44665544000a");
+    expect(html).toMatch(/<select\b[^>]*id="filtro-usuario"[^>]*disabled/);
+    expect(html).toContain('id="aviso-usuarios" role="alert"');
+    expect(html).toContain('aria-describedby="aviso-usuarios"');
+    expect(html).toContain('<input type="hidden" name="usuario" value="550e8400-e29b-41d4-a716-44665544000a"');
+    expect(html).toContain("Registros de acceso");
+    expect(html).not.toContain("No se pudo cargar la auditoría");
+    expect(adaptador.cargarAuditoria).toHaveBeenCalledWith(expect.anything(), {
+      pagina: 1,
+      tamano: 20,
+      resultado: "rechazo",
+      usuario: "550e8400-e29b-41d4-a716-44665544000a",
+    });
   });
 });

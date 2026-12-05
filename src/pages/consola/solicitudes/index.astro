@@ -3,6 +3,7 @@
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import BandejaSolicitudes from "@/components/consola/bandeja/BandejaSolicitudes";
 import BarraFiltrosBandeja from "@/components/consola/bandeja/BarraFiltrosBandeja.astro";
 import FranjaCifrasBandeja from "@/components/consola/bandeja/FranjaCifrasBandeja.astro";
@@ -88,6 +89,8 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
       titulo="Bandeja de solicitudes"
       descripcion="Solicitudes visibles para su rol. Datos sintéticos; no se busca por nombre ni RUT."
     />
+    {user && <PrimerosPasos rol={user.rol} usuarioId={user.id} />}
+
     {soloLectura ? (
       <div class="bloque bloque-1">
         <Aviso tono="info">

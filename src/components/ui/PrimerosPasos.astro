@@ -1,0 +1,117 @@
+---
+import type { UserRole } from "@/db/enums";
+import { BOTON_TERCIARIO, ENLACE, TARJETA } from "@/components/ui/clases";
+import { SECCIONES_MANUAL } from "@/manual/contenido";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
+import { hrefPaso, pasosPrimerosPasos } from "@/lib/vistas/primeros-pasos";
+import { claveOcultoPrimerosPasos, VALOR_OCULTO } from "@/lib/vistas/primeros-pasos-estado";
+
+interface Props {
+  rol: UserRole;
+  usuarioId?: string;
+}
+
+// Solo se muestra en la vista inicial del rol: otros roles que llegan a la misma pantalla no lo ven.
+const { rol, usuarioId } = Astro.props;
+const rutaActual = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const clave = rutaActual === rutaVistaInicial(rol) && usuarioId?.trim() ? claveOcultoPrimerosPasos(usuarioId) : null;
+const tituloDeSeccion = (id: string): string => SECCIONES_MANUAL.find((seccion) => seccion.id === id)?.titulo ?? id;
+const pasos = clave
+  ? pasosPrimerosPasos(rol).map((paso) => ({
+      ...paso,
+      href: hrefPaso(paso),
+      tituloSeccion: tituloDeSeccion(paso.seccionManual),
+    }))
+  : [];
+---
+
+{
+  clave && (
+    <>
+      <section
+        id="primeros-pasos"
+        aria-labelledby="titulo-primeros-pasos"
+        data-primeros-pasos
+        data-clave={clave}
+        class={`${TARJETA} space-y-4 p-4 sm:p-5`}
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <h2
+            id="titulo-primeros-pasos"
+            tabindex="-1"
+            data-primeros-pasos-titulo
+            class="text-heading-small font-semibold text-ink"
+          >
+            Primeros pasos
+          </h2>
+          <button type="button" aria-controls="primeros-pasos" data-primeros-pasos-ocultar class={BOTON_TERCIARIO}>
+            Ocultar primeros pasos
+          </button>
+        </div>
+        <p class="text-base text-body">Siga los pasos en orden. Cada uno abre su sección del manual.</p>
+        <ol class="space-y-4">
+          {pasos.map((paso, indice) => (
+            <li class="flex gap-3">
+              <span
+                aria-hidden="true"
+                class={`flex size-8 shrink-0 items-center justify-center rounded-control border border-fuji-accent
+                  bg-fuji-background text-label font-semibold text-ink`}
+              >
+                {indice + 1}
+              </span>
+              <div class="min-w-0 space-y-1">
+                <p class="text-base font-semibold text-ink">{paso.titulo}</p>
+                <p class="text-base text-body">{paso.descripcion}</p>
+                <a href={paso.href} class={`${ENLACE} text-label font-medium`}>
+                  Ver en el manual: {paso.tituloSeccion}
+                </a>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <button
+        type="button"
+        aria-controls="primeros-pasos"
+        aria-expanded="false"
+        data-primeros-pasos-reabrir
+        hidden
+        class={`${BOTON_TERCIARIO} self-start`}
+      >
+        Ver primeros pasos
+      </button>
+      <script is:inline define:vars={{ valorOculto: VALOR_OCULTO }}>
+        // Antes del primer paint: un panel descartado en este navegador no debe mostrarse un instante.
+        // La clave viaja en data-clave y no en el script: así el contenido es igual para todos los usuarios.
+        try {
+          const panel = document.querySelector("[data-primeros-pasos]");
+          if (panel && localStorage.getItem(panel.dataset.clave) === valorOculto) {
+            panel.hidden = true;
+            document.querySelector("[data-primeros-pasos-reabrir]").hidden = false;
+          }
+        } catch {
+          // Sin almacenamiento el panel queda visible: no hay preferencia que leer.
+        }
+      </script>
+    </>
+  )
+}
+
+<script>
+  import { almacenDelNavegador, conectarPrimerosPasos } from "@/lib/vistas/primeros-pasos-estado";
+
+  // ClientRouter reemplaza el DOM de la página sin volver a ejecutar este módulo: por eso se
+  // reconecta tras cada astro:after-swap, además de en la carga completa.
+  const conectarPanel = (): void => {
+    const panel = document.querySelector<HTMLElement>("[data-primeros-pasos]");
+    const ocultar = document.querySelector<HTMLButtonElement>("[data-primeros-pasos-ocultar]");
+    const reabrir = document.querySelector<HTMLButtonElement>("[data-primeros-pasos-reabrir]");
+    const titulo = document.querySelector<HTMLElement>("[data-primeros-pasos-titulo]");
+    const clave = panel?.dataset.clave;
+    if (!panel || !ocultar || !reabrir || !titulo || !clave) return;
+    conectarPrimerosPasos({ panel, ocultar, reabrir, titulo }, almacenDelNavegador(), clave);
+  };
+
+  conectarPanel();
+  document.addEventListener("astro:after-swap", conectarPanel);
+</script>

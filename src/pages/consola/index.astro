@@ -1,5 +1,6 @@
 ---
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import Icono from "@/components/ui/Icono.astro";
 import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
@@ -41,6 +42,8 @@ const accesos = user
           : "Siga el estado de las solicitudes, la gestión de camas y la operación de traslado."}
       />
     </section>
+
+    {user && <PrimerosPasos rol={user.rol} usuarioId={user.id} />}
 
     {accesos.length > 0 && (
       <ul aria-label="Accesos de su rol" class="bloque bloque-4 grid gap-4 sm:grid-cols-2">

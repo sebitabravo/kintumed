@@ -1,9 +1,15 @@
 ---
+import { USER_ROLES } from "@/db/enums";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
 import {
+  BLOQUES_MANUAL,
+  CONVENCIONES_MANUAL,
   ETIQUETA_ROL_MANUAL,
+  GLOSARIO_MANUAL,
+  GRUPOS_INDICE,
+  ID_GLOSARIO_MANUAL,
   PROPOSITO_MANUAL,
   SECCIONES_MANUAL,
   TITULO_MANUAL,
@@ -11,33 +17,9 @@ import {
 
 export const prerender = true;
 
-// T2/S6: el índice agrupa las 18 secciones por área de trabajo (cada entrada muestra sus roles
-// exactos con PILDORA). Los títulos y cuerpos salen del módulo; aquí solo viven las etiquetas
-// de navegación y las opciones del filtro por rol (etiquetas de ETIQUETA_ROL_MANUAL).
-const GRUPOS_INDICE: readonly { titulo: string; ids: readonly string[] }[] = [
-  { titulo: "Acceso", ids: ["iniciar-sesion", "portada"] },
-  {
-    titulo: "Consola de solicitudes",
-    ids: ["bandeja-solicitudes", "nueva-solicitud", "detalle-solicitud", "gestion-cama", "historial-solicitud"],
-  },
-  {
-    titulo: "Gestión y administración",
-    ids: [
-      "indicadores-gestion",
-      "exportacion-estadistica",
-      "administracion-usuarios",
-      "administracion-catalogos",
-      "administracion-auditoria",
-    ],
-  },
-  {
-    titulo: "PWA de tripulación",
-    ids: ["pwa-atenciones", "pwa-hitos", "pwa-signos-incidentes", "pwa-entrega", "pwa-cierre"],
-  },
-  { titulo: "Modo sin conexión", ids: ["conexion-sin-internet"] },
-];
-
-const porId = new Map(SECCIONES_MANUAL.map((seccion) => [seccion.id, seccion]));
+// T2/S6: el índice agrupa cada sección en su área (GRUPOS_INDICE, validado por contenido.test.ts).
+// Los títulos y cuerpos salen del módulo; aquí solo viven las etiquetas de navegación.
+const porId = new Map(BLOQUES_MANUAL.map((bloque) => [bloque.id, bloque] as const));
 const grupos = GRUPOS_INDICE.map((grupo) => ({
   titulo: grupo.titulo,
   secciones: grupo.ids.flatMap((id) => {
@@ -45,6 +27,9 @@ const grupos = GRUPOS_INDICE.map((grupo) => ({
     return seccion ? [seccion] : [];
   }),
 }));
+const ROLES_TODOS = USER_ROLES.join(" ");
+// El glosario se busca y cuenta como una sección más.
+const TOTAL_BLOQUES_MANUAL = BLOQUES_MANUAL.length;
 
 const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
   { valor: "", etiqueta: "Todos los roles" },
@@ -63,6 +48,7 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
   </a>
   <div data-entrar class="space-y-6 py-6">
     <EncabezadoPagina titulo={TITULO_MANUAL} descripcion={PROPOSITO_MANUAL} />
+    <p class="text-base text-body">{CONVENCIONES_MANUAL}</p>
     <p>
       <a class={ENLACE} href="/">Volver al inicio</a>
     </p>
@@ -149,7 +135,7 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
             placeholder="Por ejemplo: llegada, contraseña o sincronizar"
           />
           <p id="resultado-busqueda-manual" role="status" aria-live="polite" class="text-label text-body">
-            {SECCIONES_MANUAL.length} secciones en total.
+            {TOTAL_BLOQUES_MANUAL} secciones en total.
           </p>
         </section>
 
@@ -189,6 +175,10 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
                     ))}
                   </ol>
                 </div>
+                <div class="space-y-1">
+                  <h3 class="text-base font-semibold text-ink">Resultado esperado</h3>
+                  <p class="text-base text-body">{seccion.resultado}</p>
+                </div>
                 {seccion.offline && (
                   <div class="space-y-1">
                     <h3 class="text-base font-semibold text-ink">¿Qué hacer si se va el internet?</h3>
@@ -210,6 +200,30 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
             ))
           }
         </div>
+
+        <section
+          id={ID_GLOSARIO_MANUAL}
+          data-seccion-manual
+          data-roles-manual={ROLES_TODOS}
+          aria-labelledby={`titulo-${ID_GLOSARIO_MANUAL}`}
+          class={`${TARJETA} scroll-mt-6 space-y-4 p-5 sm:p-6`}
+        >
+          <h2
+            id={`titulo-${ID_GLOSARIO_MANUAL}`}
+            data-titulo-manual={ID_GLOSARIO_MANUAL}
+            class="text-heading-small font-semibold text-ink"
+          >
+            Glosario
+          </h2>
+          <dl class="space-y-3">
+            {GLOSARIO_MANUAL.map((entrada) => (
+              <div class="space-y-1">
+                <dt class="text-base font-medium text-ink">{entrada.termino}</dt>
+                <dd class="text-base text-body">{entrada.definicion}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
         <section class={`${TARJETA} p-5`} aria-label="Versión para imprimir">
           <p class="text-base text-body">

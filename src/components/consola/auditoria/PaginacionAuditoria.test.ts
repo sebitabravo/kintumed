@@ -3,10 +3,14 @@ import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import AuditoriaPage from "@/pages/admin/auditoria.astro";
 
-const { cargarAuditoria } = vi.hoisted(() => ({ cargarAuditoria: vi.fn() }));
+const { cargarAuditoria, cargarActoresAuditoria } = vi.hoisted(() => ({
+  cargarAuditoria: vi.fn(),
+  cargarActoresAuditoria: vi.fn(async () => []),
+}));
 vi.mock("@/lib/supabase/auditoria", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/supabase/auditoria")>(),
   cargarAuditoria,
+  cargarActoresAuditoria,
 }));
 
 const user = { id: "admin-demo", rol: "admin", email: "admin@kintumed.local" };

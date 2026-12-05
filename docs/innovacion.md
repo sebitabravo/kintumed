@@ -23,14 +23,17 @@ implementado en el prototipo, no novedad de mercado ni superioridad frente a la 
 ## Origen y trazabilidad
 
 - Fuente: [issue #56 (KIN-046)](https://github.com/sebitabravo/kintumed/issues/56), Epic 4, Evaluación y entrega.
-- Origen: guía ES3 y decisión escrita del usuario del 8 de octubre de 2026 (`docs/decisiones.md:18`).
-- Indicador EA5 3.1.2.4 y gate G7 (`docs/requisitos.md:133`). El issue no asigna CU, CP, HU, KPI, SLA, EC ni ADR.
+- Origen: guía ES3 y decisión escrita del usuario del 8 de octubre de 2026 (fila D-10 de `docs/decisiones.md`).
+- Indicador EA5 3.1.2.4 y gate G7 ([puntos de control](requisitos.md#puntos-de-control-gates-g0-a-g7)). El issue no
+  asigna CU, CP, HU, KPI, SLA, EC ni ADR.
 
 ## Alcance y fuera de alcance
 
 La comparación se limita a coordinación y trazabilidad de traslados en un prototipo con datos sintéticos, sin
-identificadores reales y sin uso clínico (`README.md:25-26`). No entra el Excel original ni ningún dato real, ni
-siquiera agregado, al repositorio, a `scripts/seed/`, a `docs/`, a un issue ni a una captura (`docs/decisiones.md:19`).
+identificadores reales y sin uso clínico (`README.md#restricciones-del-proyecto`). No entra el Excel original ni ningún
+dato real, ni
+siquiera agregado, al repositorio, a `scripts/seed/`, a `docs/`, a un issue ni a una captura (fila D-11 de
+`docs/decisiones.md`).
 Quedan fuera, salvo aprobación separada, la integración con el HIS o la ficha clínica, el GPS, la firma electrónica
 y las decisiones clínicas. La decisión vigente de no integrar sistemas del hospital consta en
 `docs/adr/0006-sin-integracion-hhha.md:5-11`.
@@ -71,7 +74,7 @@ Para comparar sin cambiar de criterio entre alternativas, usar el mismo caso sin
 
 Las referencias muestran implementación y cobertura de pruebas existente. Esta entrega documental no vuelve a
 correr las pruebas funcionales ni presenta resultados de operación real. La demo sintética de KIN-024 documentada
-en `README.md:16-18` muestra el flujo general. Los mecanismos y sus límites son:
+en `README.md#demo` muestra el flujo general. Los mecanismos y sus límites son:
 
 1. **Cola sin conexión y sincronización idempotente.** La PWA asigna un UUID y persiste eventos en IndexedDB para
    reenviarlos al reconectar (`src/lib/sync/cola.ts:103`, `src/lib/sync/adaptadores/almacen-idb.ts:64-69,250-255`,
@@ -119,7 +122,8 @@ en `README.md:16-18` muestra el flujo general. Los mecanismos y sus límites son
   Confirmarla con la unidad sin adjuntar registros reales, extractos identificables ni la planilla original.
 - **Menor esfuerzo y menos duplicados operativos.** Medir la reconstrucción del mismo traslado sintético en ambos
   flujos con el mismo guion. Registrar tiempos, errores y discrepancias por sesión. KPI-P2 es una meta de evaluación,
-  no un resultado (`docs/requisitos.md:84`). La idempotencia de un UUID no mide errores de digitación ni duplicados
+  no un resultado (`docs/requisitos.md#indicadores-kpi`). La idempotencia de un UUID no mide errores de digitación ni
+  duplicados
   del flujo completo.
 - **Diferenciación frente a módulos HIS.** Acordar con el docente una muestra y documentar la versión y configuración
   de cada módulo con manual oficial o demo verificable. Ejecutar las tres tareas de comparación con datos sintéticos

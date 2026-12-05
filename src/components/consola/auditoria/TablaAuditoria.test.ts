@@ -86,6 +86,18 @@ describe("tabla de auditoría (KIN-029)", () => {
     expect(celdas).toHaveLength(filas.length);
   });
 
+  it("pinta ok como finalizado y rechazado como alerta, igual que exito y rechazo", async () => {
+    const variantes: FilaAuditoria[] = [
+      { ...filas[0]!, id: 3, resultado: "ok" },
+      { ...filas[1]!, id: 4, resultado: "rechazado" },
+    ];
+    const html = await container.renderToString(TablaAuditoria, { props: { filas: variantes } });
+
+    // Cada fila se pinta dos veces: tabla de escritorio y tarjeta móvil.
+    expect(html.match(/insignia--finalizado\b/g)).toHaveLength(2);
+    expect(html.match(/insignia--alerta\b/g)).toHaveLength(2);
+  });
+
   it("convierte la región con scroll horizontal en enfocable y con nombre accesible", async () => {
     const html = await container.renderToString(TablaAuditoria, { props: { filas } });
     const escritorio = html.match(/<div data-vista-adaptable="escritorio"([\s\S]*?)>/)?.[1] ?? "";

@@ -1,9 +1,12 @@
 ---
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+
+const usuario = Astro.locals.user;
 
 const ACCESOS = [
   {
@@ -29,6 +32,8 @@ const ACCESOS = [
         descripcion="Gestione las cuentas, los roles y los catálogos que sostienen la operación de traslados."
       />
     </section>
+
+    {usuario && <PrimerosPasos rol={usuario.rol} usuarioId={usuario.id} />}
 
     <ul aria-label="Accesos de administración" class="bloque bloque-4 grid gap-4 sm:grid-cols-2">
       {ACCESOS.map((acceso) => (

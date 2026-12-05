@@ -23,3 +23,9 @@ export function vistaInicial(rol: UserRole): VistaInicial {
       return { tipo: "ruta", ruta: "/pwa/atenciones" };
   }
 }
+
+// Ruta donde el rol aterriza. «inicio» (auditor) cae en la consola, igual que src/pages/pwa/index.astro.
+export function rutaVistaInicial(rol: UserRole): string {
+  const vista = vistaInicial(rol);
+  return vista.tipo === "ruta" ? vista.ruta : "/consola";
+}

@@ -13,7 +13,13 @@ desplegó producción.
 
 Con OrbStack disponible se completaron las pruebas adversariales en la base local
 ([seguridad](seguridad.md#pruebas-adversariales)). Se corrigieron los hallazgos y se dejaron como riesgo residual
-los que no se corrigen, con su motivo. Las migraciones `00064` a `00070` no se aplicaron en producción.
+los que no se corrigen, con su motivo. El dueño aplicó `00064` a `00070` en producción el 5-dic-2026, una por
+una y con respaldo previo: el historial de `supabase_migrations` de producción solo registra desde `00061`, así
+que `supabase migration up` contra producción reintentaría las anteriores y no se usa.
+
+El 5-dic-2026 producción estaba caída: Supabase había pausado el proyecto por 7 días sin actividad. El cron
+`/api/cron/keep-alive` respondía 401 porque Vercel no tenía `CRON_SECRET`. El dueño agregó la variable en
+Production y redesplegó.
 
 ## Pendientes de terceros
 
@@ -25,7 +31,6 @@ los que no se corrigen, con su motivo. Las migraciones `00064` a `00070` no se a
 | RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
 | Operación clínica | HHHA y responsable de privacidad | Autorizar finalidad, base de licitud, retención y tratamiento. Definir el acceso por unidad y asignación, la identidad con MFA, la revocación y la evidencia de lectura de fichas. |
 | PWA clínica y continuidad | HHHA y operación | Aprobar dispositivos gestionados, cifrado local y contingencia. Acordar RPO y RTO y acreditar restauración, TLS y cifrado con los proveedores aprobados. |
-| Migraciones `00064` a `00070` | Dueño del repositorio | Aplicarlas en Supabase de producción en orden, con respaldo previo (D-121). |
 | Capacidad y CI | Dueño del repositorio y operación | Restituir cuota de Actions (D-114) y medir en staging autorizado el commit candidato, con los umbrales de carga documentados. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el

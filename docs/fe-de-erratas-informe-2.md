@@ -156,9 +156,30 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 21. **Incidente que impide continuar.**
     - Ubicación: Anexo A, Tabla 56 (`incidente`): «si impide continuar, dispara la suspensión (clave 16)».
-    - Estado real: el incidente se registra con el indicador, pero no dispara la suspensión. Queda pendiente.
-    - Evidencia: `src/lib/fat/incidente.ts`; `supabase/migrations/00045_incidente_sync.sql`; RF-37 en
-      `docs/trazabilidad.md`.
+    - Estado real: conforme al flujo alterno de CU-19, el incidente con ese indicador solicita la suspensión a
+      la operadora. La operadora verifica la situación y ejecuta la suspensión en consola (D-129).
+    - Evidencia: `supabase/migrations/00071_suspension_solicitada.sql`;
+      `tests/integration/suspension-solicitada.test.ts`; RF-37 en `docs/trazabilidad.md`.
+
+22. **Revisión cruzada de PR.**
+    - Ubicación: §5.1.6, regla de revisión por el otro integrante.
+    - Estado real: D-45 autoriza que el dueño integre sus propios PR como administrador. El #184 figura integrado
+      por su autor y GitHub no registra una revisión formal en ese PR.
+    - Evidencia: D-45 y [PR #184](https://github.com/sebitabravo/kintumed/pull/184).
+
+23. **Ruta de exportación.**
+    - Ubicación: §5.1.1 y Tablas 19 y 31.
+    - Dice: `/api/export`.
+    - Estado real: el endpoint de exportación agregada es `/api/exportacion`.
+    - Evidencia: `src/pages/api/exportacion.ts`.
+
+24. **Líneas base.**
+    - Ubicación: §6.3.1 y Tabla 42.
+    - Dice: líneas base `v0.1.0`, `v0.2.0`, `v0.3.0` y `v1.0.0`.
+    - Estado real: el repositorio remoto publica `v1.0.0`. Las tres líneas anteriores requieren identificar
+      el commit aprobado de cada hito antes de etiquetarlo.
+    - Evidencia: referencias del repositorio, verificadas con `git ls-remote --tags origin`, e historial en
+      `CHANGELOG.md`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

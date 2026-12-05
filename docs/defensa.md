@@ -65,7 +65,11 @@ actual es 0,20 puntos.
 - Las matrices las puntuó el propio equipo. El Informe 2 lo dice: «valoración documental del equipo, no una medición».
 - El equipo conoce Next.js mejor que Astro (experiencia 5 frente a 4). Eso favorece a Next.js y está reflejado en la
   tabla.
-- El tamaño del bundle no está medido en un dispositivo representativo: el Informe 2 lo declara como pendiente.
+- El 5-dic-2026, el build Vercel de `2451c60` produjo 46 chunks de cliente en `.vercel/output/static/_astro`,
+  con 575.297 bytes en bruto y 181.044 bytes gzip (nivel 9, suma por archivo). El mayor chunk corresponde a
+  la bandeja, con 231.267 bytes en bruto y 59.908 bytes gzip. Se reproduce con `pnpm build` seguido de
+  `node scripts/perf/bundle.mjs`. El total cuenta todos los chunks del directorio. La transferencia por pantalla
+  y la comparación con un build equivalente de Next.js quedan por medir.
 - El plan Hobby de Vercel que usa el prototipo es «solo para uso personal no comercial» (Informe 1, Tabla 19). Un
   despliegue
   institucional necesita otro plan. Ver `docs/sustentabilidad.md`, sección 3.
@@ -117,7 +121,7 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | Estándar | Uso en Kintumed | Estado honesto |
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
-| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 55 Cumple · 6 Cumple tras feat/auth-hardening · 33 Parcial · 6 No cumple · 27 No aplica. Sin certificación. |
+| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 56 Cumple · 5 integrados con verificación pendiente · 34 Parcial · 6 No cumple · 26 No aplica. Sin certificación. |
 | WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
@@ -136,7 +140,7 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
   (`docs/seguridad.md`, «Resultados del baseline local»). Según ese documento, con esas tres el control no queda
   aprobado.
   El baseline de staging está pendiente.
-- **Migraciones:** `00064` a `00070` están probadas en la base local y no aplicadas a producción (decisión del dueño).
+- **Migraciones:** el dueño registró la aplicación de `00064` a `00070` en producción el 5-dic-2026. La aplicación de `00071` en producción requiere confirmación (ver `docs/TODO-de-la-IA.md`).
 
 ## 4. ES4 · Criterio 3.1.3 · Decisiones técnicas y de gestión con ética
 
@@ -149,8 +153,8 @@ es reflexionar sobre ellas.
 | Solo datos sintéticos (`AGENTS.md`; D-11; RNF-01) | Nadie queda expuesto en el piloto. | El piloto no prueba resultados clínicos ni el flujo institucional completo. G0 sigue pendiente. |
 | Sin integración con el HIS ni con la red del HHHA (ADR-06) | Evita exponer sistemas clínicos a un prototipo. | El papel y los canales informales siguen existiendo. El beneficio depende de la adopción de la unidad. |
 | Cola IndexedDB en claro en el teléfono (S-10; KIN-044) | Si el teléfono se pierde o se comparte, los eventos pendientes son legibles. | Es un riesgo residual. Hoy los datos son sintéticos. Si los teléfonos son personales, el riesgo cambia (ver `docs/sustentabilidad.md` §5). |
-| La contraseña inicial la conoce quien da de alta la cuenta (`src/lib/clave/temporal.ts`; V2.3.1) | La persona que da de alta la cuenta conoce la clave temporal de otra. | Cumple V2.3.1 en esta rama: la genera el servidor con `randomInt`. Queda el procedimiento de entrega fuera de la aplicación (V2.5.1, Parcial). |
-| Cuentas administrativas con segundo factor (V4.3.1) | Una cuenta admin comprometida sin segundo factor accede a todo. | Cumple tras feat/auth-hardening: TOTP incluido en el plan Free; el middleware exige el segundo factor antes del RBAC. El MFA por teléfono sí es un complemento de pago y no se usa (`docs/buenas-practicas.md` §3). |
+| La contraseña inicial la conoce quien da de alta la cuenta (`src/lib/clave/temporal.ts`; V2.3.1) | La persona que da de alta la cuenta conoce la clave temporal de otra. | La generación se incorporó a `develop` en el PR #184: la genera el servidor con `randomInt`. Queda el procedimiento de entrega fuera de la aplicación (V2.5.1, Parcial). |
+| Cuentas administrativas con segundo factor (V4.3.1) | Una cuenta admin comprometida sin segundo factor accede a todo. | Implementado en el PR #184: TOTP incluido en el plan Free; el middleware exige el segundo factor antes del RBAC. El MFA por teléfono sí es un complemento de pago y no se usa (`docs/buenas-practicas.md` §3). |
 | Bloqueo estricto de texto con RUN o nombres (D-42; `src/lib/solicitud/pii.ts`) | Protege a pacientes, pero bloquea observaciones legítimas con mayúsculas. | Hay falsos positivos. Los nombres en mayúsculas o minúsculas no se detectan (riesgo residual). |
 | Exportación agregada sin campos identificables (HU-10; RNF-12) | Un grupo pequeño puede reidentificar a alguien. | Las celdas de 1 a 4 casos se suprimen, pero la exportación no prueba anonimato (`docs/innovacion.md`). |
 | Excepción escrita del dueño: nombre y cargo del personal receptor (D-14) | Son datos de personas trabajadoras, no de pacientes. | Es una excepción a la regla general «sin nombres». Dato sintético. |
@@ -160,35 +164,30 @@ es reflexionar sobre ellas.
 | Plan Free de Supabase para el piloto | Sin respaldos gestionados; el proyecto se pausa tras una semana sin uso. | Es un riesgo de disponibilidad. Mitigación: chequeo diario y respaldo manual (`docs/despliegue.md`). |
 | Matrices de decisión puntuadas por el equipo (Tablas 2 a 5) | Sesgo de autoría. | Admitirlo en voz alta. El Informe 2 ya lo declara. |
 
-## 5. ES4 · Criterio 3.1.4 · Retroalimentación del equipo (plantilla a completar)
+## 5. ES4 · Criterio 3.1.4 · Retroalimentación del equipo
 
-**Esta plantilla la completa el equipo con hechos.** No inventar contenido: cada campo se llena con una fuente
-verificable
-(acta, commit, issue, PR o revisión). Lo que no tenga evidencia se deja fuera.
+### 5.1 Contribuciones verificables
 
-### 5.1 Retroalimentación individual (una por integrante)
+| Integrante | Trabajo registrado | Evidencia |
+|---|---|---|
+| Sebastián Bravo | Implementó el despacho atómico y la cola de eventos sin conexión. Incorporó el endurecimiento de autenticación y la impresión de registros. | [PR #109](https://github.com/sebitabravo/kintumed/pull/109), [PR #119](https://github.com/sebitabravo/kintumed/pull/119) y [PR #184](https://github.com/sebitabravo/kintumed/pull/184). |
+| Luis J. | Implementó el historial y el tablero de indicadores. Agregó pruebas automatizadas de trazabilidad y accesibilidad. | [PR #110](https://github.com/sebitabravo/kintumed/pull/110), [PR #118](https://github.com/sebitabravo/kintumed/pull/118), [PR #139](https://github.com/sebitabravo/kintumed/pull/139) y [PR #144](https://github.com/sebitabravo/kintumed/pull/144). |
 
-| Campo | Contenido |
-|---|---|
-| Integrante | `<nombre>` |
-| Período | `<fecha inicio> a <fecha fin>` |
-| Rol de jefatura en el período | `<rol o «no aplica»>` |
-| Fortaleza observada | `<conducta concreta>` · evidencia: `<commit, issue, PR o acta>` |
-| Aspecto a mejorar | `<conducta concreta>` · evidencia: `<fuente>` |
-| Acuerdo para el siguiente período | `<acción medible>` |
-| Fecha de revisión del acuerdo | `<fecha>` |
-| Recibida por | `<integrante>` · `<fecha>` |
+### 5.2 Coordinación y acuerdos
 
-### 5.2 Retroalimentación grupal
+- Luis figura como autor del PR #144 y Sebastián como responsable de su merge. En el PR #184 Sebastián figura en ambos
+  roles. GitHub no registra una revisión formal en ninguno de esos dos PR. D-45 autoriza el merge administrativo del dueño.
+- El historial de cambios acredita el reparto de entregables. Las minutas semanales, la rotación formal de jefatura
+  y la retroalimentación recibida por cada integrante quedan pendientes de constancias del equipo.
+- La socialización de resultados con la unidad queda condicionada a G0 y a la coordinación con la contraparte.
+  El Escenario B del protocolo puede aportar evidencia de estudiantes una vez autorizado por el docente.
 
-| Ámbito | Qué funcionó | Qué cambiar | Acuerdo | Responsable | Fecha |
-|---|---|---|---|---|---|
-| Coordinación | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
-| Calidad técnica | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
-| Comunicación con la unidad | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
+### 5.3 Comunicación a INACAP
 
-Con dos integrantes, la rotación de jefatura que pide la guía no se aplica tal cual. Describir cómo se hizo la rotación
-real, si la hubo.
+La Política de Propiedad Intelectual de INACAP, §5.4, incluye a estudiantes y fija 60 días corridos desde la
+creación. D-16 usa el primer commit (`f436110`, 8-oct-2026) como referencia conservadora para el 7-dic-2026.
+Queda pendiente conservar el comprobante de comunicación o la respuesta escrita de la Dirección de Transferencia
+Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf)
 
 ## 6. Preguntas probables del examinador (y respuesta con evidencia)
 
@@ -201,9 +200,9 @@ real, si la hubo.
 3. **¿Qué pasa si alguien accede a la base?** Las filas se restringen por RLS y los datos son sintéticos. Si fueran
    reales, habría
    que cumplir antes la Ley 21.719 y la autorización del HHHA (G0).
-4. **¿Cumplen OWASP?** Cumple 55 de los 127 requisitos de nivel 1 de ASVS 4.0.3, y 6 más quedan cumplidos con el código de esta rama pendiente de verificación en producción y E2E; 33 quedan parciales y 6 no se cumplen
-   (`docs/asvs-l1.md`). No hay certificación. El Informe 2 cita ASVS 5.0: si el docente lo pide, el mapeo a 5.0 no está
-   hecho.
+4. **¿Qué versión de OWASP se evaluó?** La revisión usa los 127 requisitos de nivel 1 de ASVS 4.0.3 (ver
+   `docs/asvs-l1.md`). El Informe 2 cita 5.0, publicada en mayo de 2025, con capítulos y numeración revisados.
+   La evidencia se presenta con los identificadores de 4.0.3. [Publicación oficial de OWASP](https://asvs.owasp.org/news/)
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
    local tiene
    tres alertas de riesgo medio aceptadas y el de staging está pendiente. No decir que la aplicación está aprobada.
@@ -232,9 +231,9 @@ real, si la hubo.
     tiempo profesional (95,3 %); el desembolso en caja fue $79.100 (Informe 1, Tabla 18).
 11. **¿Qué pasa con la ley de datos?** La Ley 21.855, publicada el 23-nov-2026, posterga la vigencia de la Ley 21.719 al
     15-oct-2027
-    (`docs/sustentabilidad.md` §4; fecha pendiente de confirmar en el Diario Oficial). Con datos sintéticos no hay
+    (`docs/sustentabilidad.md` §4). Con datos sintéticos no hay
     tratamiento de
-    datos personales. El Informe 2 dice 1-dic-2026: eso está superado.
+    datos personales de pacientes. [Ley 21.855 en el Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf)
 12. **¿El papel desaparece?** No. El piloto no reemplaza los formularios del hospital ni se integra con sus sistemas. El
     efecto
     esperado es menos transcripción, y ese efecto todavía no está medido.

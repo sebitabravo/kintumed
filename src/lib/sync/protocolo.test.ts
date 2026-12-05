@@ -186,6 +186,10 @@ describe("protocolo de sincronización (KIN-018)", () => {
       status: 422,
       codigo: "dato_invalido",
     });
+    expect(traducirErrorSync({ code: "P0001", message: "hora_fuera_de_rango" })).toEqual({
+      status: 422,
+      codigo: "hora_fuera_de_rango",
+    });
     expect(traducirErrorSync({ code: "22P02", message: "invalid input syntax" })).toEqual({
       status: 422,
       codigo: "dato_invalido",

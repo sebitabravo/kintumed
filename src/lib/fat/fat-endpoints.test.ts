@@ -68,6 +68,15 @@ test("hito handler preserves the device UUID and timestamp and does not supply e
   expect(fake.calls).toContainEqual(["hito_atencion", "select", "id, ocurrido_en"]);
 });
 
+test("hito handler rejects a future device time (2099) with 422 before any query", async () => {
+  const fake = fakeClient([]);
+  const result = await response(registerHito,
+    context(fake.supabase, { ...input, ocurridoEn: "2099-01-01T00:00:00.000Z" }));
+  expect(result.status).toBe(422);
+  expect(await result.json()).toEqual({ error: "hora_fuera_de_rango" });
+  expect(fake.calls).toEqual([]);
+});
+
 for (const [tipo, table, column] of [
   ["documento", "documento_atencion", "documento_tipo_id"],
   ["preparacion", "preparacion_atencion", "preparacion_tipo_id"],

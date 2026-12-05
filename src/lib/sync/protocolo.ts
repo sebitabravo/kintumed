@@ -237,7 +237,13 @@ const ERRORES_CONFLICTO = new Set([
   "cierre_incompleto",
 ]);
 
-const ERRORES_DATO = new Set(["item_no_vigente", "catalogo_inactivo", "dato_invalido", "lote_invalido"]);
+const ERRORES_DATO = new Set([
+  "item_no_vigente",
+  "catalogo_inactivo",
+  "dato_invalido",
+  "lote_invalido",
+  "hora_fuera_de_rango",
+]);
 
 export function traducirErrorSync(error: {
   code?: string;

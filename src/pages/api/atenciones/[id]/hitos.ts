@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { esquemaRegistroHito, puedeRegistrarHito, traducirErrorFat } from "@/lib/fat/fat";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { horaDispositivoAdmisible } from "@/lib/sync/hora-dispositivo";
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -18,6 +19,7 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
   const atencionId = esquemaRegistroHito.shape.id.safeParse(params.id);
   if (!validado.success || !atencionId.success) return json(400, { error: "datos_invalidos" });
   const datos = validado.data;
+  if (!horaDispositivoAdmisible(datos.ocurridoEn, Date.now())) return json(422, { error: "hora_fuera_de_rango" });
   const supabase = locals.supabase;
 
   const atencion = await supabase.from("atencion_traslado").select("id").eq("id", atencionId.data).maybeSingle();

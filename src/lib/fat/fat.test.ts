@@ -55,6 +55,8 @@ it.each([
   ...["estado_invalido", "hito_duplicado", "hito_fuera_de_orden", "checklist_sin_cambio"]
     .map((message) => ["P0001", message, "hito", 409, message]),
   ["P0001", "item_no_vigente", "checklist", 422, "item_no_vigente"],
+  ["P0001", "hito_hora_incoherente", "hito", 409, "hito_hora_incoherente"],
+  ["P0001", "hora_fuera_de_rango", "hito", 422, "hora_fuera_de_rango"],
   ["23505", "duplicate", "hito", 409, "hito_duplicado"],
   ["23505", "duplicate", "checklist", 409, "checklist_sin_cambio"],
   ["P0001", "unexpected secret detail", "hito", 500, "error_interno"],

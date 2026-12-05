@@ -28,8 +28,11 @@ const manifiestoPwa = JSON.parse(
 );
 const pwaBuildId = getPwaBuildId();
 const nombreCachePaginasPwa = crearNombreCachePaginasPwa(pwaBuildId);
-/** @param {string | undefined} url */
-export function createSecurityHeaders(url) {
+/**
+ * @param {string | undefined} url
+ * @param {{ hsts?: boolean }} [opciones]
+ */
+export function createSecurityHeaders(url, opciones = {}) {
   const supabase = url ? new URL(url) : undefined;
   if (supabase && !["http:", "https:"].includes(supabase.protocol)) {
     throw new Error("PUBLIC_SUPABASE_URL debe ser una URL HTTP(S)");
@@ -57,6 +60,8 @@ export function createSecurityHeaders(url) {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    // Solo en build de producción: el navegador ignora HSTS sobre HTTP y fijarlo en localhost estorba.
+    ...(opciones.hsts ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
   };
 }
 
@@ -75,7 +80,7 @@ const securityAndVercelOutput = {
               const { loadEnv } = await import(viteEntry);
               const url = envDir === false ? process.env.PUBLIC_SUPABASE_URL
                 : loadEnv(mode, path.resolve(root, envDir ?? "."), "PUBLIC_SUPABASE_URL").PUBLIC_SUPABASE_URL;
-              headers = createSecurityHeaders(url);
+              headers = createSecurityHeaders(url, { hsts: mode === "production" });
               return { define: { __SECURITY_HEADERS__: JSON.stringify(headers) } };
             },
             configureServer(server) {

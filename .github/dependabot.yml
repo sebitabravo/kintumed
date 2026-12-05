@@ -1,0 +1,33 @@
+# Actualizaciones de dependencias (ASVS V14.2.1). El cooldown de 3 días iguala minimumReleaseAge de pnpm-workspace.yaml.
+# Dependabot no lee dependencias de pnpm-lock.yaml cuando el archivo tiene dos documentos YAML (ver docs/buenas-practicas.md):
+# las PR de versión sí se abren, pero las alertas de seguridad de esas dependencias pueden no aparecer. pnpm audit en CI cubre ese hueco.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

@@ -3,6 +3,7 @@
 import type { APIRoute } from "astro";
 import { puedeDespachar } from "@/lib/despacho/despacho";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { esquemaProgramacion, traducirErrorProgramacion } from "@/lib/solicitud/programacion";
 
 const json = (estado: number, cuerpo: unknown): Response =>
@@ -14,12 +15,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeDespachar(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
-  let entrada: unknown;
-  try {
-    entrada = await request.json();
-  } catch {
-    return json(400, { error: "datos_invalidos" });
-  }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
   const validado = esquemaProgramacion.safeParse(entrada);
   if (!validado.success) return json(400, { error: "datos_invalidos" });
 

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { esquemaRegistroHito, puedeRegistrarHito, traducirErrorFat } from "@/lib/fat/fat";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { horaDispositivoAdmisible } from "@/lib/sync/hora-dispositivo";
 
 const json = (status: number, body: unknown): Response =>
@@ -12,9 +13,9 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeRegistrarHito(usuario.rol)) return json(403, { error: "rol_no_autorizado" });
 
-  let entrada: unknown;
-  try { entrada = await request.json(); }
-  catch { return json(400, { error: "datos_invalidos" }); }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
   const validado = esquemaRegistroHito.safeParse(entrada);
   const atencionId = esquemaRegistroHito.shape.id.safeParse(params.id);
   if (!validado.success || !atencionId.success) return json(400, { error: "datos_invalidos" });

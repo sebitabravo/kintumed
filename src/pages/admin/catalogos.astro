@@ -73,6 +73,10 @@ const AVISOS: Record<string, { mensaje: string; tono: "info" | "exito" | "error"
   referencia_invalida: { mensaje: "La base o el tipo de móvil elegido no existe.", tono: "error" },
   elemento_no_encontrado: { mensaje: "El elemento no existe o ya no está disponible.", tono: "error" },
   rol_no_autorizado: { mensaje: "Su cuenta no tiene permiso para administrar catálogos.", tono: "error" },
+  cuerpo_demasiado_grande: {
+    mensaje: "El formulario supera el tamaño permitido. Revise los datos e inténtelo nuevamente.",
+    tono: "error",
+  },
   error_interno: { mensaje: "No se pudo completar la operación. Intente nuevamente.", tono: "error" },
 };
 

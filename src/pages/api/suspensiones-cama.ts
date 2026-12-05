@@ -2,6 +2,7 @@
 // La función de BD vuelve a validar todo (D-44); el endpoint solo valida la entrada y traduce la respuesta.
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { esquemaSuspensionCupo, puedeGestionarCama, traducirErrorCama } from "@/lib/cama/intento";
 
 const json = (estado: number, cuerpo: unknown): Response =>
@@ -20,12 +21,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
-  let entrada: unknown;
-  try {
-    entrada = await request.json();
-  } catch {
-    return json(400, { error: "datos_invalidos" });
-  }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
 
   const validado = esquemaSuspensionCupo.safeParse(entrada);
   if (!validado.success) {

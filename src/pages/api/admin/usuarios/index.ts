@@ -11,13 +11,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!validarOrigenPeticion(request, url)) return new Response(null, { status: 403 });
   if (!locals.user) return new Response(null, { status: 303, headers: { Location: "/login" } });
 
-  let formulario: Record<string, string>;
-  try {
-    formulario = await leerFormulario(request);
-  } catch {
-    return redirigirAdminUsuarios(url, "datos_invalidos");
-  }
-  const validado = esquemaCrearCuenta.safeParse(formulario);
+  const lectura = await leerFormulario(request);
+  if (!lectura.ok) return redirigirAdminUsuarios(url, lectura.codigo);
+  const validado = esquemaCrearCuenta.safeParse(lectura.datos);
   if (!validado.success) return redirigirAdminUsuarios(url, "datos_invalidos");
 
   try {

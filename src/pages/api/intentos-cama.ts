@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { registrarIntentoCama } from "@/actions/registrar-intento-cama";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { esquemaIntentoCama, puedeGestionarCama } from "@/lib/cama/intento";
 
 const json = (estado: number, cuerpo: unknown): Response =>
@@ -19,15 +20,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
-  let entrada: unknown;
-  try {
-    entrada = await request.json();
-  } catch (error) {
-    // Sin mensaje crudo: SyntaxError puede citar fragmentos del cuerpo pedido (PII potencial).
-    const causa = error instanceof SyntaxError ? "sintaxis_json" : error instanceof Error ? error.name : "desconocida";
-    console.error("cuerpo_json_ilegible", { causa });
-    return json(400, { error: "datos_invalidos" });
-  }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
 
   const validado = esquemaIntentoCama.safeParse(entrada);
   if (!validado.success) {

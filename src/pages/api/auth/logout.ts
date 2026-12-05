@@ -1,14 +1,6 @@
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
-
-async function confirmoCierre(request: Request): Promise<boolean> {
-  try {
-    const formData = await request.formData();
-    return formData.get("confirmar") === "si";
-  } catch {
-    return false;
-  }
-}
+import { leerFormularioAcotado } from "@/lib/cuerpo";
 
 /**
  * Endpoint de cierre de sesión (/api/auth/logout).
@@ -29,7 +21,11 @@ export const POST: APIRoute = async (context) => {
     return context.redirect("/login?error=origen_invalido");
   }
 
-  if (!(await confirmoCierre(context.request))) {
+  const cuerpo = await leerFormularioAcotado(context.request);
+  if (!cuerpo.ok && cuerpo.codigo === "cuerpo_demasiado_grande") {
+    return context.redirect("/login?error=cuerpo_demasiado_grande");
+  }
+  if (!cuerpo.ok || cuerpo.formulario.get("confirmar") !== "si") {
     return context.redirect("/logout");
   }
 

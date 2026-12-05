@@ -4,6 +4,7 @@
 import type { APIRoute } from "astro";
 import { esquemaDespacho, puedeDespachar, traducirErrorDespacho } from "@/lib/despacho/despacho";
 import { validarOrigenPeticion } from "@/lib/origen";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 
 const json = (estado: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
@@ -23,12 +24,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
-  let entrada: unknown;
-  try {
-    entrada = await request.json();
-  } catch {
-    return json(400, { error: "datos_invalidos" });
-  }
+  const cuerpo = await leerJsonAcotado(request);
+  if (!cuerpo.ok) return respuestaRechazoCuerpo(cuerpo);
+  const entrada = cuerpo.entrada;
 
   const validado = esquemaDespacho.safeParse(entrada);
   if (!validado.success) {

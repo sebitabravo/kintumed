@@ -11,12 +11,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!validarOrigenPeticion(request, url)) return new Response(null, { status: 403 });
   if (!locals.user) return new Response(null, { status: 303, headers: { Location: "/login" } });
 
-  let formulario: Record<string, string>;
-  try {
-    formulario = await leerFormulario(request);
-  } catch {
-    return redirigirAdmin(url, "/admin/catalogos", { aviso: "datos_invalidos" });
-  }
+  const lectura = await leerFormulario(request);
+  if (!lectura.ok) return redirigirAdmin(url, "/admin/catalogos", { aviso: lectura.codigo });
+  const formulario = lectura.datos;
   const { catalogo = "", ...campos } = formulario;
   if (!esCatalogoAdministrable(catalogo)) {
     return redirigirAdmin(url, "/admin/catalogos", { aviso: "datos_invalidos" });

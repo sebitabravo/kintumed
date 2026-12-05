@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin } from "@/lib/login";
+import { leerFormularioAcotado, leerJsonAcotado } from "@/lib/cuerpo";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
@@ -59,48 +60,15 @@ type ResultadoEntrada =
   | { ok: false; codigo: "cuerpo_demasiado_grande" | "datos_invalidos" };
 
 async function leerEntrada(request: Request, esJson: boolean): Promise<ResultadoEntrada> {
-  const lector = request.body?.getReader();
-  if (!lector) return { ok: false, codigo: "datos_invalidos" };
-
-  try {
-    const largoDeclarado = request.headers.get("content-length");
-    if (largoDeclarado && /^\d+$/.test(largoDeclarado) && Number(largoDeclarado) > MAX_BYTES_LOGIN) {
-      await lector.cancel().catch(() => {});
-      return { ok: false, codigo: "cuerpo_demasiado_grande" };
-    }
-
-    const partes: Uint8Array[] = [];
-    let bytes = 0;
-    for (;;) {
-      const parte = await lector.read();
-      if (parte.done) break;
-      bytes += parte.value.byteLength;
-      if (bytes > MAX_BYTES_LOGIN) {
-        await lector.cancel().catch(() => {});
-        return { ok: false, codigo: "cuerpo_demasiado_grande" };
-      }
-      partes.push(parte.value);
-    }
-
-    const cuerpo = new Uint8Array(bytes);
-    let desplazamiento = 0;
-    for (const parte of partes) {
-      cuerpo.set(parte, desplazamiento);
-      desplazamiento += parte.byteLength;
-    }
-
-    const cabeceras = new Headers(request.headers);
-    cabeceras.delete("content-length");
-    const acotado = new Response(cuerpo, { headers: cabeceras });
-    if (esJson) return { ok: true, entrada: await acotado.json() };
-
-    const formData = await acotado.formData();
-    return { ok: true, entrada: { email: formData.get("email"), password: formData.get("password") } };
-  } catch {
-    return { ok: false, codigo: "datos_invalidos" };
-  } finally {
-    lector.releaseLock();
+  if (esJson) {
+    const resultado = await leerJsonAcotado(request, { maximoBytes: MAX_BYTES_LOGIN });
+    return resultado.ok ? { ok: true, entrada: resultado.entrada } : { ok: false, codigo: resultado.codigo };
   }
+
+  const resultado = await leerFormularioAcotado(request, { maximoBytes: MAX_BYTES_LOGIN });
+  if (!resultado.ok) return { ok: false, codigo: resultado.codigo };
+  const { formulario } = resultado;
+  return { ok: true, entrada: { email: formulario.get("email"), password: formulario.get("password") } };
 }
 async function auditar(admin: SupabaseClient, entrada: EntradaAuditoria): Promise<boolean> {
   try {

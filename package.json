@@ -25,6 +25,7 @@
     "db:test:prepare": "supabase migration up --local",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
+    "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:coverage": "vitest run --project unit --coverage",
     "test:pwa-icons": "vitest run --project pwa-icons",
     "db:generate": "drizzle-kit generate",

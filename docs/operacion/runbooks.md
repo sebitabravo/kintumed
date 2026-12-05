@@ -159,9 +159,17 @@ alternativa, P2 (tabla 44). **Avisar a:** jefe de proyecto de turno, quien despl
    Revisar si hay migraciones incompatibles antes de volver a ese despliegue; Vercel no revierte la base.
 2. En **Deployments** de Vercel, revertir a la versión sana anterior. **Bloqueado por KIN-034 — jefe de proyecto
    de turno:** falta validar acceso, despliegue anterior y reversión. Si no es viable, continuar en papel.
-3. Verificar `GET /api/health` (200 con `base` y `auth` en `ok`) e iniciar sesión con una cuenta sintética. Revisar
-   el próximo keep-alive en los registros. No hay prueba de humo posdespliegue automática en los workflows actuales.
+3. Verificar el resultado de **Humo posdespliegue** en GitHub Actions. La suite `pnpm test:smoke` comprueba
+   `GET /api/health`, inicia sesión como operadora sintética y abre y consulta la bandeja con esa sesión, con
+   un presupuesto máximo de dos minutos. Revisar el próximo keep-alive en los registros.
 4. Confirmar con quien reportó y documentar en el PR. Repetir el ensayo de reversión una vez por iteración.
+
+El workflow `.github/workflows/smoke.yml` escucha `vercel.deployment.promoted` para el proyecto de producción y
+admite un disparo manual desde `develop`. Usa el alias público de Kintumed. Para habilitar la ejecución en
+GitHub se necesita cuota disponible (D-114) y los secretos `SMOKE_CORREO` y `SMOKE_CLAVE` de una operadora
+sintética activa y dedicada a la prueba, con el cambio inicial de contraseña ya completado y sin segundo
+factor inscrito. El flujo prueba el inicio de sesión de ese rol.
+[Evento de promoción de Vercel](https://github.com/vercel/repository-dispatch#supported-events)
 
 ## RB-03: corrupción o borrado lógico
 

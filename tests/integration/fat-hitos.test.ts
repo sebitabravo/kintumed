@@ -175,10 +175,21 @@ test("D-83 replaces an evento_id supplied by the client", () => transaction(asyn
 }));
 
 test("CP-06 rejects entrega before llegada without effects", () => transaction(async (context) => {
+  const transporteId = "00000000-0015-4000-8000-000000000106";
+  for (const [codigo, id] of [["salida", hitoId], ["recepcion", secondId], ["transporte", transporteId]]) {
+    expect((await insert(context, { code: codigo, id })).error).toBeUndefined();
+  }
   const before = await snapshot(context);
-  const result = await insert(context, { code: "entrega", event: context.dispatchEvent });
+  expect(before).toMatchObject({ atencion: "en_curso", solicitud: "en_curso", hitos: 4 });
+  const entrega = { code: "entrega", id: "00000000-0015-4000-8000-000000000105" };
+  const result = await insert(context, entrega);
   expect(result.error).toMatchObject({ code: "P0001", message: "hito_fuera_de_orden" });
   expect(await snapshot(context)).toEqual(before);
+
+  const llegada = { code: "llegada", id: "00000000-0015-4000-8000-000000000104" };
+  expect((await insert(context, llegada)).error).toBeUndefined();
+  expect((await insert(context, entrega)).error).toBeUndefined();
+  expect(await snapshot(context)).toMatchObject({ atencion: "entregada", solicitud: "entregada", hitos: 6 });
 }));
 
 test("crew direct despacho is not exempt and is rejected as a duplicate", () => transaction(async (context) => {

@@ -28,14 +28,13 @@ tests/e2e/<archivo>` para `*.spec.ts`, y `pnpm test <ruta>` para las unitarias.
 |---|---|---|---|---|---|
 | RF | 42 | 37 | 4 | 1 | 0 |
 | RNF | 16 | 12 | 3 | 0 | 1 |
-| CU | 23 | 20 | 3 | 0 | 0 |
+| CU | 23 | 21 | 2 | 0 | 0 |
 | HU | 10 | 10 | 0 | 0 | 0 |
-| CP | 17 | 12 | 3 | 1 | 1 |
+| CP | 17 | 14 | 1 | 1 | 1 |
 
-Pendientes que condicionan «Cumple»: RF-18 y CU-11 (D-108), RF-22 y CU-13 (D-61), RF-34 (sin iPhone
-físico), RF-39 (D-108), CU-16 (consulta sin caché), RNF-05 y RNF-06
-(sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't; no verificable), CP-06, CP-14 (D-123) y CP-15
-(staging descartado).
+Pendientes que condicionan «Cumple»: RF-18 y CU-11 (D-108), RF-22 y CU-13 (D-61), RF-34 (sin Android
+físico), RF-39 (D-108), RNF-05 y RNF-06 (sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't;
+no verificable), CP-14 (D-123) y CP-15 (staging descartado).
 
 ## Requisitos funcionales (RF)
 
@@ -184,7 +183,7 @@ Anexo B (Tabla 76).
 | CU-13 | Administrar usuarios y roles | Parcial | `src/lib/admin/usuarios.ts`; `src/pages/api/admin/usuarios/index.ts`; `src/pages/api/admin/usuarios/[id]/revocar.ts` | `tests/integration/admin-usuarios.test.ts`; `tests/integration/rol-jwt-sync.test.ts`. Pendiente: D-61 (token vigente hasta expirar) |
 | CU-14 | Administrar catálogos | Cumple | `src/lib/admin/catalogos.ts`; `src/pages/api/admin/catalogos/index.ts` | `tests/integration/admin-catalogos.test.ts`; `tests/integration/auditoria-catalogos.test.ts` |
 | CU-15 | Consultar bitácora de auditoría | Cumple (D-126) | `src/lib/supabase/auditoria.ts`; `src/pages/api/admin/auditoria.ts`; `src/pages/admin/auditoria.astro` | `src/lib/supabase/auditoria.test.ts` (filtros); `tests/integration/auditoria-consulta.test.ts`; `src/pages/_admin-auditoria.api.test.ts` |
-| CU-16 | Consultar FAT asignada (autocompletada) | Parcial | `src/lib/supabase/fat.ts`; `src/lib/fat/fat.ts` | `tests/e2e/fat.spec.ts`; `tests/integration/fat-lectura.test.ts`. Pendiente: la consulta sin señal desde caché no tiene prueba propia |
+| CU-16 | Consultar FAT asignada (autocompletada) | Cumple | `src/lib/supabase/fat.ts`; `src/lib/fat/fat.ts` | `tests/e2e/fat.spec.ts`; `tests/e2e/pwa-kin016.spec.ts` (Chromium sin red, navegación canónica servida por el Service Worker con folio y código sintético); `tests/integration/fat-lectura.test.ts` |
 | CU-17 | Registrar hitos del traslado | Cumple | `src/lib/fat/fat.ts`; `src/pages/api/atenciones/[id]/hitos.ts`; `src/components/pwa/FatHitosCola.tsx` | `tests/integration/fat-hitos.test.ts`; `src/components/pwa/FatHitos.test.ts`; `src/lib/fat/fat.test.ts` |
 | CU-18 | Registrar control de signos vitales | Cumple | `src/lib/fat/signos.ts`; `src/components/pwa/RegistroSignosIncidente.tsx`; `supabase/migrations/00044_control_signos_sync.sql` | `src/lib/fat/signos.test.ts`; `tests/integration/control-signos-sync.test.ts`; `tests/e2e/registro-signos-incidente.spec.ts` |
 | CU-19 | Registrar incidente en ruta | Cumple (D-129) | `src/lib/fat/incidente.ts`; `supabase/migrations/00071_suspension_solicitada.sql`; `src/pages/consola/solicitudes/index.astro` (aviso a la operadora) | `tests/integration/incidente-sync.test.ts`; `tests/integration/suspension-solicitada.test.ts`; `tests/e2e/registro-signos-incidente.spec.ts` |
@@ -219,7 +218,7 @@ Inf. 1 no define CP. La referencia es la Tabla 33 del Inf. 2.
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | CU-05 / RF-41 | Cumple | `src/lib/cama/intento.ts`; `supabase/migrations/00024_intento_cama_rpc_unica_via.sql` | `tests/e2e/gestion-cama.spec.ts` |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una confirma y la otra falla | CU-07 / RF-09 | Cumple | `src/lib/despacho/despacho.ts`; `supabase/migrations/00035_despacho_atomico.sql` | `tests/integration/despacho-concurrencia.test.ts` |
 | CP-05 | E2E | Despachar y abrir la FAT en la PWA: datos sin digitarlos | CU-07 / RF-39 | Cumple | `src/lib/supabase/fat.ts`; `src/lib/fat/fat.ts` | `tests/e2e/fat.spec.ts` |
-| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada | CU-17 / RF-33 | Parcial | `supabase/migrations/00042_hitos_regreso_suspendida_guardas.sql` (`hito_fuera_de_orden`); `src/lib/fat/fat.ts` | `tests/integration/fat-hitos.test.ts` («rechaza una recepción anterior a la salida»): misma guarda con otro par de hitos. Pendiente: «entrega antes de llegada» sin prueba propia |
+| CP-06 | Integración | Registrar «entrega» antes de «llegada»: transición rechazada | CU-17 / RF-33 | Cumple | `supabase/migrations/00042_hitos_regreso_suspendida_guardas.sql` (`hito_fuera_de_orden`) | `tests/integration/fat-hitos.test.ts` registra hasta «transporte», comprueba que el rechazo conserva estados, hitos y eventos, y confirma que la entrega procede después de «llegada» |
 | CP-07 | Unitaria | Glasgow 18 y SAT 120: ambos rechazados con mensaje de rango | CU-18 / RF-36 | Cumple | `src/lib/fat/signos.ts`; `supabase/migrations/00044_control_signos_sync.sql` | `src/lib/fat/signos.test.ts` (Glasgow 18); `tests/integration/control-signos-sync.test.ts` (SAT 120 en lote, piso SQL `dato_invalido`) |
 | CP-08 | Sin conexión | Desconectar; registrar 3 hitos, 2 controles y la entrega; reconectar: todo sincronizado en ≤ 60 s | CU-22 / RNF-13 | Cumple | `src/lib/sync/sincronizador.ts`; `src/lib/sync/cola.ts` | `tests/e2e/sync-kin023.spec.ts` (`PLAZO_SINCRONIZACION_MS = 60_000`) |
 | CP-09 | API | Enviar el mismo lote dos veces: segunda respuesta «duplicados», sin filas nuevas | CU-22 / RNF-15 | Cumple | `src/pages/api/sync.ts`; `supabase/migrations/00043_sincronizar_eventos.sql` | `tests/integration/sync-kin023.test.ts` |

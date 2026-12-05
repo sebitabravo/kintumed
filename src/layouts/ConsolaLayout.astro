@@ -2,6 +2,7 @@
 import type { TransitionDirectionalAnimations } from "astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AvisoConexion from "@/components/pwa/AvisoConexion.astro";
+import ControlInactividad from "@/components/consola/ControlInactividad.astro";
 import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
@@ -107,6 +108,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
       </main>
     </div>
   </div>
+  {usuario && !pwa && <ControlInactividad />}
 </BaseLayout>
 
 <script>

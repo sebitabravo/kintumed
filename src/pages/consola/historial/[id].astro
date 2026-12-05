@@ -2,6 +2,8 @@
 import { z } from "zod";
 import HistorialSolicitud from "@/components/consola/solicitud/HistorialSolicitud.astro";
 import Aviso from "@/components/ui/Aviso.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
+import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -65,6 +67,13 @@ const estadoDistinto = Boolean(
       </Aviso>
     ) : historial ? (
       <>
+        <EncabezadoImpresion
+          titulo="Historial de la solicitud"
+          folio={`N.º ${historial.solicitud.folio}`}
+        />
+        <div class="no-imprimir flex justify-end">
+          <BotonImprimir />
+        </div>
         <section
           aria-label="Resumen de la solicitud"
           class={`bloque bloque-4 ${TARJETA} overflow-hidden`}

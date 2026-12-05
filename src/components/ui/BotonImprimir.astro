@@ -1,0 +1,11 @@
+---
+import { BOTON_SECUNDARIO } from "@/components/ui/clases";
+---
+
+<button type="button" hidden data-imprimir class={`${BOTON_SECUNDARIO} no-imprimir`}>Imprimir registro</button>
+
+<script>
+  import { activarImpresion } from "@/components/ui/impresion";
+
+  activarImpresion(document);
+</script>

@@ -1,9 +1,11 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
 import CierreAtencion from "@/components/pwa/CierreAtencion";
 import FatHitosCola from "@/components/pwa/FatHitosCola";
 import RegistroEntrega from "@/components/pwa/RegistroEntrega";
 import RegistroSignosIncidente from "@/components/pwa/RegistroSignosIncidente";
+import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -62,12 +64,18 @@ else if (noEncontrada) Astro.response.status = 404;
 
 <ConsolaLayout title="Ficha de atención" pwa>
   <div data-entrar class="mx-auto max-w-4xl space-y-6">
+    {fat && <EncabezadoImpresion titulo="Ficha de atención" folio={`FAT N.º ${fat.numero}`} />}
     <div class="bloque bloque-1">
-      <a class={ENLACE} href="/pwa/atenciones">Volver a las atenciones</a>
+      <a class={`${ENLACE} no-imprimir`} href="/pwa/atenciones">Volver a las atenciones</a>
       <EncabezadoPagina
         titulo={fat ? `FAT N.º ${fat.numero}` : "Ficha de atención"}
         descripcion="Revise los datos operativos de esta atención."
       />
+      {fat && (
+        <div class="no-imprimir flex justify-end">
+          <BotonImprimir />
+        </div>
+      )}
     </div>
 
     {!autorizado && (
@@ -157,7 +165,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5">
+      <div class="bloque bloque-5 no-imprimir">
         <RegistroSignosIncidente
           client:load
           atencionId={fat.id}
@@ -170,7 +178,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5">
+      <div class="bloque bloque-5 no-imprimir">
         <RegistroEntrega
           client:load
           atencionId={fat.id}
@@ -186,7 +194,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5">
+      <div class="bloque bloque-5 no-imprimir">
         <CierreAtencion
           client:load
           atencionId={fat.id}

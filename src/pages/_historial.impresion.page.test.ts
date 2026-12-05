@@ -5,6 +5,9 @@ import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 const adaptador = vi.hoisted(() => ({ cargarHistorialSolicitud: vi.fn() }));
 vi.mock("@/lib/supabase/historial", () => adaptador);
+vi.mock("@/lib/supabase/admin", () => ({
+  crearClienteAdmin: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }),
+}));
 
 import HistorialPage from "../pages/consola/historial/[id].astro";
 

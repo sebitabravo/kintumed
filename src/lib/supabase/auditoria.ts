@@ -10,6 +10,7 @@ export type AccionAuditada =
   | "login"
   | "login_bloqueado"
   | "acceso_denegado"
+  | "consulta_historial"
   | "cierre_mes"
   | "usuario_clave_restablecida"
   | "usuario_clave_cambiada"

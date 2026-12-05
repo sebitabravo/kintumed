@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { crearClienteAdmin } from "../../src/lib/supabase/admin";
-import { cargarAuditoria } from "../../src/lib/supabase/auditoria";
+import { cargarAuditoria, type FiltrosAuditoria } from "../../src/lib/supabase/auditoria";
 import {
   LOCAL_API_URL,
   LOCAL_SERVICE_ROLE_KEY,
@@ -182,4 +182,130 @@ test("existe el índice que sostiene el orden por ocurrido_en con desempate por 
        AND indexname = 'auditoria_acceso_ocurrido_en_id_idx'`,
   );
   expect(rows[0]?.indexdef).toContain("(ocurrido_en, id)");
+});
+
+// KIN-029 (CU-15): filtros de usuario, día calendario de Santiago y resultado. Las filas van en 2029,
+// antes del fixture de 2030 y con marcador propio: no alteran el orden que esperan los tests de arriba.
+const RECURSO_FILTROS = "kin029-filtros-consulta";
+
+type RolFiltro = "jefatura" | "admin";
+const FILAS_FILTROS: {
+  clave: string;
+  rol: RolFiltro | null;
+  accion: string;
+  resultado: string;
+  ocurridoEn: string;
+}[] = [
+  {
+    clave: "diaAnterior",
+    rol: "jefatura",
+    accion: "login",
+    resultado: "exito",
+    ocurridoEn: "2029-03-09T14:00:00.000Z",
+  },
+  // 23:30 del 9 en Santiago (UTC-3 en marzo): es del día anterior aunque en UTC ya sea el 10.
+  {
+    clave: "limiteInferior",
+    rol: "jefatura",
+    accion: "acceso_denegado",
+    resultado: "rechazo",
+    ocurridoEn: "2029-03-10T02:30:00.000Z",
+  },
+  // 'ok' es lo que escriben las RPC de administración; el filtro exito tiene que incluirlo.
+  {
+    clave: "diaConsultado",
+    rol: "jefatura",
+    accion: "usuario_rol",
+    resultado: "ok",
+    ocurridoEn: "2029-03-10T12:00:00.000Z",
+  },
+  {
+    clave: "sinCuenta",
+    rol: null,
+    accion: "acceso_denegado",
+    resultado: "rechazado",
+    ocurridoEn: "2029-03-10T15:00:00.000Z",
+  },
+  // 23:30 del 10 en Santiago: entra en el día consultado aunque en UTC ya sea el 11.
+  {
+    clave: "limiteSuperior",
+    rol: "admin",
+    accion: "acceso_denegado",
+    resultado: "rechazo",
+    ocurridoEn: "2029-03-11T02:30:00.000Z",
+  },
+  {
+    clave: "diaSiguiente",
+    rol: "jefatura",
+    accion: "login",
+    resultado: "exito",
+    ocurridoEn: "2029-03-11T03:30:00.000Z",
+  },
+];
+
+describe("filtros de consulta de auditoría (KIN-029, CU-15)", () => {
+  const idPorClave = new Map<string, number>();
+
+  beforeAll(async () => {
+    if (setupError) return;
+    for (const fila of FILAS_FILTROS) {
+      const usuarioId = fila.rol ? fixtures.users[fila.rol] : null;
+      const { rows } = await pool.query<{ id: string }>(
+        "INSERT INTO public.auditoria_acceso (usuario_id, accion, recurso, resultado, ocurrido_en) " +
+          "VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [usuarioId, fila.accion, RECURSO_FILTROS, fila.resultado, fila.ocurridoEn],
+      );
+      idPorClave.set(fila.clave, Number(rows[0]?.id));
+    }
+  });
+
+  afterAll(async () => {
+    await pool.query("DELETE FROM public.auditoria_acceso WHERE recurso = $1", [RECURSO_FILTROS]);
+  });
+
+  const idsEsperados = (claves: string[]): number[] =>
+    claves.map((clave) => idPorClave.get(clave) ?? Number.NaN).sort((a, b) => a - b);
+
+  async function idsFiltrados(filtros: Partial<Pick<FiltrosAuditoria, "usuario" | "desde" | "hasta" | "resultado">>) {
+    const resultado = await cargarAuditoria(admin(), { pagina: 1, tamano: 20, ...filtros });
+    if (!resultado.ok) throw new Error("cargarAuditoria falló");
+    return resultado.filas.map((fila) => fila.id).sort((a, b) => a - b);
+  }
+
+  test("el rango de un día se cuenta en el calendario de Santiago y no en UTC", async () => {
+    assertSetupReady(setupError);
+    expect(await idsFiltrados({ desde: "2029-03-10", hasta: "2029-03-10" })).toEqual(
+      idsEsperados(["diaConsultado", "sinCuenta", "limiteSuperior"]),
+    );
+  });
+
+  test("el usuario filtra por cuenta y deja fuera las filas sin cuenta y de otros usuarios", async () => {
+    assertSetupReady(setupError);
+    expect(
+      await idsFiltrados({ usuario: fixtures.users.jefatura, desde: "2029-03-09", hasta: "2029-03-11" }),
+    ).toEqual(idsEsperados(["diaAnterior", "limiteInferior", "diaConsultado", "diaSiguiente"]));
+  });
+
+  test("el resultado exito incluye ok y el resultado rechazo incluye rechazado", async () => {
+    assertSetupReady(setupError);
+    expect(await idsFiltrados({ desde: "2029-03-09", hasta: "2029-03-11", resultado: "exito" })).toEqual(
+      idsEsperados(["diaAnterior", "diaConsultado", "diaSiguiente"]),
+    );
+    expect(await idsFiltrados({ desde: "2029-03-09", hasta: "2029-03-11", resultado: "rechazo" })).toEqual(
+      idsEsperados(["limiteInferior", "sinCuenta", "limiteSuperior"]),
+    );
+  });
+
+  test("combinar usuario, día y resultado sin coincidencias devuelve una página vacía sin error", async () => {
+    assertSetupReady(setupError);
+    const resultado = await cargarAuditoria(admin(), {
+      pagina: 1,
+      tamano: 20,
+      usuario: fixtures.users.jefatura,
+      desde: "2029-03-10",
+      hasta: "2029-03-10",
+      resultado: "rechazo",
+    });
+    expect(resultado).toEqual({ ok: true, filas: [], total: 0 });
+  });
 });

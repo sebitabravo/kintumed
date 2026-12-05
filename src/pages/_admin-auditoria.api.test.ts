@@ -132,6 +132,30 @@ describe("GET /api/admin/auditoria", () => {
     );
   });
 
+  it("pasa los filtros validados a la consulta y mantiene la página pedida", async () => {
+    adaptador.cargarAuditoria.mockResolvedValue({ ok: true, filas: [], total: 0 });
+    const ruta =
+      "/api/admin/auditoria?usuario=00000000-0000-4000-8000-000000000001&desde=2029-03-01" +
+      "&hasta=2029-03-10&resultado=rechazo&pagina=2";
+    const respuesta = await auditoriaGet(crearContexto({ ruta }));
+    expect(respuesta.status).toBe(200);
+    expect(adaptador.cargarAuditoria).toHaveBeenCalledWith(expect.anything(), {
+      pagina: 2,
+      tamano: 20,
+      usuario: "00000000-0000-4000-8000-000000000001",
+      desde: "2029-03-01",
+      hasta: "2029-03-10",
+      resultado: "rechazo",
+    });
+  });
+
+  it("responde 400 con el campo de fecha inexistente y no consulta", async () => {
+    const respuesta = await auditoriaGet(crearContexto({ ruta: "/api/admin/auditoria?desde=2029-02-30" }));
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toMatchObject({ error: "filtros_invalidos", campos: [{ campo: "desde" }] });
+    expect(adaptador.cargarAuditoria).not.toHaveBeenCalled();
+  });
+
   it("devuelve 500 genérico si falla la base", async () => {
     adaptador.cargarAuditoria.mockResolvedValue({ ok: false });
     const respuesta = await auditoriaGet(crearContexto());

@@ -32,10 +32,19 @@ const fechaValida = (valor: string): boolean => {
   );
 };
 
-const esquemaFecha = z
+export const esquemaFecha = z
   .string()
   .trim()
   .refine(fechaValida, { error: "Ingrese una fecha válida (AAAA-MM-DD)." });
+
+export const MENSAJE_RANGO_FECHAS = "La fecha final debe ser igual o posterior a la fecha inicial.";
+
+// Con desde y hasta, el hasta no puede ser anterior al desde. Devuelve false si agregó el error.
+export function refinarRangoFechas(datos: { desde?: string; hasta?: string }, ctx: z.RefinementCtx): boolean {
+  if (!datos.desde || !datos.hasta || datos.desde <= datos.hasta) return true;
+  ctx.addIssue({ code: "custom", path: ["hasta"], message: MENSAJE_RANGO_FECHAS });
+  return false;
+}
 
 const esquemaConsultaIndicadores = z
   .object({
@@ -52,13 +61,7 @@ const esquemaConsultaIndicadores = z
       .optional(),
   })
   .superRefine((datos, ctx) => {
-    if (datos.desde && datos.hasta && datos.desde > datos.hasta) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["hasta"],
-        message: "La fecha final debe ser igual o posterior a la fecha inicial.",
-      });
-    }
+    refinarRangoFechas(datos, ctx);
   });
 
 export function puedeVerIndicadores(rol: UserRole): boolean {

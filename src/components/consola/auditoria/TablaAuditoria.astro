@@ -4,7 +4,7 @@ import { FILA_TABLA } from "@/components/ui/clases";
 import type { FilaAuditoria } from "@/lib/supabase/auditoria";
 import FechaAuditoria from "./FechaAuditoria.astro";
 import InsigniaAuditoria from "./InsigniaAuditoria.astro";
-import { etiquetaAccion, etiquetaRecurso, etiquetaResultado, type EtiquetaRecurso } from "./etiquetas";
+import { etiquetaAccion, etiquetaRecurso, etiquetaResultado, grupoResultado, type EtiquetaRecurso } from "./etiquetas";
 
 interface Props {
   filas: readonly FilaAuditoria[];
@@ -15,10 +15,6 @@ const { filas, filasReservadas = filas.length } = Astro.props;
 const actor = (fila: FilaAuditoria): string => fila.actor?.nombreVisible ?? "Sin cuenta asociada";
 // El recurso se presenta con nombre humano; el detalle técnico, si existe, queda en title.
 const recurso = (fila: FilaAuditoria): EtiquetaRecurso => etiquetaRecurso(fila.recurso);
-const grupoResultado = (resultado: string) => {
-  if (resultado === "exito" || resultado === "correcto") return "finalizado";
-  return resultado === "rechazo" ? "alerta" : "neutro";
-};
 // Cabecera + filas de 48 px (h-12). El contenedor enfocable deja desplazar si el texto crece;
 // en móvil las tarjetas conservan su altura natural para no reservar pantallas vacías.
 const altoTabla = `calc(${filasReservadas + 1} * var(--spacing) * 12)`;

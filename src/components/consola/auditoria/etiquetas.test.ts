@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etiquetaAccion, etiquetaRecurso, etiquetaResultado } from "./etiquetas";
+import { etiquetaAccion, etiquetaRecurso, etiquetaResultado, grupoResultado } from "./etiquetas";
 // La vista de auditoría nunca muestra identificadores internos como texto (skill kintumed-design).
 describe("etiquetas de la vista de auditoría", () => {
   it("nombra las acciones auditadas del sistema", () => {
@@ -17,6 +17,24 @@ describe("etiquetas de la vista de auditoría", () => {
     expect(etiquetaResultado("exito")).toBe("Correcto");
     expect(etiquetaResultado("correcto")).toBe("Correcto");
     expect(etiquetaResultado("rechazo")).toBe("Rechazado");
+  });
+
+  it("nombra los resultados que escriben las RPC de administración igual que el filtro", () => {
+    expect(etiquetaResultado("ok")).toBe("Correcto");
+    expect(etiquetaResultado("rechazado")).toBe("Rechazado");
+  });
+
+  it("agrupa cada resultado con su tono: éxito en finalizado y rechazo en alerta", () => {
+    for (const resultado of ["exito", "correcto", "ok"]) {
+      expect(grupoResultado(resultado)).toBe("finalizado");
+    }
+    for (const resultado of ["rechazo", "rechazado"]) {
+      expect(grupoResultado(resultado)).toBe("alerta");
+    }
+  });
+
+  it("deja neutro un resultado sin catalogar", () => {
+    expect(grupoResultado("pendiente")).toBe("neutro");
   });
 
   describe("etiquetaRecurso", () => {
@@ -53,5 +71,22 @@ describe("etiquetas de la vista de auditoría", () => {
     it("muestra tal cual un recurso desconocido corto sin cadena ininterrumpida", () => {
       expect(etiquetaRecurso("catalogo_camas")).toEqual({ nombre: "Catalogo camas", detalle: null });
     });
+  });
+});
+
+describe("etiquetaAccion con acciones de triggers y RPC", () => {
+  it.each([
+    ["catalogo_insert", "Alta en catálogo"],
+    ["catalogo_update", "Cambio en catálogo"],
+    ["catalogo_delete", "Baja en catálogo"],
+    ["evento_update", "Intento de modificar un evento"],
+    ["evento_delete", "Intento de borrar un evento"],
+    ["exportacion_insert", "Exportación estadística"],
+    ["usuario_crear", "Creación de cuenta"],
+    ["usuario_activo", "Cambio de estado de cuenta"],
+    ["usuario_rol", "Cambio de rol"],
+    ["cierre_mes", "Cierre mensual de indicadores"],
+  ])("%s se muestra como «%s», sin identificador interno", (accion, etiqueta) => {
+    expect(etiquetaAccion(accion)).toBe(etiqueta);
   });
 });

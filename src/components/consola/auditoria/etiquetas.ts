@@ -1,3 +1,5 @@
+import { RESULTADOS_AUDITORIA, type OpcionResultadoAuditoria } from "@/lib/auditoria/resultados";
+
 // Vocabulario de la vista de auditoría (KIN-029): nunca se muestran identificadores internos como
 // texto (skill kintumed-design). Las acciones y resultados futuros se humanizan como respaldo.
 const ACCIONES: Record<string, string> = {
@@ -5,12 +7,16 @@ const ACCIONES: Record<string, string> = {
   login_bloqueado: "Inicio de sesión bloqueado",
   acceso_denegado: "Acceso denegado",
   lectura: "Lectura",
-};
-
-const RESULTADOS: Record<string, string> = {
-  exito: "Correcto",
-  correcto: "Correcto",
-  rechazo: "Rechazado",
+  catalogo_insert: "Alta en catálogo",
+  catalogo_update: "Cambio en catálogo",
+  catalogo_delete: "Baja en catálogo",
+  evento_update: "Intento de modificar un evento",
+  evento_delete: "Intento de borrar un evento",
+  exportacion_insert: "Exportación estadística",
+  usuario_crear: "Creación de cuenta",
+  usuario_activo: "Cambio de estado de cuenta",
+  usuario_rol: "Cambio de rol",
+  cierre_mes: "Cierre mensual de indicadores",
 };
 
 function humanizar(valor: string): string {
@@ -70,6 +76,18 @@ export function etiquetaAccion(accion: string): string {
   return ACCIONES[accion] ?? humanizar(accion);
 }
 
+// El vocabulario vive en src/lib/auditoria/resultados.ts: aquí solo se consulta.
+const OPCIONES_RESULTADO: readonly OpcionResultadoAuditoria[] = Object.values(RESULTADOS_AUDITORIA);
+
+const opcionDeResultado = (resultado: string): OpcionResultadoAuditoria | undefined =>
+  OPCIONES_RESULTADO.find((opcion) => opcion.valores.includes(resultado));
+
 export function etiquetaResultado(resultado: string): string {
-  return RESULTADOS[resultado] ?? humanizar(resultado);
+  return opcionDeResultado(resultado)?.etiqueta ?? humanizar(resultado);
+}
+
+export type GrupoResultado = OpcionResultadoAuditoria["grupo"] | "neutro";
+
+export function grupoResultado(resultado: string): GrupoResultado {
+  return opcionDeResultado(resultado)?.grupo ?? "neutro";
 }

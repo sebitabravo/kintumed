@@ -160,3 +160,15 @@ describe("revisarPiiAlta: nombres sin marcador en observaciones (D-57)", () => {
     ).toEqual([]);
   });
 });
+
+describe("MENSAJES_ERROR (registro formal de usted)", () => {
+  it("el error interno pide reintentar con «Intente», igual que el formulario", () => {
+    expect(MENSAJES_ERROR.error_interno).toBe("No se pudo registrar la solicitud. Intente nuevamente.");
+  });
+
+  it("ningún mensaje tutea al usuario", () => {
+    for (const mensaje of Object.values(MENSAJES_ERROR)) {
+      expect(mensaje).not.toMatch(/\b(Revisa|Tu|tu|vuelve|Intenta)\b/);
+    }
+  });
+});

@@ -68,14 +68,14 @@ export type ResultadoEnvioAlta =
   | { tipo: "pii"; hallazgos: HallazgoPii[] }
   | { tipo: "error"; mensaje: string };
 
-const MENSAJE_GENERICO = "No se pudo registrar la solicitud. Intenta nuevamente.";
+const MENSAJE_GENERICO = "No se pudo registrar la solicitud. Intente nuevamente.";
 
 export const MENSAJES_ERROR: Record<string, string> = {
-  datos_invalidos: "Revisa los datos del formulario.",
+  datos_invalidos: "Revise los datos del formulario.",
   dato_invalido: "Algún dato no es válido o ya no está vigente.",
-  rol_no_autorizado: "Tu rol no puede registrar solicitudes.",
-  sesion_requerida: "La sesión expiró; vuelve a iniciar sesión.",
-  origen_invalido: "La solicitud fue rechazada por seguridad; vuelve a intentarlo.",
+  rol_no_autorizado: "Su rol no puede registrar solicitudes.",
+  sesion_requerida: "La sesión expiró; vuelva a iniciar sesión.",
+  origen_invalido: "La solicitud fue rechazada por seguridad; vuelva a intentarlo.",
   operacion_en_conflicto: "El alta original ya se registró con otros datos. Consulte su folio en la bandeja.",
   error_interno: MENSAJE_GENERICO,
 };

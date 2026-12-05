@@ -12,8 +12,10 @@ Elemento de configuración EC-07. Crear los proyectos es trabajo humano: el repo
 
 - Región: `sa-east-1` (São Paulo).
 - Plan: Free durante el piloto académico.
-- El plan Free no incluye respaldos: el respaldo es un `pg_dump` nocturno desde GitHub Actions (KIN-033).
-- Un proyecto Free se pausa tras una semana sin actividad: lo mitiga el monitor de UptimeRobot sobre `/api/health` (KIN-030).
+- El plan Free no incluye respaldos. El `pg_dump` de `.github/workflows/backup.yml` (KIN-033) solo se ejecuta a mano
+  mientras no haya cuota de GitHub Actions (D-114): hoy no hay respaldo nocturno automático.
+- Un proyecto Free se pausa tras una semana sin actividad. Lo mitiga el cron diario `/api/cron/keep-alive` de Vercel, que
+  exige `CRON_SECRET` en Production (sin ella respondía 401 y el proyecto se pausó el 5-dic-2026).
 
 ## Configuración de Auth (KIN-003)
 

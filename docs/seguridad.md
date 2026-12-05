@@ -72,6 +72,8 @@ La política bloquea los manejadores HTML en atributos con `script-src-attr 'non
 Para retirar `'unsafe-inline'`, primero hay que migrar esos usos o
 cubrirlos con hashes o nonces compatibles con la navegación y volver a verificar los flujos en el navegador.
 
+**HSTS.** `astro.config.mjs` envía `Strict-Transport-Security: max-age=31536000; includeSubDomains` solo en el build de producción. En HTTP los navegadores ignoran la cabecera, y Vercel la envía por defecto, así que el valor efectivo se confirma con `curl -sI` en la URL de producción. No se usa `preload`.
+
 ## Mutaciones y CSRF
 
 Las cookies de sesión usan `SameSite=Lax`, `HttpOnly` y `Secure` en producción. Las mutaciones JSON del cliente
@@ -190,6 +192,7 @@ solo rigen las defensas de la aplicación: la cota superior de hora, el tope de 
 | Sin límite de tasa global | Requiere un almacén externo (dependencia nueva) | Bloqueo por cuenta en el login; tope de lote y de cuerpo |
 | Cola IndexedDB de la PWA en claro (S-10) | KIN-044 | Datos sintéticos; borrado al cerrar sesión |
 | `script-src 'unsafe-inline'` (S-13) | Lo exigen las islas de Astro | Ver [Advertencias aceptadas](#advertencias-aceptadas) |
+| Cierre por inactividad solo en el cliente (consola, 30 min) | El temporizador vive en el navegador y el JWT sigue vigente hasta 3.600 s; OWASP pide aplicarlo también en el servidor | Cierre por `POST /api/auth/logout` con aviso de 60 s; la pestaña dormida se reevalúa al volver; `docs/buenas-practicas.md` §3 |
 
 ## Cierre de fase
 

@@ -112,12 +112,17 @@ const textosSeccion = (id: string): string[] => {
 };
 
 describe("sonda «contrasena»", () => {
-  it("deja visibles 2 secciones con 11 marcas de «contraseña»", () => {
+  it("deja visibles 4 secciones con 41 marcas de «contraseña»", () => {
     const visibles = SECCIONES_MANUAL.filter((seccion) =>
       seccionVisible(seccion.roles, "", textosSeccion(seccion.id).join("\n"), "contrasena"),
     ).map((seccion) => seccion.id);
-    expect(visibles.sort()).toEqual(["administracion-usuarios", "iniciar-sesion"]);
-    expect(textoAvisoConteo(18, visibles.length, true)).toBe("2 secciones coinciden.");
+    expect(visibles.sort()).toEqual([
+      "administracion-usuarios",
+      "cambiar-contrasena",
+      "iniciar-sesion",
+      "solucion-problemas",
+    ]);
+    expect(textoAvisoConteo(18, visibles.length, true)).toBe("4 secciones coinciden.");
     let total = 0;
     for (const id of visibles) {
       for (const texto of textosSeccion(id)) {
@@ -127,6 +132,6 @@ describe("sonda «contrasena»", () => {
         }
       }
     }
-    expect(total).toBe(11);
+    expect(total).toBe(41);
   });
 });

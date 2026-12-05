@@ -10,6 +10,9 @@ Los textos entre comillas latinas son los que aparecen tal cual en la pantalla, 
 - [Iniciar sesión](#iniciar-sesion)
 - [Portada](#portada)
 - [Cerrar sesión](#cerrar-sesion)
+- [Cambiar contraseña](#cambiar-contrasena)
+- [Verificación en dos pasos](#verificacion-dos-pasos)
+- [Cierre por inactividad](#cierre-por-inactividad)
 - [Bandeja de solicitudes](#bandeja-solicitudes)
 - [Nueva solicitud de traslado](#nueva-solicitud)
 - [Detalle de solicitud](#detalle-solicitud)
@@ -25,6 +28,7 @@ Los textos entre comillas latinas son los que aparecen tal cual en la pantalla, 
 - [Control de signos e incidentes](#pwa-signos-incidentes)
 - [Entrega y receptor](#pwa-entrega)
 - [Cierre de la atención](#pwa-cierre)
+- [Imprimir registro](#imprimir-registro)
 - [Conexión y guardado sin internet](#conexion-sin-internet)
 - [Solución de problemas](#solucion-problemas)
 - [Límites del piloto y datos](#limites-piloto)
@@ -74,6 +78,7 @@ Puerta de entrada a Kintumed. Sin sesión iniciada, la aplicación lo devuelve a
 2. Escriba su «Correo electrónico institucional».
 3. Escriba su «Contraseña». Para verla, presione el botón con el ícono de ojo, a la derecha del campo.
 4. Presione «Iniciar sesión».
+5. Si su cuenta tiene verificación en dos pasos, escriba el código de seis dígitos en «Código de verificación» y presione «Verificar código».
 
 ### Resultado esperado
 
@@ -81,7 +86,7 @@ Se abre la pantalla inicial de su rol: la consola (operadora, gestor de cama, je
 
 ### Errores comunes
 
-- **Olvidé mi contraseña**: Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad. La pantalla indica: «Si no puede acceder, contacte al administrador de su unidad.»
+- **Olvidé mi contraseña**: Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad: puede generarle una contraseña temporal. La pantalla indica: «Si no puede acceder, contacte al administrador de su unidad.»
 - **Aparece «Credenciales inválidas. Verifique su correo electrónico y contraseña.»**: Revise que el correo y la contraseña estén bien escritos y vuelva a intentarlo.
 - **Aparece «Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en {minutos} minutos.»**: Espere los minutos indicados y vuelva a intentarlo. Si el bloqueo se repite, contacte a la persona administradora.
 - **Aparece «Su cuenta no posee un rol institucional asignado. Contacte al administrador.»**: La cuenta no puede ingresar sin rol. Pida a la persona administradora que le asigne uno.
@@ -137,6 +142,91 @@ La sesión termina y la aplicación muestra la pantalla de inicio de sesión.
 ### Errores comunes
 
 - **Cerré sesión con registros pendientes**: Vuelva a ingresar con la misma cuenta en el mismo dispositivo. El registro sigue guardado: «Este dispositivo tiene 1 evento sin sincronizar.» y se enviará al volver a ingresar.
+
+<a id="cambiar-contrasena"></a>
+
+## Cambiar contraseña
+
+Roles: Operadora, Gestor de cama, Tripulación, Jefatura, Administrador, Auditor.
+
+### Para qué sirve
+
+Cambie la contraseña de su cuenta desde «Mi cuenta». Si la contraseña es temporal, la aplicación lo lleva a esta pantalla y no permite abrir otras hasta que la cambie.
+
+### Paso a paso
+
+1. Presione «Mi cuenta» en el menú y luego «Cambiar contraseña».
+2. Escriba su «Contraseña actual».
+3. Escriba la «Contraseña nueva (mínimo {minimo} caracteres)» y repítala en «Repita la contraseña nueva».
+4. Presione «Guardar nueva contraseña».
+
+### Resultado esperado
+
+Tras guardar, la aplicación lo lleva a «Iniciar sesión». Ingrese con la contraseña nueva.
+
+### Errores comunes
+
+- **Aparece «La contraseña actual no coincide. Verifique e inténtelo nuevamente.»**: Escriba la contraseña que usa hoy. Si no la recuerda, contacte a la persona administradora de su unidad.
+- **Aparece «La contraseña nueva debe tener al menos 12 caracteres.»**: Elija una contraseña nueva de al menos 12 caracteres.
+- **Aparece «La confirmación no coincide con la contraseña nueva.»**: Escriba la misma contraseña nueva en «Contraseña nueva» y en «Repita la contraseña nueva».
+- **Aparece «La contraseña nueva debe ser distinta de la actual.»**: Elija otra contraseña, distinta de la actual.
+- **Aparece «La contraseña nueva coincide con una anterior. Elija otra.»**: Elija una contraseña que no haya usado antes.
+
+<a id="verificacion-dos-pasos"></a>
+
+## Verificación en dos pasos
+
+Roles: Operadora, Gestor de cama, Tripulación, Jefatura, Administrador, Auditor.
+
+### Para qué sirve
+
+Al iniciar sesión, Kintumed pide un código de seis dígitos de su aplicación autenticadora. Para activarla, abra «Mi cuenta», genere el código QR, escanéelo y confirme con el código que muestra la aplicación. Las cuentas de administración deben tenerla activa para entrar a la administración.
+
+### Paso a paso
+
+1. Presione «Mi cuenta» en el menú y luego «Verificación en dos pasos».
+2. En «Agregar una aplicación autenticadora», presione «Generar código QR».
+3. Escanee el código QR con su aplicación. Si no puede escanearlo, use el secreto que muestra la pantalla.
+4. Escriba en «Código de la aplicación» el código de seis dígitos y presione «Confirmar y activar».
+5. Para quitar una verificación, presione «Quitar verificación» en la lista «Verificaciones activas».
+
+### Resultado esperado
+
+Aparece «Verificación en dos pasos activada. Desde ahora se pedirá el código al iniciar sesión.»
+
+### Errores comunes
+
+- **Aparece «El código no es válido o ya venció. Ingrese el código que muestra su aplicación autenticadora.»**: Escriba el código que muestra la aplicación en este momento. Un código vencido ya no sirve.
+- **Aparece «Demasiados intentos fallidos; intente en {minutos} minutos.»**: Espere los minutos indicados y vuelva a intentarlo.
+- **Aparece «Es la única verificación de esta cuenta de administración. Agregue otra antes de quitarla.»**: Agregue otra verificación con «Generar código QR» y, después, quite esta.
+- **Aparece «Verifique su identidad con el código antes de quitar una verificación.»**: Cierre sesión, vuelva a ingresar y escriba el código de su aplicación cuando se lo pida.
+- **Aparece «No se pudo generar el código QR. Recargue la página e inténtelo nuevamente.»**: Recargue la página y presione «Generar código QR» otra vez.
+- **Perdí el acceso a mi aplicación autenticadora**: Contacte al administrador de su unidad, como indica la pantalla: «Si perdió el acceso a su aplicación, contacte al administrador de su unidad.» Esa pantalla solo permite ingresar un código o cerrar sesión.
+
+<a id="cierre-por-inactividad"></a>
+
+## Cierre por inactividad
+
+Roles: Operadora, Gestor de cama, Jefatura, Administrador, Auditor.
+
+### Para qué sirve
+
+Si la consola no recibe actividad durante 30 minutos, aparece el aviso «Sesión por cerrarse». Tiene 60 segundos: elija «Seguir conectado» para mantener la sesión, o «Cerrar sesión ahora». Si no responde, la sesión se cierra y deberá ingresar nuevamente. El uso de otra pestaña de Kintumed también cuenta como actividad. La tecla Esc equivale a «Seguir conectado». Las pantallas de la PWA no muestran este aviso.
+
+### Paso a paso
+
+1. Si aparece «Sesión por cerrarse», lea el tiempo que indica el aviso.
+2. Para seguir trabajando, presione «Seguir conectado».
+3. Para salir ahora, presione «Cerrar sesión ahora».
+
+### Resultado esperado
+
+Con «Seguir conectado», el aviso se cierra y la espera de 30 minutos empieza de nuevo. Sin respuesta, la sesión termina.
+
+### Errores comunes
+
+- **Aparece «Sesión por cerrarse» mientras trabaja**: Presione «Seguir conectado». Si la sesión ya se cerró, vuelva a ingresar con su cuenta.
+- **Cerré la sesión sin querer con «Cerrar sesión ahora»**: Vuelva a ingresar con su cuenta.
 
 <a id="bandeja-solicitudes"></a>
 
@@ -352,25 +442,28 @@ Roles: Administrador.
 
 ### Para qué sirve
 
-Cree cuentas, cambie el rol o el estado de cada cuenta y cierre sus sesiones activas.
+Cree cuentas, cambie el rol o el estado de cada cuenta, restablezca contraseñas y cierre sus sesiones activas. Al crear una cuenta, la consola genera una contraseña temporal que se muestra una sola vez. Entréguela por un canal seguro; la persona la cambia en su primer ingreso, en «Cambiar contraseña». Al restablecer una contraseña, la anterior deja de funcionar y las sesiones de la cuenta se cierran; un acceso ya abierto puede seguir activo hasta que venza su token.
 
 ### Paso a paso
 
 1. Abra «Usuarios» en el menú.
-2. Para crear una cuenta, complete «Correo», «Contraseña inicial (mínimo 12 caracteres)», «Nombre visible» y «Rol», y presione «Crear cuenta». Entregue la contraseña por un canal seguro.
-3. Para cambiar el rol o el estado, presione «Gestionar cuenta» en la fila, elija «Rol de» o «Estado de» (Activa o Inactiva) y presione «Guardar cambios de» la cuenta.
-4. Para cortar los accesos abiertos, presione «Cerrar sesiones de» la cuenta, dentro de la misma fila.
+2. Para crear una cuenta, complete «Correo», «Nombre visible» y «Rol», y presione «Crear cuenta».
+3. Lea la «Contraseña temporal» que muestra la pantalla «Cuenta creada». Entréguela por un canal seguro.
+4. Para cambiar el rol o el estado, presione «Gestionar cuenta» en la fila, elija «Rol de» o «Estado de» (Activa o Inactiva) y presione «Guardar cambios de» la cuenta.
+5. Para restablecer una contraseña olvidada, presione «Gestionar cuenta» en la fila, marque «Confirmo que quiero restablecer la contraseña de {nombre}» y presione «Restablecer contraseña de {nombre}».
+6. Para cortar los accesos abiertos, presione «Cerrar sesiones de» la cuenta, dentro de la misma fila.
 
 ### Resultado esperado
 
-Aparece «Cuenta creada.» o el cambio queda guardado en la fila. Con «Cerrar sesiones» aparece la confirmación de la cuenta.
+Aparece «Cuenta creada» con la «Contraseña temporal» de la cuenta, o «Contraseña restablecida» tras un restablecimiento. En los cambios de la fila, el cambio queda guardado.
 
 ### Errores comunes
 
 - **Aparece «Ese correo ya tiene una cuenta. Use otro correo.»**: La cuenta ya existe: búsquela en la lista y edítela en vez de crearla.
 - **Aparece «No puede dejar el sistema sin un administrador activo.»**: Mantenga al menos una cuenta administradora activa.
 - **Aparece «No puede desactivar su propia cuenta.»**: Pida a otra persona administradora que realice ese cambio.
-- **Aparece «Revise los datos del formulario. La contraseña inicial debe tener al menos 12 caracteres.»**: Escriba una contraseña inicial de al menos 12 caracteres y vuelva a crear la cuenta.
+- **Aparece «Revise los datos del formulario.»**: Revise «Correo», «Nombre visible» y «Rol», corrija el dato que falte y presione «Crear cuenta» otra vez.
+- **Aparece «No puede restablecer su propia contraseña desde esta pantalla. Pida a otro administrador que lo haga.»**: Pida a otra persona administradora que restablezca la contraseña de su cuenta.
 - **Aparece «Se cerraron las sesiones de la cuenta.»**: Es una confirmación. Un acceso ya abierto puede seguir activo hasta que venza su token: la pantalla lo indica.
 
 <a id="administracion-catalogos"></a>
@@ -584,6 +677,31 @@ El cierre se guarda en el dispositivo aunque no haya red y se envía al volver l
 - **El botón «Cerrar atención» no está disponible**: Faltan registros: complete los hitos, controles, entrega o datos que indique el resumen.
 - **El cierre no se confirma**: Verifique su conexión y el contador de la cola. Si el error persiste, avise a coordinación.
 
+<a id="imprimir-registro"></a>
+
+## Imprimir registro
+
+Roles: Operadora, Gestor de cama, Tripulación, Jefatura, Administrador, Auditor.
+
+### Para qué sirve
+
+En el historial de una solicitud o en la ficha de atención, presione «Imprimir registro». El papel incluye el número de folio o de FAT, la fecha y hora de impresión, y el aviso de piloto con datos sintéticos. No se imprimen el menú, los botones ni los bloques de control de signos e incidentes, entrega y cierre de la atención.
+
+### Paso a paso
+
+1. Abra el historial de la solicitud o la ficha de atención (FAT).
+2. Presione «Imprimir registro».
+3. En el diálogo de impresión del navegador, elija la impresora y confirme.
+
+### Resultado esperado
+
+Se abre el diálogo de impresión con el encabezado de Kintumed, el folio y la fecha y hora.
+
+### Errores comunes
+
+- **No veo «Imprimir registro»**: El botón aparece solo cuando la solicitud o la ficha cargan por completo. Recargue la página; si sigue sin aparecer, avise a coordinación.
+- **Aparece «No se pudo cargar el historial. Recargue la página para volver a intentarlo.»**: Recargue la página. Si vuelve a aparecer, avise a coordinación con el folio de la solicitud.
+
 <a id="conexion-sin-internet"></a>
 
 ## Conexión y guardado sin internet
@@ -650,6 +768,7 @@ Encuentra el aviso y sabe qué hacer, o sabe a quién avisar.
 - **Aparece «La cuenta cambió en otra pestaña.»**: Los eventos de la cuenta anterior siguen guardados y no se envían con la cuenta actual. Vuelva a ingresar con la cuenta anterior para enviarlos.
 - **Aparece «Esta ficha no tiene una copia vigente.»**: Conecte el dispositivo a una red y presione «Reintentar».
 - **Aparece «El estado reconstruido no coincide con el estado actual de la solicitud.»**: Avise a coordinación con el folio de la solicitud. Desde la pantalla no se corrige el historial.
+- **Aparece «Su contraseña es temporal. Debe cambiarla antes de continuar.»**: Cambie la contraseña en «Cambiar contraseña». Mientras sea temporal, no se abren otras pantallas.
 
 <a id="limites-piloto"></a>
 
@@ -723,3 +842,5 @@ Recorre el manual y la aplicación con teclado y encuentra cada sección por tex
 - **Suprimido (RNF-12)**: Valor oculto porque la celda tiene entre 1 y 4 casos, para proteger la confidencialidad.
 - **Hash SHA-256**: Huella digital del archivo exportado. Permite comprobar que el archivo no cambió desde su descarga.
 - **Registro de acceso**: Constancia de un ingreso o de un intento denegado, con usuario, fecha y resultado. No incluye el contenido de los eventos.
+- **Contraseña temporal**: Clave que la consola genera al crear una cuenta o restablecer una contraseña. Se muestra una sola vez y la persona la cambia en su primer ingreso.
+- **Verificación en dos pasos**: Segundo factor: un código de seis dígitos de una aplicación autenticadora que se pide al iniciar sesión.

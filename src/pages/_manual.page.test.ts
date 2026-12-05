@@ -26,7 +26,7 @@ describe("página del manual de usuario /manual (T2)", () => {
 
   it("expone un ancla por cada sección del módulo", async () => {
     const html = await renderManual();
-    expect(SECCIONES_MANUAL).toHaveLength(23);
+    expect(SECCIONES_MANUAL).toHaveLength(27);
     for (const seccion of SECCIONES_MANUAL) {
       expect(html).toContain(`id="${seccion.id}"`);
     }

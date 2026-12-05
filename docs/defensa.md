@@ -117,7 +117,7 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | Estándar | Uso en Kintumed | Estado honesto |
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
-| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 55 Cumple · 34 Parcial · 11 No cumple · 27 No aplica. Sin certificación. |
+| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 55 Cumple · 6 Cumple tras feat/auth-hardening · 33 Parcial · 6 No cumple · 27 No aplica. Sin certificación. |
 | WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
@@ -149,8 +149,8 @@ es reflexionar sobre ellas.
 | Solo datos sintéticos (`AGENTS.md`; D-11; RNF-01) | Nadie queda expuesto en el piloto. | El piloto no prueba resultados clínicos ni el flujo institucional completo. G0 sigue pendiente. |
 | Sin integración con el HIS ni con la red del HHHA (ADR-06) | Evita exponer sistemas clínicos a un prototipo. | El papel y los canales informales siguen existiendo. El beneficio depende de la adopción de la unidad. |
 | Cola IndexedDB en claro en el teléfono (S-10; KIN-044) | Si el teléfono se pierde o se comparte, los eventos pendientes son legibles. | Es un riesgo residual. Hoy los datos son sintéticos. Si los teléfonos son personales, el riesgo cambia (ver `docs/sustentabilidad.md` §5). |
-| El administrador escribe la contraseña inicial (`src/lib/admin/servicio-usuarios.ts`; V2.3.1) | El administrador conoce credenciales ajenas. | No cumple el requisito ASVS. Mejora posible, no decidida: generar la contraseña en el servidor y exigir cambio en el primer ingreso. |
-| Sin MFA para cuentas administrativas (V4.3.1) | Una cuenta admin comprometida accede a todo. | TOTP está deshabilitado. El comentario de `supabase/config.toml` indica que requiere plan Pro. Es una decisión de costo pendiente. |
+| La contraseña inicial la conoce quien da de alta la cuenta (`src/lib/clave/temporal.ts`; V2.3.1) | La persona que da de alta la cuenta conoce la clave temporal de otra. | Cumple V2.3.1 en esta rama: la genera el servidor con `randomInt`. Queda el procedimiento de entrega fuera de la aplicación (V2.5.1, Parcial). |
+| Cuentas administrativas con segundo factor (V4.3.1) | Una cuenta admin comprometida sin segundo factor accede a todo. | Cumple tras feat/auth-hardening: TOTP incluido en el plan Free; el middleware exige el segundo factor antes del RBAC. El MFA por teléfono sí es un complemento de pago y no se usa (`docs/buenas-practicas.md` §3). |
 | Bloqueo estricto de texto con RUN o nombres (D-42; `src/lib/solicitud/pii.ts`) | Protege a pacientes, pero bloquea observaciones legítimas con mayúsculas. | Hay falsos positivos. Los nombres en mayúsculas o minúsculas no se detectan (riesgo residual). |
 | Exportación agregada sin campos identificables (HU-10; RNF-12) | Un grupo pequeño puede reidentificar a alguien. | Las celdas de 1 a 4 casos se suprimen, pero la exportación no prueba anonimato (`docs/innovacion.md`). |
 | Excepción escrita del dueño: nombre y cargo del personal receptor (D-14) | Son datos de personas trabajadoras, no de pacientes. | Es una excepción a la regla general «sin nombres». Dato sintético. |
@@ -201,7 +201,7 @@ real, si la hubo.
 3. **¿Qué pasa si alguien accede a la base?** Las filas se restringen por RLS y los datos son sintéticos. Si fueran
    reales, habría
    que cumplir antes la Ley 21.719 y la autorización del HHHA (G0).
-4. **¿Cumplen OWASP?** Cumple 55 de los 127 requisitos de nivel 1 de ASVS 4.0.3; 34 quedan parciales y 11 no se cumplen
+4. **¿Cumplen OWASP?** Cumple 55 de los 127 requisitos de nivel 1 de ASVS 4.0.3, y 6 más quedan cumplidos con el código de esta rama pendiente de verificación en producción y E2E; 33 quedan parciales y 6 no se cumplen
    (`docs/asvs-l1.md`). No hay certificación. El Informe 2 cita ASVS 5.0: si el docente lo pide, el mapeo a 5.0 no está
    hecho.
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP

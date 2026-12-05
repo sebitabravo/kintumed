@@ -142,6 +142,11 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-127 | Lista de verificación OWASP ASVS 4.0.3 nivel 1; Ley 21.719 rige desde el 15-oct-2027. | Cumplir lo prometido en la Tabla 32 y la Ley 21.855. | [Dueño, 2026-12-05](#d-127) |
 | D-128 | El tipo de móvil AEM (aeromédico) se mantiene provisorio hasta KIN-042. | Lo exige la planilla de digitación; el Informe 2 solo lista ATS, BAS y AVA. | [Planilla de digitación](digitacion-unidad.md) |
 | D-129 | Un incidente que impide continuar pide la suspensión a la operadora (CU-19). | Flujo alterno del Anexo B del Informe 2. | [Dueño, 2026-12-05](#d-129) |
+| D-130 | Verificación en dos pasos (TOTP) obligatoria para administración y opcional para los demás roles. | ASVS V4.3.1; el TOTP de Supabase es gratis en todos los planes. | [Dueño, 2026-12-05](#d-130) |
+| D-131 | Contraseñas sin correo: temporal generada por el servidor, restablecimiento por administración y cambio obligatorio. | El SMTP por defecto de Supabase solo llega al equipo del proyecto. | [Dueño, 2026-12-05](#d-131) |
+| D-132 | HSTS en la app, código de soporte `X-Request-Id` y Dependabot con 3 días de espera. | ASVS V14.4.5, V7.4.1 y V14.2.1. | [Dueño, 2026-12-05](#d-132) |
+| D-133 | La consola cierra la sesión tras 30 minutos sin actividad, con aviso de 60 segundos. | Estaciones compartidas del hospital. | [Dueño, 2026-12-05](#d-133) |
+| D-134 | Historial y FAT imprimibles con `@media print`, sin librerías ni ruta nueva. | Respaldo en papel del traslado. | [Dueño, 2026-12-05](#d-134) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -496,6 +501,55 @@ lista los traslados en ruta, que pertenecen a la tripulación, KIN-025); la pró
 impide continuar» en la fila; y una alerta en el detalle de la solicitud. La PWA le dice a la tripulación que se
 pidió la suspensión, o que se pedirá al sincronizar si está sin conexión. `evento_select` niega estos eventos a
 `gestor_cama`, porque incluyen el tipo de incidente (Tabla 20, D-121).
+
+### D-130
+
+ASVS V4.3.1 exige un segundo factor para las interfaces de administración. Los documentos decían que el TOTP de
+Supabase requería el plan Pro; es falso: la API MFA TOTP es gratuita y está habilitada en todos los proyectos
+([Supabase, TOTP](https://supabase.com/docs/guides/auth/auth-mfa/totp)). Lo de pago es el MFA por teléfono.
+
+El rol `admin` debe tener sesión `aal2` para `/admin/**` y `/api/admin/**`. Sin factor, se le redirige a
+`/cuenta/mfa` para enrolarlo; las API responden 403 `mfa_requerido`. Los demás roles pueden enrolarlo y, si lo
+hacen, el login les pide el código (`/login/mfa`). La compuerta está en el middleware y lee el `aal` del token
+validado; RLS no verifica `aal`. El segundo paso tiene su propio bloqueo (5 intentos, 15 minutos) y se audita
+(`mfa_verificar`, `mfa_alta`, `mfa_baja`). Un admin no puede quitar su último factor. Si pierde el teléfono, otra
+cuenta con acceso al panel de Supabase borra el factor (`DELETE /auth/v1/admin/users/{id}/factors/{factor}`).
+
+### D-131
+
+El servidor de correo por defecto de Supabase solo entrega a los miembros del equipo del proyecto y tiene un tope de
+2 correos por hora, así que no hay recuperación por correo sin una cuenta SMTP externa (trabajo humano). En su
+lugar: al crear una cuenta, el servidor genera una contraseña temporal y la muestra una sola vez; «Restablecer
+contraseña» (administración) genera otra, cierra las sesiones y lo audita (`usuario_clave_restablecida`). Ambas
+marcan la cuenta con `debe_cambiar_clave` en `app_metadata`. Con la marca, toda vista redirige a
+`/cuenta/clave` y las API responden 403 `cambio_clave_requerido`, salvo el cambio de clave, el cierre de sesión y
+`/api/sync`. El sync queda exento para no dejar «en revisión» lo que la tripulación ya registró sin conexión. El
+cambio propio pide la contraseña actual y se audita (`usuario_clave_cambiada`). Ese paso usa el mismo contador por
+cuenta que el inicio de sesión (CU-01): tras 5 claves actuales incorrectas se bloquea por 15 minutos, así una sesión
+robada no puede probar contraseñas sin límite. Los tokens ya emitidos siguen válidos hasta expirar (D-61).
+
+### D-132
+
+`astro.config.mjs` envía `Strict-Transport-Security` en producción (el borde de Vercel ya lo enviaba). El middleware
+asigna a cada petición un identificador corto, lo devuelve en `X-Request-Id` y lo incluye en los registros de error,
+para diagnosticar una falla sin exponer detalles internos. `.github/dependabot.yml` revisa npm y GitHub Actions cada
+semana con `cooldown` de 3 días, igual que `minimumReleaseAge`. Los avisos de seguridad no esperan ese plazo.
+
+### D-133
+
+En estaciones compartidas, una sesión abierta queda expuesta. La consola muestra el aviso «Sesión por cerrarse» tras 30
+minutos sin actividad y cierra la sesión 60 segundos después si nadie responde. La actividad en otra pestaña cuenta.
+La PWA queda fuera porque la tripulación trabaja en ruta y sin conexión. Es un control del navegador: el límite de
+inactividad de Supabase Auth no corta la sesión de inmediato y su disponibilidad en el plan gratuito no está
+confirmada. OWASP sugiere plazos menores para sistemas de alto valor; 30 minutos equilibra el
+uso real de la unidad con el riesgo, y es fácil de ajustar en `src/lib/sesion/inactividad.ts`.
+
+### D-134
+
+El historial de una solicitud y la FAT tienen «Imprimir registro» (`window.print()`) y estilos `@media print`: se
+ocultan el menú, los formularios y los botones, y el papel muestra el folio o el número de FAT, la fecha de impresión
+y el aviso no clínico (RF-21, D-122). No hay ruta nueva: el historial ya muestra solo lo que cada rol puede leer
+según la Tabla 20.
 
 ## Aclaraciones por resolver
 

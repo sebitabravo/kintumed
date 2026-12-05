@@ -59,8 +59,9 @@ erratas se adjunta al informe; no reemplaza su texto.
      nocturno»); Tabla 21, fila «GitHub Actions → PostgreSQL» («Volcado nocturno»); §5.1.6, viñeta «Resultados sin
      maquillaje» («quedan registradas en el pipeline de CI/CD»).
    - Estado real: el CI se dispara a demanda (`workflow_dispatch`) mientras la cuenta no tenga minutos de GitHub
-     Actions. El respaldo nocturno está deshabilitado y se ejecuta a mano con `scripts/db/backup.sh`. La verificación
-     válida es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las pruebas e2e.
+     Actions. El respaldo nocturno tiene un workflow cifrado con age, pendiente de habilitación. Se verificó
+     localmente el cifrado y la restauración de las 35 tablas del esquema `public`. Las pruebas se ejecutan
+     localmente con `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites de integración y E2E.
    - Evidencia: D-114; `.github/workflows/ci.yml`; `.github/workflows/backup.yml`.
 
 8. **Resultado esperado de CP-11.**

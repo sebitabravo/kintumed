@@ -75,26 +75,48 @@ sha256() {
   printf '%s\n' "${output%% *}"
 }
 
-backup_main() {
+backup_main() (
   if [[ ${1:-} == --help ]]; then
-    printf 'Uso: DATABASE_URL exportada; %s <directorio-de-respaldos-existente>\n' "$0"
+    printf 'Uso: DATABASE_URL exportada; %s [--encrypt] <directorio-de-respaldos-existente>\n' "$0"
+    printf 'Con --encrypt, configure KIN_BACKUP_AGE_RECIPIENT con la clave pública age.\n'
     return
   fi
   require_source_url
-  [[ $# == 1 && -d $1 ]] || fail "Uso: $0 <directorio-de-respaldos-existente>"
+  local encrypted=false recipient
+  if [[ ${1:-} == --encrypt ]]; then
+    encrypted=true
+    shift
+    recipient=${KIN_BACKUP_AGE_RECIPIENT:-}
+    [[ $recipient =~ ^age1[a-z0-9]+$ ]] || fail 'KIN_BACKUP_AGE_RECIPIENT debe ser un destinatario público age.'
+    command -v age >/dev/null || fail 'Falta el ejecutable age.'
+    age --encrypt --recipient "$recipient" </dev/null >/dev/null || fail 'El destinatario age no es válido.'
+  fi
+  [[ $# == 1 && -d $1 ]] || fail "Uso: $0 [--encrypt] <directorio-de-respaldos-existente>"
   umask 077
   local stamp directory dump digest
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   directory=$(mktemp -d "${1%/}/kintumed-${stamp}-XXXXXXXX")
   dump="$directory/kintumed-${stamp}.dump"
+  if [[ $encrypted == true ]]; then dump="$dump.age"; fi
+  trap 'rm -f -- "$dump.partial" "$dump.sha256.partial"
+        if [[ ! -f $dump ]]; then rm -f -- "$dump.sha256"; rmdir -- "$directory"; fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
   # public es el esquema del producto (incluidas sus secuencias); auth y storage los administra Supabase.
-  run_pg source pg_dump --no-password --format=custom --compress=6 --verbose \
-    --schema=public --no-owner --no-privileges --no-publications --no-subscriptions --file="$dump.partial"
+  local -a args=(--no-password --format=custom --compress=6 --verbose
+    --schema=public --no-owner --no-privileges --no-publications --no-subscriptions)
+  if [[ $encrypted == true ]]; then
+    run_pg source pg_dump "${args[@]}" </dev/null | age --encrypt --recipient "$recipient" > "$dump.partial"
+  else
+    run_pg source pg_dump "${args[@]}" --file="$dump.partial" </dev/null
+  fi
   digest=$(sha256 < "$dump.partial")
+  printf '%s  %s\n' "$digest" "${dump##*/}" > "$dump.sha256.partial"
+  mv -- "$dump.sha256.partial" "$dump.sha256"
   mv -- "$dump.partial" "$dump"
-  printf '%s  %s\n' "$digest" "${dump##*/}" > "$dump.sha256"
   printf 'Dump: %s\nSHA-256: %s\n' "$dump" "$digest"
-}
+)
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   backup_main "$@"

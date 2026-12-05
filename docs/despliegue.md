@@ -176,16 +176,17 @@ No usar `curl -v` ni activar el trazado de shell; ambos mostrarían la cabecera 
 
 ## Respaldo y restauración
 
-El [workflow de respaldo](../.github/workflows/backup.yml) ejecuta `scripts/db/backup.sh` y guarda el `.dump` y su
-`.dump.sha256` juntos como artefacto de GitHub Actions con **90 días** de retención. Solo se respalda el esquema
-`public`; el dump no incluye Auth, Storage ni los historiales de migración. El artefacto no agrega cifrado propio.
+El [workflow de respaldo](../.github/workflows/backup.yml) ejecuta `scripts/db/backup.sh --encrypt` y guarda el
+`.dump.age` y su checksum SHA-256 como artefacto con **90 días** de retención. Respalda el esquema `public`.
+Auth, Storage y el historial de migración se gestionan por separado.
 Antes de habilitarlo, confirma que el acceso al repositorio y a sus artefactos esté restringido, que la política
 permita 90 días y que se pueda restaurar en un destino aislado. Nunca uses datos reales.
 
 **D-114: no hay respaldo nocturno automático.** El CI pasó a modo manual por falta de minutos de GitHub Actions.
-El workflow de respaldo también queda solo con `workflow_dispatch`: no tiene cron y un disparo manual tampoco
-arranca si no hay cuota. Una vez resuelta la cuota se podrá evaluar restituir `17 4 * * *` (04:17 UTC) en la rama
-predeterminada y comprobar ejecuciones reales. Hasta entonces no se acredita un RPO de 24 h.
+El workflow de respaldo declara el cron `17 4 * * *` (04:17 UTC) y un disparo manual. Para ejecutar el job
+se requiere cuota, `KIN_BACKUP_ENABLED=true` y `KIN_BACKUP_AGE_RECIPIENT` con el destinatario público age.
+La identidad privada queda fuera de GitHub Actions. El RPO de 24 h queda pendiente de ejecuciones programadas
+y una restauración verificada desde el destino autorizado.
 
 - **Hoy, sin Actions:** con Bash, Node y `pg_dump` 17 (o compatible con el servidor), carga `DATABASE_URL` del
   origen sintético autorizado en una shell privada. Para un origen remoto, usa conexión directa o pooler de sesión

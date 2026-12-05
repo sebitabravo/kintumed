@@ -46,6 +46,8 @@ count_tables() {
     UNION ALL SELECT 'auditoria_acceso', count(*) FROM public.auditoria_acceso
     UNION ALL SELECT 'exportacion_estadistica', count(*) FROM public.exportacion_estadistica
     UNION ALL SELECT 'bloqueo_login', count(*) FROM public.bloqueo_login
+    UNION ALL SELECT 'cierre_periodo', count(*) FROM public.cierre_periodo
+    UNION ALL SELECT 'sonda_estado', count(*) FROM public.sonda_estado
     ) AS counts ORDER BY tabla COLLATE \"C\";"
 }
 
@@ -71,8 +73,8 @@ restore_toc() {
   toc=$(run_pg source pg_restore --list -- "$dump") || fail 'No se pudo leer el índice del dump.'
   # Las políticas RLS dependen de roles y funciones de Supabase (p. ej. authenticated y auth.uid()).
   # Omitir solo POLICY, no ROW SECURITY ni las demás definiciones/datos de public.
-  LC_ALL=C awk -v counts="$counts" '
-    BEGIN { n = split(counts, rows, "\n") }
+  LC_ALL=C KIN_RESTORE_COUNTS="$counts" awk '
+    BEGIN { n = split(ENVIRON["KIN_RESTORE_COUNTS"], rows, "\n") }
     $1 !~ /^[0-9]+;$/ { next }
     $4 == "SCHEMA" && $5 == "-" && $6 != "public" {
       printf "Error: El dump incluye el esquema %s; generá un nuevo respaldo limitado a public.\n", $6 > "/dev/stderr"
@@ -117,14 +119,15 @@ compare_counts() {
 }
 
 if [[ ${1:-} == --help ]]; then
-  printf 'Uso: DATABASE_URL y RESTORE_DATABASE_URL exportadas; %s <archivo.dump>\n' "$0"
+  printf 'Uso: DATABASE_URL y RESTORE_DATABASE_URL exportadas; %s <archivo.dump[.age]>\n' "$0"
+  printf 'Con .dump.age, KIN_BACKUP_AGE_IDENTITY debe apuntar al archivo privado con la identidad age.\n'
   printf 'Ensayo local de public sin propietarios, ACL ni políticas RLS de Supabase.\n'
   printf 'APPEND_ONLY_MAX_GROWTH: filas nuevas permitidas por tabla append-only (0 por defecto).\n'
   exit 0
 fi
 require_source_url
 [[ -n ${RESTORE_DATABASE_URL:-} ]] || fail 'Falta RESTORE_DATABASE_URL.'
-[[ $# == 1 && -f $1 && -f $1.sha256 ]] || fail "Uso: $0 <archivo.dump> (con su .sha256 al lado)"
+[[ $# == 1 && -f $1 && -f $1.sha256 ]] || fail "Uso: $0 <archivo.dump[.age]> (con su .sha256 al lado)"
 dump=$1
 growth=${APPEND_ONLY_MAX_GROWTH:-0}
 [[ $growth =~ ^(0|[1-9][0-9]{0,8})$ ]] || fail 'APPEND_ONLY_MAX_GROWTH debe ser un entero entre 0 y 999999999.'
@@ -132,6 +135,20 @@ growth=${APPEND_ONLY_MAX_GROWTH:-0}
 digest=$(sha256 < "$dump")
 [[ $(< "$dump.sha256") == "$digest  ${dump##*/}" ]] || fail 'El SHA-256 del dump no coincide.'
 printf 'SHA-256 verificado: %s\n' "$digest"
+
+if [[ $dump == *.age ]]; then
+  identity=${KIN_BACKUP_AGE_IDENTITY:-}
+  [[ $identity != - && -f $identity && -r $identity ]] || fail 'Falta un archivo privado KIN_BACKUP_AGE_IDENTITY legible.'
+  command -v age >/dev/null || fail 'Falta el ejecutable age.'
+  umask 077
+  temporal=$(mktemp -d "${TMPDIR:-/tmp}/kintumed-restore-XXXXXXXX")
+  trap 'rm -f -- "$temporal/copia.dump"; rmdir -- "$temporal"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  # age puede escribir bytes antes de confirmar el archivo completo. pg_restore solo recibe el archivo si age termina en 0.
+  age --decrypt --identity "$identity" -- "$dump" > "$temporal/copia.dump" || fail 'No se pudo descifrar el respaldo.'
+  dump="$temporal/copia.dump"
+fi
 
 check_target
 source_counts=$(count_tables source) || fail 'No se pudieron contar todas las tablas esperadas de public en el origen.'

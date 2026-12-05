@@ -45,12 +45,10 @@ las acciones de la revisión posincidente. Los tiempos de la tabla 44 rigen de l
 - Semanalmente, el jefe de proyecto de turno revisa disponibilidad e incidentes; mensualmente, Sebastián Bravo
   calcula disponibilidad, MTBF y MTRS, y Luis Huiriqueo revisa capacidad de Supabase y Vercel (tabla 38).
 - El [workflow de respaldo](../../.github/workflows/backup.yml) admite disparo manual y cron diario a las 04:17 UTC.
-  Sin `KIN_BACKUP_ENABLED=true` (variable del repositorio), solo escribe el resumen de requisitos, sin conectar a
-  una base. **Bloqueado por KIN-034 — dueño del repositorio:** dejar la variable sin activar y configurar el secreto
-  `DATABASE_URL` para un origen sintético solo después de aprobar un destino privado, duradero y cifrado, y de
-  disponer de staging aislado con Luis Huiriqueo. El workflow todavía no cifra ni transfiere a ese destino.
-  El artefacto temporal de Actions retiene el dump y su SHA-256 por 3 días; no es el respaldo cifrado del informe.
-  No activar el job si el acceso a esos artefactos no está restringido.
+  La tarea se habilita con `KIN_BACKUP_ENABLED=true` cuando haya cuota, una base de origen sintética aprobada,
+  acceso restringido a los artefactos y un ensayo de restauración acordado. El dueño configura el secreto
+  `DATABASE_URL` y la variable pública `KIN_BACKUP_AGE_RECIPIENT`. Actions guarda el `.dump.age` y su SHA-256
+  durante 90 días conforme a la política del repositorio. El dueño custodia la identidad privada fuera de CI.
 - Una vez habilitado y validado el flujo completo, verificar cada día el éxito del respaldo y la disponibilidad de
   la copia cifrada con su checksum; cualquier fallo impide dar por cumplido el RPO de 24 h. El simulacro mensual
   CP-15 requiere staging y queda bloqueado por KIN-034. El ensayo local de abajo no acredita CP-15.
@@ -65,8 +63,8 @@ para recepción y cierre si existe el respaldo nocturno; en despacho, conservar 
 1. Declarar P1 y registrar hora y aviso a jefatura: se activa la contingencia en papel. Consultar `GET /api/health`;
    si el panel de Supabase indica pausa, pedir a Luis que reactive el proyecto y repetir la consulta. Si se recupera
    sin pérdida, no restaurar: verificar inicio de sesión y seguir con la conciliación de pendientes.
-2. **Bloqueado por KIN-034 — dueño del repositorio:** recuperar el último respaldo aprobado con su `.dump.sha256`,
-   descifrar según el destino que se defina y comprobar integridad. No hay flujo cifrado de descarga hoy.
+2. Recuperar el último artefacto aprobado con su `.dump.age.sha256` y comprobar integridad. El dueño facilita el
+   acceso a la identidad privada para descifrarlo en el entorno autorizado.
 3. **Bloqueado por KIN-034 — Luis Huiriqueo:** restaurar con `pg_restore` solo en staging aislado y comparar conteos
    por tabla con los del respaldo. Falta validar el procedimiento remoto, incluido el historial de migraciones.
    Aplicar solo las pendientes: primero Drizzle, luego Supabase (ver [guía de Supabase](../configuracion-supabase.md)).
@@ -87,13 +85,14 @@ para recepción y cierre si existe el respaldo nocturno; en despacho, conservar 
 
 ### Ensayo con destino PostgreSQL local desechable
 
-[`scripts/db/backup.sh`](../../scripts/db/backup.sh) guarda `.dump` y `.dump.sha256` en un directorio privado.
+[`scripts/db/backup.sh`](../../scripts/db/backup.sh) guarda `.dump.age` y `.dump.age.sha256` en un directorio privado
+al recibir `--encrypt`. Para el ensayo manual con datos sintéticos sigue disponible el formato plano `.dump`.
 El dump incluye solo `public` (definiciones, filas y secuencias); no incluye roles globales, ACL, Auth, Storage,
 Vault, Realtime, publicaciones, suscripciones ni los historiales de migración fuera de `public`. No usar dumps
 con esquemas adicionales. El verificador no restaura propietarios ni ACL y omite definiciones de políticas RLS
 que dependen de Auth. Una restauración local exitosa no deja una base operativa para la app.
 
-Usar Bash, Node, `awk` y clientes PostgreSQL 17 (`pg_dump`, `pg_restore`, `psql`), o clientes al menos tan
+Usar Bash, Node, `awk`, age para el modo cifrado y clientes PostgreSQL 17 (`pg_dump`, `pg_restore`, `psql`), o clientes al menos tan
 nuevos como el servidor de origen. Hace falta una cuenta de origen que pueda leer todas las filas con RLS forzada
 y otra local con permiso de creación en `public` y `BYPASSRLS`. No usar producción, staging compartido ni la
 base de desarrollo como destino; no usar túneles ni redirecciones. Usar solo dumps sintéticos de confianza.
@@ -101,13 +100,17 @@ base de desarrollo como destino; no usar túneles ni redirecciones. Usar solo du
 1. Si se ensaya desde el stack local de Supabase, exportar su URL sin imprimirla (`jq` requerido) y generar
    el respaldo. Si `DATABASE_URL` ya está exportada para un origen sintético autorizado, omitir las dos líneas
    que la preparan. En un origen remoto usar conexión directa o pooler de sesión con TLS (solo se admite `sslmode`).
+   Pedir al dueño el destinatario público age. Para generar una identidad nueva compatible con el corredor de CI,
+   usar X25519 clásico (`age-keygen -pq=false` en age 1.4 o `age-keygen` en versiones que solo generan X25519).
 
    ```bash
    set -euo pipefail
    DATABASE_URL="$(pnpm exec supabase status -o json | jq -er '.DB_URL')"
    export DATABASE_URL
    BACKUP_DIR="$(mktemp -d)"
-   scripts/db/backup.sh "$BACKUP_DIR"
+   read -r -p 'Destinatario público age: ' KIN_BACKUP_AGE_RECIPIENT
+   export KIN_BACKUP_AGE_RECIPIENT
+   scripts/db/backup.sh --encrypt "$BACKUP_DIR"
    ```
 
    Guardar juntos el archivo indicado por `Dump:` y su `.sha256`, nunca en Git. No usar archivos parciales.
@@ -127,15 +130,22 @@ base de desarrollo como destino; no usar túneles ni redirecciones. Usar solo du
    export RESTORE_DATABASE_URL
    ```
 
-3. En la misma sesión, indicar la ruta del dump. Para exigir igualdad, mantener el origen sin escrituras desde
-   el dump hasta la verificación. El script comprueba el SHA-256, inventario, `pg_restore` en una transacción y
-   conteos de las tablas esperadas contra el **origen accesible**; no reemplaza conteos tomados al respaldar.
+3. En la misma sesión, indicar la ruta del respaldo y la del archivo de identidad privada. Mantener el origen sin
+   escrituras para exigir igualdad. El script comprueba el SHA-256 del cifrado, autentica el contenido con age,
+   restaura en una transacción y compara los conteos con el **origen accesible**. El dump descifrado temporal se
+   elimina al salir.
 
    ```bash
    set -euo pipefail
-   read -r -p 'Ruta del .dump: ' DUMP
+   read -r -p 'Ruta del archivo de identidad age: ' KIN_BACKUP_AGE_IDENTITY
+   export KIN_BACKUP_AGE_IDENTITY
+   read -r -p 'Ruta del .dump.age: ' DUMP
    APPEND_ONLY_MAX_GROWTH=0 scripts/db/verify-restore.sh "$DUMP"
    ```
+
+   Ensayo local del 5-dic-2026 con PostgreSQL 17.11 y age 1.4.0. El cifrado se autenticó y las 35 tablas de
+   `public` coincidieron en número de filas con el origen sintético. El ensayo acredita restauración local
+   del esquema `public`.
 
    Verificar salida 0 y «Conteos verificados». Solo `evento` y `hito_atencion` permiten crecimiento del origen
    con un límite explícito por tabla en `APPEND_ONLY_MAX_GROWTH`; un destino con más filas nunca pasa.
@@ -146,7 +156,7 @@ base de desarrollo como destino; no usar túneles ni redirecciones. Usar solo du
    set -euo pipefail
    dropdb -h 127.0.0.1 -p "$RESTORE_PORT" -U "$RESTORE_USER" -W \
      --maintenance-db=postgres --interactive "$RESTORE_DB"
-   unset DATABASE_URL RESTORE_DATABASE_URL
+   unset DATABASE_URL RESTORE_DATABASE_URL KIN_BACKUP_AGE_RECIPIENT KIN_BACKUP_AGE_IDENTITY
    ```
 
 ## RB-02: despliegue defectuoso

@@ -9,9 +9,12 @@ import {
   proximaAccionBandeja,
   propietarioActual,
   resumenCambios,
+  suspensionPendienteVisible,
+  textoSuspensionesPendientes,
   tiempoTranscurrido,
   type FilaBandeja,
   type GrupoEstado,
+  type SuspensionPendiente,
 } from "@/lib/solicitud/bandeja";
 import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
@@ -25,6 +28,7 @@ interface Props {
   paginas: number;
   consulta: string;
   rol: UserRole;
+  suspensiones?: SuspensionPendiente[];
 }
 
 type EstadoVivo = "conectando" | "activo" | "inactivo";
@@ -41,6 +45,7 @@ type RespuestaBandeja = {
   total: number;
   pagina: number;
   paginas: number;
+  suspensiones: SuspensionPendiente[];
 };
 
 // Píldora del grupo (DESIGN.md, Estados operativos): fondo tenue + borde del acento del grupo; el
@@ -162,6 +167,31 @@ const EnlaceDetalle = ({
   );
 };
 
+// Aviso de la operadora (CU-19, flujo alterno). Tono alerta de Aviso.astro (DESIGN.md, Estados operativos).
+const AvisoSuspensiones = ({ suspensiones }: { suspensiones: SuspensionPendiente[] }) => (
+  <section
+    role="alert"
+    aria-labelledby="aviso-suspensiones-titulo"
+    class="space-y-2 rounded-surface border border-pending-accent bg-pending-background p-4 text-base text-ink"
+  >
+    <h2 id="aviso-suspensiones-titulo" class="text-heading-small font-semibold text-ink">
+      {textoSuspensionesPendientes(suspensiones.length)}
+    </h2>
+    <ul class="list-disc space-y-1 pl-5">
+      {suspensiones.map((pendiente) => (
+        <li key={pendiente.id}>
+          <a
+            href={`/consola/solicitudes/${encodeURIComponent(pendiente.id)}#suspender`}
+            class={`inline-flex min-h-11 items-center rounded-control font-semibold underline underline-offset-4 ${ANILLO_FOCO}`}
+          >
+            Folio N.º {pendiente.folio}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
 export default function BandejaSolicitudes({
   filas: filasIniciales,
   total: totalInicial,
@@ -169,11 +199,13 @@ export default function BandejaSolicitudes({
   paginas: paginasIniciales,
   consulta,
   rol,
+  suspensiones: suspensionesIniciales = [],
 }: Props) {
   const [filas, setFilas] = useState(filasIniciales);
   const [total, setTotal] = useState(totalInicial);
   const [pagina, setPagina] = useState(paginaInicial);
   const [paginas, setPaginas] = useState(paginasIniciales);
+  const [suspensiones, setSuspensiones] = useState(suspensionesIniciales);
   const [estadoVivo, setEstadoVivo] = useState<EstadoVivo>("conectando");
   const [anuncioCambios, setAnuncioCambios] = useState("");
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
@@ -218,6 +250,7 @@ export default function BandejaSolicitudes({
           setAnuncioCambios("");
         }
         setFilas(cuerpo.filas);
+        setSuspensiones(cuerpo.suspensiones);
         setTotal(cuerpo.total);
         setPagina(cuerpo.pagina);
         setPaginas(cuerpo.paginas);
@@ -340,6 +373,7 @@ export default function BandejaSolicitudes({
 
   return (
     <section id="bandeja-solicitudes" class="space-y-4" aria-labelledby="bandeja-titulo-lista">
+      {suspensiones.length > 0 ? <AvisoSuspensiones suspensiones={suspensiones} /> : null}
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="bandeja-titulo-lista" class="text-heading-medium font-semibold text-ink">
           Solicitudes
@@ -441,7 +475,11 @@ export default function BandejaSolicitudes({
                   transform y opacity, y sin animación bajo prefers-reduced-motion. */}
                 {filas.map((fila, indice) => {
                   const propietario = propietarioActual(fila.estado);
-                  const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+                  const accion = proximaAccionBandeja(
+                    fila.estado,
+                    fila.claveRequiereCama,
+                    suspensionPendienteVisible(fila, rol),
+                  );
                   const terminal = esEstadoTerminal(fila.estado);
                   const recibida = fechaHoraPartes(fila.recibidaEn);
                   return (
@@ -509,7 +547,11 @@ export default function BandejaSolicitudes({
           <ul class="grid gap-3 md:grid-cols-2 xl:hidden">
             {filas.map((fila) => {
               const propietario = propietarioActual(fila.estado);
-              const accion = proximaAccionBandeja(fila.estado, fila.claveRequiereCama);
+              const accion = proximaAccionBandeja(
+                fila.estado,
+                fila.claveRequiereCama,
+                suspensionPendienteVisible(fila, rol),
+              );
               const terminal = esEstadoTerminal(fila.estado);
               return (
                 <li

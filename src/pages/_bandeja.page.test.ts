@@ -174,6 +174,51 @@ describe("bandeja /consola/solicitudes (KIN-011)", () => {
     },
   );
 
+  describe("aviso de suspensiones pendientes (CU-19, flujo alterno)", () => {
+    const EN_RUTA_ID = "id-en-ruta";
+    const AVISO = "1 traslado en ruta con un incidente que impide continuar";
+    const TABLAS_CON_SUSPENSION: Tablas = {
+      ...FILAS_BASE,
+      solicitud_traslado: [
+        ...FILAS_BASE.solicitud_traslado,
+        { ...FILAS_BASE.solicitud_traslado[0], id: EN_RUTA_ID, folio: 6003, estado: "en_curso" },
+      ],
+      evento: [{ agregado: "solicitud_traslado", tipo: "suspension_solicitada", agregado_id: EN_RUTA_ID }],
+    };
+
+    it("avisa a la operadora con el folio enlazado al detalle, con cualquier filtro", async () => {
+      const { respuesta, html } = await render("operadora", {
+        tablas: TABLAS_CON_SUSPENSION,
+        ruta: "/consola/solicitudes?propietario=todas&q=6003",
+      });
+      expect(respuesta.status).toBe(200);
+      expect(html).toContain(AVISO);
+      expect(html).toContain(`href="/consola/solicitudes/${EN_RUTA_ID}#suspender"`);
+      expect(html).toContain("Folio N.º 6003");
+    });
+
+    it("no aparece sin suspensiones pendientes", async () => {
+      const { html } = await render("operadora");
+      expect(html).not.toContain("con un incidente que impide continuar");
+    });
+
+    it.each(["jefatura", "gestor_cama"] as const)("no aparece para el rol %s", async (rol) => {
+      const { html } = await render(rol, { tablas: TABLAS_CON_SUSPENSION });
+      expect(html).not.toContain("con un incidente que impide continuar");
+    });
+
+    it("si falla la consulta, oculta el aviso y la bandeja sigue visible", async () => {
+      const { respuesta, html } = await render("operadora", {
+        tablas: TABLAS_CON_SUSPENSION,
+        errores: { evento: "boom" },
+      });
+      expect(respuesta.status).toBe(200);
+      expect(html).toContain("Bandeja de solicitudes");
+      expect(html).toContain("6001");
+      expect(html).not.toContain("con un incidente que impide continuar");
+    });
+  });
+
   it("la jefatura ve todo en solo lectura", async () => {
     const { html } = await render("jefatura");
     expect(html).toContain("6001");

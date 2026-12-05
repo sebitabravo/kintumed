@@ -70,7 +70,7 @@ export const TEXTO_ERROR_ACTUALIZACION = "No se pudo actualizar la aplicación. 
 export const TEXTO_SYNC_ENVIADO = "Enviado al servidor.";
 export const TEXTO_SYNC_REVISION = "En revisión por el servidor.";
 
-export type ClaseAvisoRegistro = "recepcion" | "entrega" | "control" | "incidente";
+export type ClaseAvisoRegistro = "recepcion" | "entrega" | "control" | "incidente" | "incidente_impide";
 export type FaseAvisoSync = "pendiente" | "enviado" | "en_revision" | "sin_acuse";
 export type TonoAvisoRegistro = "exito" | "neutro";
 
@@ -79,20 +79,28 @@ const AVISO_PENDIENTE: Record<ClaseAvisoRegistro, string> = {
   entrega: "Entrega declarada en este dispositivo: pendiente de sincronizar.",
   control: "Control registrado en este dispositivo: pendiente de sincronizar.",
   incidente: "Incidente registrado en este dispositivo: pendiente de sincronizar.",
+  incidente_impide:
+    "Incidente registrado en este dispositivo: pendiente de sincronizar. " +
+    "Al sincronizar se pedirá a la operadora suspender el traslado.",
 };
+
+const CONFIRMACION_SUSPENSION = "Se pidió a la operadora suspender el traslado.";
 
 const PREFIJO_AVISO: Record<ClaseAvisoRegistro, string> = {
   recepcion: "Recepción confirmada.",
   entrega: "Entrega declarada.",
   control: "Control registrado.",
   incidente: "Incidente registrado.",
+  incidente_impide: "Incidente registrado.",
 };
 
 export function textoAvisoRegistro(clase: ClaseAvisoRegistro, fase: FaseAvisoSync): string {
   if (fase === "pendiente") return AVISO_PENDIENTE[clase];
   if (fase === "sin_acuse") return "Sin acuse del servidor. Verifique el registro antes de continuar.";
   const cierre = fase === "enviado" ? TEXTO_SYNC_ENVIADO : TEXTO_SYNC_REVISION;
-  return `${PREFIJO_AVISO[clase]} ${cierre}`;
+  // La suspensión solo se afirma con acuse del servidor: en revisión todavía no está confirmada.
+  const confirmacion = clase === "incidente_impide" && fase === "enviado" ? ` ${CONFIRMACION_SUSPENSION}` : "";
+  return `${PREFIJO_AVISO[clase]}${confirmacion} ${cierre}`;
 }
 
 export function avisoRegistro(

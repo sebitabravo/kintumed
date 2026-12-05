@@ -184,6 +184,14 @@ describe("reconstruirHistorial", () => {
     });
   });
 
+  it("rotula la suspensión que pide la tripulación sin mostrarla como cambio de estado", () => {
+    const [entrada] = reconstruirHistorial(
+      [evento({ tipo: "suspension_solicitada", estadoNuevo: null, datos: { tipoIncidenteId: 3 } })],
+      CATALOGOS,
+    );
+    expect(entrada.hito).toBe("Suspensión solicitada por la tripulación");
+  });
+
   it("no falla con un tipo desconocido", () => {
     const [entrada] = reconstruirHistorial(
       [evento({ tipo: "evento_nuevo" })],

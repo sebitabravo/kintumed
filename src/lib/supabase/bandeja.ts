@@ -2,6 +2,7 @@
 // para esta pantalla (D-07); la página y la API reciben datos ya normalizados.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  ESTADOS_CON_SUSPENSION_POR_INCIDENTE,
   estadosDePropietario,
   finDiaChile,
   inicioDiaChile,
@@ -9,6 +10,7 @@ import {
   rangoBandeja,
   type FilaBandeja,
   type FiltrosBandeja,
+  type SuspensionPendiente,
 } from "@/lib/solicitud/bandeja";
 
 export type ClaveOpcion = {
@@ -18,12 +20,55 @@ export type ClaveOpcion = {
   vigente: boolean;
 };
 
+type PaginaBandeja = { ok: true; filas: FilaBandeja[]; total: number } | { ok: false };
+
+export type OpcionesBandeja = { conSuspensiones: boolean };
+
 export type ResultadoBandeja =
-  | { ok: true; filas: FilaBandeja[]; total: number }
+  | { ok: true; filas: FilaBandeja[]; total: number; suspensiones: SuspensionPendiente[] }
   | { ok: false };
 
 const comoRegistro = (fila: unknown): Record<string, unknown> =>
   fila && typeof fila === "object" ? (fila as Record<string, unknown>) : {};
+
+export type ResultadoSuspensiones = { ok: true; pendientes: SuspensionPendiente[] } | { ok: false };
+
+// Aviso de la operadora (CU-19, flujo alterno): traslados en ruta cuyo incidente pidió la suspensión.
+// Primero se acotan los traslados en ruta y después se leen solo sus eventos. Solo lectura: la RLS ya deja
+// a la operadora ver estas filas.
+export async function cargarSuspensionesPendientes(supabase: SupabaseClient): Promise<ResultadoSuspensiones> {
+  const { data: enRuta, error: errorEnRuta } = await supabase
+    .from("solicitud_traslado")
+    .select("id, folio")
+    .in("estado", [...ESTADOS_CON_SUSPENSION_POR_INCIDENTE])
+    .order("folio", { ascending: true });
+  if (errorEnRuta) return { ok: false };
+
+  const solicitudes = (Array.isArray(enRuta) ? enRuta : []).map((fila) => {
+    const registro = comoRegistro(fila);
+    return { id: String(registro.id), folio: Number(registro.folio) };
+  });
+  if (solicitudes.length === 0) return { ok: true, pendientes: [] };
+
+  const { data: eventos, error: errorEventos } = await supabase
+    .from("evento")
+    .select("agregado_id")
+    .eq("agregado", "solicitud_traslado")
+    .eq("tipo", "suspension_solicitada")
+    .in("agregado_id", solicitudes.map((solicitud) => solicitud.id));
+  if (errorEventos) return { ok: false };
+
+  const conSuspension = new Set(
+    (Array.isArray(eventos) ? eventos : []).map((fila) => String(comoRegistro(fila).agregado_id)),
+  );
+  return { ok: true, pendientes: solicitudes.filter((solicitud) => conSuspension.has(solicitud.id)) };
+}
+
+// El aviso es opcional: si su consulta falla, la bandeja se muestra igual, sin aviso.
+async function suspensionesParaAviso(supabase: SupabaseClient): Promise<SuspensionPendiente[]> {
+  const resultado = await cargarSuspensionesPendientes(supabase);
+  return resultado.ok ? resultado.pendientes : [];
+}
 
 export async function cargarClaves(supabase: SupabaseClient): Promise<ClaveOpcion[] | null> {
   // Se cargan también las claves inactivas para resolver metadatos de filas históricas; la página
@@ -50,11 +95,24 @@ export async function cargarClaves(supabase: SupabaseClient): Promise<ClaveOpcio
     .filter((clave) => Number.isInteger(clave.id) && clave.id > 0);
 }
 
+// Solo la operadora pide el aviso. Se lee aparte del filtro: el aviso no depende de la página ni del filtro.
 export async function cargarBandeja(
   supabase: SupabaseClient,
   filtros: FiltrosBandeja,
   claves: readonly ClaveOpcion[],
+  opciones: OpcionesBandeja = { conSuspensiones: false },
 ): Promise<ResultadoBandeja> {
+  const suspensiones = opciones.conSuspensiones ? await suspensionesParaAviso(supabase) : [];
+  const pagina = await leerPaginaBandeja(supabase, filtros, claves, new Set(suspensiones.map((s) => s.id)));
+  return pagina.ok ? { ...pagina, suspensiones } : pagina;
+}
+
+async function leerPaginaBandeja(
+  supabase: SupabaseClient,
+  filtros: FiltrosBandeja,
+  claves: readonly ClaveOpcion[],
+  enSuspension: ReadonlySet<string>,
+): Promise<PaginaBandeja> {
   const busqueda = interpretarBusqueda(filtros.q);
   if (busqueda === null) return { ok: false };
 
@@ -163,6 +221,7 @@ export async function cargarBandeja(
         recibidaEn: String(fila.recibida_en),
         estado: fila.estado as FilaBandeja["estado"],
         claveRequiereCama: clave?.requiereCama === true,
+        suspensionPendiente: enSuspension.has(String(fila.id)),
       };
     }),
   };

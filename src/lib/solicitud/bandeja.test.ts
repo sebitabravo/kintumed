@@ -21,6 +21,10 @@ import {
   propietarioPorDefecto,
   proximaAccionBandeja,
   puedeVerBandeja,
+  suspensionPorIncidenteAplica,
+  textoAvisoSuspensionPorIncidente,
+  suspensionPendienteVisible,
+  textoSuspensionesPendientes,
   rangoBandeja,
   validarConsultaBandeja,
 } from "./bandeja";
@@ -30,10 +34,12 @@ const filaBandeja = (
     id: string;
     estado: "registrada" | "en_gestion_cama" | "programada";
     folio: number;
+    suspensionPendiente: boolean;
   }> = {},
 ) => ({
   id: opciones.id ?? "solicitud-1",
   folio: opciones.folio ?? 1,
+  suspensionPendiente: opciones.suspensionPendiente ?? false,
   pacienteCodigo: "PAC-0001",
   clave: "Clave sintética",
   destino: "Destino sintético",
@@ -81,6 +87,46 @@ describe("ESTADOS_TERMINALES", () => {
   it("centraliza solo cerrada y rechazada, no suspendida", () => {
     expect(ESTADOS_TERMINALES).toEqual(["cerrada", "rechazada"]);
     expect(ESTADOS_TERMINALES).not.toContain("suspendida");
+  });
+});
+
+describe("textoSuspensionesPendientes", () => {
+  it("redacta el aviso de la operadora en singular y plural", () => {
+    expect(textoSuspensionesPendientes(1)).toBe("1 traslado en ruta con un incidente que impide continuar");
+    expect(textoSuspensionesPendientes(3)).toBe("3 traslados en ruta con un incidente que impide continuar");
+  });
+});
+
+describe("suspensión pendiente por incidente en la bandeja", () => {
+  it("solo aplica a despachada y en_curso", () => {
+    expect(suspensionPorIncidenteAplica("despachada")).toBe(true);
+    expect(suspensionPorIncidenteAplica("en_curso")).toBe(true);
+    expect(suspensionPorIncidenteAplica("entregada")).toBe(false);
+    expect(suspensionPorIncidenteAplica("suspendida")).toBe(false);
+  });
+
+  it("reemplaza la próxima acción por suspender cuando hay suspensión pendiente", () => {
+    expect(proximaAccionBandeja("en_curso", false, true)).toEqual({
+      accion: "suspender",
+      etiqueta: "Suspender: incidente impide continuar",
+    });
+  });
+
+  it("conserva la próxima acción del estado sin suspensión pendiente", () => {
+    expect(proximaAccionBandeja("en_curso", false, false)).toEqual({
+      accion: "registrar_entrega",
+      etiqueta: "Registrar entrega",
+    });
+    expect(proximaAccionBandeja("entregada", false, true)).toEqual({
+      accion: "cerrar",
+      etiqueta: "Cierre por la tripulación",
+    });
+  });
+
+  it("redacta el aviso del detalle con el tipo de incidente y en formato de usted", () => {
+    expect(textoAvisoSuspensionPorIncidente("Vía cortada")).toBe(
+      "Un incidente en ruta impide continuar el traslado (Vía cortada). Si no puede continuar, suspenda el traslado.",
+    );
   });
 });
 
@@ -280,6 +326,15 @@ describe("tiempoTranscurrido", () => {
   });
 });
 
+describe("suspensionPendienteVisible", () => {
+  it("muestra la suspensión pendiente solo a la operadora", () => {
+    const enRuta = { ...filaBandeja(), estado: "en_curso" as const, suspensionPendiente: true };
+    expect(suspensionPendienteVisible(enRuta, "operadora")).toBe(true);
+    expect(suspensionPendienteVisible(enRuta, "jefatura")).toBe(false);
+    expect(suspensionPendienteVisible({ ...enRuta, suspensionPendiente: false }, "operadora")).toBe(false);
+  });
+});
+
 describe("resumenCambios", () => {
   it("cuenta solicitudes nuevas", () => {
     expect(resumenCambios([], [filaBandeja()])).toBe(1);
@@ -295,6 +350,10 @@ describe("resumenCambios", () => {
 
   it("no cuenta filas sin cambios", () => {
     expect(resumenCambios([filaBandeja()], [filaBandeja()])).toBe(0);
+  });
+
+  it("cuenta la suspensión pendiente nueva aunque la fila conserve estado y propietario", () => {
+    expect(resumenCambios([filaBandeja()], [filaBandeja({ suspensionPendiente: true })])).toBe(1);
   });
 });
 

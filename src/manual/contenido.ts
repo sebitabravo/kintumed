@@ -202,6 +202,11 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
         "«Recibida desde» y «Recibida hasta».",
       "Presione «Filtrar». Para quitar los filtros, presione «Limpiar filtros».",
       "Si su rol es operadora, seleccione una fila para abrir su detalle.",
+      "Si una fila muestra «Suspender: incidente impide continuar», la tripulación informó un incidente que " +
+        "impide continuar el traslado. Solo la operadora ve esa acción.",
+      "Si aparece un aviso arriba de la bandeja con traslados en ruta con un incidente que impide continuar, " +
+        "cada folio lleva a su detalle.",
+      "Para ver esas filas en la tabla, elija «Todos» en «Propietario».",
     ],
     resultado:
       "La lista muestra solo las solicitudes que cumplen los filtros. Sin coincidencias aparece " +
@@ -276,6 +281,8 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
     pasos: [
       "Abra la solicitud desde la «Bandeja» o desde el enlace «Evaluar la solicitud» del registro.",
       "Revise el estado y los datos de la ficha.",
+      "Si aparece «Un incidente en ruta impide continuar el traslado», lea el tipo de incidente. Si no puede " +
+        "continuar, use «Ir a suspender el traslado» y siga los pasos de «Suspender traslado».",
       "En «Evaluar la solicitud», elija una opción de «Acción»: «Evaluar factibilidad», " +
         "«Programar traslado» o «Rechazar solicitud».",
       "Complete lo que pida la opción: «Fecha y hora de la programación», o «Motivo del rechazo» " +
@@ -649,7 +656,8 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       "Si el incidente impide continuar el traslado, marque «El incidente impide continuar el traslado».",
     ],
     resultado: "Aparece el aviso «Control registrado en este dispositivo: pendiente de sincronizar.» " +
-      "o el equivalente para el incidente.",
+      "o el equivalente para el incidente. Si el incidente impide continuar, el aviso dice que la operadora " +
+      "será consultada para suspender el traslado: la suspensión la decide la operadora, no usted.",
     offline:
       "Los controles y los incidentes se guardan en el dispositivo aunque no haya red y se envían " +
       "al volver la conexión.",

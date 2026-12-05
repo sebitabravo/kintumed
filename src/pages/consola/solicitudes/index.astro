@@ -21,8 +21,13 @@ import {
   type ErrorBandeja,
   type FilaBandeja,
   type FiltrosBandeja,
+  type SuspensionPendiente,
 } from "@/lib/solicitud/bandeja";
-import { cargarBandeja, cargarClaves, type ClaveOpcion } from "@/lib/supabase/bandeja";
+import {
+  cargarBandeja,
+  cargarClaves,
+  type ClaveOpcion,
+} from "@/lib/supabase/bandeja";
 
 const { supabase, user } = Astro.locals;
 const rolBandeja: UserRole | null = user && puedeVerBandeja(user.rol) ? user.rol : null;
@@ -43,6 +48,7 @@ const filtrosFormulario = sinHasta?.ok ? { ...sinHasta.filtros, hasta: parametro
 let claves: ClaveOpcion[] = [];
 let filas: FilaBandeja[] = [];
 let total = 0;
+let suspensiones: SuspensionPendiente[] = [];
 let errorCarga = false;
 
 if (rolBandeja) {
@@ -52,10 +58,11 @@ if (rolBandeja) {
 }
 
 if (rolBandeja && filtros && !errorCarga) {
-  const resultado = await cargarBandeja(supabase, filtros, claves);
+  const resultado = await cargarBandeja(supabase, filtros, claves, { conSuspensiones: rolBandeja === "operadora" });
   if (resultado.ok) {
     filas = resultado.filas;
     total = resultado.total;
+    suspensiones = resultado.suspensiones;
   } else {
     errorCarga = true;
   }
@@ -157,6 +164,7 @@ const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
                 paginas={paginas}
                 consulta={consulta}
                 rol={rolBandeja}
+                suspensiones={suspensiones}
               />
             </div>
           </>

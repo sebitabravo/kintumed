@@ -52,7 +52,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RF-25 · Fecha y hora programadas | Cumple | `despacho-consola.spec.ts`; `programacion-clave-cama.test.ts` (integración) |
 | RF-26 · Exportación agregada sin identificadores | Cumple | `exportacion-estadistica.test.ts` (integración, datos agregados) |
 | RF-27 · Servicio, sala y cama de destino | Cumple | `gestion-cama.test.ts` (integración) |
-| RF-28 · Rol que autoriza en destino | Parcial | `gestion-cama.test.ts` (integración). Brecha: `receptor_cargo` es texto libre, no catálogo por rol (D-47) |
+| RF-28 · Rol que autoriza en destino | Cumple | `intento.test.ts`; `gestion-cama.test.ts` (integración: un nombre como cargo se rechaza con `posible_pii`). El cargo es texto, no catálogo (D-47) |
 | RF-29 · Canal de ingreso de la solicitud | Cumple | `registrar-solicitud.test.ts` (integración, incluye canal inválido) |
 | RF-30 · Tipo de móvil compatible | Cumple | `despacho-moviles.test.ts`; `despacho-atomico.test.ts` (integración) |
 | RF-31 · Requerimientos del traslado | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
@@ -61,7 +61,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RF-34 · Operar desde celular o tablet | Parcial | [Instalable en lo técnico; sin prueba física][prueba-móvil]. |
 | RF-35 · Registrar sin conexión y sincronizar después | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` (E2E) |
 | RF-36 · Control de signos con rangos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
-| RF-37 · Incidentes en ruta | Parcial | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts` (integración). Brecha: un incidente que impide continuar no dispara la suspensión (Tabla 56) |
+| RF-37 · Incidentes en ruta | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts`; `suspension-solicitada.test.ts` (integración: «impide continuar» pide la suspensión, D-129) |
 | RF-38 · Receptor y cierre en destino | Cumple | `cierre.spec.ts`; `cierre-atencion.test.ts` (integración) |
 | RF-39 · FAT autocompletada | Parcial | `fat.spec.ts` (CP-05); `fat-esquema.test.ts` (integración). Brecha: KPI-P3 mide con fuente externa (D-108) |
 | RF-40 · Claves de traslado como catálogo | Cumple | `admin-catalogos.test.ts` (integración); `admin-kin028.spec.ts` |
@@ -89,7 +89,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RNF-15 · Idempotencia: reenvío sin filas nuevas | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
 | RNF-16 · Uso táctil (objetivos ≥ 44 px) | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
 
-**Revisión RF y RNF (5-dic-2026):** RF: 35 Cumple · 6 Parcial · 1 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
+**Revisión RF y RNF (5-dic-2026):** RF: 37 Cumple · 4 Parcial · 1 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
 verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
 
 ### Alcance de la evidencia atribuida

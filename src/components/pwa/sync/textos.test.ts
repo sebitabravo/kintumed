@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 import {
+  avisoRegistro,
   faseAvisoSync,
   textoAvisoCierreSesion,
   textoAvisoRegistro,
   textoContador,
   textoEstado,
 } from "./textos";
+
+describe("avisos de incidente que impide continuar", () => {
+  it("avisa que la operadora será consultada mientras el registro está pendiente", () => {
+    expect(avisoRegistro("incidente_impide", "pendiente")).toEqual({
+      tono: "exito",
+      texto:
+        "Incidente registrado en este dispositivo: pendiente de sincronizar. " +
+        "Al sincronizar se pedirá a la operadora suspender el traslado.",
+    });
+  });
+
+  it("confirma la solicitud de suspensión solo cuando el servidor acusó recibo", () => {
+    expect(textoAvisoRegistro("incidente_impide", "enviado")).toBe(
+      "Incidente registrado. Se pidió a la operadora suspender el traslado. Enviado al servidor.",
+    );
+  });
+
+  it("no afirma la suspensión mientras el servidor revisa el registro", () => {
+    expect(textoAvisoRegistro("incidente_impide", "en_revision")).toBe(
+      "Incidente registrado. En revisión por el servidor.",
+    );
+  });
+});
 
 describe("textoContador y textoEstado", () => {
   it("redacta el contador en singular y plural", () => {

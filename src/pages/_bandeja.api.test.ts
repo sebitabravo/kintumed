@@ -38,7 +38,7 @@ describe("GET /api/bandeja", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adaptador.cargarClaves.mockResolvedValue(CLAVES);
-    adaptador.cargarBandeja.mockResolvedValue({ ok: true, filas: [], total: 0 });
+    adaptador.cargarBandeja.mockResolvedValue({ ok: true, filas: [], total: 0, suspensiones: [] });
   });
 
   it("devuelve la página y el total con no-store", async () => {
@@ -64,6 +64,7 @@ describe("GET /api/bandeja", () => {
         tipoMovil: "ATS",
       }),
       CLAVES,
+      { conSuspensiones: true },
     );
   });
 
@@ -71,6 +72,33 @@ describe("GET /api/bandeja", () => {
     adaptador.cargarBandeja.mockResolvedValue({ ok: true, filas: [], total: 45 });
     const respuesta = await bandejaGet(crearContexto({ ruta: "/api/bandeja?pagina=3" }));
     expect(await respuesta.json()).toMatchObject({ total: 45, pagina: 3, paginas: 3 });
+  });
+
+  it("pide las suspensiones pendientes solo a la operadora y las devuelve", async () => {
+    adaptador.cargarBandeja.mockResolvedValue({
+      ok: true,
+      filas: [],
+      total: 0,
+      suspensiones: [{ id: "en-ruta", folio: 6003 }],
+    });
+    const respuesta = await bandejaGet(crearContexto());
+    expect(await respuesta.json()).toMatchObject({ suspensiones: [{ id: "en-ruta", folio: 6003 }] });
+    expect(adaptador.cargarBandeja).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      CLAVES,
+      { conSuspensiones: true },
+    );
+  });
+
+  it("no pide suspensiones a los demás roles", async () => {
+    await bandejaGet(crearContexto({ usuario: { id: "u2", rol: "jefatura" } }));
+    expect(adaptador.cargarBandeja).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      CLAVES,
+      { conSuspensiones: false },
+    );
   });
 
   it("rechaza identidad antes de consultar", async () => {

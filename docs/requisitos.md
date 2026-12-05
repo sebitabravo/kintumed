@@ -253,7 +253,7 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 | EC-08 | Workflows de GitHub Actions | `.github/workflows/` | KIN-001, KIN-013 |
 | EC-09 | Generador y semilla de datos sintéticos | `scripts/seed/` con semilla fija | KIN-006 |
 | EC-10 | Diagramas del sistema | [SVG editables](diagramas/README.md), derivados del código | KIN-038 |
-| EC-11 | Runbooks, guía rápida y manual | `docs/operacion/` | KIN-031 |
+| EC-11 | Runbooks, guía rápida y manual | [Runbooks](operacion/runbooks.md), [guía rápida de tripulación (A4)](operacion/guia-rapida-pwa.html) y [manual](../MANUAL_USUARIO.md) | KIN-031 |
 
 ## Puntos de control (gates G0 a G7)
 

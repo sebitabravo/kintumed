@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guía rápida de Kintumed para tripulación</title>
+  <style>
+    :root {
+      --ink: #1B2140;
+      --body: #363D5C;
+      --brand: #2C3A8A;
+      --canvas: #FFFEFB;
+      --soft: #F3F0F8;
+      --line: #E2DDED;
+      font: 16px/1.45 Arial, sans-serif;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1.25rem; background: var(--soft); }
+    main { max-width: 48rem; margin: auto; padding: 1.7rem; background: var(--canvas); }
+    header { border-bottom: 2px solid var(--brand); padding-bottom: 0.9rem; }
+    h1, h2, p, ol, dl, dd { margin: 0; }
+    h1 { font-size: 1.88rem; line-height: 1.15; }
+    h2 { color: var(--brand); font-size: 1.08rem; line-height: 1.3; margin-bottom: 0.35rem; }
+    p, li, dd { color: var(--body); }
+    ol { padding-left: 1.3rem; }
+    li + li { margin-top: 0.25rem; }
+    dt { font-weight: 700; }
+    dd { margin: 0.1rem 0 0.35rem; }
+    footer, section { margin-top: 0.85rem; break-inside: avoid; }
+    .en-ruta { font-weight: 700; }
+    .acceso, .alcance { margin-top: 0.35rem; }
+    .contingencia { padding: 0.65rem 0.8rem; border: 1px solid var(--line); border-left: 3px solid var(--brand); }
+    footer { border-top: 1px solid var(--line); padding-top: 0.65rem; font-size: 0.85rem; }
+    a { color: var(--brand); text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .impresion { margin: 0 auto 0.75rem; max-width: 48rem; }
+    @media (max-width: 420px) { body { padding: 0.75rem; } main { padding: 1rem; } }
+    @page { size: A4; margin: 14mm 16mm; }
+    @media print {
+      :root { font-size: 10.8pt; }
+      body, main { background: white; margin: 0; padding: 0; }
+      main { max-width: none; }
+      .impresion { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <p class="impresion">Para imprimir, elija A4 y desactive los encabezados y pies del navegador.</p>
+  <main>
+    <header>
+      <h1>Kintumed · Guía rápida de tripulación</h1>
+      <p class="acceso"><a href="https://kintumed.vercel.app/pwa">kintumed.vercel.app/pwa</a></p>
+      <p class="alcance"><strong>Piloto académico. Use solo datos sintéticos.</strong> El papel sigue siendo el registro oficial.</p>
+    </header>
+
+    <section aria-labelledby="antes">
+      <h2 id="antes">Antes de salir</h2>
+      <ol>
+        <li>Con internet, abra Kintumed en Chrome para Android. En <strong>Más</strong>, elija
+          <strong>Instalar y crear acceso directo</strong> y confirme <strong>Instalar</strong>.</li>
+        <li>Abra Kintumed desde su icono e inicie sesión con la cuenta de tripulación asignada.</li>
+        <li>En <strong>Atenciones asignadas</strong>, compare el número y el código sintético con la asignación.
+          Pulse <strong>Abrir FAT</strong> con señal para dejar la ficha disponible en el dispositivo.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="ruta">
+      <h2 id="ruta">Durante el traslado</h2>
+      <p class="en-ruta">Despacho, Salida, Recepción, Transporte, Llegada, Entrega, Regreso, En base y Disponible.</p>
+      <ol>
+        <li>En <strong>Hitos</strong>, registre el hito que corresponde y lea la confirmación.</li>
+        <li>Use <strong>Control de signos</strong> e <strong>Incidentes</strong> para los registros sintéticos del ejercicio.
+          Si un incidente impide continuar, el sistema pide a la operadora que evalúe la suspensión.</li>
+        <li>Después de <strong>Llegada</strong>, registre <strong>Entrega y receptor</strong> con datos sintéticos.
+          Complete lo que indique el resumen y pulse <strong>Cerrar atención</strong>, luego <strong>Confirmar cierre</strong>.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="sync">
+      <h2 id="sync">Si se pierde la conexión</h2>
+      <dl>
+        <dt>Pendiente de sincronizar</dt>
+        <dd>El registro está en el dispositivo. Cuando vuelva la señal, abra la PWA con la misma cuenta y en el
+          mismo equipo. Si quedan pendientes, pulse <strong>Reintentar ahora</strong>.</dd>
+        <dt>En revisión</dt>
+        <dd>Avise a coordinación y concilie el registro antes de descartarlo. Si venció la sesión, use
+          <strong>Volver a ingresar</strong> cuando haya red.</dd>
+        <dt>Sin eventos pendientes de sincronizar</dt>
+        <dd>Compruebe también que no queden eventos en revisión antes de cerrar sesión.</dd>
+      </dl>
+    </section>
+
+    <section class="contingencia" aria-labelledby="ayuda">
+      <h2 id="ayuda">Si la ficha o la cola no están disponibles</h2>
+      <p>Siga el registro en papel y avise a coordinación. Si puede abrir la PWA, use <strong>Reportar problema</strong>
+        para copiar el contexto técnico y compartirlo con soporte.</p>
+    </section>
+
+    <footer>
+      <a href="https://kintumed.vercel.app/manual">Manual de Kintumed</a> ·
+      <a href="https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&amp;hl=es-419">
+        Instalación de apps web en Chrome
+      </a>
+    </footer>
+  </main>
+</body>
+</html>

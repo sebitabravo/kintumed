@@ -3,6 +3,8 @@
 Informe 2, tablas 38–44 (EC-11). Durante el piloto se usan solo datos sintéticos. El papel sigue siendo el
 registro oficial: ninguna caída de Kintumed detiene un traslado.
 
+Para la tripulación, consulte la [guía rápida imprimible de la PWA](guia-rapida-pwa.html).
+
 ## Índice
 
 - [RB-01: pérdida de la base de datos](#rb-01-pérdida-de-la-base-de-datos)

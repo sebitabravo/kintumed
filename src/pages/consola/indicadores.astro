@@ -3,6 +3,7 @@ import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
 import GraficoDesgloseDespacho from "@/components/consola/indicadores/GraficoDesgloseDespacho.astro";
@@ -126,6 +127,8 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
       titulo="Indicadores de gestión (KPI)"
       descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
     />
+
+    {user && <PrimerosPasos rol={user.rol} usuarioId={user.id} />}
 
     {!autorizado ? (
       <Aviso tono="error">

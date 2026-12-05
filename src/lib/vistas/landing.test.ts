@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { USER_ROLES } from "@/db/enums";
-import { vistaInicial } from "./landing";
+import { rutaVistaInicial, vistaInicial } from "./landing";
+
+describe("rutaVistaInicial", () => {
+  it("resuelve la vista de inicio del auditor a la consola, como la página de entrada", () => {
+    expect(rutaVistaInicial("auditor")).toBe("/consola");
+  });
+
+  it("entrega la ruta concreta de cada rol que redirige", () => {
+    expect(rutaVistaInicial("operadora")).toBe("/consola/solicitudes");
+    expect(rutaVistaInicial("tripulacion")).toBe("/pwa/atenciones");
+  });
+});
 
 describe("vistaInicial", () => {
   it("define una vista para cada rol", () => {

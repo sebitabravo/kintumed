@@ -2,6 +2,7 @@
 import Aviso from "@/components/ui/Aviso.astro";
 import Contador from "@/components/ui/Contador.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -68,6 +69,8 @@ const fechaHora = (valor: unknown): string => {
         descripcion="Solicitudes derivadas que esperan la confirmación de un cupo en el recinto de destino."
       />
     </section>
+
+    {user && <PrimerosPasos rol={user.rol} usuarioId={user.id} />}
 
     {!autorizado ? (
       <Aviso tono="error">Esta pantalla es para la gestión de camas.</Aviso>

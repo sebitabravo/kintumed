@@ -3,10 +3,10 @@ import Aviso from "@/components/ui/Aviso.astro";
 import Icono from "@/components/ui/Icono.astro";
 import { TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
-import { vistaInicial } from "@/lib/vistas/landing";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
 
-const vista = Astro.locals.user ? vistaInicial(Astro.locals.user.rol) : null;
-if (vista) return Astro.redirect(vista.tipo === "ruta" ? vista.ruta : "/consola");
+const ruta = Astro.locals.user ? rutaVistaInicial(Astro.locals.user.rol) : null;
+if (ruta) return Astro.redirect(ruta);
 ---
 
 <ConsolaLayout title="Atención de traslado" pwa>

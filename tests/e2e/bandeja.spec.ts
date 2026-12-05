@@ -160,9 +160,11 @@ test("los filtros avanzados se abren debajo sin mover los campos básicos", asyn
   const formulario = page.getByRole("form", { name: "Filtros de la bandeja" });
   const resumen = formulario.locator("summary");
   const basicos = formulario.getByRole("searchbox").or(formulario.getByLabel(/^(Estado|Clave)$/));
+  // Coordenadas del documento: abrir el resumen puede hacer scroll si el panel de primeros pasos (D-125) deja
+  // los filtros bajo el pliegue, y eso no es mover los campos.
   const posiciones = () => basicos.evaluateAll((campos) => campos.map((campo) => {
     const { top, bottom } = campo.getBoundingClientRect();
-    return { top, bottom };
+    return { top: top + window.scrollY, bottom: bottom + window.scrollY };
   }));
 
   for (const width of [320, 768, 1440]) {
@@ -172,7 +174,8 @@ test("los filtros avanzados se abren debajo sin mover los campos básicos", asyn
     await expect(formulario.getByLabel("Propietario")).toBeVisible();
     expect(await posiciones(), `campos básicos a ${width} px`).toEqual(cerrado);
     const limiteBasicos = Math.max(...cerrado.map(({ bottom }) => bottom));
-    expect((await resumen.boundingBox())?.y).toBeGreaterThanOrEqual(limiteBasicos);
+    expect(await resumen.evaluate((nodo) => nodo.getBoundingClientRect().y + window.scrollY))
+      .toBeGreaterThanOrEqual(limiteBasicos);
     expect(await formulario.evaluate((form) => form.scrollWidth)).toBeLessThanOrEqual(
       (await formulario.boundingBox())?.width ?? 0,
     );

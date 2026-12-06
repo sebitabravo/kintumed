@@ -386,12 +386,12 @@ test("preserva salaCamaOrigen al pasar al siguiente control", async ({ page }) =
   await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
 
   const sala = page.getByLabel("Sala o cama de origen (opcional)");
-  const destino = page.getByLabel("Recinto de destino");
+  const solicitanteCargo = page.getByLabel("Cargo del solicitante (opcional)");
   const valor = "Sala sintética A";
   await sala.pressSequentially(valor);
   await sala.press("Tab");
 
-  await expect(destino).toBeFocused();
+  await expect(solicitanteCargo).toBeFocused();
   await expect(sala).toHaveValue(valor);
 });
 

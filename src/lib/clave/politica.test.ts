@@ -46,8 +46,12 @@ describe("esquemaCambioClave", () => {
   });
 
   it("no ecoa los valores en el error", () => {
-    const secreto = "secreto-distintivo-9Qz";
-    const r = esquemaCambioClave.safeParse({ ...base, claveNueva: secreto, confirmacion: "otra" });
-    expect(JSON.stringify(r)).not.toContain(secreto);
+    const claveSintetica = "CLAVE-SINTETICA-DE-PRUEBA-0001";
+    const r = esquemaCambioClave.safeParse({
+      ...base,
+      claveNueva: claveSintetica,
+      confirmacion: "Otra-CLAVE-SINTETICA-0002",
+    });
+    expect(JSON.stringify(r)).not.toContain(claveSintetica);
   });
 });

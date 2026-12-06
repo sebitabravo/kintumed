@@ -264,5 +264,5 @@ haya datos reales, el acuerdo del HHHA (G0).
   7-dic-2026. No está acreditado en el repositorio.
 - Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan pendientes.
 - Si el docente aprueba el Escenario B, ejecutar las sesiones y registrar resultados solo fuera del repositorio.
-- Completar la prueba en Android físico y Edge escritorio, y ejecutar E2E completa en un entorno autorizado.
+- Completar la prueba en Android físico y Edge escritorio.
 - Confirmar la aplicación en producción de `00071` y `00072`, configuración de TOTP y humo posdespliegue.

@@ -26,8 +26,9 @@ Production y redesplegó.
 
 - El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` incluye los cambios de cierre y
   evidencia listados en [`odd/tasks/defense-review.md`](../odd/tasks/defense-review.md); no hay PR para esa rama.
-- En el candidato pasaron `pnpm check`, `pnpm lint`, `pnpm test` (2.515), `pnpm build`, 1.037 pruebas de
-  integración y 30 E2E dirigidas. No se ejecutó E2E completa ni staging.
+- En el candidato pasaron `pnpm check`, `pnpm lint`, `pnpm test` (2.515), `pnpm build` y 1.037 pruebas de integración.
+  `pnpm test:e2e` pasó 641 de 642; CP-05 se omitió por falta de clave E2E local. Con la provisión sintética de CI y
+  una clave efímera, CP-05 pasó aislada. Los 642 casos quedaron cubiertos; no hay staging.
 - El acta [G6](operacion/acta-g6-2026-12-06.md) documenta los controles del repositorio. No acredita producción,
   uso con personas, compatibilidad física ni aprobación docente.
 - No hay evidencia en el repositorio de que producción tenga aplicadas `00071` y `00072`, ni de TOTP o humo tras
@@ -39,9 +40,9 @@ Production y redesplegó.
 - La fe de erratas 25–33 deja declarados los huecos de tendencia KPI, estrés de sync, registro diferido, diagramas,
   medición de capacidad y compatibilidad física. No se encontró un issue abierto para estos puntos; no se creó uno.
 - El cruce del diagnóstico del 5-dic confirma que el candidato incluye el botón de reporte, la auditoría CU-10,
-  borrador en `sessionStorage`, CP-01/06, CU-16 y guía A4. `solicitante_cargo` y `dias_espera` se capturan como
-  opcionales; `edad` y `prevision` siguen fuera del alta. La base fija la hora de recepción al guardar; el alta no la
-  precarga.
+  borrador en `sessionStorage`, CP-01/06, CU-16, fecha/hora al abrir el alta y guía A4. `solicitante_cargo` y
+  `dias_espera` se capturan como opcionales; `edad` y `prevision` siguen fuera del alta. La base fija la hora
+  definitiva de recepción al guardar.
   El candidato aún no se integra a `develop`.
 - La sección 5 de `docs/defensa.md` contiene evidencia de PRs y reconoce que no hay minutas semanales ni rotación
   formal acreditadas. No se reconstruyen minutas retrospectivas.

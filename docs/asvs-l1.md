@@ -40,10 +40,10 @@ baseline ZAP disponible es local, conserva tres alertas medias aceptadas y no ac
 ## Qué se verificó y qué no
 
 - El 6-dic-2026 pasaron `pnpm test` (238 archivos, 2.515 pruebas), `pnpm test:integration` (67 archivos,
-  1.037 pruebas), `pnpm lint`, `pnpm check` (0 errores, 0 advertencias y 2 sugerencias) y `pnpm build`. Tres
-  archivos E2E dirigidos pasaron 30 de 30 pruebas en Chromium. No se ejecutó la suite E2E completa ni se verificó
-  un entorno staging (descartado por D-124). Producción se comprobó solo con las sondas y cabeceras descritas
-  abajo; no se probó el flujo completo del candidato.
+  1.037 pruebas), `pnpm lint`, `pnpm check` (0 errores, 0 advertencias y 2 sugerencias) y `pnpm build`.
+  `pnpm test:e2e` cubrió 642 casos: 641 pasaron; CP-05 se omitió al faltar la clave local. Tras provisionar la
+  cuenta sintética como en CI con una clave efímera, CP-05 pasó aislada. No se verificó staging (D-124). Producción
+  se comprobó solo con las sondas y cabeceras descritas abajo; no se probó allí el flujo completo del candidato.
 - `supabase/config.toml` configura el CLI local. Auth de producción reside en el panel, que no se inspeccionó.
   El dueño reportó aplicar `00064` a `00070` el 5-dic-2026; no se verificó de forma independiente.
   `00071`, `00072`, TOTP y el smoke posdespliegue no están confirmados en producción.
@@ -129,7 +129,7 @@ Estados: Cumple 5 · Integrado, verificación pendiente 1 · Parcial 2.
 | V4.1.5 | El control de acceso falla de forma segura | Cumple | Sin sesión: redirección a `/login` o 401 en `/api/` (`src/middleware.ts`); el login responde 503 si no puede registrar la auditoría (`src/pages/api/auth/login.ts`). |
 | V4.2.1 | IDOR por solicitud | Parcial | RLS por fila y pruebas DB-04–07; producción no verificada. |
 | V4.2.2 | Mecanismo anti-CSRF robusto | Parcial | Validación de origen (`src/lib/origen.ts`, `security.checkOrigin`) y `SameSite=Lax`; sin token anti-CSRF (advertencia aceptada en `docs/seguridad.md`). |
-| V4.3.1 | Interfaces administrativas con MFA | Integrado, verificación pendiente | TOTP activo en `supabase/config.toml`. `src/middleware.ts` exige el segundo factor (AAL2) antes del RBAC y redirige a `/login/mfa`. El rol `admin` debe enrolar un factor (`src/lib/mfa/aal.ts`). Pruebas: `src/lib/mfa/aal.test.ts` y `src/lib/mfa/codigo.test.ts`. El E2E de `tests/e2e/_sesion.ts` no se ejecutó en esta revisión. |
+| V4.3.1 | MFA admin | Integrado, verificación pendiente | Pruebas locales: OK (6-dic); producción no verificada. |
 | V4.3.2 | Sin listado de directorios | Cumple | Astro sirve las rutas definidas y los archivos de `public/`; no hay listado de directorios. |
 
 ### V5 · Validación, sanitización y codificación (27 de nivel 1)

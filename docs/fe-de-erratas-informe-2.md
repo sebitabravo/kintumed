@@ -235,9 +235,9 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 33. **Fecha y hora al abrir el alta (CU-02, paso 2).**
     - Dice: la fecha y hora actuales se precargan en el formulario.
-    - Estado real: el formulario no muestra ese campo. La RPC registra `recibida_en` y `creada_en` con la hora de
-      la base al insertar la solicitud; no es una fecha editable ni visible antes de guardar.
-    - Evidencia: `supabase/migrations/00072_alta_campos_logisticos.sql`; `src/db/schema.ts`.
+    - Estado real: el candidato muestra fecha y hora actuales de Chile al abrir el alta, solo lectura. La base fija
+      `recibida_en` y `creada_en` al guardar; esa hora es la definitiva.
+    - Evidencia: `tests/e2e/solicitud-alta-requerimientos.spec.ts`; `src/pages/consola/solicitudes/nueva.astro`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

@@ -1,7 +1,7 @@
 # Fe de erratas al Informe 2
 
 **Proyecto:** Kintumed (TIHI84, Proyecto de Título). **Informe:** Desarrollo e implementación del proyecto de título,
-entregado el 30 de septiembre de 2026. **Fecha de corte:** 5 de diciembre de 2026.
+entregado el 30 de septiembre de 2026. **Fecha de corte:** 6 de diciembre de 2026.
 
 Las siguientes afirmaciones del Informe 2 no coinciden con el producto en su estado actual. Cada entrada indica la
 ubicación en el informe (sección, tabla o fila), lo que dice, el estado real y la decisión o evidencia que lo respalda.
@@ -181,6 +181,55 @@ erratas se adjunta al informe; no reemplaza su texto.
       el commit aprobado de cada hito antes de etiquetarlo.
     - Evidencia: referencias del repositorio, verificadas con `git ls-remote --tags origin`, e historial en
       `CHANGELOG.md`.
+
+25. **Tendencia de los indicadores (CU-11).**
+    - Ubicación: Tabla 76; descripción de la vista de indicadores.
+    - Dice: cada KPI se muestra «con su meta y su tendencia».
+    - Estado real: la vista presenta valor y meta del período; no calcula ni muestra una serie histórica.
+    - Evidencia: `src/pages/consola/indicadores.astro`; el tablero depende de períodos y datos acumulados.
+
+26. **Prueba de estrés de sincronización.**
+    - Ubicación: Tabla 9 (k6) y Tabla 32 (rampa hasta falla para `POST /api/sync`).
+    - Estado real: `scripts/k6/bandeja.js` carga lecturas de bandeja y detalle a tasa constante. No existe una prueba
+      de estrés para `POST /api/sync` ni evidencia de saturación controlada con eventos sintéticos.
+    - Evidencia: `scripts/k6/bandeja.js`, `src/pages/api/sync.ts` y `docs/rendimiento.md`.
+
+27. **Registro diferido y respaldo nocturno.**
+    - Ubicación: Tabla 40, RB-01 y RB-04.
+    - Estado real: el flujo de registro diferido desde una contingencia en papel no está implementado. El script y el
+      workflow de respaldo cifran con age y se restauraron localmente, pero el cron y destino externo no están
+      habilitados.
+    - Evidencia: `scripts/db/backup.sh`, `.github/workflows/backup.yml`, `docs/despliegue.md` (D-114).
+
+28. **Humo después de cada despliegue.**
+    - Ubicación: Tabla 32 y Tabla 40, RB-02.
+    - Estado real: existe `pnpm test:smoke` y el workflow `.github/workflows/smoke.yml`; no hay evidencia de una
+      corrida posdespliegue en producción.
+    - Evidencia: `docs/operacion/runbooks.md`, sección «Humo posdespliegue».
+
+29. **Diagramas BPMN y complementarios (EC-10).**
+    - Ubicación: §6.3.1, §6.3.2 y Tabla 42.
+    - Estado real: `docs/diagramas/` contiene diagramas de componentes, estados, modelo de datos y flujo de
+      traslado. No incluye los BPMN P1–P3 ni diagramas dedicados de casos de uso y despliegue.
+    - Evidencia: `docs/diagramas/README.md`.
+
+30. **Monitoreo, capacidad y reversión.**
+    - Ubicación: Tablas 6, 9, 21 y 38.
+    - Estado real: no hay evidencia de monitor externo cada 5 min, serie mensual para MTBF/MTRS, uso bajo 70 % de
+      capacidad ni ensayo de rollback en Vercel. La página propia se actualiza por visitas y cron.
+    - Evidencia: `docs/despliegue.md`, `docs/operacion/runbooks.md` y el estado actual de `/estado`.
+
+31. **Compatibilidad física del piloto.**
+    - Ubicación: Tabla 32 y RF-34.
+    - Estado real: la prueba documentada de RNF-16 usó un simulador Safari iOS. No hay evidencia de PWA instalada
+      en Android físico con Chrome ni de prueba de consola en Edge de escritorio.
+    - Evidencia: `docs/requisitos.md`, sección «Prueba móvil en producción».
+
+32. **Edad y previsión en el alta.**
+    - Ubicación: Anexo E, Tabla 28; Informe 2, Tablas 47–48.
+    - Estado real: `edad` y `prevision` están modelados, pero el formulario piloto no los captura ni muestra. La
+      revisión no añade esos campos al alta; deben declararse fuera del formulario piloto.
+    - Evidencia: `src/db/schema.ts` y `src/components/consola/FormularioAltaSolicitud.tsx`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

@@ -1,6 +1,7 @@
 # TODO de la IA
 
-Estado al 4-dic-2026. La lista activa contiene solo bloqueos externos. El historial de decisiones está en
+Estado al 6-dic-2026. La lista de pendientes y bloqueos distingue los que requieren operación o decisión humana.
+El historial de decisiones está en
 [decisiones](decisiones.md); el de cada issue, en sus comentarios y PR.
 
 ## Registro sin issue asociado (4-dic-2026)
@@ -20,6 +21,23 @@ que `supabase migration up` contra producción reintentaría las anteriores y no
 El 5-dic-2026 producción estaba caída: Supabase había pausado el proyecto por 7 días sin actividad. El cron
 `/api/cron/keep-alive` respondía 401 porque Vercel no tenía `CRON_SECRET`. El dueño agregó la variable en
 Production y redesplegó.
+
+## Revisión de defensa (6-dic-2026)
+
+- El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` incluye los cambios de cierre y
+  evidencia listados en [`odd/tasks/defense-review.md`](../odd/tasks/defense-review.md); no hay PR para esa rama.
+- En el candidato pasaron `pnpm check`, `pnpm lint`, `pnpm test` (2.515), `pnpm build`, 1.037 pruebas de
+  integración y 30 E2E dirigidas. No se ejecutó E2E completa ni staging.
+- El acta [G6](operacion/acta-g6-2026-12-06.md) documenta los controles del repositorio. No acredita producción,
+  uso con personas, compatibilidad física ni aprobación docente.
+- No hay evidencia en el repositorio de que producción tenga aplicadas `00071` y `00072`, ni de TOTP o humo tras
+  esos cambios. Los controles de producción se dejan al dueño, según `AGENTS.md`.
+- La comparación ASVS reconoce el mapeo oficial v4.0.3↔5.0.0 y anota la discrepancia de 127/128 L1 entre el
+  CSV v4.0.3 y la guía de migración de OWASP.
+- La fe de erratas 25–32 deja declarados los huecos de tendencia KPI, estrés de sync, registro diferido, diagramas,
+  medición de capacidad y compatibilidad física. No se encontró un issue abierto para estos puntos; no se creó uno.
+- La sección 5 de `docs/defensa.md` contiene evidencia de PRs y reconoce que no hay minutas semanales ni rotación
+  formal acreditadas. No se reconstruyen minutas retrospectivas.
 
 ## Pendientes de terceros
 

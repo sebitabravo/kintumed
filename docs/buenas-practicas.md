@@ -1,10 +1,12 @@
 # Buenas prácticas: referencias, estado en Kintumed y hoja de ruta
 
-Revisión del 5-dic-2026, rama `feat/auth-hardening`. Documento de trabajo para la defensa. No es una certificación ni una auditoría.
+Revisión del 6-dic-2026, rama local `feat/defense-candidate`. Documento de trabajo para la defensa. No es una
+certificación ni una auditoría.
 Cada estado cita evidencia del repositorio. Lo que no se pudo verificar se marca como **No verificado**.
 
-**Estados** (los mismos de `docs/asvs-l1.md`): **Cumple**, **Parcial**, **No cumple** y **No aplica**. Además, **Cumple tras feat/auth-hardening** para
-código de esta rama que no se verificó en producción ni con E2E. Cada brecha lleva una decisión: *antes de la defensa*, *post-defensa*
+**Estados** (los mismos de `docs/asvs-l1.md`): **Cumple**, **Integrado, verificación pendiente**, **Parcial**,
+**No cumple** y **No aplica**. El estado integrado indica que el código llegó a `develop` en el PR #184, pero falta
+verificar el flujo completo o producción. Cada brecha lleva una decisión: *antes de la defensa*, *post-defensa*
 (con su motivo) o *fuera de alcance*.
 
 **Motivos de post-defensa.**
@@ -15,10 +17,13 @@ código de esta rama que no se verificó en producción ni con E2E. Cada brecha 
 ## 1. Versiones de referencia
 
 - **OWASP ASVS.** La lista de verificación usa **4.0.3 nivel 1** (`docs/asvs-l1.md`). El Informe 2 cita **5.0**.
-  ASVS 5.0 se publicó en mayo de 2025 y reorganiza capítulos y numeración: las filas de 4.0.3 y de 5.0 no son comparables
-  una a una. No hay mapeo hecho, y este documento no cita identificadores de 5.0. Fuente:
-  <https://github.com/OWASP/ASVS/raw/v5.0.0/5.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf>.
-  Un resumen de búsqueda indica 345 requisitos y 70 de nivel 1; no se comprobó en el PDF, así que no debe citarse sin hacerlo.
+  ASVS 5.0.0 se publicó el 30 de mayo de 2025. Tiene 345 requisitos y 70 de nivel 1; OWASP publica mapeos
+  bidireccionales con 4.0.3, aún no aplicados en esta revisión. La guía oficial cita 128 requisitos L1 para 4.0.3,
+  mientras el CSV etiquetado `v4.0.3` contiene 127 IDs L1; `docs/asvs-l1.md` deja constancia de la diferencia.
+  No se afirma cumplimiento de ASVS 5.0.0. Fuentes: <https://asvs.owasp.org/> y
+  <https://github.com/OWASP/ASVS/blob/master/5.0/mappings/README.md>.
+  Capítulos: [V6 Authentication](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md) y
+  [V7 Session Management](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md).
 - **OWASP Top 10:2025.** Fuente: <https://owasp.org/Top10/2025/>.
 - **WCAG 2.2.** Recomendación del W3C del 5 de octubre de 2023: <https://www.w3.org/TR/2023/REC-WCAG22-20231005/>. El nivel de referencia es AA (RNF-07).
 
@@ -49,12 +54,12 @@ y OWASP Authentication Cheat Sheet (<https://cheatsheetseries.owasp.org/cheatshe
 | Cookies de sesión | Cumple | `httpOnly`, `secure` en producción y `sameSite: lax` (V3.2.3 y V3.4.1). | Mantener. |
 | Longitud mínima de contraseña | Parcial | `minimum_password_length = 12` en `supabase/config.toml`, solo para el CLI local. El cheat sheet pide 15 caracteres sin MFA y 8 con MFA. | Post-defensa: subir el mínimo a 15 en el panel de producción. Es trabajo humano, sin cuenta nueva. |
 | Longitud máxima de 64 caracteres | No verificado | Sin configuración en el repositorio. | Verificar en el panel de producción. |
-| MFA para cuentas privilegiadas | Cumple tras feat/auth-hardening | TOTP en `supabase/config.toml`; `src/middleware.ts` exige el segundo factor antes del RBAC; `src/lib/mfa/aal.ts`. E2E no ejecutado en esta revisión. | Ver V4.3.1 en `docs/asvs-l1.md`. |
+| MFA admin | Integrado, verificación pendiente | TOTP local; middleware exige AAL2. Sin E2E o prod. | V4.3.1 |
 | MFA por teléfono | No aplica | Supabase lo cobra como complemento Advanced MFA Phone (`https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone`). | No contratar. TOTP cubre el requisito sin costo. |
 | Límite de intentos de inicio de sesión | Parcial | Por defecto, Supabase permite 30 solicitudes de inicio de sesión cada 5 min por IP (<https://supabase.com/docs/guides/auth/rate-limits>). La app suma bloqueo por cuenta (D-38). | Post-defensa: límite global, que requiere cuenta externa. |
-| Cambio de contraseña | Cumple tras feat/auth-hardening | `src/pages/cuenta/clave.astro`; `src/lib/supabase/cambio-clave.ts` verifica la clave actual. | Ver V2.1.5 y V2.1.6. |
+| Cambio de clave | Integrado, verificación pendiente | Sin E2E/prod.; exige clave actual. | V2.1.5–6 |
 | Recuperación de contraseña | No aplica hoy | La aplicación no la ofrece. | Si se agrega, el SMTP integrado de Supabase admite 2 correos por hora y no es para producción (<https://supabase.com/docs/guides/auth/auth-smtp>). Requiere SMTP propio: cuenta externa. |
-| Contraseña inicial generada por el sistema | Cumple tras feat/auth-hardening | `src/lib/clave/temporal.ts` (`randomInt`, 16 caracteres). | Ver V2.3.1. |
+| Clave inicial | Integrado, verificación pendiente | `randomInt`, 16 caracteres; entrega no verificada. | V2.3.1 |
 
 ## 4. Almacenamiento de contraseñas
 

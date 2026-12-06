@@ -20,8 +20,8 @@ Las cifras de costo, energía y papel son estimaciones.
 - **ES3.** Dato a confirmar con la retroalimentación del docente: ES3 se registró como «Bueno» en 3.1.1.1 y 3.1.2.5. La
   retroalimentación del docente sobre qué faltó para
   «Excelente» no está en el repositorio: pedirla antes de la defensa.
-- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`). El Informe 2 cita 5.0. Ver pregunta 4 de
-  la sección 6.
+- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`). El Informe 2 cita 5.0. OWASP publica
+  un mapeo entre versiones que todavía no se aplicó. Ver pregunta 4 de la sección 6.
 - **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. La prueba de RNF-16 se hizo en el
   simulador
   de Safari iOS (`docs/requisitos.md`, «Prueba móvil en producción»). Decir ambas cosas tal cual.
@@ -70,6 +70,9 @@ actual es 0,20 puntos.
   la bandeja, con 231.267 bytes en bruto y 59.908 bytes gzip. Se reproduce con `pnpm build` seguido de
   `node scripts/perf/bundle.mjs`. El total cuenta todos los chunks del directorio. La transferencia por pantalla
   y la comparación con un build equivalente de Next.js quedan por medir.
+- El 6-dic-2026, la rama candidata en `53ea069` produjo 46 chunks: 578.068 bytes en bruto y
+  181.773 bytes gzip. El mayor chunk fue la bandeja, con 231.269 bytes en bruto y 59.896 bytes gzip. Es una medida
+  de build local; no representa una descarga por pantalla ni una medición de producción.
 - El plan Hobby de Vercel que usa el prototipo es «solo para uso personal no comercial» (Informe 1, Tabla 19). Un
   despliegue
   institucional necesita otro plan. Ver `docs/sustentabilidad.md`, sección 3.
@@ -200,9 +203,12 @@ Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.ina
 3. **¿Qué pasa si alguien accede a la base?** Las filas se restringen por RLS y los datos son sintéticos. Si fueran
    reales, habría
    que cumplir antes la Ley 21.719 y la autorización del HHHA (G0).
-4. **¿Qué versión de OWASP se evaluó?** La revisión usa los 127 requisitos de nivel 1 de ASVS 4.0.3 (ver
-   `docs/asvs-l1.md`). El Informe 2 cita 5.0, publicada en mayo de 2025, con capítulos y numeración revisados.
-   La evidencia se presenta con los identificadores de 4.0.3. [Publicación oficial de OWASP](https://asvs.owasp.org/news/)
+4. **¿Qué versión de OWASP se evaluó?** La revisión usa los 127 IDs L1 marcados en el CSV de ASVS 4.0.3 (ver
+   `docs/asvs-l1.md`). La guía de migración de OWASP reporta 128 para esa versión; la diferencia queda declarada.
+   El Informe 2 cita ASVS 5.0.0, publicada el 30 de mayo de 2025, que tiene 345 requisitos y 70 L1 y reorganiza
+   capítulos e identificadores. OWASP ofrece mapeos entre versiones; Kintumed aún no los aplicó y no afirma
+   cumplimiento de 5.0.0. V6 es Authentication y V7 es Session Management; MFA se exige desde L2.
+   [Guía oficial de migración](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x05-For-Users-Of-4.0.md)
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
    local tiene
    tres alertas de riesgo medio aceptadas y el de staging está pendiente. No decir que la aplicación está aprobada.
@@ -253,6 +259,9 @@ haya datos reales, el acuerdo del HHHA (G0).
 ## 8. Pendientes antes del 9-dic-2026
 
 - Confirmar con el docente la numeración EA5 (3.1.2.4 y 3.1.2.5) y la versión de ASVS.
-- Verificar en el Diario Oficial la fecha 15-oct-2027 de la Ley 21.855 antes de citarla como hecho.
-- Correr las pruebas de integración y E2E sobre el estado final del código, y pegar el resultado en la presentación.
-- Completar la plantilla de la sección 5 con hechos del equipo, no antes.
+- Conservar comprobante o respuesta de la Dirección de Transferencia Tecnológica antes del plazo conservador del
+  7-dic-2026. No está acreditado en el repositorio.
+- Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan pendientes.
+- Si el docente aprueba el Escenario B, ejecutar las sesiones y registrar resultados solo fuera del repositorio.
+- Completar la prueba en Android físico y Edge escritorio, y ejecutar E2E completa en un entorno autorizado.
+- Confirmar la aplicación en producción de `00071` y `00072`, configuración de TOTP y humo posdespliegue.

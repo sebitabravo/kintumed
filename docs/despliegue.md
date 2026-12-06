@@ -230,6 +230,8 @@ cuando el job haya corrido al menos una vez en un PR.
 
 La checklist es parte del [protocolo de evaluación](protocolo-evaluacion.md), no un paso de KIN-034. Antes de la demo,
 verificar que `service_role` quede en el servidor, que los datos sean sintéticos y que el repositorio no tenga secretos.
+Registrar fecha, commit y veredicto en el [acta G6](operacion/acta-g6-2026-12-06.md); las verificaciones de
+producción y con participantes requieren sus aprobaciones respectivas.
 
 ## Ruta a la implementación institucional
 

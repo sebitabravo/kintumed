@@ -1,20 +1,24 @@
 # OWASP ASVS 4.0.3, nivel 1: lista de verificación de Kintumed
 
-Revisión del 5-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas prácticas)
-y para el gate G5. Antes de presentarlo como evidencia, el docente debe revisarlo.
+Revisión del 6-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas
+prácticas) y para el gate G5. Antes de presentarlo como evidencia, el docente debe revisarlo.
 
 **Fuente.** Lista oficial del tag `v4.0.3` de OWASP/ASVS: `4.0/docs_en/OWASP Application Security Verification Standard
 4.0.3-en.csv`
 (<https://github.com/OWASP/ASVS/blob/v4.0.3/4.0/docs_en/OWASP%20Application%20Security%20Verification%20Standard%204.0.3-en.csv>).
-Tiene 286 requisitos y 127 de nivel 1. Los 127 identificadores de este documento se compararon con ese CSV: ninguno
-falta,
-ninguno sobra y ninguno está repetido. V1 no tiene requisitos de nivel 1 en 4.0.3.
+El CSV contiene 286 filas y 127 identificadores marcados como nivel 1. Los 127 identificadores de este documento se
+compararon con ese CSV: ninguno falta, ninguno sobra y ninguno está repetido. V1 no tiene requisitos de nivel 1 en
+4.0.3.
+
+**Discrepancia de conteo.** La guía de migración de OWASP para ASVS 5.0.0 cifra 278 requisitos y 128 de nivel 1
+para 4.0.3; el CSV oficial del tag `v4.0.3` marca 127 IDs de nivel 1. Esta lista conserva los IDs del CSV como
+criterio reproducible y no resuelve la diferencia de un requisito.
 
 **Versión.** El Informe 2 (Tabla 32 y la tabla de estándares) cita **OWASP ASVS 5.0** nivel 1. Este documento usa 4.0.3,
-que es la versión pedida para la revisión. ASVS 5.0 se publicó en mayo de 2025 con capítulos y numeración distintos (17 capítulos
-frente a 14 en 4.0.3), así que sus identificadores no corresponden a los de este documento. No hay mapeo entre ambas versiones y
-no se citan requisitos de 5.0 aquí. Si el docente pide 5.0, el mapeo es trabajo pendiente; ver `docs/buenas-practicas.md` §1.
-La defensa debe decir la versión que se usó.
+que es la versión usada para esta revisión. ASVS 5.0.0 se publicó el 30 de mayo de 2025 y reorganizó los capítulos y
+los identificadores. OWASP sí publica mapeos bidireccionales entre 4.0.3 y 5.0.0, pero Kintumed aún no los ha
+aplicado. En 5.0.0, V6 es Authentication y V7 es Session Management; MFA es obligatorio desde nivel 2. Esta lista
+no afirma cumplimiento de ASVS 5.0.0. La defensa debe identificar la versión usada.
 
 **Alcance.** Solo nivel 1. Los niveles 2 y 3 no se evaluaron en esta revisión. La lista no reemplaza
 la verificación en staging: el baseline de ZAP en staging sigue pendiente (`docs/seguridad.md`, «Evidencia de staging»).
@@ -35,10 +39,10 @@ la verificación en staging: el baseline de ZAP en staging sigue pendiente (`doc
 
 ## Qué se verificó y qué no
 
-- Las pruebas citadas existen en el repositorio. **No se ejecutaron en esta revisión:** las de integración y E2E
-  dependen de Postgres y de Docker, y la base local es compartida. Que pasen debe comprobarse con `pnpm
-  test:integration`
-  y `pnpm test:e2e` antes de presentarlo.
+- El 6-dic-2026 pasaron `pnpm test` (238 archivos, 2.515 pruebas), `pnpm test:integration` (67 archivos,
+  1.037 pruebas), `pnpm lint`, `pnpm check` (0 errores, 0 advertencias y 2 sugerencias) y `pnpm build`. Tres
+  archivos E2E dirigidos pasaron 30 de 30 pruebas en Chromium. No se ejecutó la suite E2E completa ni se verificó
+  staging o producción.
 - `supabase/config.toml` es la configuración del CLI local. La de producción vive en el panel de Supabase, y
   `docs/configuracion-supabase.md` dice que los pasos de creación «todavía no están verificados» (KIN-034). Por eso un
   valor

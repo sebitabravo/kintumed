@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1020" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Infraestructura y despliegue de Kintumed</title>
+  <desc id="desc">Desarrollo local con Supabase Docker, repositorio GitHub, Vercel y Supabase producción.
+    No hay staging ni monitor externo configurado.</desc>
+  <defs>
+    <marker id="flecha" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2C3A8A"/>
+    </marker>
+    <style>
+      text { fill: #1B2140; font: 400 18px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 30px; font-weight: 600; }
+      .subtitulo { fill: #363D5C; font-size: 17px; }
+      .zona { fill: #F0ECE4; stroke: #6A7194; stroke-width: 1.5; }
+      .nodo { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .nodo-principal { fill: #E8EBF9; stroke: #2C3A8A; stroke-width: 2; }
+      .nodo-pendiente { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; stroke-dasharray: 7 5; }
+      .encabezado { font-size: 20px; font-weight: 600; }
+      .contenido { font-size: 16px; }
+      .nota { fill: #363D5C; font-size: 15px; }
+      .conexion { fill: none; stroke: #2C3A8A; stroke-width: 2; marker-end: url(#flecha); }
+      .previsto { fill: none; stroke: #6A7194; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#flecha); }
+    </style>
+  </defs>
+  <rect width="1680" height="1020" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">Infraestructura y despliegue de Kintumed</text>
+  <text class="subtitulo" x="32" y="74">Piloto sintético · 6-dic-2026 · sin conexión con el hospital.</text>
+  <rect class="zona" x="30" y="115" width="320" height="340" rx="18"/>
+  <text class="encabezado" x="55" y="150">Desarrollo local</text>
+  <rect class="nodo" x="55" y="180" width="270" height="100" rx="14"/>
+  <text class="encabezado" x="75" y="214">Checkout Kintumed</text>
+  <text class="contenido" x="75" y="242">pnpm · Astro · Preact</text>
+  <text class="contenido" x="75" y="264">Datos sintéticos</text>
+  <rect class="nodo" x="55" y="310" width="270" height="105" rx="14"/>
+  <text class="encabezado" x="75" y="345">Supabase CLI + Docker</text>
+  <text class="contenido" x="75" y="373">Postgres local · Auth local</text>
+  <text class="contenido" x="75" y="397">Pruebas e integración</text>
+  <rect class="zona" x="390" y="115" width="340" height="340" rx="18"/>
+  <text class="encabezado" x="415" y="150">GitHub</text>
+  <rect class="nodo" x="415" y="180" width="290" height="100" rx="14"/>
+  <text class="encabezado" x="435" y="214">Repositorio</text>
+  <text class="contenido" x="435" y="242">develop · rama de despliegue</text>
+  <text class="contenido" x="435" y="264">main no despliega el piloto</text>
+  <rect class="nodo-pendiente" x="415" y="310" width="290" height="105" rx="14"/>
+  <text class="encabezado" x="435" y="345">GitHub Actions</text>
+  <text class="contenido" x="435" y="373">CI en modo manual · D-114</text>
+  <text class="contenido" x="435" y="397">Respaldo definido, deshabilitado</text>
+  <rect class="zona" x="770" y="115" width="390" height="340" rx="18"/>
+  <text class="encabezado" x="795" y="150">Vercel · producción</text>
+  <rect class="nodo-principal" x="795" y="180" width="340" height="155" rx="14"/>
+  <text class="encabezado" x="820" y="216">kintumed.vercel.app</text>
+  <text class="contenido" x="820" y="246">Astro SSR · API · PWA estática</text>
+  <text class="contenido" x="820" y="274">Región gru1 · cron diario y mensual</text>
+  <text class="contenido" x="820" y="302">develop → deploy hook</text>
+  <text class="contenido" x="820" y="326">Staging descartado</text>
+  <rect class="nodo" x="795" y="355" width="340" height="60" rx="14"/>
+  <text class="contenido" x="820" y="391">/api/health · sonda bajo demanda</text>
+  <rect class="zona" x="1200" y="115" width="450" height="340" rx="18"/>
+  <text class="encabezado" x="1225" y="150">Supabase · kintumed-prod</text>
+  <rect class="nodo" x="1225" y="180" width="400" height="70" rx="14"/>
+  <text class="contenido" x="1250" y="222">Auth · sesión y usuarios sintéticos</text>
+  <rect class="nodo" x="1225" y="270" width="400" height="70" rx="14"/>
+  <text class="contenido" x="1250" y="312">Postgres · RLS, RPC y eventos</text>
+  <rect class="nodo" x="1225" y="360" width="400" height="60" rx="14"/>
+  <text class="contenido" x="1250" y="396">Realtime · cambios de la bandeja</text>
+  <rect class="zona" x="260" y="570" width="700" height="250" rx="18"/>
+  <text class="encabezado" x="285" y="605">Clientes</text>
+  <rect class="nodo" x="290" y="635" width="280" height="110" rx="14"/>
+  <text class="encabezado" x="315" y="670">PC de la unidad</text>
+  <text class="contenido" x="315" y="698">Consola web · Realtime WSS</text>
+  <text class="contenido" x="315" y="723">Chrome / Edge objetivo</text>
+  <rect class="nodo" x="630" y="635" width="290" height="110" rx="14"/>
+  <text class="encabezado" x="655" y="670">Dispositivo Android</text>
+  <text class="contenido" x="655" y="698">PWA · IndexedDB offline</text>
+  <text class="contenido" x="655" y="723">Prueba física pendiente</text>
+  <rect class="nodo-pendiente" x="1010" y="570" width="640" height="250" rx="18"/>
+  <text class="encabezado" x="1040" y="610">Operación aún sin evidencia externa</text>
+  <text class="contenido" x="1040" y="650">Monitor cada 5 min: no configurado.</text>
+  <text class="contenido" x="1040" y="680">Respaldo automático: deshabilitado por D-114.</text>
+  <text class="contenido" x="1040" y="710">No hay staging activo; producción y demo usan datos sintéticos.</text>
+  <text class="contenido" x="1040" y="740">La revisión de paneles de proveedor es una tarea humana.</text>
+  <path class="conexion" d="M 350 235 H 390"/>
+  <text class="nota" x="350" y="220">push / PR</text>
+  <path class="conexion" d="M 730 230 H 770"/>
+  <text class="nota" x="718" y="215">develop</text>
+  <path class="conexion" d="M 1160 230 H 1200"/>
+  <text class="nota" x="1140" y="215">TLS · API/DB</text>
+  <path class="conexion" d="M 430 635 V 520 H 850 V 455"/>
+  <text class="nota" x="460" y="505">HTTPS · consola</text>
+  <path class="conexion" d="M 780 635 V 475 H 1010 V 455"/>
+  <text class="nota" x="815" y="493">HTTPS · /api/sync</text>
+  <text class="nota" x="32" y="875">Fuentes: docs/despliegue.md, runbooks.md, vercel.json y workflows.</text>
+  <text class="nota" x="32" y="905">Topología documentada; dashboards no revisados. No prueba SLA ni rollback.</text>
+</svg>

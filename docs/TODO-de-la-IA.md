@@ -32,10 +32,17 @@ Production y redesplegó.
   uso con personas, compatibilidad física ni aprobación docente.
 - No hay evidencia en el repositorio de que producción tenga aplicadas `00071` y `00072`, ni de TOTP o humo tras
   esos cambios. Los controles de producción se dejan al dueño, según `AGENTS.md`.
+- Un GET de solo lectura a `/api/health` respondió `estado: ok`, `base: ok` y `auth: ok` el 6-dic-2026. Es una sonda
+  puntual; no acredita login, despliegue de esta rama, migraciones, TOTP ni el humo posdespliegue.
 - La comparación ASVS reconoce el mapeo oficial v4.0.3↔5.0.0 y anota la discrepancia de 127/128 L1 entre el
   CSV v4.0.3 y la guía de migración de OWASP.
-- La fe de erratas 25–32 deja declarados los huecos de tendencia KPI, estrés de sync, registro diferido, diagramas,
+- La fe de erratas 25–33 deja declarados los huecos de tendencia KPI, estrés de sync, registro diferido, diagramas,
   medición de capacidad y compatibilidad física. No se encontró un issue abierto para estos puntos; no se creó uno.
+- El cruce del diagnóstico del 5-dic confirma que el candidato incluye el botón de reporte, la auditoría CU-10,
+  borrador en `sessionStorage`, CP-01/06, CU-16 y guía A4. `solicitante_cargo` y `dias_espera` se capturan como
+  opcionales; `edad` y `prevision` siguen fuera del alta. La base fija la hora de recepción al guardar; el alta no la
+  precarga.
+  El candidato aún no se integra a `develop`.
 - La sección 5 de `docs/defensa.md` contiene evidencia de PRs y reconoce que no hay minutas semanales ni rotación
   formal acreditadas. No se reconstruyen minutas retrospectivas.
 

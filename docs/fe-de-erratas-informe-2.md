@@ -209,9 +209,11 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 29. **Diagramas BPMN y complementarios (EC-10).**
     - Ubicación: §6.3.1, §6.3.2 y Tabla 42.
-    - Estado real: `docs/diagramas/` contiene diagramas de componentes, estados, modelo de datos y flujo de
-      traslado. No incluye los BPMN P1–P3 ni diagramas dedicados de casos de uso y despliegue.
-    - Evidencia: `docs/diagramas/README.md`.
+    - Estado real al 6-dic-2026: `docs/diagramas/` incluye síntesis BPMN de P1–P3, tres diagramas de casos de uso
+      y una vista UML de despliegue. Los BPMN no expanden SP 1.3, SP 2.2 ni SP 3.1; ninguna vista fue validada
+      por la contraparte institucional (G2). El Informe 2 dice que se generarían desde scripts; estos SVG se
+      mantienen a mano conforme a la convención vigente del repositorio.
+    - Evidencia: `docs/diagramas/README.md`, fuentes de cada figura y documentación enlazada en cada SVG.
 
 30. **Monitoreo, capacidad y reversión.**
     - Ubicación: Tablas 6, 9, 21 y 38.
@@ -225,11 +227,17 @@ erratas se adjunta al informe; no reemplaza su texto.
       en Android físico con Chrome ni de prueba de consola en Edge de escritorio.
     - Evidencia: `docs/requisitos.md`, sección «Prueba móvil en producción».
 
-32. **Edad y previsión en el alta.**
+32. **Campos del Anexo E en el alta.**
     - Ubicación: Anexo E, Tabla 28; Informe 2, Tablas 47–48.
-    - Estado real: `edad` y `prevision` están modelados, pero el formulario piloto no los captura ni muestra. La
-      revisión no añade esos campos al alta; deben declararse fuera del formulario piloto.
-    - Evidencia: `src/db/schema.ts` y `src/components/consola/FormularioAltaSolicitud.tsx`.
+    - Estado real: `edad` y `prevision` están modelados, pero el formulario piloto no los captura ni muestra.
+      `solicitante_cargo` y `dias_espera` son opcionales y sí se capturan en el formulario.
+    - Evidencia: `src/db/schema.ts`; `src/components/consola/FormularioAltaSolicitud.tsx`.
+
+33. **Fecha y hora al abrir el alta (CU-02, paso 2).**
+    - Dice: la fecha y hora actuales se precargan en el formulario.
+    - Estado real: el formulario no muestra ese campo. La RPC registra `recibida_en` y `creada_en` con la hora de
+      la base al insertar la solicitud; no es una fecha editable ni visible antes de guardar.
+    - Evidencia: `supabase/migrations/00072_alta_campos_logisticos.sql`; `src/db/schema.ts`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

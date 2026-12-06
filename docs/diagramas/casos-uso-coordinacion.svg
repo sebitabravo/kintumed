@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 930" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Casos de uso · coordinación y despacho</title>
+  <desc id="desc">Actores y casos de uso de coordinación y despacho descritos en la Tabla 13
+    del Informe 2, dentro de la consola web.</desc>
+  <defs>
+    <style>
+      text { fill: #1B2140; font: 400 18px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 30px; font-weight: 600; }
+      .subtitulo { fill: #363D5C; font-size: 17px; }
+      .limite { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .elipse { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 2; }
+      .actor { fill: none; stroke: #1B2140; stroke-width: 2.5; stroke-linecap: round; }
+      .asociacion { fill: none; stroke: #6A7194; stroke-width: 1.7; }
+      .caso { text-anchor: middle; font-size: 16px; font-weight: 600; }
+      .etiqueta { fill: #363D5C; font-size: 15px; }
+    </style>
+  </defs>
+  <rect width="1500" height="930" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">Casos de uso · coordinación y despacho</text>
+  <text class="subtitulo" x="32" y="74">CU-02–CU-10 · consola web · CU-08/CU-10 compartidos con supervisión.</text>
+  <rect class="limite" x="280" y="115" width="960" height="740" rx="18"/>
+  <text x="310" y="150" font-weight="600">Kintumed · Consola web</text>
+  <g aria-label="Operadora de turno">
+    <circle class="actor" cx="130" cy="340" r="14"/>
+    <path class="actor" d="M 130 354 V 402 M 100 374 H 160 M 130 402 L 105 435 M 130 402 L 155 435"/>
+    <text class="etiqueta" x="130" y="463" text-anchor="middle">Operadora</text>
+    <text class="etiqueta" x="130" y="483" text-anchor="middle">de turno</text>
+  </g>
+  <g aria-label="Gestor de cama">
+    <circle class="actor" cx="130" cy="680" r="14"/>
+    <path class="actor" d="M 130 694 V 742 M 100 714 H 160 M 130 742 L 105 775 M 130 742 L 155 775"/>
+    <text class="etiqueta" x="130" y="805" text-anchor="middle">Gestor de cama</text>
+  </g>
+  <g aria-label="Jefatura de la unidad">
+    <circle class="actor" cx="1380" cy="680" r="14"/>
+    <path class="actor" d="M 1380 694 V 742 M 1350 714 H 1410 M 1380 742 L 1355 775 M 1380 742 L 1405 775"/>
+    <text class="etiqueta" x="1380" y="805" text-anchor="middle">Jefatura</text>
+  </g>
+  <path class="asociacion" d="M 160 370 L 420 205 M 160 370 L 420 300 M 160 370 L 420 395"/>
+  <path class="asociacion" d="M 160 370 L 420 490 M 160 370 L 420 585 M 160 370 L 420 680"/>
+  <path class="asociacion" d="M 160 370 L 820 360 M 160 370 L 820 540"/>
+  <path class="asociacion" d="M 160 710 L 820 205 M 160 710 L 820 360 M 160 710 L 820 540"/>
+  <path class="asociacion" d="M 1350 710 L 1080 360 M 1350 710 L 1080 540"/>
+  <ellipse class="elipse" cx="550" cy="205" rx="130" ry="34"/>
+  <text class="caso" x="550" y="201">
+    <tspan x="550">CU-02 Registrar</tspan>
+    <tspan x="550" dy="19">solicitud</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="300" rx="130" ry="34"/>
+  <text class="caso" x="550" y="296">
+    <tspan x="550">CU-03 Evaluar</tspan>
+    <tspan x="550" dy="19">factibilidad</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="395" rx="130" ry="34"/>
+  <text class="caso" x="550" y="391">
+    <tspan x="550">CU-04 Rechazar</tspan>
+    <tspan x="550" dy="19">con motivo</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="490" rx="130" ry="34"/>
+  <text class="caso" x="550" y="486">
+    <tspan x="550">CU-06 Programar</tspan>
+    <tspan x="550" dy="19">traslado</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="585" rx="130" ry="34"/>
+  <text class="caso" x="550" y="581">
+    <tspan x="550">CU-07 Asignar móvil</tspan>
+    <tspan x="550" dy="19">y tripulación</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="680" rx="130" ry="34"/>
+  <text class="caso" x="550" y="676">
+    <tspan x="550">CU-09 Suspender</tspan>
+    <tspan x="550" dy="19">traslado</tspan>
+  </text>
+  <ellipse class="elipse" cx="950" cy="205" rx="130" ry="34"/>
+  <text class="caso" x="950" y="201">
+    <tspan x="950">CU-05 Gestionar</tspan>
+    <tspan x="950" dy="19">solicitud de cama</tspan>
+  </text>
+  <ellipse class="elipse" cx="950" cy="360" rx="130" ry="34"/>
+  <text class="caso" x="950" y="356">
+    <tspan x="950">CU-08 Consultar</tspan>
+    <tspan x="950" dy="19">bandeja</tspan>
+  </text>
+  <ellipse class="elipse" cx="950" cy="540" rx="130" ry="34"/>
+  <text class="caso" x="950" y="536">
+    <tspan x="950">CU-10 Consultar</tspan>
+    <tspan x="950" dy="19">historial</tspan>
+  </text>
+  <text class="etiqueta" x="32" y="890">Tabla 13. CU-01 común omitido; CU-08/CU-10 se repiten en supervisión.</text>
+  <text class="etiqueta" x="930" y="890">IDs de referencia; brechas en docs/fe-de-erratas-informe-2.md.</text>
+</svg>

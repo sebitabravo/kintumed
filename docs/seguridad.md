@@ -4,7 +4,7 @@ Para límites de negocio, superficies y riesgos del piloto, consulte el [modelo 
 
 Prueba del plan del Informe 2. **No ejecutar contra producción**, servicios de terceros ni con datos reales.
 Por defecto el script solo acepta una URL HTTP(S) de `127.0.0.1` o `localhost`, sin credenciales, consulta ni
-fragmento. Usa un contexto de Docker local y datos sintéticos, incluso para el baseline de staging.
+fragmento. El baseline documentado es local y usa datos sintéticos. D-124 descartó staging.
 
 ## Cómo correrlo
 
@@ -34,21 +34,11 @@ La imagen predeterminada es `zaproxy/zap-stable` (Docker Hub) para evitar la den
 Docker la descarga si no está disponible localmente; no se instala con pnpm. Si ya tienes acceso autenticado
 al registro de GitHub, puedes usar `ZAP_IMAGE=ghcr.io/zaproxy/zap-stable pnpm test:zap`.
 
-## Baseline contra staging
+## Escaneo remoto (sin destino autorizado)
 
-Verifica en Vercel el dominio dedicado a staging, el commit de `develop` y que `/login` responda HTTP 200
-sin redirigir. Confirma que el origen, sus rutas públicas y sus redirecciones no apunten a producción.
-
-```bash
-ZAP_HOSTS_PERMITIDOS=staging.example.invalid \
-  pnpm test:zap --permitir-remoto https://staging.example.invalid/login
-```
-
-Puedes usar `ZAP_ALLOW_REMOTE=1` en vez de `--permitir-remoto`. En ambos casos se exige HTTPS y un hostname
-exacto de `ZAP_HOSTS_PERMITIDOS` (lista separada por comas, sin protocolos, puertos ni comodines). No pongas
-producción en esa lista. Aun si aparecen en ella, se rechazan `kintumed.vercel.app`, nombres con etiqueta
-`prod` o `production`, y nombres con `kintumed` fuera de `.vercel.app`. Las URLs remotas tampoco admiten
-credenciales, consultas ni fragmentos. No uses tokens de bypass. El prechequeo sigue exigiendo HTTP 200.
+D-124 descartó staging y el baseline remoto no se ejecutó. No ejecutes el modo remoto ni apuntes ZAP a producción.
+El runner conserva esa capacidad solo para un destino aislado que se autorice mediante una nueva decisión escrita;
+antes de usarla habrá que documentar el origen exacto, su aislamiento y el alcance de la corrida.
 
 ## Alcance y límites
 
@@ -134,8 +124,8 @@ La aceptación documentada abajo no modifica el resultado del control automatiza
   [Mutaciones y CSRF](#mutaciones-y-csrf).
 - **`Cross-Origin-Embedder-Policy Missing`:** habilitar esta cabecera rompería recursos de Supabase y no aporta
   beneficios a la aplicación sin un contexto aislado entre orígenes.
-- **`X-Content-Type-Options`:** el único caso restante sin `nosniff` corresponde a un recurso estático del
-  servidor de desarrollo. En la plataforma lo agrega el CDN; queda pendiente verificar la cabecera en staging.
+- **`X-Content-Type-Options`:** el caso restante sin `nosniff` corresponde a un recurso estático del servidor de
+  desarrollo. La cabecera del CDN no se verificó en producción; no hay staging desde D-124.
 
 ## Pruebas adversariales
 
@@ -174,9 +164,10 @@ También quedan defendidos y con prueba previa: XSS almacenado (el único `set:h
 `app_metadata`), usuario inactivo con JWT vigente, cruce entre tripulaciones, reenvío del mismo UUID, lote máximo
 de 50 eventos, `service_role` solo en servidor, errores sin detalles internos y enumeración de cuentas en el login.
 
-Las migraciones `00064` a `00070` están probadas en la base local. Aplicarlas en Supabase de producción es una
-decisión del dueño (trabajo humano, ver [despliegue](despliegue.md)). Mientras no se apliquen, en producción
-solo rigen las defensas de la aplicación: la cota superior de hora, el tope de cuerpo y SYNC-DEPTH.
+Las migraciones `00064` a `00070` están probadas en la base local; el dueño reportó haberlas aplicado en producción
+el 5-dic-2026, pero no se inspeccionó la base para verificarlo. No hay confirmación de `00071` ni `00072`. Hasta
+verificar el historial en la base, el alcance efectivo en producción sigue sin acreditarse; no se infiere la
+presencia de esas defensas solo por el código o por el reporte de aplicación.
 
 ## Riesgos residuales
 
@@ -208,19 +199,8 @@ No des por cumplido el gate con un reporte fallido, faltante o sin páginas rast
 solo indica que no se observaron alertas medias ni altas en el tráfico cubierto; conserva las pruebas de
 roles y RLS y la revisión manual como evidencia separada.
 
-## Evidencia de staging
+## Evidencia remota
 
-**Baseline de staging pendiente.** Ejecuta el [baseline remoto](#baseline-contra-staging) solo contra el origen
-aprobado de staging. No uses un reporte local como evidencia de staging. Consulta la
-[guía de staging](configuracion-staging.md#ejecutar-las-pruebas-de-staging).
-
-Registra aquí fecha UTC, commit, origen, rutas públicas cubiertas, imagen y digest, código de salida, conteo de
-alertas por riesgo y su revisión. Archiva `report.html`, `report.json` y los estados en `http-status.txt` en
-el espacio privado del equipo, depurados de secretos. Agrega el enlace y el veredicto, no los archivos, a este
-registro. Exige cobertura HTTP 200 en el origen aprobado y cero alertas medias o altas para declarar el gate.
-
-Para respaldar la evidencia operativa de los SLA, conserva también el resultado de CP-16, las pruebas de roles
-/RLS (incluida la asignación de tripulación para SLA-02) y la revisión de que la exportación agregada de SLA-03
-no identifique a nadie. Registra la autorización de acceso al artefacto y el resultado del checksum del ensayo
-CP-15 para SLA-01, sin adjuntar dumps ni claves. Vincula los resúmenes de
-[rendimiento y continuidad](rendimiento.md#archivo-de-evidencia-de-staging).
+No hay un baseline remoto: D-124 descartó staging y no se ejecutó un análisis contra producción. El baseline local
+está descrito arriba y no acredita las cabeceras, rutas, roles ni RLS desplegados. Una nueva decisión y un destino
+aislado autorizado son requisitos previos para cualquier evidencia remota; CP-15 sigue sin acreditarse.

@@ -14,9 +14,9 @@ desplegó producción.
 
 Con OrbStack disponible se completaron las pruebas adversariales en la base local
 ([seguridad](seguridad.md#pruebas-adversariales)). Se corrigieron los hallazgos y se dejaron como riesgo residual
-los que no se corrigen, con su motivo. El dueño aplicó `00064` a `00070` en producción el 5-dic-2026, una por
-una y con respaldo previo: el historial de `supabase_migrations` de producción solo registra desde `00061`, así
-que `supabase migration up` contra producción reintentaría las anteriores y no se usa.
+los que no se corrigen, con su motivo. El dueño reportó aplicar `00064` a `00070` en producción el 5-dic-2026,
+una por una y con respaldo previo. El historial de `supabase_migrations` solo registra desde `00061`, así que no
+se usa `supabase migration up` contra producción porque reintentaría las anteriores.
 
 El 5-dic-2026 producción estaba caída: Supabase había pausado el proyecto por 7 días sin actividad. El cron
 `/api/cron/keep-alive` respondía 401 porque Vercel no tenía `CRON_SECRET`. El dueño agregó la variable en
@@ -56,7 +56,15 @@ Production y redesplegó.
 | RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
 | Operación clínica | HHHA y responsable de privacidad | Autorizar finalidad, base de licitud, retención y tratamiento. Definir el acceso por unidad y asignación, la identidad con MFA, la revocación y la evidencia de lectura de fichas. |
 | PWA clínica y continuidad | HHHA y operación | Aprobar dispositivos gestionados, cifrado local y contingencia. Acordar RPO y RTO y acreditar restauración, TLS y cifrado con los proveedores aprobados. |
-| Capacidad y CI | Dueño del repositorio y operación | Restituir cuota de Actions (D-114) y medir en staging autorizado el commit candidato, con los umbrales de carga documentados. |
+| Capacidad y CI | Dueño y operación | Restituir Actions y acordar destino aislado; D-124 descartó staging. |
+| Producción | Dueño del repositorio | Confirmar `00071`/`00072`, TOTP y smoke posdespliegue. |
+| Monitor SLA | Dueño del repositorio | Monitor de 5 min; disponibilidad, MTBF/MTRS y uso de capacidad bajo 70 %. |
+| Compatibilidad física | Equipo | Instalar PWA en Android/Chrome; probar consola Edge con datos sintéticos. |
+| Diagramas EC-10 | Equipo | Desglosar SP 1.3/2.2/3.1 desde los Informes y validar con HHHA (G2). |
+| Demo KIN-047 | Equipo y docente | Ensayar el guion y aclarar el criterio tras D-124. |
+| Gestión del equipo | Estudiantes | Reunir minutas reales y documentar rotación si ocurrió. |
+| G2 y socialización | HHHA y docente | Validar el proceso y coordinar la entrega; G0 sigue pendiente. |
+| PI INACAP | Estudiantes | Consultar a DTT si corresponde notificar (7-dic); guardar respuesta fuera del repo. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el
 [protocolo y consentimiento](protocolo-evaluacion.md) al escenario aprobado. Sin G0 no se convoca a funcionarios

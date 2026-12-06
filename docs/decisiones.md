@@ -451,7 +451,8 @@ deja por escrito la diferencia.
 migraciones, variables y cron, y se pausa por inactividad igual que producción. Consecuencias: CP-15 (restauración
 en staging) y la línea base de ZAP en staging quedan sin acreditar; la restauración se ensaya contra la base local
 (`docs/operacion/runbooks.md`), lo que no acredita RPO ni RTO de producción. Las migraciones nuevas se prueban en
-local y se aplican a producción una por una, con respaldo previo (`docs/TODO-de-la-IA.md`).
+local y se aplican a producción una por una, con respaldo previo (`docs/TODO-de-la-IA.md`). Esta decisión deja sin
+efecto para el piloto la referencia a staging de D-34.
 
 ### D-125
 

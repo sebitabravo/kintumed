@@ -46,12 +46,12 @@ separa la captura del envío para los escenarios sintéticos sin señal y el acc
 - **Entornos.** Astro se configura en modo servidor con adaptador Vercel (`astro.config.mjs:47-55`). Vercel y Supabase
   gestionado son el destino previsto, no un despliegue acreditado (ADR-03,
   `docs/adr/0003-postgresql-supabase-vercel.md:5-19`; `docs/despliegue.md:3-17`). Para desarrollo se describe
-  Supabase CLI en Docker, DDL de Drizzle antes de las
-  migraciones de Supabase y una semilla fija de 200 casos sintéticos (`docs/configuracion-supabase.md:48-67`).
+  Supabase CLI en Docker, DDL de Drizzle antes de las migraciones de Supabase y una semilla fija de 200 casos
+  sintéticos ([configuración de Supabase](configuracion-supabase.md)).
 
-**Pendiente de validación con la unidad / el docente:** el equipo técnico debe aportar evidencia de despliegue y
-pruebas en staging con datos sintéticos (KIN-034 y KIN-031). El docente debe revisar esa evidencia; el protocolo de
-carga existente no acredita resultados en staging (`docs/despliegue.md:3`, `docs/rendimiento.md:46-58`).
+**Pendiente de validación con la unidad / el docente:** KIN-034 está cerrada; D-124 descartó staging.
+KIN-031 acredita solo la carga descrita en `docs/rendimiento.md`; no hay validación en un entorno aislado ni prueba de
+estrés de `/api/sync`. El docente debe revisar la evidencia disponible antes de atribuir resultados al piloto.
 
 ## 2. Operativa
 
@@ -71,8 +71,8 @@ Los SLA-01 a SLA-03 son propuestas, no compromisos de la unidad
 
 **Pendiente de validación con la unidad / el docente:** la contraparte de la unidad debe confirmar el flujo y quién
 asumiría soporte, alertas y recuperación. El docente y la unidad deben validar el protocolo de evaluación (KIN-035)
-y el equipo aportar los resultados de usabilidad (KIN-036); el ensayo de recuperación en staging requiere evidencia
-del equipo técnico (`docs/decisiones.md:396-405`, `docs/requisitos.md#alcance-de-la-evidencia-atribuida`,
+y el equipo aportar los resultados de usabilidad (KIN-036); CP-15 y la recuperación remota siguen sin acreditar
+porque D-124 descartó staging (`docs/decisiones.md:396-405`, `docs/requisitos.md#alcance-de-la-evidencia-atribuida`,
 `docs/despliegue.md:123-124`).
 
 ## 3. Económica
@@ -84,7 +84,8 @@ infraestructura gestionada reduce las tareas de administración directa, pero no
 
 - **Piloto sintético: $0** de planes de infraestructura, según el criterio de #55 para el Informe 2, Tabla 6.
   Vercel Hobby y Supabase Free son los planes previstos (`docs/despliegue.md:5-10`,
-  `docs/configuracion-supabase.md:5-16`). El monto no es una medición ni valora trabajo, equipos o conectividad.
+  [configuración de Supabase](configuracion-supabase.md)). El monto no es una medición ni valora trabajo, equipos o
+  conectividad.
 - **Implementación institucional: ~$50.006/mes** como estimación del Informe 2, Tabla 6, para Vercel Pro y Supabase
   Pro (#55; `docs/despliegue.md:161-163`). No es una factura, una cotización vigente ni un presupuesto aprobado.
 - **Frente a un VPS autoadministrado:** el ADR-03 descartó esa opción para minimizar la operación en un equipo de dos

@@ -32,7 +32,7 @@ verificar el flujo completo o producción. Cada brecha lleva una decisión: *ant
 | Categoría | Estado | Evidencia en el repositorio | Decisión |
 |---|---|---|---|
 | A01 Control de acceso roto | Cumple | Doble autorización: `REGLAS_RUTAS_ROLES` en `src/middleware.ts` y RLS (`supabase/migrations/00001_rls_por_roles.sql`). Pruebas en `tests/integration/rls.test.ts` y `tests/e2e/matriz-roles.spec.ts`. | Mantener. |
-| A02 Configuración de seguridad incorrecta | Parcial | Cabeceras en `astro.config.mjs`. `script-src` admite `'unsafe-inline'` (`docs/seguridad.md`). Baseline de ZAP en staging pendiente. | Post-defensa: quitar `'unsafe-inline'` con hashes o nonces, porque obliga a revisar el arranque de las islas. |
+| A02 Configuración | Parcial | CSP usa `'unsafe-inline'`; sin ZAP remoto (D-124). | Evaluar nonces tras defensa. |
 | A03 Fallos en la cadena de suministro | Parcial | `pnpm audit --audit-level moderate` en CI. `minimumReleaseAge: 4320` en `pnpm-workspace.yaml`. Dependabot con cooldown de 3 días (`.github/dependabot.yml`). Ver §5 sobre el lockfile. | Revisar el lockfile después de la defensa. |
 | A04 Fallos criptográficos | Parcial | TLS lo proveen Vercel y Supabase. HMAC para la bitácora de login (`AUDIT_HMAC_KEY`). La cola IndexedDB queda en claro en el teléfono (riesgo S-10 en `docs/defensa.md`). | Post-defensa: cifrar la cola exige gestión de claves y un modelo de amenaza del dispositivo. Los datos del piloto son sintéticos. |
 | A05 Inyección | Cumple | Drizzle y RPC parametrizados. Validación Zod en los bordes. `tests/integration/buenas-practicas-bd.test.ts`. | Mantener. |
@@ -57,9 +57,9 @@ y OWASP Authentication Cheat Sheet (<https://cheatsheetseries.owasp.org/cheatshe
 | MFA admin | Integrado, verificación pendiente | TOTP local; middleware exige AAL2. Sin E2E o prod. | V4.3.1 |
 | MFA por teléfono | No aplica | Supabase lo cobra como complemento Advanced MFA Phone (`https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone`). | No contratar. TOTP cubre el requisito sin costo. |
 | Límite de intentos de inicio de sesión | Parcial | Por defecto, Supabase permite 30 solicitudes de inicio de sesión cada 5 min por IP (<https://supabase.com/docs/guides/auth/rate-limits>). La app suma bloqueo por cuenta (D-38). | Post-defensa: límite global, que requiere cuenta externa. |
-| Cambio de clave | Integrado, verificación pendiente | Sin E2E/prod.; exige clave actual. | V2.1.5–6 |
+| Cambio de clave | Cumple | UI/API y pruebas de servicio y endpoint; producción no verificada. | V2.1.5–6 |
 | Recuperación de contraseña | No aplica hoy | La aplicación no la ofrece. | Si se agrega, el SMTP integrado de Supabase admite 2 correos por hora y no es para producción (<https://supabase.com/docs/guides/auth/auth-smtp>). Requiere SMTP propio: cuenta externa. |
-| Clave inicial | Integrado, verificación pendiente | `randomInt`, 16 caracteres; entrega no verificada. | V2.3.1 |
+| Clave inicial | Cumple | `randomInt`, 16 caracteres; el alta exige el cambio inicial. | V2.3.1 |
 
 ## 4. Almacenamiento de contraseñas
 
@@ -72,23 +72,22 @@ Fuentes: <https://supabase.com/docs/guides/security/production-checklist> y <htt
 
 | Práctica | Estado | Evidencia | Decisión |
 |---|---|---|---|
-| RLS en las tablas expuestas | Parcial | Migraciones con RLS (`supabase/migrations/`) y pruebas en `tests/integration/rls.test.ts`. En producción, las migraciones 00064 a 00070 están pendientes según `docs/seguridad.md`. | Antes de la defensa: aplicar y verificar en producción, según el procedimiento de `docs/despliegue.md`. |
+| RLS prod | Parcial | `00064`–`00070` reportadas; `00071`–`00072` sin confirmar. | Verificar historial. |
 | `service_role` solo en el servidor | Cumple | `src/lib/supabase/admin.ts`. Las islas usan `anon` con RLS (AGENTS.md). | Mantener. |
 | Realtime y eventos DELETE | No aplica hoy | No hay suscripciones `postgres_changes` en `src/` (búsqueda literal). La documentación de Supabase indica que RLS no filtra los eventos DELETE de esas suscripciones (<https://supabase.com/docs/guides/security/production-checklist>). | Si la bandeja usa `postgres_changes` en el futuro, el filtro debe hacerse en otro canal. |
 | Restricciones de red y SSL | No verificado | `network_restrictions` deshabilitado en `supabase/config.toml`. La configuración de producción está en el panel. | Trabajo humano en el panel. |
 | SMTP propio | No aplica hoy | La app no envía correos: las cuentas se crean con `email_confirm`. | Ver §3 si se agrega recuperación. |
 | Límites de tasa de Auth | Parcial | Valores por defecto (ver §3). No revisados en producción. | Revisar en el panel. |
-| Respaldos | Parcial | El plan Free no tiene respaldos automáticos (<https://supabase.com/kb/faqs/platform/free-plan-backups>). El workflow `backup.yml` está deshabilitado por D-114 (`KIN_BACKUP_ENABLED`). Hoy el respaldo es manual con `scripts/db/backup.sh`. No hay una restauración probada. | Antes de la defensa: ejecutar `scripts/db/verify-restore.sh` contra una base local aislada y dejar constancia. No se ejecutó en esta revisión. |
+| Backup | Parcial | Cifrado y restore local probados; Free sin copia automática. | CP-15 y RPO remoto sin acreditar. |
 | Recuperación a un punto en el tiempo (PITR) | No contratado | Complemento de pago (<https://supabase.com/docs/guides/platform/backups>). | Plan Pro, decisión de costo (Informe 2, tabla 6). |
 | Pausa por inactividad (plan Free) | Parcial | Un proyecto Free se pausa tras una semana de baja actividad (<https://supabase.com/docs/guides/platform/free-project-pausing>). Mitigación: monitor sobre `/api/health` (KIN-030, trabajo humano). | Mantener el monitor. |
-
-Nota sobre `docs/configuracion-supabase.md`: su frase «pg_dump nocturno desde GitHub Actions (KIN-033)» no corresponde al
-estado actual, porque el workflow está deshabilitado (D-114). Corregirla queda pendiente fuera de este documento.
 
 ## 6. Vercel: HTTPS y cabeceras
 
 - **HSTS.** Vercel la envía por defecto. Según su documentación, el valor por defecto es `max-age=63072000` (<https://vercel.com/docs/headers/response-headers>). En `*.vercel.app` añade `includeSubDomains` y `preload` (<https://vercel.com/docs/headers/security-headers>).
-- **Kintumed.** `astro.config.mjs` envía `max-age=31536000; includeSubDomains` solo en build de producción (`mode === "production"`). No pide `preload`, porque la inclusión en las listas de navegadores es difícil de revertir. Como Vercel también la envía, **el valor efectivo debe verse en la URL de producción** con `curl -sI`. No se verificó en esta revisión.
+- **Kintumed.** `astro.config.mjs` envía `max-age=31536000; includeSubDomains` solo en build de producción
+  (`mode === "production"`). No pide `preload`, porque es difícil de revertir. HSTS se confirmó el 5-dic-2026
+  en rutas 200, 302 y 404; esto no sustituye una revisión completa de cabeceras.
 - **Otras cabeceras.** CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy` se definen en `astro.config.mjs` y se escriben en las rutas de `.vercel/output/config.json`. Estado: Cumple en el repositorio; verificar en producción.
 
 ## 7. Astro
@@ -104,9 +103,10 @@ estado actual, porque el workflow está deshabilitado (D-114). Corregirla queda 
 
 ## 9. Errores e identificador de petición
 
-- **Identificador de petición.** Integrado en `src/middleware.ts`: cabecera `X-Request-Id` en las respuestas que pasan por el middleware, y campo `idPeticion` en los 5xx JSON. El registro de errores no controlados del middleware incluye el identificador. Lo generan `src/lib/peticion.ts` (12 caracteres hexadecimales, `crypto.getRandomValues`) y su prueba. La interfaz no lo muestra al usuario. Los `console.error` de los endpoints (`src/pages/api/sync.ts`, `src/pages/api/auth/login.ts`) no incluyen el identificador: queda pendiente.
-- **Página de error.** No existe `src/pages/500.astro`. Astro muestra su página por defecto.
-- **Mapeo a V7.4.1.** Sigue en **Parcial** hasta que el identificador llegue al usuario o a soporte.
+- **Identificador de petición.** `src/middleware.ts` añade `X-Request-Id` y lo incluye en respuestas JSON 5xx.
+  «Reportar problema» permite copiarlo (`src/components/ui/ReportarProblema.astro`); errores no controlados se
+  registran con el mismo ID. Los rechazos controlados de `/api/sync` no llevan ese ID.
+- **Mapeo a V7.4.1.** El reporte y los 5xx exponen el ID. La página HTML 500 usa la página predeterminada de Astro.
 
 ## 10. Accesibilidad (WCAG 2.2 AA)
 
@@ -135,8 +135,10 @@ Propuesta del revisor, ordenada por prioridad. Ninguna iniciativa se implementa 
 | 7 | Web Push | Avisos fuera de la aplicación. | Fuera del Stack de AGENTS.md. Requiere servicio de push, claves VAPID y aprobación. | Issue y decisión del dueño. |
 | 8 | FHIR cl-core y DEIS | Integración con registros institucionales. | Bloqueado por el gate G0 (sin conexión al hospital). | No antes de G0. |
 
-## 12. Qué no se midió
+## 12. Qué no se midió en esta revisión
 
-- No hay mediciones de rendimiento. No se ejecutó ninguna prueba de integración, E2E ni de restauración en esta revisión.
-- No se verificaron producción ni staging. Los valores de Supabase y Vercel vienen de su documentación pública.
+- `docs/rendimiento.md` conserva mediciones de k6 y Lighthouse; no se ejecutó una nueva medición ni se hizo un escaneo
+  completo o una prueba remota de restauración.
+- No se inspeccionó la base ni el panel de producción y no hay staging por D-124. Un GET de solo lectura a
+  `/api/health` respondió `ok` el 6-dic-2026; HSTS se confirmó en rutas seleccionadas el 5-dic.
 - Los estados de MFA, cambio de contraseña e identificador de petición reflejan el estado de la rama en la fecha de revisión.

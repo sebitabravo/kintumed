@@ -8,10 +8,11 @@ privilegiadas, limitar la degradación del servicio y ensayar la recuperación d
 
 ## Alcance y supuestos
 
-- Corte del 5-dic-2026. Se evalúa el código candidato con evidencia de integración sobre PostgreSQL local.
+- Corte del 6-dic-2026. Se evalúa el código candidato con evidencia de integración sobre PostgreSQL local.
   La aplicación efectiva de migraciones y ajustes de plataforma se acredita por entorno.
 - Piloto académico público por HTTPS, con cuentas controladas por el equipo, datos exclusivamente sintéticos y
-  sin integración institucional. Un cambio de alcance clínico exige G0 y una revisión del modelo.
+  sin integración institucional. D-124 define producción como único entorno remoto; staging se descartó. Un cambio
+  de alcance clínico exige G0 y una revisión del modelo.
   [ADR-06](adr/0006-sin-integracion-hhha.md)
 - Se cubren Astro, consola y PWA, Supabase, cola local, respaldos y CI. La evaluación de disponibilidad
   depende del monitor y de la recuperación verificados en el entorno del piloto.
@@ -39,7 +40,7 @@ flowchart LR
 | Navegador → Astro | HTTPS, cookies de sesión, RBAC y validación de origen y datos. [Middleware](../src/middleware.ts) · [Origen](../src/lib/origen.ts) |
 | Astro → Supabase | Las consultas de usuario aplican RLS y las RPC sensibles revalidan actor y rol. La credencial de servicio vive en servidor. [ADR-05](adr/0005-autorizacion-doble-rbac-rls.md) · [Cliente administrativo](../src/lib/supabase/admin.ts) |
 | Dispositivo → almacenamiento local y sync | La cola separa usuarios. El servidor valida lote y acceso a la atención, y concilia por UUID. [Cola](../src/lib/sync/store-cola.ts) · [Sync](../src/pages/api/sync.ts) |
-| PostgreSQL → respaldo y CI → despliegue | El dump de `public` se cifra para una clave pública age. El humo usa una cuenta sintética y el alias de producción. [Respaldo](../.github/workflows/backup.yml) · [Humo](../.github/workflows/smoke.yml) |
+| Respaldo y despliegue | Copia manual cifrada; workflow deshabilitado. Smoke sin corrida acreditada (D-114). |
 
 ## Activos y objetivos
 
@@ -75,7 +76,7 @@ El modelo supone que el equipo controla las plataformas y las claves.
 | TM-004 | Pérdida de red, fallo de cola o sesión vencida en un equipo compartido. | Reintentos, caché asociada a sesión y aviso de pendientes. [Sync E2E](../tests/e2e/sync-kin023.spec.ts) · [Vencimiento](../tests/e2e/pwa-kin016.spec.ts) | IndexedDB guarda en claro. Contrastar pendientes en el equipo original y aplicar contingencia en papel. | Media por cobertura variable / Medio / Media |
 | TM-005 | Captura de texto identificatorio o publicación de agregados con poca muestra. | Código sintético, filtro en alta y PostgreSQL, supresión RNF-12. [Texto libre](../tests/integration/pii-evasiones.test.ts) · [Exportación](../tests/integration/exportacion-estadistica.test.ts) | Revalidar supresión si cambian filtros, datos o indicadores. | Baja por alcance sintético / Alto si cambia el dato / Media |
 | TM-006 | Carga excesiva degrada acceso, consultas o sincronización. | Login ≤ 16 KiB, sync ≤ 128 KiB y 50 eventos por lote, presupuesto de filas en indicadores. [Login](../src/pages/api/auth/login.ts) · [Sync](../src/pages/api/sync.ts) · [Topes](../src/lib/sync/constantes.ts) · [Indicadores](../src/lib/supabase/kpi.ts) | Sigue pendiente el límite de tasa global. Medir errores y saturación en un entorno sintético autorizado. | Media por capacidad acotada / Alto / Alta |
-| TM-007 | Una copia inutilizable, pérdida de clave o regresión impide verificar o recuperar el servicio. | age, checksum, restauración local de 35 tablas y humo de salud, login y bandeja. [Restauración](../scripts/db/verify-restore.sh) · [Humo](../tests/smoke/piloto.spec.ts) | Confirmar cuota, retención, custodia, recuperación desde el artefacto autorizado y reversión. | Media por dependencias operativas / Alto / Alta |
+| TM-007 | Copia/clave perdida. | age y hash; restore local probado. | Remoto/reversión sin ensayo. | Media/Alto/Alta |
 
 ## Calibración y revisión
 

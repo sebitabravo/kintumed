@@ -2,7 +2,7 @@
 
 Piloto académico con datos exclusivamente sintéticos, sin uso clínico ni conexión al hospital. Issue #57;
 las dependencias #31, #32 y #33 están cerradas. El guion está verificado contra el repositorio, no ensayado
-ni grabado en staging. La duración de abajo es el presupuesto, no una medición.
+ni grabado. D-124 descartó staging; la duración de abajo es el presupuesto, no una medición.
 
 ## Índice
 
@@ -16,8 +16,9 @@ ni grabado en staging. La duración de abajo es el presupuesto, no una medición
 ## Guion cronometrado
 
 El equipo confirma quién presenta y en qué dispositivo. Reparto propuesto: operadora, gestor de cama y jefatura
-usan perfiles de navegador separados en el equipo de proyección; tripulación usa Chrome en Android para el ensayo
-de staging (ADR-01). Para la práctica local se puede usar un perfil Chrome separado con modo sin conexión.
+usan perfiles de navegador separados en el equipo de proyección; la tripulación debe probarse en Chrome de Android
+físico, requisito aún no acreditado (ADR-01). Para la práctica local se puede usar un perfil Chrome separado con
+modo sin conexión.
 Una persona controla el reloj y comparte la ventana activa. Gestor, tripulación y jefatura entran antes de empezar;
 la operadora deja abierto el login. Cortar cada bloque en su marca, incluso si se activa el plan B.
 
@@ -169,13 +170,12 @@ base no vigente. Algunos móviles sembrados además tienen atenciones abiertas: 
    para verificar control del Service Worker y que la copia se abre en modo sin conexión. Reconectar. La FAT nueva
    se abre con red en su bloque antes de cortar la señal. Probar el visor XLSX, el rango y el respaldo sin red.
 
-### Staging
+### Ensayo remoto (no disponible)
 
-El ensayo requerido es en el Preview HTTPS de `develop` con base y cuentas de staging aisladas para demo.
-`pnpm db:seed` rechaza destinos remotos. El repo no documenta una carga aprobada de esos 200 casos en staging
-(`rendimiento.md`, «Staging»); no redirigir la CLI, no usar un túnel y no cargar nada en producción. El dueño
-confirma el despliegue y el procedimiento de carga y reposición sintética antes de usar el guion allí. Hasta
-entonces la preparación reproducible es local y no sustituye el ensayo de staging.
+D-124 descartó staging. No hay un ensayo remoto aprobado ni se ha acreditado KIN-047; no apuntes este guion a
+producción ni cargues allí el dataset. La práctica local puede preparar la presentación, pero no sustituye la
+revisión de la demo que requiera el docente. Una nueva prueba remota requiere una decisión escrita, un destino
+aislado autorizado y una carga sintética aprobada.
 
 ## Reposición del entorno
 
@@ -187,8 +187,8 @@ entonces la preparación reproducible es local y no sustituye el ensayo de stagi
    eventos o hitos inmutables, aborta; no ejecutar `supabase db reset` directo.
 3. Para quedar en la misma línea base local, solo el dueño y con confirmación explícita del destino desechable
    `127.0.0.1:54322`: `pnpm exec supabase stop --no-backup` borra sus volúmenes. Repetir los pasos 1 a 6: migraciones,
-   semilla, Auth, base/móvil y perfiles listos. Usar perfiles de navegador de demo limpios para el nuevo ensayo,
-   nunca limpiar perfiles con cola pendiente. No tocar staging compartido ni producción ni aplicarles este comando.
+   semilla, Auth, base/móvil y perfiles listos. Usar perfiles de navegador de demo limpios para la práctica local,
+   nunca limpiar perfiles con cola pendiente. No apuntar este comando a producción ni a destinos compartidos.
 
 ## Plan B
 
@@ -231,6 +231,7 @@ No sumar los 80 s al guion: reproducir solo el tramo que quepa en el bloque y se
   `persistencia.ts` y `entorno.ts`; especificación del Excel: `docs/especificacion-exportacion.md`.
 - Pendiente del equipo: contrastar el volumen con la especificación de la unidad sin pedir sus filas y cotejar
   los escenarios del plan de respaldo del Informe 1. No se verificó ese plan en el repositorio.
-- Pendiente tras preparar staging: registrar fecha, commit, origen, dispositivo y navegador, responsables, folio/FAT,
-  tiempos por bloque, resultado real de sincronización y cierre, XLSX y ubicación de la grabación. Obtener revisión
-  del docente. No usar el video histórico como ensayo de KIN-047 ni dar por medido el tiempo de respuesta.
+- Pendiente de ensayo y revisión docente: registrar fecha, commit, origen autorizado, dispositivo y navegador,
+  responsables, folio/FAT, tiempos por bloque, resultado real de sincronización y cierre, XLSX y ubicación de la
+  grabación. D-124 descartó staging; no sustituirlo por producción. No usar el video histórico como ensayo de
+  KIN-047 ni dar por medido el tiempo de respuesta.

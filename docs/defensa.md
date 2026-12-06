@@ -94,7 +94,7 @@ La guía pide evaluar técnica, operativa, económica, legal y ambiental. Dónde
 
 | Evaluación | Dónde está la evidencia | Estado honesto |
 |---|---|---|
-| Técnica | `docs/sustentabilidad.md` §1; `docs/modelo.md`; `docs/adr/` (seis ADR); `docs/rendimiento.md`, «Resultados en producción» | Diseño y pruebas en el repositorio. El despliegue en staging no está verificado. |
+| Técnica | `docs/modelo.md`, ADR y rendimiento | D-124 descartó staging; candidato sin verificar en producción. |
 | Operativa | `docs/sustentabilidad.md` §2; `docs/despliegue.md`; `docs/operacion/` | Procedimientos escritos. El mapa del proceso aún no está validado por la unidad (G2). |
 | Económica | Informe 2, §2.1.6 (Tablas 6 y 7); `docs/sustentabilidad.md` §3 | Piloto: $0 en infraestructura. Implementación: ≈ $50.006/mes, precio de lista, no cotización. |
 | Legal | `docs/sustentabilidad.md` §4; `docs/decisiones.md` (D-16 y la fila de G0) | Revisión documental, no dictamen. Sin autorización del HHHA (G0). |
@@ -124,13 +124,16 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | Estándar | Uso en Kintumed | Estado honesto |
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
-| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 57 Cumple · 5 integrados con verificación pendiente · 33 Parcial · 6 No cumple · 26 No aplica. Sin certificación. |
+| ASVS 4.0.3 L1 | `docs/asvs-l1.md` | Revisión interna; sin certificación. |
 | WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
-| ISO/IEC/IEEE 29119-3 | Estructura del plan de pruebas (Informe 2, §5.1). | Estructura adoptada. Ejecución incompleta: falta staging y falta la evaluación de F6. |
-| ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restauración no validada. |
+| ISO/IEC/IEEE 29119-3 | Estructura del plan (Informe 2, §5.1). | Incompleto: CP-15 y F6; D-124 descartó staging. |
+| ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restore remoto sin validar. |
 | ISO 8601 | Marcas de tiempo en UTC (Informe 2). | Declarado. No auditado en esta revisión. |
+
+La matriz ASVS revisa 127 IDs: 61 Cumple, 2 integrados con verificación pendiente, 32 Parcial, 6 No cumple y
+26 No aplica.
 
 ## 3. Evidencia de seguridad para el examinador
 
@@ -142,8 +145,9 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
   alto** siguen aceptadas
   (`docs/seguridad.md`, «Resultados del baseline local»). Según ese documento, con esas tres el control no queda
   aprobado.
-  El baseline de staging está pendiente.
-- **Migraciones:** el dueño registró la aplicación de `00064` a `00070` en producción el 5-dic-2026. La aplicación de `00071` en producción requiere confirmación (ver `docs/TODO-de-la-IA.md`).
+  No hay baseline remoto; D-124 descartó staging.
+- **Migraciones:** el dueño reportó aplicar `00064`–`00070` en producción el 5-dic-2026; no hay verificación
+  independiente. `00071` y `00072` requieren confirmación (ver `docs/TODO-de-la-IA.md`).
 
 ## 4. ES4 · Criterio 3.1.3 · Decisiones técnicas y de gestión con ética
 
@@ -210,21 +214,18 @@ Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.ina
    cumplimiento de 5.0.0. V6 es Authentication y V7 es Session Management; MFA se exige desde L2.
    [Guía oficial de migración](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x05-For-Users-Of-4.0.md)
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
-   local tiene
-   tres alertas de riesgo medio aceptadas y el de staging está pendiente. No decir que la aplicación está aprobada.
+   local tiene tres alertas de riesgo medio aceptadas; D-124 descartó staging y no hay análisis remoto acreditado.
+   No decir que la aplicación está aprobada.
 6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Falta». Sin autorización escrita del
    HHHA
    (G0), no hay sesiones con personal de la unidad. La alternativa con estudiantes (KIN-041) requiere que el docente la
    habilite.
    Las metas de tiempo (KPI-P2 ≤ 2 min) son metas, no resultados.
-7. **¿Hay un ambiente de staging?** Está documentado en `docs/configuracion-staging.md`, pero el baseline de ZAP en
-   staging y la
-   verificación de cabeceras reales siguen pendientes.
-8. **¿Tienen respaldos?** El workflow `backup.yml` solo se ejecuta a mano y está deshabilitado por la cuota de Actions
-   (D-114).
-   Hay un script `scripts/db/backup.sh` que se corre manualmente. **La restauración no está validada**, así que el RPO
-   de 24 h
-   es una meta. Decirlo así.
+7. **¿Hay un ambiente de staging?** No. D-124 descartó staging para el piloto; `docs/configuracion-staging.md` se
+   conserva como guía histórica y no debe ejecutarse.
+8. **¿Tienen respaldos?** Hay un respaldo manual cifrado y una restauración local probada de 35 tablas. El workflow
+   `backup.yml` está deshabilitado por la cuota de Actions (D-114). **La recuperación remota y CP-15 no están
+   acreditados**; el RPO de 24 horas tampoco. Nunca restaurar en producción.
 9. **¿Los KPI los midió alguien ajeno al equipo?** No. Los KPI de uso (tiempo de reconstrucción, redigitación) son metas
    que requieren
    sesiones con participantes. El rendimiento (p95, Lighthouse) lo midió el equipo con k6 y Lighthouse en producción.

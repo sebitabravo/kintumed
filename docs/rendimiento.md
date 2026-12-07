@@ -55,6 +55,51 @@ producción como sustituto. KIN-031 cubre carga constante de 50 VUs durante 10 m
 no incluye rampa de estrés ni `POST /api/sync`. Una prueba remota futura requiere una nueva decisión escrita y un
 destino aislado aprobado.
 
+## Prueba de estrés de `/api/sync`
+
+[`scripts/k6/sync.js`](../scripts/k6/sync.js) aumenta de 1 a 150 VUs y aborta tras detectar una respuesta HTTP o un
+cuerpo inesperado. Reconoce como controlados solo HTTP 429/503 con JSON de error, mide esos rechazos por separado y
+al terminar reenvía el mismo lote hasta obtener una respuesta completa. El replay debe devolver cada UUID una vez,
+con estado `aceptado` o `duplicado`; `en_revision`, cualquier evento faltante o duplicado hace fallar la prueba. La
+respuesta completa prueba que Auth/Postgres aceptó o ya tenía los UUID del fixture. El escenario estresa el replay
+idempotente de un lote y no mide el caudal de escrituras con UUID únicos. Es una rampa con límite de
+seguridad; si no llega a fallar, el reporte dice que no observó saturación hasta el tope de 150 VUs.
+
+El runner admite solo eventos `hito_*` sin texto libre ni propiedades adicionales, de una cuenta por lote y entre 1
+y 50 eventos. `K6_HITO_ORDEN` recibe el mapa JSON de `codigo` a `orden` obtenido del catálogo `tipo_hito` actual;
+el preflight verifica que la fixture siga ese orden por atención. Use hitos de atenciones y una cuenta de tripulación
+sintéticas. Cada primera aceptación puede registrar esos hitos en la base local; los reintentos repiten los mismos
+UUID y ejercitan la idempotencia. El preflight no consulta el estado de la atención ni sus hitos previos. La RPC del
+servidor valida el siguiente hito dentro de la transacción y rechaza el lote completo si no corresponde. Antes de
+medir, elija una secuencia que continúe los hitos ya registrados; un rechazo invalida la corrida y no mide carga.
+El runner no fija el orden del catálogo en código.
+Nunca ejecute con filas reales, con un origen compartido ni con datos del HHHA. La prueba no se ejecutó el 7-dic:
+se levantó un Supabase temporal aislado con migraciones `00001`–`00075` y semilla sintética, pero no se prepararon
+cookie y lote de una sesión de tripulación. El primer intento se aplazó mientras otra renderización local superaba
+300 % de CPU. Cuando terminó, el reinicio del proyecto temporal falló porque su SMTP intentó usar `54324`, ocupado
+por el Supabase local original. No se envió tráfico k6 ni se reintentó, según `AGENTS.md`. La base original siguió
+sana; los contenedores temporales no quedaron activos y el volumen aislado se conserva. Este error de arranque queda
+como bloqueo registrado; no se informa una medición ni saturación.
+
+Con Astro y Supabase local listos, recupere del DevTools una petición **POST `/api/sync` de una corrida sintética** y
+copie únicamente su lote JSON de `eventos`; no exporte HAR. El validador rechazará controles, entregas u otros eventos
+que puedan llevar texto libre.
+
+```bash
+read -r -s -p 'Cookie de tripulación sintética: ' K6_COOKIE
+printf '\n'
+read -r -p 'Mapa JSON vigente de codigo a orden en tipo_hito: ' K6_HITO_ORDEN
+read -r -s -p 'Lote JSON sintético de eventos hito: ' K6_SYNC_FIXTURE
+printf '\n'
+export K6_COOKIE K6_HITO_ORDEN K6_SYNC_FIXTURE
+pnpm test:k6:sync
+unset K6_COOKIE K6_HITO_ORDEN K6_SYNC_FIXTURE
+```
+
+El runner usa loopback por defecto, no imprime la cookie ni el fixture y evita pasar credenciales ajenas al proceso
+de k6. `K6_ENV=staging` se rechaza de acuerdo con D-124. El modo producción conserva el opt-in explícito y solo se
+usa por decisión del dueño para una ventana acordada; no se midió ni se autoriza por esta documentación.
+
 ## Producción (solo con autorización del dueño)
 
 **Pide autorización expresa del dueño antes de cada corrida.** Los 50 VUs durante 10 min generan carga real

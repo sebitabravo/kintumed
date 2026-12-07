@@ -3,7 +3,7 @@ import { generarCasos } from "../seed/generar-casos.ts";
 import { SEMILLA } from "../seed/semilla.ts";
 import { TAMANO_PAGINA } from "../../src/lib/solicitud/bandeja.ts";
 import { TOTAL } from "./contrato.js";
-import { resolveOrigin } from "./destino.mjs";
+import { prepararEntornoK6, resolveOrigin } from "./destino.mjs";
 
 function run() {
   const origin = resolveOrigin(process.env);
@@ -21,8 +21,8 @@ function run() {
 
   const git = spawnSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" });
   const commit = git.status === 0 ? git.stdout.trim() : "no disponible";
-  // No heredar opciones de k6 que puedan cambiar la carga, desactivar umbrales o imprimir cookies.
-  const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^K6_/i.test(key)));
+  // Solo heredar entorno necesario para iniciar k6; no propagar credenciales ajenas a la corrida.
+  const environment = prepararEntornoK6(process.env);
   const result = spawnSync("k6", ["run", "--quiet", "scripts/k6/bandeja.js"], {
     stdio: "inherit",
     env: {

@@ -137,8 +137,9 @@ Propuesta del revisor, ordenada por prioridad. Ninguna iniciativa se implementa 
 
 ## 12. Qué no se midió en esta revisión
 
-- `docs/rendimiento.md` conserva mediciones de k6 y Lighthouse; no se ejecutó una nueva medición ni se hizo un escaneo
-  completo o una prueba remota de restauración.
+- Esta revisión no repitió k6 de bandeja/detalle ni Lighthouse. Después se ejecutó una rampa local de estrés para
+  `/api/sync`, registrada en `docs/rendimiento.md`; no acredita rendimiento de producción. Tampoco se hizo un escaneo
+  completo ni una prueba remota de restauración.
 - No se inspeccionó la base ni el panel de producción y no hay staging por D-124. Un GET de solo lectura a
   `/api/health` respondió `ok` el 6-dic-2026; HSTS se confirmó en rutas seleccionadas el 5-dic.
 - Los estados de MFA, cambio de contraseña e identificador de petición reflejan el estado de la rama en la fecha de revisión.

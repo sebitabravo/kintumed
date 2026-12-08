@@ -131,6 +131,7 @@ SP 2.2 y SP 3.1 sigue sujeto a G2 (fila EC-10).
 | Gestión del equipo | Estudiantes | Reunir minutas reales y documentar rotación si ocurrió. |
 | G2 y socialización | HHHA y docente | Validar el proceso y coordinar la entrega; G0 sigue pendiente. |
 | PI INACAP | Estudiantes | Vence hoy; consultar a DTT y guardar el comprobante fuera del repo. |
+| Líneas base | Equipo/dueño | Elegir commits aprobados para `v0.1.0`–`v0.3.0` antes de crear tags. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el
 [protocolo y consentimiento](protocolo-evaluacion.md) al escenario aprobado. Sin G0 no se convoca a funcionarios

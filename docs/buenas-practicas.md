@@ -127,7 +127,7 @@ Propuesta del revisor, ordenada por prioridad. Ninguna iniciativa se implementa 
 | Prioridad | Iniciativa | Por qué | Bloqueo | Siguiente paso |
 |---|---|---|---|---|
 | 1 | Alertas de plazo (traslados que se pasan del plazo acordado) | Hace visible el riesgo operativo sin depender de que alguien mire la bandeja. | Requiere que los plazos por tipo estén aprobados. | Issue con los plazos del Informe 2. |
-| 2 | Auditoría de lecturas (quién consultó qué) | Hoy se registran denegaciones; las lecturas exitosas no. | Volumen de `auditoria_acceso` y política de retención. | Decisión en `docs/decisiones.md`. |
+| 2 | Auditoría de lecturas | Historial exitoso: sí (CU-10); otras lecturas: no. | Retención | Decisión pendiente. |
 | 3 | Mensajería por solicitud | Coordinación sin salir del sistema. | Usa Realtime y RLS; revisar el canal y sus filtros (ver §5). | Issue y prueba de RLS sobre el canal. |
 | 4 | Móviles en aseo y mantención | Estados fuera del traslado. No existen en el modelo actual. | Catálogo y reglas en la máquina de estados (`src/lib/estados.ts`). | Issue. Sin issue, no se implementa. |
 | 5 | Límite de tasa global | Cierra V2.2.1 y V11.1.4. | Cuenta externa (Redis o Upstash, o un WAF). | Decisión del dueño sobre la cuenta. |

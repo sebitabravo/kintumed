@@ -1,9 +1,11 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SesionUsuario } from "@/lib/auth";
+import { COOKIE_RECUPERACION, crearSelloRecuperacion } from "@/lib/supabase/sello-recuperacion";
 import CambiarClave from "./clave.astro";
 
 const USUARIO_ID = "00000000-0000-4000-8000-00000000000b";
+const CLAVE_SERVICIO = "clave-de-prueba-suficientemente-larga";
 const sesion = (marca?: boolean) => ({
   id: USUARIO_ID,
   email: "operadora.sintetica@kintumed.test",
@@ -11,14 +13,18 @@ const sesion = (marca?: boolean) => ({
   user: { id: USUARIO_ID, app_metadata: marca === undefined ? { role: "operadora" } : { role: "operadora", debe_cambiar_clave: marca } },
 }) as unknown as SesionUsuario;
 
-const render = async (container: AstroContainer, ruta: string, usuario: SesionUsuario) =>
+const render = async (container: AstroContainer, ruta: string, usuario: SesionUsuario, sello?: string) =>
   container.renderToString(CambiarClave, {
-    request: new Request(`http://localhost:4321${ruta}`),
+    request: new Request(`http://localhost:4321${ruta}`, {
+      headers: sello ? { Cookie: `${COOKIE_RECUPERACION}=${sello}` } : undefined,
+    }),
     locals: { user: usuario } as unknown as App.Locals,
   });
 
 describe("/cuenta/clave", () => {
   let container: AstroContainer;
+
+  afterEach(() => vi.unstubAllEnvs());
 
   beforeAll(async () => {
     container = await AstroContainer.create();
@@ -70,5 +76,17 @@ describe("/cuenta/clave", () => {
     const html = await render(container, "/cuenta/clave", sesion(true));
 
     expect(html).toContain('href="/logout"');
+  });
+
+  it("muestra un formulario dedicado al usar un sello firmado de recuperación", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", CLAVE_SERVICIO);
+    const sello = crearSelloRecuperacion(USUARIO_ID, Date.now() + 15 * 60_000, CLAVE_SERVICIO);
+
+    const html = await render(container, "/cuenta/clave?recuperacion=1", sesion(), sello);
+
+    expect(html).toContain("Restablecer contraseña");
+    expect(html).toContain('action="/api/cuenta/recuperacion"');
+    expect(html).not.toContain('name="claveActual"');
+    expect(html).toContain('name="claveNueva"');
   });
 });

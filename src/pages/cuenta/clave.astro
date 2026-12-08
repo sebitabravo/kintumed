@@ -6,19 +6,26 @@ import { BOTON_PRIMARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA } from "@/compon
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { debeCambiarClave } from "@/lib/clave/exigencia";
 import { avisoCambioClave } from "@/lib/clave/avisos";
+import { COOKIE_RECUPERACION, validarSelloRecuperacion } from "@/lib/supabase/sello-recuperacion";
 import { LARGO_MAXIMO_CLAVE, LARGO_MINIMO_CLAVE } from "@/lib/clave/politica";
 
 // Accesible a todos los roles. Con la marca activa, el middleware envía aquí a cualquier otra ruta.
 const aviso = avisoCambioClave(Astro.url.searchParams.get("aviso"));
 const obligatorio = debeCambiarClave(Astro.locals.user?.user);
+const recuperacionVerificada = Astro.locals.user !== null && validarSelloRecuperacion(
+  Astro.cookies.get(COOKIE_RECUPERACION)?.value,
+  Astro.locals.user.id,
+);
 ---
 
 <BaseLayout title="Cambiar contraseña" sesionExpiraEn={Astro.locals.sesionExpiraEn}>
   <div data-entrar class="mx-auto grid max-w-xl min-w-0 gap-6 px-4 py-8">
     <section class="bloque bloque-1">
       <EncabezadoPagina
-        titulo="Cambiar contraseña"
-        descripcion={obligatorio
+        titulo={recuperacionVerificada ? "Restablecer contraseña" : "Cambiar contraseña"}
+        descripcion={recuperacionVerificada
+          ? "Elija una contraseña nueva para continuar."
+          : obligatorio
           ? "Su contraseña es temporal. Debe cambiarla antes de continuar."
           : "Ingrese su contraseña actual y elija una nueva."}
       />
@@ -26,11 +33,25 @@ const obligatorio = debeCambiarClave(Astro.locals.user?.user);
 
     {aviso && <Aviso tono="error">{aviso}</Aviso>}
 
-    <form method="post" action="/api/cuenta/clave" data-astro-reload class={`bloque bloque-2 ${TARJETA} grid gap-4 p-4 sm:p-6`}>
-      <label class="flex flex-col gap-1">
-        <span class={ETIQUETA_CAMPO}>Contraseña actual</span>
-        <input name="claveActual" type="password" required autocomplete="current-password" maxlength={LARGO_MAXIMO_CLAVE} class={CAMPO} />
-      </label>
+    <form
+      method="post"
+      action={recuperacionVerificada ? "/api/cuenta/recuperacion" : "/api/cuenta/clave"}
+      data-astro-reload
+      class={`bloque bloque-2 ${TARJETA} grid gap-4 p-4 sm:p-6`}
+    >
+      {!recuperacionVerificada && (
+        <label class="flex flex-col gap-1">
+          <span class={ETIQUETA_CAMPO}>Contraseña actual</span>
+          <input
+            name="claveActual"
+            type="password"
+            required
+            autocomplete="current-password"
+            maxlength={LARGO_MAXIMO_CLAVE}
+            class={CAMPO}
+          />
+        </label>
+      )}
       <label class="flex flex-col gap-1">
         <span class={ETIQUETA_CAMPO}>Contraseña nueva (mínimo {LARGO_MINIMO_CLAVE} caracteres)</span>
         <input

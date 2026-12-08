@@ -45,7 +45,7 @@
     <tspan x="120" dy="24">de la unidad</tspan>
   </text>
   <circle class="evento" cx="250" cy="215" r="22"/>
-  <text class="etiqueta" x="215" y="285">A P2 · Entregada</text>
+  <text class="etiqueta" x="215" y="285">Desde P2 · Entregada</text>
   <rect class="tarea" x="295" y="165" width="230" height="100" rx="14"/>
   <text class="texto-tarea" x="410" y="198">
     <tspan x="410">Registrar regreso,</tspan>
@@ -122,5 +122,5 @@
   <path class="conexion" d="M 1095 830 H 1168"/>
   <text class="etiqueta" x="32" y="950">Cierre: 9 hitos, entrega y signos; reprogramar crea solicitud vinculada.</text>
   <text class="etiqueta" x="32" y="975">Si el móvil salió, la tripulación registra regreso y disponibilidad.</text>
-  <text class="etiqueta" x="32" y="1000">Tendencia KPI pendiente (errata 25); validación G2 pendiente.</text>
+  <text class="etiqueta" x="32" y="1000">Tendencia KPI entre períodos implementada (errata 25); validación G2 pendiente.</text>
 </svg>

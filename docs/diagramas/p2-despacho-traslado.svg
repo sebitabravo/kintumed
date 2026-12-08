@@ -45,7 +45,7 @@
     <tspan x="120" dy="24">receptor</tspan>
   </text>
   <circle class="evento" cx="250" cy="185" r="22"/>
-  <text class="etiqueta" x="220" y="245">A P1 · Programada</text>
+  <text class="etiqueta" x="215" y="245">Desde P1 · Programada</text>
   <rect class="tarea" x="300" y="145" width="205" height="80" rx="14"/>
   <text class="texto-tarea" x="402" y="176">
     <tspan x="402">Asignar móvil,</tspan>

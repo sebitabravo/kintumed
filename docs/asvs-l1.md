@@ -1,6 +1,6 @@
 # OWASP ASVS 4.0.3, nivel 1: lista de verificación de Kintumed
 
-Revisión del 7-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas
+Revisión del 8-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas
 prácticas) y para el gate G5. Antes de presentarlo como evidencia, el docente debe revisarlo.
 
 **Fuente.** Lista oficial del tag `v4.0.3` de OWASP/ASVS: `4.0/docs_en/OWASP Application Security Verification Standard
@@ -31,7 +31,7 @@ baseline ZAP disponible es local, conserva tres alertas medias aceptadas y no ac
   verificar el control en el flujo completo o en producción.
 - **Parcial:** implementado en parte, delegado a una plataforma sin evidencia suficiente o con verificación
   incompleta. El dueño reportó aplicar `00064` a `00070` en producción el 5-dic-2026; no se inspeccionó la base.
-  No hay confirmación de `00071`–`00075`.
+  No hay confirmación de `00071`–`00076` ni de Drizzle `0025`–`0027`.
 - **No cumple:** requisito aplicable que el repositorio no implementa. No se marca como cumplido por compensación
   parcial; la compensación se describe en la evidencia.
 - **No aplica:** la aplicación no tiene la funcionalidad que el requisito regula. Cada caso dice por qué.
@@ -54,7 +54,7 @@ baseline ZAP disponible es local, conserva tres alertas medias aceptadas y no ac
   comprobó solo con las sondas y cabeceras descritas abajo; no se probó allí el flujo completo del candidato.
 - `supabase/config.toml` configura el CLI local. Auth de producción reside en el panel, que no se inspeccionó.
   El dueño reportó aplicar `00064` a `00070` el 5-dic-2026; no se verificó de forma independiente.
-  `00071`–`00075`, TOTP y el smoke posdespliegue no están confirmados en producción.
+  `00071`–`00076` (y Drizzle `0025`–`0027`), TOTP y el smoke posdespliegue no están confirmados en producción.
 - Los controles de cabeceras se leyeron en `astro.config.mjs` (`createSecurityHeaders`) y en `src/middleware.ts`.
   El 5-dic-2026 se comprobó HSTS en producción: `/` y `/api/health` (200), `/admin/auditoria` sin sesión
   (302) y una ruta inexistente (404) devolvieron `max-age=31536000; includeSubDomains`.

@@ -76,7 +76,7 @@ Production y redesplegó.
   runner mide repetición del mismo UUID y no caudal de escrituras con UUID únicos. El preflight valida el orden
   entregado por `tipo_hito` para cada agregado, pero no consulta la atención ni su último hito; la RPC valida el
   siguiente hito contra la base en la transacción. Su regresión pasó en `pnpm test`. El primer intento de estrés
-  del 7-dic no envió tráfico: la renderización de `shorts-studio` superaba 300 % de CPU y el SMTP del proyecto
+  del 7-dic no envió tráfico: un proceso local externo de renderización superaba 300 % de CPU y el SMTP del proyecto
   temporal no pudo enlazar `54324`. La corrida posterior en Supabase local terminó el 8-dic UTC: 5.577 peticiones,
   p95 1.965,35 ms, cero fallos HTTP y replay final 100 %; no observó saturación hasta 150 VUs. Ver el reporte y sus
   límites en `docs/rendimiento.md`.

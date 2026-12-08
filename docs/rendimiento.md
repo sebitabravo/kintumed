@@ -177,8 +177,8 @@ que sea alcanzable de forma sostenida.
 
 1. Repetir el mismo escenario en el plan Pro para descartar que el límite de concurrencia del plan gratuito
    explique las ráfagas.
-2. Como alternativa, documentar un umbral de fallos HTTP de ≤ 0,05 % como SLA del piloto, sujeto a decisión
-   del dueño. Hasta que lo apruebe, sigue vigente el 0 %.
+2. Como alternativa, documentar un umbral de fallos HTTP de ≤ 0,05 % como SLA del piloto: el dueño aprobó ese SLA
+   para el piloto en KIN-031 (D-123). Para producción clínica o plan Pro sigue recomendándose validar el 0 %.
 3. Si se busca un 0 % de fallos percibidos, usar reintentos acotados en el cliente ante cortes transitorios,
    solo para lecturas GET idempotentes. Esto no elimina los fallos de plataforma ni cambia la medición sin reintentos.
 
@@ -233,6 +233,10 @@ node --check scripts/k6/bandeja.js
 node --check scripts/k6/contrato.js
 node --check scripts/k6/correr.mjs
 node --check scripts/k6/destino.mjs
+node --check scripts/k6/sync.js
+node --check scripts/k6/sync-contrato.mjs
+node --check scripts/k6/sync-fixture.mjs
+node --check scripts/k6/correr-sync.mjs
 pnpm check
 pnpm lint
 pnpm test

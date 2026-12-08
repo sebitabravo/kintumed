@@ -1,6 +1,6 @@
 # Buenas prácticas: referencias, estado en Kintumed y hoja de ruta
 
-Revisión del 6-dic-2026, rama local `feat/defense-candidate`. Documento de trabajo para la defensa. No es una
+Revisión del 8-dic-2026, rama local `feat/defense-candidate`. Documento de trabajo para la defensa. No es una
 certificación ni una auditoría.
 Cada estado cita evidencia del repositorio. Lo que no se pudo verificar se marca como **No verificado**.
 
@@ -33,14 +33,14 @@ verificar el flujo completo o producción. Cada brecha lleva una decisión: *ant
 |---|---|---|---|
 | A01 Control de acceso roto | Cumple | Doble autorización: `REGLAS_RUTAS_ROLES` en `src/middleware.ts` y RLS (`supabase/migrations/00001_rls_por_roles.sql`). Pruebas en `tests/integration/rls.test.ts` y `tests/e2e/matriz-roles.spec.ts`. | Mantener. |
 | A02 Configuración | Parcial | CSP usa `'unsafe-inline'`; sin ZAP remoto (D-124). | Evaluar nonces tras defensa. |
-| A03 Fallos en la cadena de suministro | Parcial | `pnpm audit --audit-level moderate` en CI. `minimumReleaseAge: 4320` en `pnpm-workspace.yaml`. Dependabot con cooldown de 3 días (`.github/dependabot.yml`). Ver §5 sobre el lockfile. | Revisar el lockfile después de la defensa. |
+| A03 Fallos en la cadena de suministro | Cumple en repo | `pnpm audit --audit-level moderate` en CI; `minimumReleaseAge: 4320` y `blockExoticSubdeps: true` en `pnpm-workspace.yaml`; Dependabot con cooldown de 3 días (`.github/dependabot.yml`); acciones externas fijadas por SHA de 40 caracteres (`src/repo-guardas.test.ts`). | Mantener y revisar lockfile periódicamente. |
 | A04 Fallos criptográficos | Parcial | TLS lo proveen Vercel y Supabase. HMAC para la bitácora de login (`AUDIT_HMAC_KEY`). La cola IndexedDB queda en claro en el teléfono (riesgo S-10 en `docs/defensa.md`). | Post-defensa: cifrar la cola exige gestión de claves y un modelo de amenaza del dispositivo. Los datos del piloto son sintéticos. |
 | A05 Inyección | Cumple | Drizzle y RPC parametrizados. Validación Zod en los bordes. `tests/integration/buenas-practicas-bd.test.ts`. | Mantener. |
 | A06 Diseño inseguro | Parcial | `docs/modelo-amenazas.md`; sin validación HHHA (G0). | Revisar con contraparte. |
 | A07 autenticación | Parcial | Recuperación, TOTP y cambio de clave; falta SMTP prod y límite global. | Ver §3. |
 | A08 Fallos de integridad de software y datos | Parcial | Lockfile versionado. Sin recursos externos, así que no hay SRI que aplicar (V14.2.3). | Mantener. |
 | A09 registro/alertas | Parcial | Bitácora HMAC; sin monitor SLA de 5 min ni alertas. | Configurar monitor externo. |
-| A10 Manejo de condiciones excepcionales | Parcial | Cuerpos acotados (`src/lib/cuerpo.ts`, 413 y 400). Errores 500 genéricos con `error_interno`. No hay página de error propia; se usa la de Astro. | Ver §9. |
+| A10 Manejo de condiciones excepcionales | Cumple | Cuerpos acotados (`src/lib/cuerpo.ts`, 413 y 400). Errores 500 genéricos con `error_interno`. Páginas propias `src/pages/404.astro` y `src/pages/500.astro` muestran `X-Request-Id` y «Reportar problema» sin filtrar detalles internos. | Mantener (ver §9). |
 
 ## 3. Sesiones y autenticación
 
@@ -54,11 +54,11 @@ y OWASP Authentication Cheat Sheet (<https://cheatsheetseries.owasp.org/cheatshe
 | Cookies de sesión | Cumple | `httpOnly`, `secure` en producción y `sameSite: lax` (V3.2.3 y V3.4.1). | Mantener. |
 | Longitud mínima de contraseña | Parcial | `minimum_password_length = 12` en `supabase/config.toml`, solo para el CLI local. El cheat sheet pide 15 caracteres sin MFA y 8 con MFA. | Post-defensa: subir el mínimo a 15 en el panel de producción. Es trabajo humano, sin cuenta nueva. |
 | Longitud máxima de 64 caracteres | No verificado | Sin configuración en el repositorio. | Verificar en el panel de producción. |
-| MFA admin | Integrado, verificación pendiente | TOTP local; middleware exige AAL2. Sin E2E o prod. | V4.3.1 |
+| MFA admin | Verificado local; prod pendiente | TOTP local; middleware exige AAL2 y bloquea todas las rutas operativas al `admin` sin factor (`src/lib/mfa/aal.ts`); RLS exige `aal2` en `rol_actual()` para cuentas con factor verificado (`00076`). E2E local en `tests/e2e/mfa.spec.ts`. | V4.3.1 (verificar en producción) |
 | MFA por teléfono | No aplica | Supabase lo cobra como complemento Advanced MFA Phone (`https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone`). | No contratar. TOTP cubre el requisito sin costo. |
 | Límite de intentos de inicio de sesión | Parcial | Por defecto, Supabase permite 30 solicitudes de inicio de sesión cada 5 min por IP (<https://supabase.com/docs/guides/auth/rate-limits>). La app suma bloqueo por cuenta (D-38). | Post-defensa: límite global, que requiere cuenta externa. |
 | Cambio de clave | Cumple | UI/API y pruebas de servicio y endpoint; producción no verificada. | V2.1.5–6 |
-| Recuperación | Código; prod pendiente | Token único y sello HMAC; SMTP y entrega prod sin probar. | D-136 |
+| Recuperación | Verificado local; prod pendiente | Token único confirmado por POST, confinamiento de sesión (`amr=recovery`), exigencia de MFA `aal2`, control de tasa y auditoría; SMTP y entrega en producción pendientes del dueño. | D-136 |
 | Clave inicial | Cumple | `randomInt`, 16 caracteres; el alta exige el cambio inicial. | V2.3.1 |
 
 ## 4. Almacenamiento de contraseñas
@@ -72,9 +72,9 @@ Fuentes: <https://supabase.com/docs/guides/security/production-checklist> y <htt
 
 | Práctica | Estado | Evidencia | Decisión |
 |---|---|---|---|
-| RLS prod | Parcial | `00064`–`00070` reportadas; `00071`–`00075` sin confirmar. | Verificar historial. |
+| RLS prod | Parcial | `00064`–`00070` reportadas; `00071`–`00076` y Drizzle `0025`–`0027` sin confirmar en producción. | Verificar historial. |
 | `service_role` solo en el servidor | Cumple | `src/lib/supabase/admin.ts`. Las islas usan `anon` con RLS (AGENTS.md). | Mantener. |
-| Realtime y eventos DELETE | No aplica hoy | No hay suscripciones `postgres_changes` en `src/` (búsqueda literal). La documentación de Supabase indica que RLS no filtra los eventos DELETE de esas suscripciones (<https://supabase.com/docs/guides/security/production-checklist>). | Si la bandeja usa `postgres_changes` en el futuro, el filtro debe hacerse en otro canal. |
+| Realtime y eventos DELETE | Cumple | `src/components/consola/bandeja/BandejaSolicitudes.tsx` se suscribe a `postgres_changes` únicamente para `INSERT` y `UPDATE` en `solicitud_traslado` e `INSERT` en `evento` (`agregado=eq.solicitud_traslado`). No escucha `DELETE` (`evento` es append-only y `solicitud_traslado` no tiene política `DELETE`). | Mantener sin suscripciones `DELETE`. |
 | Restricciones de red y SSL | No verificado | `network_restrictions` deshabilitado en `supabase/config.toml`. La configuración de producción está en el panel. | Trabajo humano en el panel. |
 | SMTP propio | Pendiente humano | Sin proveedor, remitente ni prueba prod. | D-136; no guardar claves. |
 | Límites de tasa de Auth | Parcial | Valores por defecto (ver §3). No revisados en producción. | Revisar en el panel. |
@@ -88,7 +88,7 @@ Fuentes: <https://supabase.com/docs/guides/security/production-checklist> y <htt
 - **Kintumed.** `astro.config.mjs` envía `max-age=31536000; includeSubDomains` solo en build de producción
   (`mode === "production"`). No pide `preload`, porque es difícil de revertir. HSTS se confirmó el 5-dic-2026
   en rutas 200, 302 y 404; esto no sustituye una revisión completa de cabeceras.
-- **Otras cabeceras.** CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy` se definen en `astro.config.mjs` y se escriben en las rutas de `.vercel/output/config.json`. Estado: Cumple en el repositorio; verificar en producción.
+- **Otras cabeceras.** CSP, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy` se definen en `astro.config.mjs` y se escriben en las rutas de `.vercel/output/config.json`. Estado: Cumple en el repositorio; verificar en producción.
 
 ## 7. Astro
 
@@ -106,7 +106,7 @@ Fuentes: <https://supabase.com/docs/guides/security/production-checklist> y <htt
 - **Identificador de petición.** `src/middleware.ts` añade `X-Request-Id` y lo incluye en respuestas JSON 5xx.
   «Reportar problema» permite copiarlo (`src/components/ui/ReportarProblema.astro`); errores no controlados se
   registran con el mismo ID. Los rechazos controlados de `/api/sync` no llevan ese ID.
-- **Mapeo a V7.4.1.** El reporte y los 5xx exponen el ID. La página HTML 500 usa la página predeterminada de Astro.
+- **Mapeo a V7.4.1.** El reporte, los 5xx JSON y las páginas personalizadas `src/pages/404.astro` y `src/pages/500.astro` exponen el identificador `X-Request-Id` sin filtrar trazas ni mensajes internos (`src/pages/_errores.page.test.ts`).
 
 ## 10. Accesibilidad (WCAG 2.2 AA)
 

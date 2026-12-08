@@ -269,6 +269,30 @@ erratas se adjunta al informe; no reemplaza su texto.
     - Evidencia: D-136; `docs/configuracion-supabase.md`; `src/pages/api/auth/recuperar-clave.ts`;
       `src/pages/auth/recuperacion.ts`; `supabase/config.toml`.
 
+35. **Diferencias específicas respecto de los diagramas incrustados del Informe 2 (Figs. 1–25).**
+    - Ubicación: Figuras 1, 2, 5, 10, 12, 16, 17, 19, 23, 24 y 25 del Informe 2.
+    - Estado real verificado frente al código del candidato:
+      - **Acceso a datos (Figs. 1, 2 y 23):** los diagramas muestran acceso en ejecución vía Supavisor (puerto 6543)
+        y Drizzle sobre un esquema `kintumed`. En ejecución, Astro accede a PostgreSQL en el esquema `public` mediante
+        PostgREST y RPC con el JWT de usuario bajo RLS; Drizzle define el esquema y las migraciones DDL (`drizzle/`).
+      - **Realtime y avisos a la PWA (Figs. 2, 5, 19 y 23):** los diagramas BPMN muestran tareas de envío y una flecha
+        WebSocket hacia la PWA. En la implementación, Supabase Realtime (`INSERT`/`UPDATE`) actualiza la consola
+        (`BandejaSolicitudes.tsx`, con respaldo HTTP cada 30 s); la PWA consulta asignaciones por HTTP y sincroniza por
+        lotes vía `POST /api/sync` al volver la señal (ADR-05).
+      - **Estado `suspendida` (Fig. 10 vs Fig. 17):** la Fig. 10 omite la transición desde `en_curso`; la máquina de
+        estados vigente sigue la Fig. 17 y permite suspender antes de `entregada` (`src/lib/estados.ts`), además del
+        flujo alterno de aviso por incidente en ruta (`00071`).
+      - **Despacho y programación (Figs. 12 y 16):** el hito `despacho` lo inserta el servidor de forma atómica al
+        despachar (`despachar_solicitud`), evitando doble registro; `FijarProgramacion` fija fecha/hora de traslado sin
+        cambiar el tipo de móvil ya requerido en el alta; `solicitud_requerimiento.detalle` existe en esquema pero no se
+        expone como texto libre en el alta para reducir la superficie de PII.
+      - **Respaldo, retención y cron (Figs. 24 y 25):** el cifrado de respaldos usa `age` en lugar de GPG
+        (`scripts/db/backup.sh`), la retención de artefactos de respaldo en workflow es de 30 días (vs. 90 días en el
+        texto), y el keep-alive / cierre mensual corren en `/api/cron/keep-alive` y `/api/cron/cierre-mes` además del
+        health check público `/api/health`.
+    - Evidencia: `docs/diagramas/componentes.svg`, `src/lib/estados.ts`, `src/components/consola/bandeja/BandejaSolicitudes.tsx`,
+      `scripts/db/backup.sh`, `supabase/migrations/00076_endurecer_mfa_pii_y_rpc.sql`.
+
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 
 El Informe 2 no reproduce los siguientes contenidos del Informe 1, que se mantienen en ese documento:

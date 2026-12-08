@@ -16,7 +16,8 @@ const FECHA_BANDEJA = "2099-12-31";
 const RECIBIDA_EN = `${FECHA_BANDEJA}T12:00:00.000Z`;
 const CONSULTA_BANDEJA = `/consola/solicitudes?desde=${FECHA_BANDEJA}&hasta=${FECHA_BANDEJA}`;
 const MARCA_BASE = "E2E KIN-011";
-const MARCA = `${MARCA_BASE} ${randomUUID()}`;
+// Un UUID con guiones puede parecer un RUN; los datos del fixture no deben activar el bloqueo PII.
+const MARCA = `${MARCA_BASE} ${randomUUID().replaceAll("-", "")}`;
 
 let db: pg.Client;
 let operadoraId = "";
@@ -132,6 +133,7 @@ test.afterAll(async () => {
 });
 
 test("muestra propietario y próxima acción, busca por folio y rechaza identidad", async ({ page }) => {
+  expect(MARCA).toMatch(/^E2E KIN-011 [\da-f]{32}$/i);
   const { id, folio } = await crearSolicitud();
   await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);

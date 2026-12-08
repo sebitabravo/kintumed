@@ -112,7 +112,18 @@ const verificarRedireccionDenegada = async (opciones: {
 }): Promise<void> => {
   const { page, usuarioId, rutaProhibida, patronDestino } = opciones;
   const antes = await contarDenegaciones(usuarioId, rutaProhibida);
-  await page.goto(rutaProhibida);
+  const rechazo = await page.request.get(rutaProhibida, { maxRedirects: 0 });
+  expect(rechazo.status()).toBe(302);
+  const location = rechazo.headers().location;
+  expect(location).toBeTruthy();
+
+  const respuestaDestino = await page.request.get(new URL(location!, page.url()).href);
+  expect(respuestaDestino.status()).toBe(200);
+  const destinoFinal = new URL(respuestaDestino.url());
+  expect(destinoFinal.pathname).toMatch(patronDestino);
+
+  const respuestaNavegador = await page.goto(destinoFinal.href);
+  expect(respuestaNavegador?.status()).toBe(200);
   await expect(page).toHaveURL(patronDestino);
   expect(await contarDenegaciones(usuarioId, rutaProhibida)).toBe(antes + 1);
 };
@@ -339,7 +350,7 @@ const roleMatrix = (endpoint: ApiEndpoint, deniedRoles: readonly Role[]): void =
   for (const role of deniedRoles) {
     test(`${endpoint.method} ${endpoint.route} deniega ${role}`, async ({ page }) => {
       const cuenta = cuentas[role]!;
-      await iniciarSesion(page, cuenta.correo, cuenta.clave);
+      await iniciarSesionMatriz(page, role, cuenta);
       await verificarApiRechazada({
         page,
         usuarioId: cuenta.id,
@@ -972,6 +983,26 @@ const LANDING_PATH_BY_ROLE: Record<Role, string> = {
   admin: "/admin",
 };
 
+const iniciarSesionMatriz = async (page: Page, role: Role, cuenta: UsuarioSintetico): Promise<void> => {
+  if (role === "admin") {
+    await iniciarSesion(page, cuenta.correo, cuenta.clave);
+    return;
+  }
+
+  // La matriz prueba RBAC; usar JSON evita que una navegación POST interrumpible vuelva inestable la sesión.
+  await page.goto("/login");
+  const respuesta = await page.request.post("/api/auth/login", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { email: cuenta.correo, password: cuenta.clave },
+  });
+  expect(respuesta.status()).toBe(200);
+  const resultado = await respuesta.json() as { ok?: boolean; redirectUrl?: string };
+  expect(resultado.ok).toBe(true);
+  expect(resultado.redirectUrl).toBeTruthy();
+  const respuestaDestino = await page.goto(resultado.redirectUrl!);
+  expect(respuestaDestino?.status()).toBe(200);
+};
+
 const AVISO_OPERADORA = "Esta pantalla es para la operadora de solicitudes.";
 const AVISO_ALTA = "Solo la operadora puede registrar solicitudes.";
 const AVISO_CAMA = "Esta pantalla es para la gestión de camas.";
@@ -1113,9 +1144,12 @@ const METODOS_HTTP = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 // Los endpoints de autenticación quedan fuera de esta matriz. Salud y cron tienen filas propias sin sesión.
 const API_SIN_ROL = new Set([
   "POST /api/auth/login",
+  // Recuperación pública o vinculada a su sello de un solo uso, sin rol de negocio.
+  "POST /api/auth/recuperar-clave",
   "GET /api/auth/logout",
   "POST /api/auth/logout",
   "GET /api/auth/token",
+  "POST /api/cuenta/recuperacion",
   // Segundo factor (ASVS V4.3.1): sesión sin rol de negocio; cada endpoint exige su propio AAL en el middleware.
   "POST /api/auth/mfa/alta",
   "POST /api/auth/mfa/confirmar-alta",
@@ -1180,7 +1214,7 @@ for (const vista of VISTAS_PROTEGIDAS) {
     test(`vista ${vista.route} deniega ${role}`, async ({ page }) => {
       const cuenta = cuentas[role]!;
       const eventosAntes = await snapshotEventosFixture();
-      await iniciarSesion(page, cuenta.correo, cuenta.clave);
+      await iniciarSesionMatriz(page, role, cuenta);
       if (denegacion.tipo === "redireccion") {
         await verificarRedireccionDenegada({
           page,

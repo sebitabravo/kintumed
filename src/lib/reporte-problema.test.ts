@@ -6,7 +6,10 @@ const momento = new Date("2026-12-05T22:30:01.000Z");
 test("adjunta la versión, dispositivo, navegador, ruta, hora UTC y código de soporte", () => {
   const reporte = prepararReporteProblema({
     ruta: "/pwa/atenciones/[id]",
-    agente: "Mozilla/5.0 (Linux; Android 10; Modelo de prueba) AppleWebKit/537.36 Chrome/110.0.0.0 Mobile Safari/537.36",
+    agente: [
+      "Mozilla/5.0 (Linux; Android 10; Modelo de prueba) ",
+      "AppleWebKit/537.36 Chrome/110.0.0.0 Mobile Safari/537.36",
+    ].join(""),
     momento,
     idPeticion: "abcdef012345",
   });

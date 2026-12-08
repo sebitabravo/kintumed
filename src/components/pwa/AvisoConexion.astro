@@ -1,3 +1,15 @@
+---
+interface Props {
+  modo?: "pwa" | "consola";
+}
+
+const { modo = "pwa" } = Astro.props;
+const mensaje =
+  modo === "pwa"
+    ? "Sin conexión: mostrando la última copia guardada."
+    : "Sin conexión a internet. Los cambios no se enviarán hasta recuperar la red.";
+---
+
 <div
   hidden
   data-aviso-conexion
@@ -6,7 +18,7 @@
   aria-atomic="true"
   class="mb-6 rounded-surface border border-pending-accent bg-pending-background p-4 text-base text-ink"
 >
-  <p hidden data-aviso-con-copia>Sin conexión: mostrando la última copia guardada.</p>
+  <p hidden data-aviso-con-copia>{mensaje}</p>
 </div>
 
 <script is:inline>

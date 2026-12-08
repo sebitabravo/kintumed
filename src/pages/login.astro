@@ -64,7 +64,7 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
 
 <BaseLayout title="Iniciar sesión | Kintumed">
   <main
-    class="relative flex min-h-screen items-center justify-center overflow-hidden bg-washi p-3 lg:p-6"
+    class="relative flex min-h-dvh items-center justify-center overflow-hidden bg-washi p-3 lg:p-6"
   >
     <svg
       class="pointer-events-none absolute inset-0 h-full w-full text-brand"
@@ -216,11 +216,12 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
 
           <button
             type="submit"
+            data-envio-spinner
             class={`${BOTON_PRIMARIO} w-full`}
             data-testid="login-submit-button"
           >
             <span data-texto-envio>Iniciar sesión</span>
-            <span hidden data-spinner-envio class="inline-flex items-center justify-center">
+            <span hidden data-spinner-envio class="inline-flex items-center justify-center gap-2">
               <svg
                 class="size-5 animate-spin motion-reduce:animate-none"
                 viewBox="0 0 20 20"
@@ -237,7 +238,7 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
                   stroke-linecap="round"
                 />
               </svg>
-              <span class="sr-only">Iniciando sesión…</span>
+              <span>Iniciando sesión…</span>
             </span>
           </button>
         </form>

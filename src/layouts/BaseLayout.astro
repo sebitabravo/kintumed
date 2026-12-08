@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
+import fuenteSourceSansLatin from "@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url";
 import { ClientRouter } from "astro:transitions";
 import AvisoNoClinico from "@/components/ui/AvisoNoClinico.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
@@ -9,21 +10,32 @@ import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
 
 interface Props {
   title: string;
+  description?: string;
   transiciones?: boolean;
   sesionExpiraEn?: number;
 }
 
-const { title, transiciones = false, sesionExpiraEn } = Astro.props;
+const DESCRIPCION_DEFECTO =
+  "Coordinación y trazabilidad de solicitudes de traslado de pacientes (piloto sintético sin uso clínico).";
+const { title, description = DESCRIPCION_DEFECTO, transiciones = false, sesionExpiraEn } = Astro.props;
 const usuarioId = Astro.locals.user?.id ?? "";
 const themeColor = "#2C3A8A";
 ---
 
 <!doctype html>
-<html lang="es" data-usuario-id={usuarioId} data-sesion-expira={sesionExpiraEn}>
+<html lang="es-CL" data-usuario-id={usuarioId} data-sesion-expira={sesionExpiraEn}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content={themeColor} />
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CL" />
+    <link rel="preload" as="font" type="font/woff2" href={fuenteSourceSansLatin} crossorigin />
     <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
@@ -102,7 +114,7 @@ const themeColor = "#2C3A8A";
       }
     </script>
   </head>
-  <body class="min-h-screen font-sans text-body">
+  <body class="min-h-dvh font-sans text-body">
     <div class="barra-carga" data-barra-carga data-estado="reposo" aria-hidden="true"></div>
     <div hidden data-actualizacion-pwa class="mx-auto mt-4 w-full max-w-6xl px-4 sm:px-6 lg:px-10">
       <div

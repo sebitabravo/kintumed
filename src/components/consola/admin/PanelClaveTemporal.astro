@@ -1,5 +1,5 @@
 ---
-import { ENLACE, TARJETA } from "@/components/ui/clases";
+import { BOTON_SECUNDARIO, ENLACE, TARJETA } from "@/components/ui/clases";
 
 interface Props {
   claveTemporal: string;
@@ -15,11 +15,41 @@ const { claveTemporal, correo } = Astro.props;
     {correo ? <>La cuenta <span class="break-all font-semibold text-ink">{correo}</span> </> : "La cuenta "}
     recibe esta contraseña temporal. Entréguela por un canal seguro.
   </p>
-  <p class="rounded-control bg-surface-soft p-4 text-heading-small font-semibold text-ink break-all">
-    <code data-testid="clave-temporal" class="font-mono">{claveTemporal}</code>
-  </p>
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-control bg-surface-soft p-4">
+    <code data-testid="clave-temporal" data-clave-temporal-valor class="break-all font-mono text-heading-small font-semibold text-ink">
+      {claveTemporal}
+    </code>
+    <button type="button" data-copiar-clave-temporal class={BOTON_SECUNDARIO}>Copiar contraseña</button>
+  </div>
+  <p role="status" data-estado-copia-clave class="text-label text-body"></p>
   <p class="text-base text-body">
     Esta contraseña se muestra solo una vez. La persona deberá cambiarla en su primer ingreso.
   </p>
   <a href="/admin/usuarios" class={ENLACE}>Volver a usuarios</a>
 </section>
+
+<script>
+  import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+
+  const iniciarCopiaClave = () => {
+    const boton = document.querySelector<HTMLButtonElement>("[data-copiar-clave-temporal]");
+    if (!boton || boton.dataset.iniciado === "1") return;
+    boton.dataset.iniciado = "1";
+
+    const valor = document.querySelector<HTMLElement>("[data-clave-temporal-valor]");
+    const estado = document.querySelector<HTMLElement>("[data-estado-copia-clave]");
+    boton.addEventListener("click", async () => {
+      const texto = valor?.textContent?.trim() ?? "";
+      if (!texto) return;
+      const copiado = await copiarAlPortapapeles(texto);
+      if (estado) {
+        estado.textContent = copiado
+          ? "Contraseña temporal copiada."
+          : "Copie la contraseña manualmente desde el recuadro.";
+      }
+    });
+  };
+
+  document.addEventListener("astro:page-load", iniciarCopiaClave);
+  iniciarCopiaClave();
+</script>

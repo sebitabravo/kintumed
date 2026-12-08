@@ -33,15 +33,17 @@ const noEncontrada =
   autorizado && (!idValido || (resultado?.ok === false && resultado.motivo === "no_encontrada"));
 const errorCarga = resultado?.ok === false && resultado.motivo === "error";
 const fat = resultado?.ok ? resultado.fat : null;
-// Catálogo embebido en el HTML: el formulario sin conexión no depende de una consulta posterior.
-const catalogoIncidentes = fat ? await cargarTiposIncidente(Astro.locals.supabase) : null;
+// Consultas independientes en paralelo tras validar la FAT: reduce 3 viajes secuenciales en SSR.
+const [catalogoIncidentes, catalogoRecintos, destinoRecintoId, resumenCierre] = fat
+  ? await Promise.all([
+      cargarTiposIncidente(Astro.locals.supabase),
+      cargarRecintosVigentes(Astro.locals.supabase),
+      cargarDestinoRecinto(Astro.locals.supabase, fat.id),
+      cargarResumenCierre(Astro.locals.supabase, fat.id),
+    ])
+  : [null, null, null, null];
 const tiposIncidente = catalogoIncidentes?.ok ? catalogoIncidentes.tipos : null;
-// Recintos vigentes y destino solicitado para prellenar la entrega (D-105, P-2).
-const catalogoRecintos = fat ? await cargarRecintosVigentes(Astro.locals.supabase) : null;
 const recintosEntrega = catalogoRecintos?.ok ? catalogoRecintos.recintos : null;
-const destinoRecintoId = fat ? await cargarDestinoRecinto(Astro.locals.supabase, fat.id) : null;
-// Lo que falta para cerrar (CU-21, CU-23): la tripulación no lee entrega ni controles, así que lo calcula la base.
-const resumenCierre = fat ? await cargarResumenCierre(Astro.locals.supabase, fat.id) : null;
 const faltantesCierre = resumenCierre?.ok ? resumenCierre.resumen.faltantes : null;
 const hitoEntregaRegistrado = Boolean(fat?.hitos.find((hito) => hito.codigo === "entrega")?.registrado);
 const receptorRegistrado = faltantesCierre !== null && !faltantesCierre.includes("entrega");

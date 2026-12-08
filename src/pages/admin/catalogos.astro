@@ -247,7 +247,7 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                 )}
               </div>
             ))}
-            <div class="sm:col-span-2">
+            <div class="md:col-span-2">
               <button type="submit" data-envio-spinner disabled={basesNoDisponibles} class={BOTON_PRIMARIO}>
                 <ContenidoEnvio textoCarga="Agregando elemento…">Agregar elemento</ContenidoEnvio>
               </button>
@@ -285,7 +285,12 @@ const identificadorFila = (fila: Record<string, unknown>): string =>
                         .map((columna) => (
                           <div class="min-w-0">
                             <dt class="text-caption text-muted">{ETIQUETA_COLUMNA[columna]}</dt>
-                            <dd class="truncate text-base text-ink">{etiquetaReferencia(columna, fila[columna])}</dd>
+                            <dd
+                              class="truncate text-base text-ink"
+                              title={etiquetaReferencia(columna, fila[columna])}
+                            >
+                              {etiquetaReferencia(columna, fila[columna])}
+                            </dd>
                           </div>
                         ))}
                     </dl>

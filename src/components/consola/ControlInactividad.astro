@@ -8,11 +8,12 @@ import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
     role="alertdialog"
     aria-labelledby="inactividad-titulo"
     aria-describedby="inactividad-descripcion"
-    class="m-auto w-full max-w-md rounded-surface border border-hairline bg-canvas p-6 text-body sombra-suave backdrop:bg-ink/50"
+    class="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain
+        rounded-surface border border-hairline bg-canvas p-6 text-body sombra-suave backdrop:bg-ink/50"
   >
     <h2 id="inactividad-titulo" class="text-heading-small font-semibold text-ink">Sesión por cerrarse</h2>
     <p id="inactividad-descripcion" class="mt-2 text-base text-body">
-      Por inactividad, la sesión se cerrará en <span data-inactividad-segundos>60</span> segundos.
+      Por inactividad, la sesión se cerrará en <span data-inactividad-segundos>60 segundos</span>.
       Si no responde, el cierre se hará de forma automática.
     </p>
     <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
@@ -55,7 +56,10 @@ import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/clases";
     if (!el) return;
     if (estado.fase === "aviso") {
       const cuenta = el.querySelector<HTMLElement>("[data-inactividad-segundos]");
-      if (cuenta) cuenta.textContent = String(segundosRestantesAviso(estado, Date.now()));
+      if (cuenta) {
+        const restantes = segundosRestantesAviso(estado, Date.now());
+        cuenta.textContent = restantes === 1 ? "1 segundo" : `${restantes} segundos`;
+      }
       if (!el.open) {
         el.showModal();
         el.querySelector<HTMLButtonElement>("[data-inactividad-seguir]")?.focus();

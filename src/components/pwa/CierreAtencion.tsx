@@ -184,7 +184,9 @@ export default function CierreAtencion({
     faltantesLocales === null
       ? MENSAJE_SIN_DATOS
       : faltantesLocales.length > 0
-        ? `Faltan ${faltantesLocales.length} registros para cerrar la atención.`
+        ? faltantesLocales.length === 1
+          ? "Falta 1 registro para cerrar la atención."
+          : `Faltan ${faltantesLocales.length} registros para cerrar la atención.`
         : cierre === "pendiente"
           ? "El cierre ya está guardado y se enviará con señal."
           : "Todo está guardado. Puede cerrar la atención.";

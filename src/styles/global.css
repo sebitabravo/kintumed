@@ -24,11 +24,11 @@
   --color-input-border-pressed: #1f2a68;
   --color-input-background-pressed: #e8ebf9;
   --color-pending-background: #fffbeb;
-  --color-pending-accent: #f59e0b;
+  --color-pending-accent: #b45309;
   --color-active-background: #eff6ff;
   --color-active-accent: #3b82f6;
   --color-finished-background: #ecfdf5;
-  --color-finished-accent: #10b981;
+  --color-finished-accent: #047857;
   --color-alert-background: #fef2f2;
   --color-alert-accent: #b93a62;
   --color-fuji-background: #ebe5fb;
@@ -75,13 +75,24 @@
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Base Hanami: washi como fondo general y cifras tabulares en toda la interfaz (DESIGN.md). */
+/* Base Hanami: washi como fondo general, ajustes nativos móviles y cifras tabulares (DESIGN.md). */
 html {
   background: var(--color-washi);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: 5.5rem;
+  scrollbar-gutter: stable;
 }
 
 body {
   font-variant-numeric: tabular-nums;
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent;
+  accent-color: var(--color-brand);
+  overscroll-behavior-y: contain;
 }
 
 /* Lavado radial pastel fijo de Hanami: radiales estáticos, sin bucles ni capas animadas. */
@@ -141,6 +152,51 @@ body::before {
   /* Safari ignora min-height en selects nativos de una línea; el alto explícito cumple RNF-16 (44 px). */
   select:not([multiple]) {
     height: 2.75rem;
+  }
+
+  /* Evita retardo de doble toque y selección accidental de texto en controles táctiles de la PWA. */
+  a[href],
+  button,
+  summary,
+  input,
+  select,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  summary {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Oculta el triángulo nativo de Safari en disclosures con ícono propio. */
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  dd,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+.tile-metrica-caja {
+  container-type: inline-size;
+}
+
+@container (max-width: 170px) {
+  .tile-metrica-valor {
+    font-size: var(--text-heading-medium);
   }
 }
 
@@ -382,10 +438,17 @@ input.peer:focus-visible {
   inset: -16px;
 }
 
-/* Elevación de la acción primaria al hover; el pulso activo queda en la utilidad active:scale.
-   Con movimiento reducido la regla general ya anula los transforms de botones. */
-.boton-eleva:hover {
-  transform: translateY(calc(var(--motion-lift) * -1));
+/* Elevación de la acción primaria al hover (solo dispositivos con puntero fino); el pulso activo queda en
+   la utilidad active:scale. Con movimiento reducido la regla general ya anula los transforms de botones. */
+@media (hover: hover) and (pointer: fine) {
+  .boton-eleva:hover:not(:active) {
+    transform: translateY(calc(var(--motion-lift) * -1));
+  }
+
+  .tarjeta-interactiva:hover {
+    transform: translateY(calc(var(--motion-lift) * -1));
+    border-color: var(--color-brand);
+  }
 }
 
 .tarjeta-interactiva {
@@ -394,7 +457,6 @@ input.peer:focus-visible {
     border-color var(--motion-base) var(--ease-standard);
 }
 
-.tarjeta-interactiva:hover,
 .tarjeta-interactiva:focus-visible {
   transform: translateY(calc(var(--motion-lift) * -1));
   border-color: var(--color-brand);
@@ -436,7 +498,9 @@ input.peer:focus-visible {
 
 .barra-carga {
   position: fixed;
-  inset: 0 0 auto;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
   z-index: 50;
   height: 2px;
   background: var(--color-brand);
@@ -511,7 +575,6 @@ input.peer:focus-visible {
 .celebracion-escena {
   width: 585px;
   height: 370px;
-  max-width: 100%;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--color-hairline);
@@ -520,9 +583,22 @@ input.peer:focus-visible {
   box-shadow: var(--shadow-soft);
 }
 
+/* Escalado proporcional por tramos: preserva la geometría 585×370 para que offset-path coincida con svg.ruta. */
 @media (max-width: 640px) {
   .celebracion-escena {
-    zoom: 0.6;
+    zoom: 0.56;
+  }
+}
+
+@media (max-width: 420px) {
+  .celebracion-escena {
+    zoom: 0.48;
+  }
+}
+
+@media (max-width: 350px) {
+  .celebracion-escena {
+    zoom: 0.42;
   }
 }
 
@@ -839,11 +915,9 @@ input.peer:focus-visible {
     transform: none !important;
   }
 
-  section,
   li,
   tr,
-  dl,
-  .bloque {
+  dl {
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -866,6 +940,10 @@ input.peer:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   ::view-transition-new(root) {
     animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;
   }
@@ -875,9 +953,12 @@ input.peer:focus-visible {
     animation: none !important;
   }
 
-  .punto-pendiente,
-  .indicador-detalle {
+  .punto-pendiente {
     transform: none !important;
+    transition: none !important;
+  }
+
+  .indicador-detalle {
     transition: none !important;
   }
 
@@ -910,7 +991,8 @@ input.peer:focus-visible {
   }
 
   .barra-carga {
-    display: none;
+    transform: scaleX(1) !important;
+    transition: opacity var(--motion-fast) linear !important;
   }
 
   .consola-shell[data-animando-barra="true"],

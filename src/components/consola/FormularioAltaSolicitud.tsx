@@ -435,7 +435,7 @@ export default function FormularioAltaSolicitud({
               type="text"
               maxlength={20}
               value={valores.salaCamaOrigen}
-              onChange={actualizar("salaCamaOrigen")}
+              onInput={actualizar("salaCamaOrigen")}
               onBlur={() => validarCampo("salaCamaOrigen")}
               aria-invalid={errores.salaCamaOrigen ? "true" : undefined}
               aria-describedby="salaCamaOrigen-error"

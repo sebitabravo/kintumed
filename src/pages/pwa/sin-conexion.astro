@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import "@fontsource-variable/source-sans-3";
+import fuenteSourceSansLatin from "@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url";
 import Aviso from "@/components/ui/Aviso.astro";
 import Icono from "@/components/ui/Icono.astro";
 import { BOTON_PRIMARIO, TARJETA } from "@/components/ui/clases";
@@ -8,17 +9,21 @@ import { BOTON_PRIMARIO, TARJETA } from "@/components/ui/clases";
 export const prerender = true;
 ---
 <!doctype html>
-<html lang="es">
+<html lang="es-CL">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#2C3A8A" />
+    <meta name="description" content="Copia sin conexión de Kintumed para la tripulación." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="preload" as="font" type="font/woff2" href={fuenteSourceSansLatin} crossorigin />
     <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Sin conexión · Kintumed</title>
+    <title>Sin conexión | Kintumed</title>
   </head>
-  <body class="min-h-screen bg-washi font-sans text-ink">
-    <main class="mx-auto grid min-h-screen w-full max-w-md place-items-center px-4 py-8">
+  <body class="min-h-dvh bg-washi font-sans text-ink">
+    <main class="mx-auto grid min-h-dvh w-full max-w-md place-items-center px-4 py-8">
       <section class={`w-full space-y-5 ${TARJETA} p-5 sm:p-6`} aria-labelledby="titulo-sin-conexion">
         <div class="flex items-center gap-3">
           <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-strong">

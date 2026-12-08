@@ -11,8 +11,8 @@ interface Props {
 const { etiqueta, valor, detalle, clase = "" } = Astro.props;
 ---
 
-<div class:list={[TARJETA, "flex min-w-0 flex-col gap-1 p-5", clase]}>
+<div class:list={[TARJETA, "tile-metrica-caja flex min-w-0 flex-col gap-1 p-5", clase]}>
   <p class="text-label font-medium text-muted">{etiqueta}</p>
-  <p class="tabular-nums text-heading-large font-semibold text-ink">{valor}</p>
+  <p class="tile-metrica-valor tabular-nums text-heading-large font-semibold text-ink">{valor}</p>
   {detalle && <p class="text-caption text-body">{detalle}</p>}
 </div>

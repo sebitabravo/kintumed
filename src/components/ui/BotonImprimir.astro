@@ -1,11 +1,19 @@
 ---
 import { BOTON_SECUNDARIO } from "@/components/ui/clases";
+
+interface Props {
+  etiqueta?: string;
+}
+
+const { etiqueta = "Imprimir registro" } = Astro.props;
 ---
 
-<button type="button" hidden data-imprimir class={`${BOTON_SECUNDARIO} no-imprimir`}>Imprimir registro</button>
+<button type="button" hidden data-imprimir class={`${BOTON_SECUNDARIO} no-imprimir`}>{etiqueta}</button>
 
 <script>
   import { activarImpresion } from "@/components/ui/impresion";
 
-  activarImpresion(document);
+  const iniciar = () => activarImpresion(document);
+  document.addEventListener("astro:page-load", iniciar);
+  iniciar();
 </script>

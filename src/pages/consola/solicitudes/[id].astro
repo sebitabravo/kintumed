@@ -243,22 +243,22 @@ const acciones = accionesDisponibles(
               </div>
             )}
             {motivoRechazo && (
-              <div class="min-w-0 sm:col-span-2">
+              <div class="min-w-0 md:col-span-2">
                 <p class="text-base text-ink">Motivo del rechazo: {motivoRechazo}</p>
               </div>
             )}
             {observacionRechazo && (
-              <div class="min-w-0 sm:col-span-2">
+              <div class="min-w-0 md:col-span-2">
                 <p class="text-base text-ink">Observación: {observacionRechazo}</p>
               </div>
             )}
             {motivoSuspension && (
-              <div class="min-w-0 sm:col-span-2">
+              <div class="min-w-0 md:col-span-2">
                 <p class="text-base text-ink">Motivo de la suspensión: {motivoSuspension}</p>
               </div>
             )}
             {observacionSuspension && (
-              <div class="min-w-0 sm:col-span-2">
+              <div class="min-w-0 md:col-span-2">
                 <p class="text-base text-ink">Observación de la suspensión: {observacionSuspension}</p>
               </div>
             )}
@@ -278,7 +278,7 @@ const acciones = accionesDisponibles(
 
         {!errorCarga && estado === "programada" && !solicitud.programada_para && (
           <section aria-labelledby="fijar-programacion" class={`bloque bloque-2 ${TARJETA} p-5 sm:p-8`}>
-            <h2 id="fijar-programacion" class="text-heading-medium font-semibold text-ink">
+            <h2 id="fijar-programacion" class="scroll-mt-20 text-heading-medium font-semibold text-ink lg:scroll-mt-6">
               Fijar la fecha de programación
             </h2>
             <p class="mt-1 max-w-2xl text-base text-body">
@@ -290,7 +290,7 @@ const acciones = accionesDisponibles(
 
         {!errorCarga && estado === "programada" && solicitud.programada_para && (
           <section aria-labelledby="despachar" class={`bloque bloque-2 ${TARJETA} p-5 sm:p-8`}>
-            <h2 id="despachar" class="text-heading-medium font-semibold text-ink">Asignar móvil y tripulación</h2>
+            <h2 id="despachar" class="scroll-mt-20 text-heading-medium font-semibold text-ink lg:scroll-mt-6">Asignar móvil y tripulación</h2>
             <p class="mt-1 max-w-2xl text-base text-body">
               Elija un móvil disponible del tipo requerido y su tripulación. Al confirmar se crea la FAT y la
               solicitud pasa a despachada.
@@ -301,7 +301,7 @@ const acciones = accionesDisponibles(
 
         {!errorCarga && puedeReprogramarSolicitud(estado as Parameters<typeof puedeReprogramarSolicitud>[0]) && (
           <section aria-labelledby="reprogramar" class={`bloque bloque-3 ${TARJETA} p-5 sm:p-8`}>
-            <h2 id="reprogramar" class="text-heading-medium font-semibold text-ink">Reprogramar traslado</h2>
+            <h2 id="reprogramar" class="scroll-mt-20 text-heading-medium font-semibold text-ink lg:scroll-mt-6">Reprogramar traslado</h2>
             <p class="mt-1 text-base text-body">
               Se creará una nueva solicitud vinculada a esta, sin borrar el historial.
             </p>
@@ -311,7 +311,7 @@ const acciones = accionesDisponibles(
 
         {!errorCarga && puedeSuspenderSolicitud(estado as Parameters<typeof puedeSuspenderSolicitud>[0]) && (
           <section aria-labelledby="suspender" class={`bloque bloque-3 ${TARJETA} p-5 sm:p-8`}>
-            <h2 id="suspender" class="text-heading-medium font-semibold text-ink">Suspender traslado</h2>
+            <h2 id="suspender" class="scroll-mt-20 text-heading-medium font-semibold text-ink lg:scroll-mt-6">Suspender traslado</h2>
             <p class="mt-1 text-base text-body">La suspensión queda registrada sin borrar el historial.</p>
             <div class="mt-6"><SuspensionSolicitud client:load solicitudId={id} motivos={motivosSuspension} /></div>
           </section>

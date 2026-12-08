@@ -6,6 +6,7 @@ import { procesarRestablecimiento } from "@/lib/admin/clave-http";
 import { redirigirAdminUsuarios } from "@/lib/admin/respuesta";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente } from "@/lib/supabase/auditoria";
 import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
 
 // Misma regla que el alta: la clave temporal sale solo en la respuesta del POST confirmado.
@@ -18,7 +19,11 @@ const resultado = await procesarRestablecimiento({
   request: Astro.request,
   actorId: usuario.id,
   objetivoId: Astro.params.id ?? "",
-  obtenerPuerto: () => crearPuertoAdminUsuarios(crearClienteAdmin()),
+  obtenerPuerto: () =>
+    crearPuertoAdminUsuarios(crearClienteAdmin(), {
+      ip: direccionCliente(Astro),
+      userAgent: Astro.request.headers.get("user-agent"),
+    }),
 });
 if (resultado.tipo === "aviso") return redirigirAdminUsuarios(Astro.url, resultado.codigo);
 ---

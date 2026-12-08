@@ -257,7 +257,7 @@ export default function RegistroSignosIncidente({
   return (
     <div class="space-y-6">
       {!habilitado && (
-        <p role="status" class={claseAviso("exito")}>
+        <p role="status" class={claseAviso("neutro")}>
           {habilitadoControl ? MENSAJE_SOLO_CONTROL : MENSAJE_FUERA_DE_RUTA}
         </p>
       )}

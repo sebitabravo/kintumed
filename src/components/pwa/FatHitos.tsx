@@ -191,7 +191,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
         aria-busy={ocupado}
         disabled={deshabilitado}
         onClick={cambiar}
-        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
+        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} rounded-control w-full justify-between gap-3 p-3 text-left ${
           !deshabilitado && item.marcado ? "border-brand bg-brand-soft" : ""
         }`}
       >

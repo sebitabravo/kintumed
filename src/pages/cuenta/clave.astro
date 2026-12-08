@@ -2,7 +2,8 @@
 import Aviso from "@/components/ui/Aviso.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { BOTON_PRIMARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import Icono from "@/components/ui/Icono.astro";
+import { ANILLO_FOCO, BOTON_PRIMARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { debeCambiarClave } from "@/lib/clave/exigencia";
 import { avisoCambioClave } from "@/lib/clave/avisos";
@@ -16,14 +17,18 @@ const recuperacionVerificada = Astro.locals.user !== null && validarSelloRecuper
   Astro.cookies.get(COOKIE_RECUPERACION)?.value,
   Astro.locals.user.id,
 );
+const recuperacionExpirada = Boolean(Astro.locals.sesionRecuperacion) && !recuperacionVerificada;
+const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpirada;
 ---
 
 <BaseLayout title="Cambiar contraseña" sesionExpiraEn={Astro.locals.sesionExpiraEn}>
   <div data-entrar class="mx-auto grid max-w-xl min-w-0 gap-6 px-4 py-8">
     <section class="bloque bloque-1">
       <EncabezadoPagina
-        titulo={recuperacionVerificada ? "Restablecer contraseña" : "Cambiar contraseña"}
-        descripcion={recuperacionVerificada
+        titulo={recuperacionVerificada || recuperacionExpirada ? "Restablecer contraseña" : "Cambiar contraseña"}
+        descripcion={recuperacionExpirada
+          ? "La ventana de recuperación venció. Solicite un nuevo enlace o cierre sesión para continuar."
+          : recuperacionVerificada
           ? "Elija una contraseña nueva para continuar."
           : obligatorio
           ? "Su contraseña es temporal. Debe cambiarla antes de continuar."
@@ -33,6 +38,16 @@ const recuperacionVerificada = Astro.locals.user !== null && validarSelloRecuper
 
     {aviso && <Aviso tono="error">{aviso}</Aviso>}
 
+    {recuperacionExpirada ? (
+      <div class={`bloque bloque-2 ${TARJETA} grid gap-4 p-4 sm:p-6`}>
+        <Aviso tono="alerta">
+          El enlace de recuperación ya no tiene una confirmación vigente. Solicite un nuevo correo de recuperación.
+        </Aviso>
+        <div>
+          <a href="/recuperar-clave" class={BOTON_PRIMARIO}>Solicitar nuevo enlace</a>
+        </div>
+      </div>
+    ) : (
     <form
       method="post"
       action={recuperacionVerificada ? "/api/cuenta/recuperacion" : "/api/cuenta/clave"}
@@ -40,43 +55,117 @@ const recuperacionVerificada = Astro.locals.user !== null && validarSelloRecuper
       class={`bloque bloque-2 ${TARJETA} grid gap-4 p-4 sm:p-6`}
     >
       {!recuperacionVerificada && (
-        <label class="flex flex-col gap-1">
-          <span class={ETIQUETA_CAMPO}>Contraseña actual</span>
+        <div class="flex flex-col gap-1">
+          <label for="claveActual" class={ETIQUETA_CAMPO}>Contraseña actual</label>
+          <div class="relative flex items-center">
+            <input
+              id="claveActual"
+              name="claveActual"
+              type="password"
+              required
+              autocomplete="current-password"
+              maxlength={LARGO_MAXIMO_CLAVE}
+              class={`${CAMPO} pr-12`}
+            />
+            <button
+              type="button"
+              data-alternar-clave="claveActual"
+              aria-label="Mostrar valor actual"
+              aria-pressed="false"
+              class={`absolute right-0 inline-flex size-11 items-center justify-center rounded-control text-muted
+                transition-colors hover:text-ink ${ANILLO_FOCO}`}
+            >
+              <span data-icono-mostrar><Icono nombre="ojo" clase="size-5" /></span>
+              <span hidden data-icono-ocultar><Icono nombre="ojo-cerrado" clase="size-5" /></span>
+            </button>
+          </div>
+        </div>
+      )}
+      <div class="flex flex-col gap-1">
+        <label for="claveNueva" class={ETIQUETA_CAMPO}>
+          Contraseña nueva (mínimo {LARGO_MINIMO_CLAVE} caracteres)
+        </label>
+        <div class="relative flex items-center">
           <input
-            name="claveActual"
+            id="claveNueva"
+            name="claveNueva"
             type="password"
             required
-            autocomplete="current-password"
+            minlength={LARGO_MINIMO_CLAVE}
             maxlength={LARGO_MAXIMO_CLAVE}
-            class={CAMPO}
+            autocomplete="new-password"
+            class={`${CAMPO} pr-12`}
           />
-        </label>
-      )}
-      <label class="flex flex-col gap-1">
-        <span class={ETIQUETA_CAMPO}>Contraseña nueva (mínimo {LARGO_MINIMO_CLAVE} caracteres)</span>
-        <input
-          name="claveNueva"
-          type="password"
-          required
-          minlength={LARGO_MINIMO_CLAVE}
-          maxlength={LARGO_MAXIMO_CLAVE}
-          autocomplete="new-password"
-          class={CAMPO}
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class={ETIQUETA_CAMPO}>Repita la contraseña nueva</span>
-        <input name="confirmacion" type="password" required autocomplete="new-password" maxlength={LARGO_MAXIMO_CLAVE} class={CAMPO} />
-      </label>
+          <button
+            type="button"
+            data-alternar-clave="claveNueva"
+            aria-label="Mostrar valor nuevo"
+            aria-pressed="false"
+            class={`absolute right-0 inline-flex size-11 items-center justify-center rounded-control text-muted
+              transition-colors hover:text-ink ${ANILLO_FOCO}`}
+          >
+            <span data-icono-mostrar><Icono nombre="ojo" clase="size-5" /></span>
+            <span hidden data-icono-ocultar><Icono nombre="ojo-cerrado" clase="size-5" /></span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="confirmacion" class={ETIQUETA_CAMPO}>Repita la contraseña nueva</label>
+        <div class="relative flex items-center">
+          <input
+            id="confirmacion"
+            name="confirmacion"
+            type="password"
+            required
+            autocomplete="new-password"
+            maxlength={LARGO_MAXIMO_CLAVE}
+            class={`${CAMPO} pr-12`}
+          />
+          <button
+            type="button"
+            data-alternar-clave="confirmacion"
+            aria-label="Mostrar repetición"
+            aria-pressed="false"
+            class={`absolute right-0 inline-flex size-11 items-center justify-center rounded-control text-muted
+              transition-colors hover:text-ink ${ANILLO_FOCO}`}
+          >
+            <span data-icono-mostrar><Icono nombre="ojo" clase="size-5" /></span>
+            <span hidden data-icono-ocultar><Icono nombre="ojo-cerrado" clase="size-5" /></span>
+          </button>
+        </div>
+      </div>
       <div>
         <button type="submit" data-envio-spinner class={BOTON_PRIMARIO}>
           <ContenidoEnvio textoCarga="Guardando contraseña…">Guardar nueva contraseña</ContenidoEnvio>
         </button>
       </div>
     </form>
+    )}
 
-    <p>
+    <div class="flex flex-wrap items-center gap-4">
+      {voluntario && (
+        <a href="/cuenta" class={ENLACE}>Volver a mi cuenta</a>
+      )}
       <a href="/logout" class={ENLACE}>Cerrar sesión</a>
-    </p>
+    </div>
   </div>
 </BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>("[data-alternar-clave]").forEach((boton) => {
+    const idCampo = boton.dataset.alternarClave;
+    const campo = idCampo ? document.getElementById(idCampo) : null;
+    if (!(campo instanceof HTMLInputElement)) return;
+    const iconoMostrar = boton.querySelector<HTMLElement>("[data-icono-mostrar]");
+    const iconoOcultar = boton.querySelector<HTMLElement>("[data-icono-ocultar]");
+    const etiquetaBase = boton.getAttribute("aria-label") ?? "Mostrar contraseña";
+    boton.addEventListener("click", () => {
+      const visible = campo.type === "password";
+      campo.type = visible ? "text" : "password";
+      boton.setAttribute("aria-pressed", String(visible));
+      boton.setAttribute("aria-label", visible ? etiquetaBase.replace("Mostrar", "Ocultar") : etiquetaBase);
+      if (iconoMostrar) iconoMostrar.hidden = visible;
+      if (iconoOcultar) iconoOcultar.hidden = !visible;
+    });
+  });
+</script>

@@ -1,0 +1,1 @@
+ALTER TABLE "solicitud_traslado" ADD COLUMN "registro_diferido" boolean DEFAULT false NOT NULL;

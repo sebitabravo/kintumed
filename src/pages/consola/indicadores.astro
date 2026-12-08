@@ -11,11 +11,14 @@ import FranjaResumenIndicadores from "@/components/consola/indicadores/FranjaRes
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, CIFRAS_TABULARES, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
   puedeVerIndicadores,
+  calcularPeriodosComparables,
+  fechaActualChile,
   validarConsultaIndicadores,
   type ErrorFiltroIndicadores,
   type FiltrosIndicadores,
 } from "@/lib/kpi/filtros";
 import { calcularKpis, type ClaveKpi, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
+import { calcularTendencias, type TendenciaKpi } from "@/lib/kpi/tendencias";
 import { cargarClavesKpi, cargarDatosKpi } from "@/lib/supabase/kpi";
 
 const { supabase, user } = Astro.locals;
@@ -25,13 +28,19 @@ const parametros = Object.fromEntries(
   [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
 );
 const validacion = autorizado ? validarConsultaIndicadores(parametros) : null;
-const filtros: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const filtrosSolicitados: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const periodos = filtrosSolicitados
+  ? calcularPeriodosComparables(filtrosSolicitados, fechaActualChile(new Date()))
+  : null;
+const filtros: FiltrosIndicadores | null = periodos?.actual ?? filtrosSolicitados;
 const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validacion.errores : [];
 
 let resumen: ResumenIndicadores | null = null;
+let tendencias: Record<string, TendenciaKpi> | null = null;
 let clavesDisponibles: ClaveKpi[] = [];
 let errorCarga = false;
 let periodoDemasiadoAmplio = false;
+let errorCargaTendencia: "limite" | "error" | null = null;
 
 if (!autorizado) {
   Astro.response.status = 403;
@@ -46,14 +55,22 @@ if (!autorizado) {
 
   if (validacion && !validacion.ok) {
     if (!errorCarga) Astro.response.status = 400;
-  } else if (filtros && !errorCarga) {
-    const carga = await cargarDatosKpi(supabase, filtros, { claves: clavesDisponibles });
-    if (!carga.ok) {
-      periodoDemasiadoAmplio = carga.limite === true;
+  } else if (filtros && periodos && !errorCarga) {
+    const [cargaActual, cargaAnterior] = await Promise.all([
+      cargarDatosKpi(supabase, periodos.actual, { claves: clavesDisponibles }),
+      cargarDatosKpi(supabase, periodos.anterior, { claves: clavesDisponibles }),
+    ]);
+    if (!cargaActual.ok) {
+      periodoDemasiadoAmplio = cargaActual.limite === true;
       Astro.response.status = periodoDemasiadoAmplio ? 422 : 500;
       errorCarga = !periodoDemasiadoAmplio;
     } else {
-      resumen = calcularKpis(carga.datos, filtros);
+      resumen = calcularKpis(cargaActual.datos, periodos.actual);
+      if (cargaAnterior.ok) {
+        tendencias = calcularTendencias(resumen, calcularKpis(cargaAnterior.datos, periodos.anterior));
+      } else {
+        errorCargaTendencia = cargaAnterior.limite === true ? "limite" : "error";
+      }
     }
   }
 }
@@ -119,6 +136,14 @@ const hayBarrasDesglose = resumen
   : false;
 
 const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const tendenciaDe = (kpi: IndicadorKpi): TendenciaKpi =>
+  tendencias?.[kpi.codigo] ?? {
+    estado: "sin_datos",
+    texto:
+      errorCargaTendencia === "limite"
+        ? "Tendencia no disponible: el período anterior supera el límite de registros."
+        : "Tendencia no disponible por un error de lectura.",
+  };
 ---
 
 <ConsolaLayout title="Indicadores de gestión">
@@ -243,7 +268,24 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                 Privacidad RNF-12: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
                 muestran como «Suprimido (RNF-12)».
               </p>
+              {periodos && (
+                <p>
+                  Comparación con el período anterior de igual duración: {periodos.actual.desde} a
+                  {periodos.actual.hasta} frente a {periodos.anterior.desde} a {periodos.anterior.hasta}. Fuentes
+                  externas no tienen serie local;
+                  las celdas suprimidas no muestran tendencia.
+                </p>
+              )}
             </Aviso>
+
+            {errorCargaTendencia && (
+              <Aviso tono="info">
+                <p>
+                  No se pudo calcular la tendencia del período anterior. Los valores actuales sí están disponibles;
+                  reduzca el rango y vuelva a consultar.
+                </p>
+              </Aviso>
+            )}
 
             <FranjaResumenIndicadores kpis={resumen.kpis} />
 
@@ -269,12 +311,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                           <th scope="col" class="px-4 py-3">Valor</th>
                           <th scope="col" class="px-4 py-3">Meta</th>
                           <th scope="col" class="px-4 py-3">Estado</th>
+                          <th scope="col" class="px-4 py-3">Tendencia</th>
                           <th scope="col" class="px-4 py-3">Detalle</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-hairline">
                         {grupo.lista.map((kpi) => {
                           const badge = insigniaMeta(kpi);
+                          const tendencia = tendenciaDe(kpi);
                           return (
                             <tr class="divide-x divide-hairline">
                               <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
@@ -300,6 +344,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                   </span>
                 )}
               </td>
+                              <td class="px-4 py-3 align-top text-label text-body">{tendencia.texto}</td>
                               <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
                             </tr>
                           );
@@ -310,6 +355,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                   <ul slot="movil" aria-label={grupo.titulo} class="divide-y-2 divide-hairline">
                     {grupo.lista.map((kpi) => {
                       const badge = insigniaMeta(kpi);
+                      const tendencia = tendenciaDe(kpi);
                       return (
                         <li class="space-y-3 p-4">
                           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -339,6 +385,10 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                             <div class="grid grid-cols-12 items-start gap-x-3 py-2">
                               <dt class="col-span-4 font-medium text-muted">Meta</dt>
                               <dd class="col-span-8 min-w-0 text-ink">{kpi.meta}</dd>
+                            </div>
+                            <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                              <dt class="col-span-4 font-medium text-muted">Tendencia</dt>
+                              <dd class="col-span-8 min-w-0 text-body">{tendencia.texto}</dd>
                             </div>
                             <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
                               <dt class="col-span-4 font-medium text-muted">Detalle</dt>

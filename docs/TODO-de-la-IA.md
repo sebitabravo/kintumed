@@ -30,6 +30,13 @@ migraciones Supabase. Se corrigió el uso de variables psql por entrada `--file=
 verificador local. En el intento de despliegue de esquema, Drizzle `0025`–`0027` sí se aplicó; ningún archivo de
 `supabase/migrations/` se ejecutó antes de la detención.
 
+Al reanudar el despliegue, el historial remoto comenzaba en `00061`, aunque el catálogo ya contenía las políticas,
+funciones y RLS de la línea base anterior. Reejecutar `00001` chocaría con políticas existentes. El aplicador ahora
+falla si detecta ese prefijo incompleto y solo permite adoptar `00001`–`00060` como historial aplicado cuando la
+secuencia `00061` en adelante es continua, los nombres coinciden con los archivos y se verifican las señales del
+esquema. Esa adopción registra metadatos y no vuelve a ejecutar el SQL histórico. La aplicación de `00072`–`00076`
+y el despliegue de Vercel siguen pendientes.
+
 ## Revisión de defensa (6–7-dic-2026)
 
 - El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` contiene cambios adicionales de

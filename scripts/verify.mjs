@@ -39,6 +39,7 @@ const etapas = [
   { nombre: "test:sw-build", cmd: "pnpm", cmdArgs: ["test:sw-build"] },
   { nombre: "test:bundle", cmd: "pnpm", cmdArgs: ["test:bundle"] },
   { nombre: "test:backup", cmd: "pnpm", cmdArgs: ["test:backup"] },
+  { nombre: "test:db-scripts", cmd: "pnpm", cmdArgs: ["test:db-scripts"] },
   { nombre: "git-diff-check", cmd: "git", cmdArgs: ["diff", "--check"] },
 ];
 

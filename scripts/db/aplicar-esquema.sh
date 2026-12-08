@@ -101,9 +101,10 @@ apply_supabase() {
   if [[ ! $name =~ ^[A-Za-z0-9_-]+$ ]]; then
     fail "Nombre de migración no admitido: $base"
   fi
-  applied=$(psql_exec --quiet --tuples-only --no-align --set=mig_version="$version" \
-    --command="SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = :'mig_version'") ||
-    fail "No se pudo consultar el historial de $base."
+  applied=$(psql_exec --quiet --tuples-only --no-align --set=mig_version="$version" --file=- <<'SQL'
+SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = :'mig_version';
+SQL
+  ) || fail "No se pudo consultar el historial de $base."
   applied=${applied//[[:space:]]/}
   if [[ $applied == 1 ]]; then
     printf 'Ya aplicada: %s\n' "$base"
@@ -115,8 +116,10 @@ apply_supabase() {
   else
     psql_exec --single-transaction --file="$file"
   fi
-  psql_exec --set=mig_version="$version" --set=mig_name="$name" \
-    --command="INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES (:'mig_version', :'mig_name')"
+  psql_exec --set=mig_version="$version" --set=mig_name="$name" --file=- <<'SQL'
+INSERT INTO supabase_migrations.schema_migrations (version, name)
+VALUES (:'mig_version', :'mig_name');
+SQL
 }
 
 verify_schema() {

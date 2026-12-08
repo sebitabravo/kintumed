@@ -89,6 +89,14 @@ psql_query() {
   psql_exec --quiet --tuples-only --no-align --command="$1"
 }
 
+migration_history() {
+  psql_exec --quiet --tuples-only --no-align --file=- <<'SQL'
+SELECT version || '|' || coalesce(name, '')
+FROM supabase_migrations.schema_migrations
+ORDER BY version;
+SQL
+}
+
 apply_supabase() {
   local file base version name applied
   file=$1
@@ -163,11 +171,112 @@ ORDER BY c.relname"
   printf 'RLS habilitada y forzada en todas las tablas de public.\n'
 }
 
+validate_and_adopt_migration_baseline() {
+  local baseline history base file_version file_name expected baseline_index=-1
+  local first_index=-1 last_index=-1 applied_index applied_version applied_name index
+  local marker_sql marker expected_count applied_count=0 expected
+  local -a versions=() names=()
+  baseline=${KIN_ESQUEMA_BASELINE_HASTA:-}
+  history=$(migration_history) || fail 'No se pudo leer el historial de migraciones Supabase.'
+
+  for file in "$@"; do
+    base=${file##*/}
+    [[ $base =~ ^([0-9]+)_(.+)\.sql$ ]] || fail "Nombre de migración no admitido: $base"
+    file_version=${BASH_REMATCH[1]}
+    file_name=${BASH_REMATCH[2]}
+    [[ $file_name =~ ^[A-Za-z0-9_-]+$ ]] || fail "Nombre de migración no admitido: $base"
+    versions+=("$file_version")
+    names+=("$file_name")
+    if [[ $file_version == "$baseline" ]]; then baseline_index=$((${#versions[@]} - 1)); fi
+  done
+
+  if [[ -z $history ]]; then
+    [[ -z $baseline ]] || fail 'No hay historial previo para adoptar como línea base.'
+    return
+  fi
+
+  while IFS='|' read -r applied_version applied_name; do
+    [[ -n $applied_version ]] || continue
+    applied_index=-1
+    for index in "${!versions[@]}"; do
+      if [[ ${versions[$index]} == "$applied_version" ]]; then
+        applied_index=$index
+        break
+      fi
+    done
+    (( applied_index >= 0 )) || fail "El historial incluye una migración sin archivo local: $applied_version."
+    [[ ${names[$applied_index]} == "$applied_name" ]] ||
+      fail "El nombre del historial no coincide con el archivo $applied_version."
+    if (( first_index < 0 )); then
+      first_index=$applied_index
+    elif (( applied_index != last_index + 1 )); then
+      fail "El historial Supabase tiene un salto antes de $applied_version."
+    fi
+    last_index=$applied_index
+    applied_count=$((applied_count + 1))
+  done <<< "$history"
+
+  expected_count=$((last_index - first_index + 1))
+  [[ $applied_count -eq $expected_count ]] || fail 'El historial Supabase tiene versiones repetidas o fuera de orden.'
+
+  if [[ -z $baseline ]]; then
+    if (( first_index > 0 )); then
+      fail "El historial empieza en ${versions[$first_index]}; valida la línea base y usa KIN_ESQUEMA_BASELINE_HASTA=00060."
+    fi
+    return
+  fi
+
+  [[ $baseline == 00060 && $baseline_index -ge 0 ]] ||
+    fail 'Solo está admitida la línea base validada 00060.'
+  [[ $first_index -eq $((baseline_index + 1)) ]] ||
+    fail "La línea base 00060 exige que el historial comience en ${versions[$((baseline_index + 1))]}."
+  for ((index = 0; index <= baseline_index; index++)); do
+    expected=$(printf '%05d' "$((index + 1))")
+    [[ ${versions[$index]} == "$expected" ]] ||
+      fail "La línea base 00060 requiere migraciones consecutivas; falta $expected."
+  done
+
+  verify_schema
+  marker_sql="SELECT CASE WHEN
+    EXISTS (SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname = 'public'
+      AND tablename = 'rol' AND policyname = 'rol_select')
+    AND to_regprocedure('public.rol_actual()') IS NOT NULL
+    AND to_regprocedure('public.registrar_solicitud(smallint,smallint,smallint,smallint,smallint,text,text,text,smallint[])') IS NOT NULL
+    AND to_regprocedure('public.registrar_solicitud(smallint,smallint,smallint,smallint,smallint,text,text,text,smallint[],uuid)') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t
+      JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = 'evento'
+        AND t.tgname = 'evento_rechazar_truncate' AND NOT t.tgisinternal)
+    THEN '1' ELSE '0' END"
+  marker=$(psql_query "$marker_sql") || fail 'No se pudo comprobar la línea base Supabase.'
+  [[ ${marker//[[:space:]]/} == 1 ]] ||
+    fail 'El catálogo no acredita la línea base Supabase hasta 00060.'
+
+  {
+    for ((index = 0; index <= baseline_index; index++)); do
+      printf "\\set mig_version '%s'\n" "${versions[$index]}"
+      printf "\\set mig_name '%s'\n" "${names[$index]}"
+      printf "INSERT INTO supabase_migrations.schema_migrations (version, name)\n"
+      printf "VALUES (:'mig_version', :'mig_name') ON CONFLICT (version) DO NOTHING;\n"
+    done
+  } | psql_exec --single-transaction --file=-
+
+  history=$(migration_history) || fail 'No se pudo verificar la línea base registrada.'
+  for ((index = 0; index <= baseline_index; index++)); do
+    expected="${versions[$index]}|${names[$index]}"
+    grep -Fqx "$expected" <<< "$history" ||
+      fail "No se pudo registrar la migración de línea base ${versions[$index]}."
+  done
+  printf 'Línea base %s registrada sin reejecutar SQL.\n' "$baseline"
+}
+
 aplicar_esquema_main() {
   if [[ ${1:-} == --help || ${1:-} == -h ]]; then
     printf 'Uso: DATABASE_URL exportada y KIN_ESQUEMA_CONFIRMAR=si; %s\n' "$0"
     printf 'Muestra solo el host. Rechaza destinos locales y un puerto distinto de 5432.\n'
     printf 'KIN_SEMILLA_DEMO=si carga catálogos y datos sintéticos de demo.\n'
+    printf 'La línea base remota validada se declara con KIN_ESQUEMA_BASELINE_HASTA=00060.\n'
     return 0
   fi
   [[ $# -eq 0 ]] || fail "Uso: $0 (sin argumentos; la URL va en DATABASE_URL)"
@@ -224,6 +333,8 @@ aplicar_esquema_main() {
   );
   ALTER TABLE supabase_migrations.schema_migrations ADD COLUMN IF NOT EXISTS statements text[];
   ALTER TABLE supabase_migrations.schema_migrations ADD COLUMN IF NOT EXISTS name text;"
+
+  validate_and_adopt_migration_baseline "${sqls[@]}"
 
   while IFS= read -r file; do
     apply_supabase "$file"

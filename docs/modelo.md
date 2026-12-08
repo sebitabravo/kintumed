@@ -23,8 +23,12 @@ El [índice de diagramas](diagramas/README.md) enlaza los archivos fuente de cad
   clave vigente y código sintético, resuelve o crea el paciente y escribe la solicitud y su evento `registrar` en la
   misma transacción. El `folio` es correlativo desde 10001 (`drizzle/0009`, D-43) y `via_ingreso` es catálogo base (`00020`).
   `00072` agrega al alta el cargo sintético de quien solicita y los días de espera del traslado, ambos opcionales.
-  Conserva la firma y la huella de las altas sin esos datos (`00062`). Si se ingresan, la huella los incluye para
-  detectar cambios en un reintento con el mismo UUID. El cargo pasa el filtro de datos identificatorios de D-42.
+  `00073`–`00074` agregan y corrigen la captura opcional de edad y previsión sintéticas. Conserva las huellas de las
+  altas anteriores; los datos nuevos se incorporan a la huella para detectar cambios en un reintento con el mismo
+  UUID. El cargo pasa el filtro de datos identificatorios de D-42; no se admite información real de pacientes.
+  `drizzle/0026` añade `registro_diferido` como marca de origen en papel; `00075` amplía la RPC y el evento de alta
+  conserva la marca. Solo se incorpora a la huella cuando es verdadera (D-137). La hora de recepción corresponde a la
+  digitalización.
 
 ## Historial de eventos (evento)
 

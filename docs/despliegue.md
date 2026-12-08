@@ -133,6 +133,23 @@ almacenan en caché (`Cache-Control: no-store`).
   respondió, pero cada componente marcado `degradado` falló o agotó su tiempo de espera. Si ambos fallan,
   ambos se marcan `degradado`. El cuerpo no incluye detalles internos.
 
+### Monitor externo para SLA-01
+
+La sonda propia no mide disponibilidad continua. Cuando el dueño habilite el servicio externo, configure un monitor
+HTTPS con estos valores y conserve la evidencia fuera del repositorio:
+
+1. URL: `https://kintumed.vercel.app/api/health`; método GET; intervalo de 5 minutos.
+2. Considere sano solo HTTP 200 con `estado`, `base` y `auth` en `ok`; una respuesta 503, otro código o timeout debe
+   generar un incidente y una alerta.
+3. Asocie como contactos de alerta al dueño y a Luis desde el panel del proveedor. No copie direcciones, tokens ni
+   capturas sin revisar al repositorio.
+4. Envíe una notificación de prueba y registre fecha, resultado, intervalo y cuenta del monitor. Cada mes exporte la
+   disponibilidad y consolide los incidentes para el reporte de disponibilidad, MTBF y MTRS.
+5. Revise el uso de capacidad en Vercel y Supabase una vez al mes; archive evidencia de que permanece bajo 70 %.
+
+La configuración externa, las alertas y la serie mensual no están verificadas. No presentar la sonda puntual ni el
+historial de `/estado` como evidencia del SLA.
+
 ## Tareas programadas (Vercel Cron)
 
 `vercel.json` define dos peticiones `GET` para el despliegue de Production, con horarios en UTC:
@@ -188,25 +205,28 @@ se requiere cuota, `KIN_BACKUP_ENABLED=true` y `KIN_BACKUP_AGE_RECIPIENT` con el
 La identidad privada queda fuera de GitHub Actions. El RPO de 24 h queda pendiente de ejecuciones programadas
 y una restauración verificada desde el destino autorizado.
 
-- **Hoy, sin Actions:** con Bash, Node y `pg_dump` 17 (o compatible con el servidor), carga `DATABASE_URL` del
+- **Hoy, sin Actions:** con Bash, Node, `age` y `pg_dump` 17 (o compatible con el servidor), carga `DATABASE_URL` del
   origen sintético autorizado en una shell privada. Para un origen remoto, usa conexión directa o pooler de sesión
-  con TLS. Crea un directorio privado, ejecuta el script y guarda juntos los dos archivos en almacenamiento privado.
+  con TLS. Crea un directorio privado, cifra el dump con el destinatario público autorizado y guarda juntos ambos
+  archivos en almacenamiento privado.
 
   ```bash
   read -r -s -p 'URL PostgreSQL del origen sintético: ' DATABASE_URL
   printf '\n'
   export DATABASE_URL
   BACKUP_DIR="$(mktemp -d)"
-  bash scripts/db/backup.sh "$BACKUP_DIR"
-  unset DATABASE_URL
+  read -r -p 'Destinatario público age: ' KIN_BACKUP_AGE_RECIPIENT
+  export KIN_BACKUP_AGE_RECIPIENT
+  bash scripts/db/backup.sh --encrypt "$BACKUP_DIR"
+  unset DATABASE_URL KIN_BACKUP_AGE_RECIPIENT
   ```
 
 - **Cuando haya minutos:** en **Settings → Secrets and variables → Actions**, configura el secreto `DATABASE_URL`
   del origen sintético y, solo tras cumplir los requisitos, la variable `KIN_BACKUP_ENABLED` en `true`.
   En **Actions → Respaldo PostgreSQL → Run workflow**, selecciona la rama aprobada. GitHub exige que el workflow
   exista en la rama predeterminada para ofrecer el disparo manual. Si la variable no vale `true`, solo corre
-  `pending` para explicar lo que falta. Descarga el artefacto desde el run y, junto al `.dump.sha256`, verifica
-  el hash con `sha256sum -c archivo.dump.sha256` o `shasum -a 256 -c archivo.dump.sha256` en macOS.
+  `pending` para explicar lo que falta. Descarga el artefacto desde el run y, junto al `.dump.age.sha256`, verifica
+  el hash con `sha256sum -c archivo.dump.age.sha256` o `shasum -a 256 -c archivo.dump.age.sha256` en macOS.
 
 Se ensayó el respaldo y la restauración en un destino PostgreSQL local desechable, según los
 [runbooks de continuidad y respaldo](operacion/runbooks.md). Ese ensayo no acredita recuperación operativa (CP-15).
@@ -240,12 +260,17 @@ y cambios de software aprobados. Condiciones de entrada, en este orden:
 
 1. **Autorización escrita del HHHA** (gate G0, KIN-043) y designación de la contraparte técnica.
 2. **Base de licitud y medidas de seguridad** para datos de salud bajo la Ley N.º 21.719.
-   La [Ley N.º 21.855](https://datos.bcn.cl/recurso/cl/ley/21855), publicada en el Diario Oficial el
+   La [Ley N.º 21.855 en BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520), publicada en el
+   [Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf) el
    23 de noviembre de 2026, postergó la vigencia de la Ley N.º 21.719 al **15 de octubre de 2027**.
-   Se requieren una evaluación de impacto y una política de retención.
-   La excepción para fines históricos, estadísticos o científicos (art. 16 bis, inciso 2, letra c,
-   y art. 16 quinquies) debe evaluarse con el texto literal de la BCN en KIN-045; no sustituye la
-   autorización escrita del HHHA.
+   Antes del tratamiento real, documentar responsable y encargados, base de licitud, información a titulares,
+   derechos, seguridad, conservación, destinatarios y flujos de datos; preparar un inventario interno de tratamientos
+   como evidencia de gobernanza. Confirmar los mecanismos para transferencias internacionales en los artículos 27 a
+   29 y el contrato con cada encargado (art. 15 bis). Evaluar la EIPD conforme al artículo 15 ter: se realiza antes
+   del tratamiento si es probable un alto riesgo y es obligatoria en los supuestos que la propia norma enumera; no se
+   presume obligatoria para todo tratamiento.
+   Las hipótesis de investigación de los artículos 16 bis y 16 quinquies tienen condiciones propias y no reemplazan
+   la autorización escrita del HHHA.
 3. **Migración de esquema aprobada** para incorporar los datos identificables que el piloto no
    almacena por diseño (el paciente existe solo como código sintético).
 4. **Planes de pago**: Vercel Pro y Supabase Pro (~$50.006/mes, Informe 2 Tabla 6). Los proyectos

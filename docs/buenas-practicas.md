@@ -36,10 +36,10 @@ verificar el flujo completo o producción. Cada brecha lleva una decisión: *ant
 | A03 Fallos en la cadena de suministro | Parcial | `pnpm audit --audit-level moderate` en CI. `minimumReleaseAge: 4320` en `pnpm-workspace.yaml`. Dependabot con cooldown de 3 días (`.github/dependabot.yml`). Ver §5 sobre el lockfile. | Revisar el lockfile después de la defensa. |
 | A04 Fallos criptográficos | Parcial | TLS lo proveen Vercel y Supabase. HMAC para la bitácora de login (`AUDIT_HMAC_KEY`). La cola IndexedDB queda en claro en el teléfono (riesgo S-10 en `docs/defensa.md`). | Post-defensa: cifrar la cola exige gestión de claves y un modelo de amenaza del dispositivo. Los datos del piloto son sintéticos. |
 | A05 Inyección | Cumple | Drizzle y RPC parametrizados. Validación Zod en los bordes. `tests/integration/buenas-practicas-bd.test.ts`. | Mantener. |
-| A06 Diseño inseguro | Parcial | Riesgos residuales en `docs/seguridad.md` y matriz de roles. No hay un modelo de amenazas formal por flujo. | Post-defensa. |
-| A07 Fallos de autenticación | Parcial | Bloqueo por cuenta (D-38) y 429 en `src/pages/api/auth/login.ts`. Sin límite global ni recuperación de contraseña. MFA TOTP y cambio de contraseña: implementados en esta rama (ver §3). | Ver §3. |
+| A06 Diseño inseguro | Parcial | `docs/modelo-amenazas.md`; sin validación HHHA (G0). | Revisar con contraparte. |
+| A07 autenticación | Parcial | Recuperación, TOTP y cambio de clave; falta SMTP prod y límite global. | Ver §3. |
 | A08 Fallos de integridad de software y datos | Parcial | Lockfile versionado. Sin recursos externos, así que no hay SRI que aplicar (V14.2.3). | Mantener. |
-| A09 Fallos de registro y alertas | Parcial | Bitácora `auditoria_acceso` con HMAC (`src/lib/supabase/auditoria.ts`). Sin alertas automáticas: el monitor externo solo vigila `/api/health` (KIN-030). El identificador de petición ya está en el middleware (§9). | Post-defensa: alertas requieren una regla de negocio o un servicio externo. |
+| A09 registro/alertas | Parcial | Bitácora HMAC; sin monitor SLA de 5 min ni alertas. | Configurar monitor externo. |
 | A10 Manejo de condiciones excepcionales | Parcial | Cuerpos acotados (`src/lib/cuerpo.ts`, 413 y 400). Errores 500 genéricos con `error_interno`. No hay página de error propia; se usa la de Astro. | Ver §9. |
 
 ## 3. Sesiones y autenticación
@@ -58,7 +58,7 @@ y OWASP Authentication Cheat Sheet (<https://cheatsheetseries.owasp.org/cheatshe
 | MFA por teléfono | No aplica | Supabase lo cobra como complemento Advanced MFA Phone (`https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone`). | No contratar. TOTP cubre el requisito sin costo. |
 | Límite de intentos de inicio de sesión | Parcial | Por defecto, Supabase permite 30 solicitudes de inicio de sesión cada 5 min por IP (<https://supabase.com/docs/guides/auth/rate-limits>). La app suma bloqueo por cuenta (D-38). | Post-defensa: límite global, que requiere cuenta externa. |
 | Cambio de clave | Cumple | UI/API y pruebas de servicio y endpoint; producción no verificada. | V2.1.5–6 |
-| Recuperación de contraseña | No aplica hoy | La aplicación no la ofrece. | Si se agrega, el SMTP integrado de Supabase admite 2 correos por hora y no es para producción (<https://supabase.com/docs/guides/auth/auth-smtp>). Requiere SMTP propio: cuenta externa. |
+| Recuperación | Código; prod pendiente | Token único y sello HMAC; SMTP y entrega prod sin probar. | D-136 |
 | Clave inicial | Cumple | `randomInt`, 16 caracteres; el alta exige el cambio inicial. | V2.3.1 |
 
 ## 4. Almacenamiento de contraseñas
@@ -72,11 +72,11 @@ Fuentes: <https://supabase.com/docs/guides/security/production-checklist> y <htt
 
 | Práctica | Estado | Evidencia | Decisión |
 |---|---|---|---|
-| RLS prod | Parcial | `00064`–`00070` reportadas; `00071`–`00072` sin confirmar. | Verificar historial. |
+| RLS prod | Parcial | `00064`–`00070` reportadas; `00071`–`00075` sin confirmar. | Verificar historial. |
 | `service_role` solo en el servidor | Cumple | `src/lib/supabase/admin.ts`. Las islas usan `anon` con RLS (AGENTS.md). | Mantener. |
 | Realtime y eventos DELETE | No aplica hoy | No hay suscripciones `postgres_changes` en `src/` (búsqueda literal). La documentación de Supabase indica que RLS no filtra los eventos DELETE de esas suscripciones (<https://supabase.com/docs/guides/security/production-checklist>). | Si la bandeja usa `postgres_changes` en el futuro, el filtro debe hacerse en otro canal. |
 | Restricciones de red y SSL | No verificado | `network_restrictions` deshabilitado en `supabase/config.toml`. La configuración de producción está en el panel. | Trabajo humano en el panel. |
-| SMTP propio | No aplica hoy | La app no envía correos: las cuentas se crean con `email_confirm`. | Ver §3 si se agrega recuperación. |
+| SMTP propio | Pendiente humano | Sin proveedor, remitente ni prueba prod. | D-136; no guardar claves. |
 | Límites de tasa de Auth | Parcial | Valores por defecto (ver §3). No revisados en producción. | Revisar en el panel. |
 | Backup | Parcial | Cifrado y restore local probados; Free sin copia automática. | CP-15 y RPO remoto sin acreditar. |
 | Recuperación a un punto en el tiempo (PITR) | No contratado | Complemento de pago (<https://supabase.com/docs/guides/platform/backups>). | Plan Pro, decisión de costo (Informe 2, tabla 6). |

@@ -20,7 +20,8 @@ Para la tripulación, consulte la [guía rápida imprimible de la PWA](guia-rapi
 La vía de notificación operativa de la app es **Realtime + bandeja**: la bandeja se actualiza ante cambios y
 consulta cada 30 s si está visible. No hay servicio de correo ni push en la app; el BPMN no debe prometerlos.
 Si la app está caída o hace falta avisar a alguien en ruta, usar el teléfono; el aviso al jefe de proyecto es
-humano. La alerta por correo de un monitor externo sigue pendiente de configuración y evidencia.
+humano. La alerta por correo de un monitor externo sigue pendiente; los pasos están en
+[monitor externo para SLA-01](../despliegue.md#monitor-externo-para-sla-01).
 
 En la consola o la PWA, abra **Reportar problema** y copie los datos para compartirlos con el jefe de proyecto
 por el canal de soporte. El reporte incluye versión, plataforma, navegador, patrón de la ruta y hora UTC.
@@ -65,8 +66,9 @@ para recepción y cierre si existe el respaldo nocturno; en despacho, conservar 
 1. Declarar P1 y registrar hora y aviso a jefatura: se activa la contingencia en papel. Consultar `GET /api/health`;
    si el panel de Supabase indica pausa, pedir a Luis que reactive el proyecto y repetir la consulta. Si se recupera
    sin pérdida, no restaurar: verificar inicio de sesión y seguir con la conciliación de pendientes.
-2. Recuperar el último artefacto aprobado con su `.dump.age.sha256` y comprobar integridad. El dueño facilita el
-   acceso a la identidad privada para descifrarlo en el entorno autorizado.
+2. Si existe un artefacto cifrado aprobado y verificable, recuperar el más reciente con su `.dump.age.sha256`.
+   El dueño facilita acceso a la identidad privada para descifrarlo en el entorno autorizado. Si no existe una copia
+   válida, dejar constancia y mantener la contingencia en papel; no asumir que el respaldo está disponible.
 3. **Restauración operativa no acreditada (D-124):** no hay staging; el ensayo disponible es local y desechable.
    No usarlo para recuperar producción ni dar CP-15 por cumplido. Antes de restaurar fuera de local, los responsables
    deben aprobar un destino aislado y validar el procedimiento remoto, incluido el historial de migraciones.
@@ -81,9 +83,11 @@ para recepción y cierre si existe el respaldo nocturno; en despacho, conservar 
 5. Pedir a la tripulación que abra la PWA conectada en el dispositivo original, como en
    [RB-04](#rb-04-falta-de-cobertura-en-ruta). Confirmar cero pendientes y cero eventos en revisión, y que los
    registros estén en el servidor sin duplicados.
-6. Conciliar con operadora y jefatura los traslados en papel. El Informe 2 pide digitalizarlos como «registro
-   diferido»; no existe ese campo ni flujo en la app. Mantener los folios pendientes en la bitácora operativa y
-   escalarlo al jefe de proyecto; no marcar la digitalización como hecha ni guardar datos reales en GitHub.
+6. Conciliar con operadora y jefatura los traslados en papel. Una vez recuperado el servicio, la operadora puede
+   digitalizar cada solicitud en el alta y marcar «Registro diferido (origen en papel)». El sistema conserva la hora
+   real de digitalización; no reconstruya horas ni eventos anteriores. Mantener la hoja bajo custodia operativa y no
+   cargar datos reales en el piloto ni guardarlos en GitHub. Si el formulario no está disponible, conservar el folio
+   en la bitácora de contingencia y escalarlo al jefe de proyecto.
 7. Con salud e inicio de sesión verificados, registrar el tiempo de recuperación y las conciliaciones pendientes.
    Confirmar con operadora y tripulación qué quedó resuelto; avisar a jefatura y registrar la revisión posincidente.
 
@@ -97,19 +101,28 @@ con esquemas adicionales. El verificador no restaura propietarios ni ACL y omite
 que dependen de Auth. Una restauración local exitosa no deja una base operativa para la app. D-124 descartó staging;
 CP-15 y el procedimiento remoto siguen sin acreditarse.
 
-Usar Bash, Node, `awk`, age para el modo cifrado y clientes PostgreSQL 17 (`pg_dump`, `pg_restore`, `psql`), o clientes al menos tan
-nuevos como el servidor de origen. Hace falta una cuenta de origen que pueda leer todas las filas con RLS forzada
+Usar Bash, Node, `awk`, age para el modo cifrado y clientes PostgreSQL 17 (`pg_dump`, `pg_restore`, `psql`), o
+clientes al menos tan nuevos como el servidor de origen. Hace falta una cuenta de origen que pueda leer todas las
+filas con RLS forzada
 y otra local con permiso de creación en `public` y `BYPASSRLS`. No usar producción, destinos compartidos ni la
 base de desarrollo como destino; no usar túneles ni redirecciones. Usar solo dumps sintéticos de confianza.
 
-1. Si se ensaya desde el stack local de Supabase, exportar su URL sin imprimirla (`jq` requerido) y generar
-   el respaldo. Si `DATABASE_URL` ya está exportada para un origen sintético autorizado, omitir las dos líneas
-   que la preparan. En un origen remoto usar conexión directa o pooler de sesión con TLS (solo se admite `sslmode`).
+1. Si se ensaya desde el stack local de Supabase, verificar Docker antes de consultar o iniciar la base. Si el stack
+   no está arriba, iniciarlo; luego exportar su URL sin imprimirla (`jq` requerido) y generar el respaldo. Si
+   `DATABASE_URL` ya está exportada para un origen sintético autorizado, omitir las líneas que la preparan. En un
+   origen remoto usar conexión directa o pooler de sesión con TLS (solo se admite `sslmode`).
    Pedir al dueño el destinatario público age. Para generar una identidad nueva compatible con el corredor de CI,
    usar X25519 clásico (`age-keygen -pq=false` en age 1.4 o `age-keygen` en versiones que solo generan X25519).
 
    ```bash
    set -euo pipefail
+   docker info >/dev/null || {
+     echo 'Docker u OrbStack debe estar instalado y activo; se detiene el ensayo.' >&2
+     exit 1
+   }
+   if ! pnpm exec supabase status >/dev/null; then
+     pnpm db:start
+   fi
    DATABASE_URL="$(pnpm exec supabase status -o json | jq -er '.DB_URL')"
    export DATABASE_URL
    BACKUP_DIR="$(mktemp -d)"
@@ -182,10 +195,12 @@ alternativa, P2 (tabla 44). **Avisar a:** jefe de proyecto de turno, quien despl
    entorno aislado; este runbook no acredita ese ensayo.
 
 El workflow `.github/workflows/smoke.yml` escucha `vercel.deployment.promoted` para el proyecto de producción y
-admite un disparo manual desde `develop`. Usa el alias público de Kintumed. Para habilitar la ejecución en
-GitHub se necesita cuota disponible (D-114) y los secretos `SMOKE_CORREO` y `SMOKE_CLAVE` de una operadora
-sintética activa y dedicada a la prueba, con el cambio inicial de contraseña ya completado y sin segundo
-factor inscrito. El flujo prueba el inicio de sesión de ese rol.
+admite un disparo manual desde `develop`. En la promoción, exige el SHA completo del payload de Vercel y prueba ese
+commit contra el alias público de Kintumed; `github.sha` apunta a la rama predeterminada en este evento. El disparo
+manual prueba `develop` contra producción y no acredita el candidato local. Para habilitarlo en GitHub se necesita
+cuota disponible (D-114) y los secretos `SMOKE_CORREO` y `SMOKE_CLAVE` de una operadora sintética activa y dedicada
+a la prueba, con el cambio inicial de contraseña ya completado y sin segundo factor inscrito. El flujo prueba el
+inicio de sesión de ese rol.
 [Evento de promoción de Vercel](https://github.com/vercel/repository-dispatch#supported-events)
 
 ## RB-03: corrupción o borrado lógico

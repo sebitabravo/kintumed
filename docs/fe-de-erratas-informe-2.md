@@ -1,7 +1,7 @@
 # Fe de erratas al Informe 2
 
 **Proyecto:** Kintumed (TIHI84, Proyecto de Título). **Informe:** Desarrollo e implementación del proyecto de título,
-entregado el 30 de septiembre de 2026. **Fecha de corte:** 6 de diciembre de 2026.
+entregado el 30 de septiembre de 2026. **Fecha de corte:** 7 de diciembre de 2026.
 
 Las siguientes afirmaciones del Informe 2 no coinciden con el producto en su estado actual. Cada entrada indica la
 ubicación en el informe (sección, tabla o fila), lo que dice, el estado real y la decisión o evidencia que lo respalda.
@@ -49,10 +49,11 @@ erratas se adjunta al informe; no reemplaza su texto.
 6. **Vigencia de la Ley 21.719.**
    - Ubicación: Tabla 36 (instrumentos jurídicos y éticos), filas de la Ley N.º 19.628 («a partir del 1 de diciembre de
      2026») y de la Ley N.º 21.719 («vigente desde el 1 de diciembre de 2026»).
-   - Estado real: la Ley N.º 21.855, publicada en el Diario Oficial el 23 de noviembre de 2026, posterga la vigencia de
-     la Ley N.º 21.719 al 15 de octubre de 2027. Antes de imprimir, cotejar la cita con el texto oficial en la
-     Biblioteca del Congreso Nacional.
-   - Evidencia: `docs/despliegue.md` (sección de cumplimiento, con la referencia a datos.bcn.cl, ley 21855).
+   - Estado real: la Ley N.º 21.855 posterga la entrada en vigencia al 15 de octubre de 2027 y amplía de tres a cinco
+     integrantes el Consejo Directivo. Texto y publicación del 23 de noviembre de 2026 cotejados con la
+     [BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520) y el
+     [Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf).
+   - Evidencia: `docs/decisiones.md` (D-127), `docs/despliegue.md` y `docs/sustentabilidad.md`.
 
 7. **CI y respaldo automáticos.**
    - Ubicación: Tabla 6, fila «Repositorio, CI/CD y respaldos»; Tabla 19, fila «Repositorio y GitHub Actions» («respaldo
@@ -185,34 +186,47 @@ erratas se adjunta al informe; no reemplaza su texto.
 25. **Tendencia de los indicadores (CU-11).**
     - Ubicación: Tabla 76; descripción de la vista de indicadores.
     - Dice: cada KPI se muestra «con su meta y su tendencia».
-    - Estado real: la vista presenta valor y meta del período; no calcula ni muestra una serie histórica.
-    - Evidencia: `src/pages/consola/indicadores.astro`; el tablero depende de períodos y datos acumulados.
+    - Estado real: el candidato compara el período seleccionado con el período inmediatamente anterior de igual
+      duración y muestra la dirección de cambio para métricas con datos locales. KPI externos indican que no hay
+      serie local. Las tasas con menos de cinco observaciones comparables se suprimen para respetar RNF-12.
+    - Evidencia: `src/lib/kpi/tendencias.ts`; `src/pages/consola/indicadores.astro`.
 
 26. **Prueba de estrés de sincronización.**
     - Ubicación: Tabla 9 (k6) y Tabla 32 (rampa hasta falla para `POST /api/sync`).
-    - Estado real: `scripts/k6/bandeja.js` carga lecturas de bandeja y detalle a tasa constante. No existe una prueba
-      de estrés para `POST /api/sync` ni evidencia de saturación controlada con eventos sintéticos.
-    - Evidencia: `scripts/k6/bandeja.js`, `src/pages/api/sync.ts` y `docs/rendimiento.md`.
+    - Estado real: el candidato agrega una rampa k6 a `/api/sync`, acepta solo hitos del catálogo sin texto libre,
+      valida su orden con `K6_HITO_ORDEN` y exige replay completo del mismo lote; aborta ante respuestas inesperadas.
+      Es una rampa limitada a 150 VUs. El 7-dic se
+      levantó un Supabase temporal aislado con migraciones `00001`–`00075` y semilla sintética. No había cookie ni
+      fixture de tripulación. El primer intento se aplazó por una renderización local sobre 300 % de CPU; tras
+      terminar, `pnpm db:start` falló porque el SMTP temporal intentó enlazar `54324`, ocupado por el stack local
+      original. No se envió tráfico k6 ni se reintentó conforme a `AGENTS.md`. El stack original siguió sano, no
+      quedaron contenedores temporales activos y el volumen aislado se conserva. No se afirma medición ni saturación.
+    - Evidencia: `scripts/k6/sync.js`, `scripts/k6/sync-fixture.mjs`, `scripts/k6/sync-contrato.mjs` y
+      `docs/rendimiento.md`.
 
 27. **Registro diferido y respaldo nocturno.**
     - Ubicación: Tabla 40, RB-01 y RB-04.
-    - Estado real: el flujo de registro diferido desde una contingencia en papel no está implementado. El script y el
-      workflow de respaldo cifran con age y se restauraron localmente, pero el cron y destino externo no están
-      habilitados.
-    - Evidencia: `scripts/db/backup.sh`, `.github/workflows/backup.yml`, `docs/despliegue.md` (D-114).
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): el alta permite marcar y auditar la
+      digitalización desde papel con `registro_diferido`; conserva la hora de digitalización y no inventa la hora ni
+      los eventos originales (D-137). El script y el workflow de respaldo cifran con age y se restauraron localmente,
+      pero el cron y destino externo no están habilitados.
+    - Evidencia: `src/components/consola/FormularioAltaSolicitud.tsx`,
+      `supabase/migrations/00075_registro_diferido.sql`,
+      `scripts/db/backup.sh`, `.github/workflows/backup.yml`, `docs/despliegue.md` (D-114).
 
 28. **Humo después de cada despliegue.**
     - Ubicación: Tabla 32 y Tabla 40, RB-02.
-    - Estado real: existe `pnpm test:smoke` y el workflow `.github/workflows/smoke.yml`; no hay evidencia de una
-      corrida posdespliegue en producción.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): existe `pnpm test:smoke` y el
+      workflow `.github/workflows/smoke.yml`. La corrida local anterior pasó 1/1; la repetición final se detuvo antes
+      del login por faltar `SMOKE_CORREO` y `SMOKE_CLAVE`. No hay evidencia de una corrida posdespliegue en producción.
     - Evidencia: `docs/operacion/runbooks.md`, sección «Humo posdespliegue».
 
 29. **Diagramas BPMN y complementarios (EC-10).**
     - Ubicación: §6.3.1, §6.3.2 y Tabla 42.
-    - Estado real al 6-dic-2026: `docs/diagramas/` incluye síntesis BPMN de P1–P3, tres diagramas de casos de uso
-      y una vista UML de despliegue. Los BPMN no expanden SP 1.3, SP 2.2 ni SP 3.1; ninguna vista fue validada
-      por la contraparte institucional (G2). El Informe 2 dice que se generarían desde scripts; estos SVG se
-      mantienen a mano conforme a la convención vigente del repositorio.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): `docs/diagramas/` incluye síntesis
+      BPMN de P1–P3, tres diagramas de casos de uso y una vista UML de despliegue. Los BPMN no expanden SP 1.3,
+      SP 2.2 ni SP 3.1; ninguna vista fue validada por la contraparte institucional (G2). El Informe 2 dice que se
+      generarían desde scripts; estos SVG se mantienen a mano conforme a la convención vigente del repositorio.
     - Evidencia: `docs/diagramas/README.md`, fuentes de cada figura y documentación enlazada en cada SVG.
 
 30. **Monitoreo, capacidad y reversión.**
@@ -229,15 +243,27 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 32. **Campos del Anexo E en el alta.**
     - Ubicación: Anexo E, Tabla 28; Informe 2, Tablas 47–48.
-    - Estado real: `edad` y `prevision` están modelados, pero el formulario piloto no los captura ni muestra.
-      `solicitante_cargo` y `dias_espera` son opcionales y sí se capturan en el formulario.
-    - Evidencia: `src/db/schema.ts`; `src/components/consola/FormularioAltaSolicitud.tsx`.
+    - Estado real: el candidato captura opcionalmente edad y previsión sintéticas, las valida y guarda en las columnas
+      existentes. `solicitante_cargo` y `dias_espera` siguen opcionales. Nombres, apellidos, RUN/RUT y filas reales
+      permanecen excluidos.
+    - Evidencia: D-135; `src/components/consola/FormularioAltaSolicitud.tsx`; migración `00073`.
 
 33. **Fecha y hora al abrir el alta (CU-02, paso 2).**
     - Dice: la fecha y hora actuales se precargan en el formulario.
     - Estado real: el candidato muestra fecha y hora actuales de Chile al abrir el alta, solo lectura. La base fija
       `recibida_en` y `creada_en` al guardar; esa hora es la definitiva.
     - Evidencia: `tests/e2e/solicitud-alta-requerimientos.spec.ts`; `src/pages/consola/solicitudes/nueva.astro`.
+
+34. **Recuperación y avisos de seguridad por correo.**
+    - Ubicación: Tabla 35 (OWASP ASVS), V2.2.3 y V2.5.5; V2.5.6 trata el mecanismo de recuperación.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): agrega solicitud neutral, enlace de
+      un solo uso, cambio de contraseña, auditoría, invalidación de sesiones y avisos Auth por cambio de contraseña
+      y de MFA. El GET del enlace solo muestra una confirmación; el OTP se verifica al enviar el formulario, para
+      evitar que el prefetch del correo lo consuma. Las plantillas locales están en el repositorio; SMTP, allowlist
+      de redirección y prueba de entrega en producción siguen pendientes del dueño.
+      V2.5.6 se marca Parcial hasta acreditar el mecanismo en el entorno real.
+    - Evidencia: D-136; `docs/configuracion-supabase.md`; `src/pages/api/auth/recuperar-clave.ts`;
+      `src/pages/auth/recuperacion.ts`; `supabase/config.toml`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

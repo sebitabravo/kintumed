@@ -110,29 +110,46 @@ licitud (`docs/requisitos.md#puntos-de-control-gates-g0-a-g7`, `docs/despliegue.
 
 - **Vigencia de la Ley N.º 21.719.** La **Ley N.º 21.855** ([Boletín 18.623-07][boletin-18623]), publicada en el
   Diario Oficial el **23 de noviembre de 2026** ([ficha BCN][datos-21855]), posterga la entrada en vigencia de la
-  Ley N.º 21.719 al **15 de octubre de 2027** (fuente secundaria: [Diario Constitucional][dc-21855]). La ficha BCN
-  confirma el título y la fecha; el texto del artículo único no se leyó en esta revisión, así que la fecha debe
-  confirmarse en el Diario Oficial antes de la defensa. El Informe 2 (§2.1.6) dice «1 de diciembre de 2026» y un
-  proyecto pendiente; eso queda superado y la corrección corresponde a la fe de erratas del Informe 2. La postergación
-  reemplaza la fecha original del artículo primero
-  transitorio. La Ley N.º 21.855 también amplía de tres a cinco consejeros el Consejo Directivo de la Agencia de
-  Protección de Datos Personales. No modifica derechos, deberes ni multas.
-- **Ley N.º 19.628**, «sobre protección de la vida privada» ([BCN][ley-19628]): sigue vigente hoy. La Ley N.º 21.719 la
-  modifica desde su entrada en vigencia; fuentes secundarias no coinciden sobre el alcance de esa modificación (algunas
-  hablan
-  de una reescritura casi total). El texto oficial de la ley debe leerse antes de citar un régimen aplicable al piloto.
-- **Transferencia internacional (solo con datos reales).** La base y el hosting del piloto están en São Paulo
-  (`sa-east-1`, `docs/configuracion-supabase.md`). Con datos personales, esa salida de datos a otro país exige su propio
-  análisis bajo la Ley N.º 21.719. Con datos sintéticos no hay tratamiento de datos personales y el punto no aplica hoy.
-- **Artículo 16 bis (texto fijado por la Ley N.º 21.719).** Los datos personales relativos a la salud y al perfil
-  biológico sólo pueden tratarse para los fines previstos por las leyes especiales en materia sanitaria, cumpliendo
-  lo dispuesto en el inciso primero del artículo 16. Fuente: [Diario Oficial][do-21719], edición 44.023 del
-  13 de diciembre de 2024, CVE 2583630.
-- **Fines históricos, estadísticos o científicos.** Para evaluar la eventual excepción, queda pendiente cotejar
-  el inciso 2, letra c), del artículo 16 bis y el artículo 16 quinquies, y revisar las condiciones de seguridad,
-  cuándo se exige anonimización y qué se puede publicar o difundir sin identificar a los titulares. Usar un código
-  en vez de un nombre no acredita por sí solo anonimización. RBAC y RLS son controles del prototipo, no prueba de
-  cumplimiento legal (`docs/adr/0005-autorizacion-doble-rbac-rls.md:9-17`).
+  Ley N.º 21.719 al **15 de octubre de 2027**. El texto completo se cotejó con [BCN][ley-21855] y el
+  [Diario Oficial][do-21855]. El artículo único reemplaza la fecha del artículo primero transitorio y amplía de tres
+  a cinco integrantes el Consejo Directivo de la Agencia, además de ajustar la primera designación. Los cambios
+  revisados se limitan a esa composición, la vigencia y el procedimiento de designación; no modifican las reglas de
+  tratamiento de datos, derechos, deberes ni multas. El Informe 2 (§2.1.6) decía que entraba en vigor el «1 de
+  diciembre de 2026» y citaba un proyecto pendiente; la corrección corresponde a la fe de erratas del Informe 2.
+- **Ley N.º 19.628**, «sobre protección de la vida privada» ([BCN][ley-19628]): es el régimen vigente a la fecha de
+  este documento. La Ley N.º 21.719 la modifica desde el 15 de octubre de 2027, según la modificación publicada en la
+  Ley N.º 21.855. La revisión del alcance futuro debe usar el texto oficial consolidado y considerar las normas,
+  instrucciones y reglamentos que estén vigentes cuando se evalúe G0; este documento no determina una base de licitud.
+- **Transferencia internacional (solo si se tratan datos personales).** La región configurada para Supabase es São
+  Paulo (`sa-east-1`, `docs/configuracion-supabase.md`). Antes de un alcance real se debe confirmar el flujo efectivo,
+  incluidos alojamiento, respaldos, soporte y subencargados, y aplicar el análisis de los artículos 27 a 29 de la Ley
+  N.º 21.719: decisión de adecuación, garantías adecuadas o, cuando corresponda, alguna hipótesis específica de
+  transferencia ocasional. La región por sí sola no demuestra cumplimiento ni incumplimiento. El piloto actual usa
+  datos sintéticos y no habilita datos reales.
+- **Datos de salud y perfil biológico (artículo 16 bis de la Ley N.º 21.719).** El tratamiento debe respetar el
+  artículo 16 y los fines de las leyes sanitarias especiales. La letra c) contempla, bajo sus condiciones, estudios
+  o investigaciones sin consentimiento «con fines históricos, estadísticos o científicos» que atiendan interés
+  público o beneficien la salud humana; los resultados que se publiquen deben anonimizarse previamente. Esto no
+  constituye una autorización automática para Kintumed ni reemplaza G0. Fuente: [texto oficial de la Ley N.º
+  21.719][ley-21719] y [Diario Oficial][do-21719], edición 44.023 del 13 de diciembre de 2024, CVE 2583630.
+- **Fines históricos, estadísticos o científicos (artículos 16 bis y 16 quinquies).**
+  El artículo 16 quinquies exige
+  adoptar y poder acreditar «medidas de calidad y seguridad necesarias» para el uso exclusivo con esos fines; si hay
+  datos sensibles, exige identificar riesgos e implementar medidas para reducirlos o mitigarlos. Para datos de salud,
+  la hipótesis de la letra c) del artículo 16 bis tiene además sus propios requisitos. La publicación de resultados
+  debe anonimizarse previamente. Un código en vez de un nombre no acredita por sí solo anonimización. RBAC y RLS son
+  controles del prototipo, no prueba de cumplimiento legal (`docs/adr/0005-autorizacion-doble-rbac-rls.md:9-17`).
+- **Evaluación de impacto (artículo 15 ter).** Antes de iniciar un tratamiento real, se debe determinar y dejar
+  evidencia de si puede generar alto riesgo. La evaluación es obligatoria cuando el tratamiento probablemente genere
+  alto riesgo y, en todo caso, en las hipótesis enumeradas por la ley: decisiones automatizadas con efectos
+  significativos, tratamiento masivo o a gran escala, y monitoreo sistemático de zonas de acceso público. El carácter
+  sensible de los datos debe considerarse al evaluar el riesgo, pero no aparece como una cuarta hipótesis automática
+  en la enumeración del artículo 15 ter. No se afirma que toda puesta en marcha requiera automáticamente una EIPD;
+  corresponde evaluar el flujo y el fundamento legal concretos.
+- **Registro interno de tratamientos.** Antes de G0, preparar un inventario que identifique responsables y encargados,
+  fines, categorías de datos y titulares, base de licitud, destinatarios, ubicación, plazo de conservación, derechos,
+  medidas de seguridad y flujos de transferencia. Se propone como evidencia de gobernanza del proyecto, sin afirmar
+  que la ley imponga un RAT con ese formato a toda organización.
 - **Ley N.º 20.584**, «Regula los derechos y deberes que tienen las personas en relación con acciones vinculadas a su
   atención en salud»: revisar arts. 12 y 13 sobre ficha clínica, custodia, confidencialidad y acceso
   ([LeyChile][ley-20584]). La FAT sintética no sustituye una ficha institucional; corresponde al asesor jurídico
@@ -231,6 +248,8 @@ y requiere validación del docente o asesor legal.
 [do-21719]: https://www.diariooficial.interior.gob.cl/publicaciones/2024/12/13/44023/01/2583630.pdf
 [boletin-18623]: https://www.senado.cl/appsenado/templates/tramitacion/index.php?boletin_ini=18623-07
 [datos-21855]: https://datos.bcn.cl/recurso/cl/ley/21855
+[ley-21855]: https://www.bcn.cl/leychile/navegar?idNorma=1230520
+[do-21855]: https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf
 [ley-20584]: https://www.bcn.cl/leychile/navegar?idNorma=1039348
-[dc-21855]: https://www.diarioconstitucional.cl/legislativo/publican-ley-que-posterga-la-entrada-en-vigor-de-la-normativa-sobre-proteccion-de-datos-personales
 [ley-19628]: https://www.bcn.cl/leychile/navegar?idNorma=141599
+[ley-21719]: https://www.bcn.cl/leychile/navegar?idNorma=1209272&idParte=10527466

@@ -138,14 +138,16 @@ printf 'SHA-256 verificado: %s\n' "$digest"
 
 if [[ $dump == *.age ]]; then
   identity=${KIN_BACKUP_AGE_IDENTITY:-}
-  [[ $identity != - && -f $identity && -r $identity ]] || fail 'Falta un archivo privado KIN_BACKUP_AGE_IDENTITY legible.'
+  [[ $identity != - && -f $identity && -r $identity ]] || fail \
+    'Falta un archivo privado KIN_BACKUP_AGE_IDENTITY legible.'
   command -v age >/dev/null || fail 'Falta el ejecutable age.'
   umask 077
   temporal=$(mktemp -d "${TMPDIR:-/tmp}/kintumed-restore-XXXXXXXX")
   trap 'rm -f -- "$temporal/copia.dump"; rmdir -- "$temporal"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  # age puede escribir bytes antes de confirmar el archivo completo. pg_restore solo recibe el archivo si age termina en 0.
+  # age puede escribir bytes antes de confirmar el archivo completo.
+  # pg_restore solo recibe el archivo si age termina en 0.
   age --decrypt --identity "$identity" -- "$dump" > "$temporal/copia.dump" || fail 'No se pudo descifrar el respaldo.'
   dump="$temporal/copia.dump"
 fi

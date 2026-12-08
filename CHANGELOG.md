@@ -23,7 +23,8 @@ Cambios registrados hasta `2451c60`.
 - `fix(ui): stop clipping the mobile nav labels` ([PR #169](https://github.com/sebitabravo/kintumed/pull/169)).
 - `docs: close the deployment documentation debt` ([PR #168](https://github.com/sebitabravo/kintumed/pull/168)).
 - `fix(ui): keep native selects at 44 px on safari` ([PR #167](https://github.com/sebitabravo/kintumed/pull/167)).
-- `docs: update requirement gaps with production evidence` ([PR #166](https://github.com/sebitabravo/kintumed/pull/166)).
+- `docs: update requirement gaps with production evidence`
+  ([PR #166](https://github.com/sebitabravo/kintumed/pull/166)).
 
 ## v1.0.0 · 2026-11-25
 

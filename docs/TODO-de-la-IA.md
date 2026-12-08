@@ -1,12 +1,12 @@
 # TODO de la IA
 
-Estado al 6-dic-2026. La lista de pendientes y bloqueos distingue los que requieren operación o decisión humana.
+Estado al 7-dic-2026. La lista de pendientes y bloqueos distingue los que requieren operación o decisión humana.
 El historial de decisiones está en
 [decisiones](decisiones.md); el de cada issue, en sus comentarios y PR.
 
 ## Registro sin issue asociado (4-dic-2026)
 
-No se encontró un issue abierto para los hallazgos de la auditoría defensiva solicitada por el dueño; no se creó uno.
+No se encontró un issue abierto para los hallazgos de esta auditoría defensiva. No se creó uno.
 Se limitó a 16 KiB el cuerpo del endpoint de login y se fijaron versiones corregidas de dependencias transitivas
 vulnerables. `pnpm audit`, las 2.016 pruebas unitarias, Semgrep, Gitleaks, `pnpm check`, `pnpm lint` y `pnpm build`
 pasaron. No se verificaron Postgres/RLS ni E2E porque Docker/OrbStack no estaba disponible; tampoco se probó ni
@@ -22,32 +22,96 @@ El 5-dic-2026 producción estaba caída: Supabase había pausado el proyecto por
 `/api/cron/keep-alive` respondía 401 porque Vercel no tenía `CRON_SECRET`. El dueño agregó la variable en
 Production y redesplegó.
 
-## Revisión de defensa (6-dic-2026)
+## Revisión de defensa (6–7-dic-2026)
 
-- El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` incluye los cambios de cierre y
-  evidencia listados en [`odd/tasks/defense-review.md`](../odd/tasks/defense-review.md); no hay PR para esa rama.
-- En el candidato pasaron `pnpm check`, `pnpm lint`, `pnpm test` (2.515), `pnpm build` y 1.037 pruebas de integración.
-  `pnpm test:e2e` pasó 641 de 642; CP-05 se omitió por falta de clave E2E local. Con la provisión sintética de CI y
-  una clave efímera, CP-05 pasó aislada. Los 642 casos quedaron cubiertos; no hay staging.
-- El acta [G6](operacion/acta-g6-2026-12-06.md) documenta los controles del repositorio. No acredita producción,
-  uso con personas, compatibilidad física ni aprobación docente.
-- No hay evidencia en el repositorio de que producción tenga aplicadas `00071` y `00072`, ni de TOTP o humo tras
+- El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` contiene cambios adicionales de
+  cierre documentados en [defensa](defensa.md), [acta G6](operacion/acta-g6-2026-12-06.md) y
+  [fe de erratas](fe-de-erratas-informe-2.md); aún no tiene PR.
+- La rama se basa en `origin/develop` (`2451c60`) y tiene 34 commits antes del commit final de sincronización
+  documental (35 después de este cierre). Se conserva como candidata local; no hay PR. Los snapshots
+  `drizzle/meta/0025_snapshot.json` y `0026_snapshot.json` agregan 3.558 y 3.565 líneas; las migraciones Supabase
+  `00073` y `00074` suman 460 y no se separan sin romper la transición. La cadena a `develop` requiere cortes pequeños
+  y una excepción explícita `size:exception` para esas unidades.
+  Cualquier PR debe citar el issue o decisión aplicable según `AGENTS.md`; no se creó un issue nuevo.
+- En una segunda revisión de seguridad se fijó el callback de recuperación a los orígenes autorizados, se reforzó
+  la comparación de origen con esquema y puerto, y se corrigió el estado parcial del cambio de clave para borrar
+  el sello y solicitar revocación global aun si falla metadatos o auditoría. Se añadieron regresiones.
+- El smoke de Vercel ahora exige el SHA completo del despliegue para checkout; se verificó con `actionlint`. El
+  procedimiento manual de respaldo ahora cifra con age, usa el checksum `.dump.age.sha256` y respeta el prechequeo
+  local de Docker. La fe de erratas y la matriz de compatibilidad se actualizaron al 7-dic.
+- En el cierre final, `pnpm check` terminó con 0 errores, 0 advertencias y 2 hints; `pnpm lint`, `pnpm build` y
+  `pnpm test` pasaron. La suite unitaria final pasó 250 archivos y 2.586 pruebas.
+- `pnpm test:integration` pasó 67 archivos y 1.039 pruebas en el volumen local `127.0.0.1:54322`, reconstruido el
+  7-dic con autorización del dueño según `docs/configuracion-supabase.md`. Se aplicaron Drizzle `0025`–`0026` y
+  Supabase `00001`–`00075`; no se tocó producción. La corrida previa en el Supabase aislado (`127.0.0.1:55322`)
+  también pasó. Se conservaron cuatro capturas sintéticas CP-05 en la carpeta local ignorada
+  `odd/evidence/kin-015/cp05-2026-12-07/`.
+- La corrida E2E completa de cierre del 7-dic pasó 643 pruebas y omitió una (CP-05, por faltar
+  `E2E_TRIPULACION_CLAVE`); no hubo fallos en 31,7 min. CP-05 pasó 1/1 por separado con una cuenta sintética local.
+  En una revalidación seleccionada anterior, `bandeja`, `cierre` y matriz de roles pasaron 461/462; el `page.goto`
+  fallido de cierre pasó al repetirlo aislado (1/1). No se alteraron timeouts ni asserts. La ruta de recuperación
+  pasó 2/2 checks E2E de accesibilidad (Chromium y 360 px).
+- `pnpm test:smoke` pasó 1/1 en una corrida local anterior. Al repetirlo en el cierre final, Playwright se detuvo
+  antes del login porque el entorno no tenía `SMOKE_CORREO` ni `SMOKE_CLAVE`; no se leyeron archivos `.env`. La cuenta
+  sintética dedicada debe provisionarla el dueño según `docs/operacion/runbooks.md`. Ninguna corrida acredita el humo
+  posdespliegue de producción.
+- Una corrida E2E histórica registró además 639 aprobadas, 1 omitida, 1 falla por Auth 504 y 3 no ejecutadas; el caso
+  de Auth pasó aislado. La integración histórica pasó 65 de 67 archivos y tuvo tres timeouts; luego los casos
+  afectados pasaron aislados. Estos resultados se mantienen separados de la integración posterior de 1.039 pruebas
+  y de la corrida E2E completa descrita arriba.
+- `pnpm test:coverage` se repitió el 7-dic: 2.586 pruebas y `src/lib` con 97,71 % de líneas. La cobertura global fue
+  96,75 % de líneas. `pnpm test:pwa-icons`
+  pasó 7/7 el 6-dic. `pnpm test:sw-build` generó 49 recursos precacheados (248.724 bytes gzip) el 6-dic.
+- El acta [G6](operacion/acta-g6-2026-12-06.md) separa la revisión de `da1244e`, las corridas históricas y la
+  revalidación del candidato. El commit local final deja el worktree limpio; la rama sigue sin PR ni integración a
+  `develop` y no acredita producción, uso con personas, compatibilidad física ni aprobación docente.
+- No hay evidencia en el repositorio de que producción tenga aplicadas `00071`–`00075`, ni de TOTP o humo tras
   esos cambios. Los controles de producción se dejan al dueño, según `AGENTS.md`.
 - Un GET de solo lectura a `/api/health` respondió `estado: ok`, `base: ok` y `auth: ok` el 6-dic-2026. Es una sonda
   puntual; no acredita login, despliegue de esta rama, migraciones, TOTP ni el humo posdespliegue.
 - La comparación ASVS reconoce el mapeo oficial v4.0.3↔5.0.0 y anota la discrepancia de 127/128 L1 entre el
   CSV v4.0.3 y la guía de migración de OWASP.
-- La fe de erratas 25–33 deja declarados los huecos de tendencia KPI, estrés de sync, registro diferido, diagramas,
-  medición de capacidad y compatibilidad física. No se encontró un issue abierto para estos puntos; no se creó uno.
+- La tendencia KPI ya se calcula comparando períodos. Hay runner k6 para estrés de `/api/sync`, con fixture limitada a
+  hitos sin texto libre, replay idempotente y abort ante respuestas inesperadas. `en_revision` invalida el lote; el
+  runner mide repetición del mismo UUID y no caudal de escrituras con UUID únicos. El preflight valida el orden
+  entregado por `tipo_hito` para cada agregado, pero no consulta la atención ni su último hito; la RPC valida el
+  siguiente hito contra la base en la transacción. Su regresión pasó en `pnpm test`; el 7-dic se levantó
+  un Supabase temporal aislado con semilla sintética. El primer intento se aplazó porque otra renderización
+  de `shorts-studio` superaba 300 % de CPU. Después, `pnpm db:start` falló al enlazar el SMTP temporal a `54324`,
+  ocupado por el stack local. No se envió tráfico k6 ni se reintentó el runner; la integración se verificó después
+  en el stack local reconstruido, pero no se midió estrés ni saturación.
+  El humo local pasó en una corrida anterior; el humo de producción sigue sin ejecutarse. `K6_ENV=staging` se rechaza
+  por D-124.
+- `scripts/perf/bundle.mjs` midió el build local de `7a9577b`: 46 archivos JavaScript, 580.836 bytes en bruto y
+  182.373 bytes gzip. No representa la descarga por pantalla ni producción; `docs/defensa.md` conserva la medición.
+- La fe de erratas #27 y #30–31 deja pendientes el respaldo externo, monitor, métricas mensuales, capacidad, rollback
+  en Vercel y pruebas Android/Edge. También siguen pendientes G0/G2, evaluación, minutas, socialización y consulta de
+  PI, que requieren al equipo, docente, HHHA o dueño. No se creó un issue nuevo.
+- D-137 implementa el registro diferido como marca de origen en papel en solicitud y evento. Conserva la hora de
+  digitalización y no permite reconstruir horas o eventos anteriores. Drizzle `0026` y Supabase `00075` se aplicaron
+  al stack local; la transacción revertida verificó la marca, auditoría e idempotencia. También se comprobó el
+  conflicto al cambiar la marca y la hora del servidor. `registrar-solicitud.test.ts` pasó tanto en el proyecto
+  aislado como en la corrida completa actual, después de reconstruir el volumen local porque la semilla anterior
+  tenía eventos e hitos inmutables distintos del generador.
 - El cruce del diagnóstico del 5-dic confirma que el candidato incluye el botón de reporte, la auditoría CU-10,
   borrador en `sessionStorage`, CP-01/06, CU-16, fecha/hora al abrir el alta y guía A4. `solicitante_cargo` y
-  `dias_espera` se capturan como opcionales; `edad` y `prevision` siguen fuera del alta. La base fija la hora
-  definitiva de recepción al guardar.
+  `dias_espera`, `edad` y `prevision` se capturan como opcionales; edad y previsión son solo valores sintéticos
+  (D-135). `00073`–`00075` y `drizzle/0025`–`0026` están en el candidato; falta integrar el candidato y aplicar los
+  cambios a producción por el procedimiento de despliegue. La base fija la hora definitiva al guardar.
   El candidato aún no se integra a `develop`.
+- D-136 agrega recuperación por correo y notificaciones de cambio de contraseña/MFA, con plantillas locales y pruebas.
+  La configuración SMTP, la allowlist del callback y la evidencia de entrega de producción pertenecen al dueño y no
+  se han realizado. La suite unitaria completa y la integración tras la reconstrucción local pasaron; la ruta pasó
+  la revisión E2E de accesibilidad en Chromium y 360 px y se inspeccionó visualmente a 390 × 844. Producción no se
+  modificó.
 - La sección 5 de `docs/defensa.md` contiene evidencia de PRs y reconoce que no hay minutas semanales ni rotación
   formal acreditadas. No se reconstruyen minutas retrospectivas.
 
 ## Pendientes de terceros
+
+`KIN-038` (#44) sigue cerrado. El 7-dic se marcaron sus seis criterios y se completaron las secciones de verificación
+y riesgos con evidencia de `docs/despliegue.md`, `README.md`, diagramas, matriz y pruebas. El desglose BPMN de SP 1.3,
+SP 2.2 y SP 3.1 sigue sujeto a G2 (fila EC-10).
 
 | Pendiente | Dueño | Qué falta |
 |---|---|---|
@@ -55,17 +119,18 @@ Production y redesplegó.
 | Gate G0 (KIN-043) | HHHA | Autorizar por escrito la evaluación con funcionarios. |
 | Claves 8 y 11 (KIN-042) | Operadora de la unidad | Confirmar significado y reglas de la 8 y nombre de la 11. |
 | RFC-001 (KIN-041) | Docente y contraparte | Resolver el alcance y registrar la decisión. |
-| Operación clínica | HHHA y responsable de privacidad | Autorizar finalidad, base de licitud, retención y tratamiento. Definir el acceso por unidad y asignación, la identidad con MFA, la revocación y la evidencia de lectura de fichas. |
-| PWA clínica y continuidad | HHHA y operación | Aprobar dispositivos gestionados, cifrado local y contingencia. Acordar RPO y RTO y acreditar restauración, TLS y cifrado con los proveedores aprobados. |
+| Privacidad | HHHA/privacidad | Acordar finalidad, licitud, retención, RLS por unidad/asignación, MFA y auditoría. |
+| Continuidad | HHHA/operación | Aprobar equipos, cifrado local, contingencia, RPO/RTO, TLS y restauración. |
 | Capacidad y CI | Dueño y operación | Restituir Actions y acordar destino aislado; D-124 descartó staging. |
-| Producción | Dueño del repositorio | Confirmar `00071`/`00072`, TOTP y smoke posdespliegue. |
+| Producción | Dueño | Drizzle `0025`–`0026`; Supabase `00071`–`00075`; activar TOTP y correr smoke. |
 | Monitor SLA | Dueño del repositorio | Monitor de 5 min; disponibilidad, MTBF/MTRS y uso de capacidad bajo 70 %. |
+| Recuperación por correo | Dueño | Configurar SMTP/callbacks y probar los mensajes con una cuenta sintética. |
 | Compatibilidad física | Equipo | Instalar PWA en Android/Chrome; probar consola Edge con datos sintéticos. |
-| Diagramas EC-10 | Equipo | Desglosar SP 1.3/2.2/3.1 desde los Informes y validar con HHHA (G2). |
+| EC-10 | Equipo | Completar SP 1.3/2.2/3.1 cuando estén los DOCX; validar con HHHA (G2). |
 | Demo KIN-047 | Equipo y docente | Ensayar el guion y aclarar el criterio tras D-124. |
 | Gestión del equipo | Estudiantes | Reunir minutas reales y documentar rotación si ocurrió. |
 | G2 y socialización | HHHA y docente | Validar el proceso y coordinar la entrega; G0 sigue pendiente. |
-| PI INACAP | Estudiantes | Consultar a DTT si corresponde notificar (7-dic); guardar respuesta fuera del repo. |
+| PI INACAP | Estudiantes | Vence hoy; consultar a DTT y guardar el comprobante fuera del repo. |
 
 El equipo aún no ejecutó las sesiones ni midió SUS. Antes de convocar, aplicar el
 [protocolo y consentimiento](protocolo-evaluacion.md) al escenario aprobado. Sin G0 no se convoca a funcionarios

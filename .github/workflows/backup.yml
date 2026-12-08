@@ -25,8 +25,8 @@ jobs:
         run: |
           set -euo pipefail
           cat >> "$GITHUB_STEP_SUMMARY" <<'RESUMEN'
-          ### Respaldo deshabilitado (KIN-034)
-          - Resolver la cuota de GitHub Actions (D-114); mientras tanto, usar `scripts/db/backup.sh` a mano.
+          ### Respaldo programado no habilitado (D-114)
+          - Resolver la cuota de GitHub Actions; mientras tanto, seguir el procedimiento manual cifrado.
           - Configurar el secreto `DATABASE_URL` para un origen con datos sintéticos.
           - Configurar `KIN_BACKUP_AGE_RECIPIENT` con el destinatario público; custodiar la identidad fuera de CI.
           - Restringir el acceso a los artefactos y confirmar que GitHub permite retenerlos 90 días.

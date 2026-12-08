@@ -165,7 +165,7 @@ También quedan defendidos y con prueba previa: XSS almacenado (el único `set:h
 de 50 eventos, `service_role` solo en servidor, errores sin detalles internos y enumeración de cuentas en el login.
 
 Las migraciones `00064` a `00070` están probadas en la base local; el dueño reportó haberlas aplicado en producción
-el 5-dic-2026, pero no se inspeccionó la base para verificarlo. No hay confirmación de `00071` ni `00072`. Hasta
+el 5-dic-2026, pero no se inspeccionó la base para verificarlo. No hay confirmación de `00071` a `00075`. Hasta
 verificar el historial en la base, el alcance efectivo en producción sigue sin acreditarse; no se infiere la
 presencia de esas defensas solo por el código o por el reporte de aplicación.
 

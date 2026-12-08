@@ -1,7 +1,12 @@
 # Trazabilidad de requisitos
 
 Matriz de equivalencia y estado entre el Informe 1 (Inf. 1), el Informe 2 (Inf. 2) y el repositorio, para la defensa del
-proyecto. Estado al 5-dic-2026.
+proyecto. Estado al 7-dic-2026.
+
+La revalidación del candidato local `feat/defense-candidate`, cuya base es `origin/develop` (`2451c60`), está
+registrada en [el acta G6](operacion/acta-g6-2026-12-06.md). La corrida E2E completa del 7-dic pasó 643/644 casos y
+omitió CP-05 por falta de clave local; CP-05 pasó 1/1 por separado. Una corrida seleccionada anterior tuvo un error de
+navegación que pasó aislado. La matriz no acredita despliegue, producción ni evaluación con participantes.
 
 **Fuentes.** Inf. 1: RF-01 a RF-33 y RNF-01 a RNF-12 (Anexo A, Tablas 23 y 24); HU-01 a HU-10 (§3.2). Inf. 2: CU-01 a
 CU-23 (Tabla 13), CP-01 a CP-17 (Tabla 33), HU-01 a HU-10 (Tabla 84), y RF-34 a RF-42 y RNF-13 a RNF-16 (Anexo C, Tabla
@@ -32,9 +37,10 @@ tests/e2e/<archivo>` para `*.spec.ts`, y `pnpm test <ruta>` para las unitarias.
 | HU | 10 | 10 | 0 | 0 | 0 |
 | CP | 17 | 14 | 1 | 1 | 1 |
 
-Pendientes que condicionan «Cumple»: RF-18 y CU-11 (D-108), RF-22 y CU-13 (D-61), RF-34 (sin Android
-físico), RF-39 (D-108), RNF-05 y RNF-06 (sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't;
-no verificable), CP-14 (D-123) y CP-15 (staging descartado).
+Pendientes que condicionan «Cumple»: RF-18 y CU-11 (fuentes externas ausentes por D-108; las tendencias de KPIs
+locales ya se comparan por período), RF-22 y CU-13 (D-61), RF-34 (Android físico y Edge), RF-39 (fuente externa para
+KPI-P3; D-108), RNF-05 y RNF-06 (sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't; no verificable),
+CP-14 (D-123) y CP-15 (staging descartado).
 
 ## Requisitos funcionales (RF)
 
@@ -73,7 +79,7 @@ no verificable), CP-14 (D-123) y CP-15 (staging descartado).
 | RF-31 | RF-31 (CU-03) | Registrar los requerimientos del traslado | Requerimientos del traslado | Cumple | `src/lib/solicitud/alta.ts`; `supabase/migrations/00053_alta_requerimientos.sql` | `tests/integration/alta-requerimientos.test.ts`; `tests/e2e/solicitud-alta-requerimientos.spec.ts` |
 | RF-32 | RF-32 | Registrar el documento de salud que acompaña al paciente | Documento de salud que acompaña al paciente | Cumple | `src/pages/api/atenciones/[id]/checklist.ts`; `supabase/migrations/00039_fat_hitos_checklists.sql` | `tests/integration/fat-checklist.test.ts`; `tests/integration/fat-catalogos.test.ts` |
 | RF-33 | RF-33 (CU-17; actualizado a nueve hitos) | Registrar los hitos horarios del traslado | Hitos horarios (nueve) | Cumple | `src/lib/fat/fat.ts`; `src/pages/api/atenciones/[id]/hitos.ts`; `supabase/migrations/00041_hitos_regreso_suspendida.sql` | `tests/integration/fat-hitos.test.ts`; `tests/integration/fat-paridad.test.ts`; `src/components/pwa/FatHitos.test.ts` |
-| — | RF-34 | Operar la atención del traslado desde un celular o tablet Android | PWA móvil | Parcial | `src/lib/pwa/`; `src/pages/pwa/` | `tests/e2e/pwa-kin016.spec.ts`; `tests/e2e/fat.spec.ts` (360 px). Pendiente: sin prueba en iPhone físico ni instalación en pantalla de inicio |
+| — | RF-34 | Operar la atención desde un dispositivo Android | PWA móvil | Parcial | `src/lib/pwa/`; `src/pages/pwa/` | E2E Chromium | Falta Android físico y Edge de escritorio |
 | — | RF-35 (CU-22) | Registrar sin conexión y sincronizar después | Cola de la PWA sin conexión | Cumple | `src/lib/sync/cola.ts`; `src/lib/sync/sincronizador.ts`; `src/pages/api/sync.ts`; `supabase/migrations/00043_sincronizar_eventos.sql` | `tests/e2e/pwa-kin017.spec.ts`; `tests/e2e/sync-kin023.spec.ts` (CP-08) |
 | — | RF-36 (CU-18) | Registrar controles de signos vitales en ruta | Control de signos con rangos | Cumple | `src/lib/fat/signos.ts`; `supabase/migrations/00044_control_signos_sync.sql` | `src/lib/fat/signos.test.ts` (CP-07, Glasgow); `tests/integration/control-signos-sync.test.ts`; `tests/e2e/registro-signos-incidente.spec.ts` |
 | — | RF-37 (CU-19) | Registrar incidentes en ruta | Incidentes en ruta | Cumple (D-129) | `src/lib/fat/incidente.ts`; `supabase/migrations/00045_incidente_sync.sql`; `supabase/migrations/00071_suspension_solicitada.sql` | `tests/integration/incidente-sync.test.ts`; `src/lib/fat/incidente.test.ts`; `tests/integration/suspension-solicitada.test.ts` («impide continuar» pide la suspensión a la operadora) |
@@ -178,7 +184,7 @@ Anexo B (Tabla 76).
 | CU-08 | Consultar bandeja en tiempo real | Cumple | `src/lib/solicitud/bandeja.ts`; `src/lib/supabase/bandeja.ts`; `src/pages/api/bandeja.ts`; `supabase/migrations/00034_bandeja_realtime.sql` | `tests/integration/bandeja-realtime.test.ts`; `tests/e2e/bandeja.spec.ts` |
 | CU-09 | Suspender traslado (clave 16) | Cumple | `src/lib/solicitud/suspension.ts`; `src/pages/api/solicitudes/suspension.ts`; `supabase/migrations/00040_suspension_reprogramacion.sql` | `tests/e2e/suspension.spec.ts` (CP-10); `tests/integration/suspension.test.ts` |
 | CU-10 | Consultar historial de trazabilidad y registrar la consulta en auditoría | Cumple | `src/lib/solicitud/historial.ts`; `src/lib/supabase/historial.ts`; `src/pages/consola/historial/[id].astro` | `src/pages/_historial.page.test.ts` (postcondición de auditoría); `tests/integration/historial.test.ts`; `tests/integration/historial-cronologia.test.ts`; `tests/integration/trazabilidad.test.ts` |
-| CU-11 | Consultar indicadores (KPI) | Parcial | `src/lib/kpi/indicadores.ts`; `src/pages/api/indicadores.ts`; `src/pages/consola/indicadores.astro` | `tests/integration/kpi.test.ts`; `tests/e2e/indicadores-kin026.spec.ts`. Pendiente: D-108 (fuente externa) |
+| CU-11 | Consultar indicadores (KPI) | Parcial | `indicadores.ts`; `tendencias.ts`; `api/indicadores.ts`; `consola/indicadores.astro` | Integración KPI y E2E indicadores. Pendiente: fuentes externas (D-108) |
 | CU-12 | Exportar registro estadístico agregado | Cumple | `src/lib/exportacion/agregar.ts`; `src/lib/exportacion/xlsx.ts`; `src/pages/api/exportacion.ts` | `tests/e2e/exportacion-kin027.spec.ts` (CP-13); `tests/integration/exportacion-estadistica.test.ts` |
 | CU-13 | Administrar usuarios y roles | Parcial | `src/lib/admin/usuarios.ts`; `src/pages/api/admin/usuarios/index.ts`; `src/pages/api/admin/usuarios/[id]/revocar.ts` | `tests/integration/admin-usuarios.test.ts`; `tests/integration/rol-jwt-sync.test.ts`. Pendiente: D-61 (token vigente hasta expirar) |
 | CU-14 | Administrar catálogos | Cumple | `src/lib/admin/catalogos.ts`; `src/pages/api/admin/catalogos/index.ts` | `tests/integration/admin-catalogos.test.ts`; `tests/integration/auditoria-catalogos.test.ts` |
@@ -217,7 +223,7 @@ Inf. 1 no define CP. La referencia es la Tabla 33 del Inf. 2.
 | CP-02 | Unitaria | Valor con formato de RUT en observaciones: advertencia y no se guarda sin confirmación | CU-02 / RNF-01 | Obsoleto (D-42) | `src/lib/solicitud/pii.ts` | `src/lib/solicitud/pii.test.ts` («detecta un RUN con puntos y guion»). D-42: bloqueo 422 sin confirmación |
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | CU-05 / RF-41 | Cumple | `src/lib/cama/intento.ts`; `supabase/migrations/00024_intento_cama_rpc_unica_via.sql` | `tests/e2e/gestion-cama.spec.ts` |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una confirma y la otra falla | CU-07 / RF-09 | Cumple | `src/lib/despacho/despacho.ts`; `supabase/migrations/00035_despacho_atomico.sql` | `tests/integration/despacho-concurrencia.test.ts` |
-| CP-05 | E2E | Despachar y abrir la FAT en la PWA: datos sin digitarlos | CU-07 / RF-39 | Cumple | `src/lib/supabase/fat.ts`; `src/lib/fat/fat.ts` | `tests/e2e/fat.spec.ts` |
+| CP-05 | E2E | Despachar y abrir FAT en PWA sin digitar datos | CU-07 / RF-39 | Cumple (local) | `src/lib/supabase/fat.ts`; `src/lib/fat/fat.ts` | E2E FAT: 1/1 con cuenta sintética; omitido en la suite sin clave local |
 | CP-06 | Integración | Registrar «entrega» antes de «llegada»: transición rechazada | CU-17 / RF-33 | Cumple | `supabase/migrations/00042_hitos_regreso_suspendida_guardas.sql` (`hito_fuera_de_orden`) | `tests/integration/fat-hitos.test.ts` registra hasta «transporte», comprueba que el rechazo conserva estados, hitos y eventos, y confirma que la entrega procede después de «llegada» |
 | CP-07 | Unitaria | Glasgow 18 y SAT 120: ambos rechazados con mensaje de rango | CU-18 / RF-36 | Cumple | `src/lib/fat/signos.ts`; `supabase/migrations/00044_control_signos_sync.sql` | `src/lib/fat/signos.test.ts` (Glasgow 18); `tests/integration/control-signos-sync.test.ts` (SAT 120 en lote, piso SQL `dato_invalido`) |
 | CP-08 | Sin conexión | Desconectar; registrar 3 hitos, 2 controles y la entrega; reconectar: todo sincronizado en ≤ 60 s | CU-22 / RNF-13 | Cumple | `src/lib/sync/sincronizador.ts`; `src/lib/sync/cola.ts` | `tests/e2e/sync-kin023.spec.ts` (`PLAZO_SINCRONIZACION_MS = 60_000`) |

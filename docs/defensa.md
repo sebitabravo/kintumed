@@ -20,8 +20,9 @@ Las cifras de costo, energía y papel son estimaciones.
 - **ES3.** Dato a confirmar con la retroalimentación del docente: ES3 se registró como «Bueno» en 3.1.1.1 y 3.1.2.5. La
   retroalimentación del docente sobre qué faltó para
   «Excelente» no está en el repositorio: pedirla antes de la defensa.
-- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`). El Informe 2 cita 5.0. OWASP publica
-  un mapeo entre versiones que todavía no se aplicó. Ver pregunta 4 de la sección 6.
+- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`), reproducido desde el CSV de esa versión.
+  El Informe 2 cita ASVS 5.0 como referencia; sus resultados no se trasladan a la lista 4.0.3 porque cambian los IDs.
+  OWASP publica un mapeo entre versiones, aún no aplicado a esta auditoría. Ver pregunta 4 de la sección 6.
 - **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. La prueba de RNF-16 se hizo en el
   simulador
   de Safari iOS (`docs/requisitos.md`, «Prueba móvil en producción»). Decir ambas cosas tal cual.
@@ -73,6 +74,13 @@ actual es 0,20 puntos.
 - El 6-dic-2026, la rama candidata en `53ea069` produjo 46 chunks: 578.068 bytes en bruto y
   181.773 bytes gzip. El mayor chunk fue la bandeja, con 231.269 bytes en bruto y 59.896 bytes gzip. Es una medida
   de build local; no representa una descarga por pantalla ni una medición de producción.
+- El 7-dic-2026, el build local de `35eb549` más el worktree produjo 46 archivos JavaScript: 580.836 bytes en
+  bruto y 182.369 bytes gzip. El mayor archivo fue la bandeja, con 231.269 bytes en bruto y 59.897 bytes gzip.
+  Se reproduce con `pnpm build` y `node scripts/perf/bundle.mjs`; en esa medición había cambios sin commitear y
+  la cifra no representa una descarga por pantalla ni una medición de producción.
+- En la revalidación final del 7-dic, el build del código hasta `7a9577b` produjo 46 archivos JavaScript:
+  580.836 bytes en bruto y 182.373 bytes gzip. El mayor archivo fue la bandeja (231.269 bytes; 59.897 gzip).
+  La medición corresponde al build local, no a una descarga por pantalla ni a producción.
 - El plan Hobby de Vercel que usa el prototipo es «solo para uso personal no comercial» (Informe 1, Tabla 19). Un
   despliegue
   institucional necesita otro plan. Ver `docs/sustentabilidad.md`, sección 3.
@@ -132,8 +140,8 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restore remoto sin validar. |
 | ISO 8601 | Marcas de tiempo en UTC (Informe 2). | Declarado. No auditado en esta revisión. |
 
-La matriz ASVS revisa 127 IDs: 61 Cumple, 2 integrados con verificación pendiente, 32 Parcial, 6 No cumple y
-26 No aplica.
+La matriz ASVS revisa 127 IDs: 62 Cumple, 2 integrados con verificación pendiente, 35 Parcial, 4 No cumple y
+24 No aplica.
 
 ## 3. Evidencia de seguridad para el examinador
 
@@ -147,7 +155,7 @@ La matriz ASVS revisa 127 IDs: 61 Cumple, 2 integrados con verificación pendien
   aprobado.
   No hay baseline remoto; D-124 descartó staging.
 - **Migraciones:** el dueño reportó aplicar `00064`–`00070` en producción el 5-dic-2026; no hay verificación
-  independiente. `00071` y `00072` requieren confirmación (ver `docs/TODO-de-la-IA.md`).
+  independiente. `00071`–`00075` requieren confirmación (ver `docs/TODO-de-la-IA.md`).
 
 ## 4. ES4 · Criterio 3.1.3 · Decisiones técnicas y de gestión con ética
 
@@ -160,8 +168,8 @@ es reflexionar sobre ellas.
 | Solo datos sintéticos (`AGENTS.md`; D-11; RNF-01) | Nadie queda expuesto en el piloto. | El piloto no prueba resultados clínicos ni el flujo institucional completo. G0 sigue pendiente. |
 | Sin integración con el HIS ni con la red del HHHA (ADR-06) | Evita exponer sistemas clínicos a un prototipo. | El papel y los canales informales siguen existiendo. El beneficio depende de la adopción de la unidad. |
 | Cola IndexedDB en claro en el teléfono (S-10; KIN-044) | Si el teléfono se pierde o se comparte, los eventos pendientes son legibles. | Es un riesgo residual. Hoy los datos son sintéticos. Si los teléfonos son personales, el riesgo cambia (ver `docs/sustentabilidad.md` §5). |
-| La contraseña inicial la conoce quien da de alta la cuenta (`src/lib/clave/temporal.ts`; V2.3.1) | La persona que da de alta la cuenta conoce la clave temporal de otra. | La generación se incorporó a `develop` en el PR #184: la genera el servidor con `randomInt`. Queda el procedimiento de entrega fuera de la aplicación (V2.5.1, Parcial). |
-| Cuentas administrativas con segundo factor (V4.3.1) | Una cuenta admin comprometida sin segundo factor accede a todo. | Implementado en el PR #184: TOTP incluido en el plan Free; el middleware exige el segundo factor antes del RBAC. El MFA por teléfono sí es un complemento de pago y no se usa (`docs/buenas-practicas.md` §3). |
+| Clave temporal (V2.3.1) | Admin conoce clave ajena. | #184 la genera; entrega externa parcial. |
+| Cuentas admin (V4.3.1) | Riesgo si se roba la cuenta. | TOTP en #184; producción sin configurar ni probar. |
 | Bloqueo estricto de texto con RUN o nombres (D-42; `src/lib/solicitud/pii.ts`) | Protege a pacientes, pero bloquea observaciones legítimas con mayúsculas. | Hay falsos positivos. Los nombres en mayúsculas o minúsculas no se detectan (riesgo residual). |
 | Exportación agregada sin campos identificables (HU-10; RNF-12) | Un grupo pequeño puede reidentificar a alguien. | Las celdas de 1 a 4 casos se suprimen, pero la exportación no prueba anonimato (`docs/innovacion.md`). |
 | Excepción escrita del dueño: nombre y cargo del personal receptor (D-14) | Son datos de personas trabajadoras, no de pacientes. | Es una excepción a la regla general «sin nombres». Dato sintético. |
@@ -177,13 +185,14 @@ es reflexionar sobre ellas.
 
 | Integrante | Trabajo registrado | Evidencia |
 |---|---|---|
-| Sebastián Bravo | Implementó el despacho atómico y la cola de eventos sin conexión. Incorporó el endurecimiento de autenticación y la impresión de registros. | [PR #109](https://github.com/sebitabravo/kintumed/pull/109), [PR #119](https://github.com/sebitabravo/kintumed/pull/119) y [PR #184](https://github.com/sebitabravo/kintumed/pull/184). |
-| Luis J. | Implementó el historial y el tablero de indicadores. Agregó pruebas automatizadas de trazabilidad y accesibilidad. | [PR #110](https://github.com/sebitabravo/kintumed/pull/110), [PR #118](https://github.com/sebitabravo/kintumed/pull/118), [PR #139](https://github.com/sebitabravo/kintumed/pull/139) y [PR #144](https://github.com/sebitabravo/kintumed/pull/144). |
+| Sebastián Bravo | Despacho atómico, sync offline, auth e impresión. | PR #109, #119 y #184. |
+| Luis J. | Historial, indicadores y pruebas de trazabilidad/accesibilidad. | PR #110, #118, #139 y #144. |
 
 ### 5.2 Coordinación y acuerdos
 
 - Luis figura como autor del PR #144 y Sebastián como responsable de su merge. En el PR #184 Sebastián figura en ambos
-  roles. GitHub no registra una revisión formal en ninguno de esos dos PR. D-45 autoriza el merge administrativo del dueño.
+  roles. GitHub no registra una revisión formal en ninguno de esos dos PR. D-45 autoriza el merge administrativo
+  del dueño.
 - El historial de cambios acredita el reparto de entregables. Las minutas semanales, la rotación formal de jefatura
   y la retroalimentación recibida por cada integrante quedan pendientes de constancias del equipo.
 - La socialización de resultados con la unidad queda condicionada a G0 y a la coordinación con la contraparte.
@@ -193,8 +202,9 @@ es reflexionar sobre ellas.
 
 La Política de Propiedad Intelectual de INACAP, §5.4, incluye a estudiantes y fija 60 días corridos desde la
 creación. D-16 usa el primer commit (`f436110`, 8-oct-2026) como referencia conservadora para el 7-dic-2026.
-Queda pendiente conservar el comprobante de comunicación o la respuesta escrita de la Dirección de Transferencia
-Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf)
+El plazo conservador vence hoy, 7-dic-2026; no consta envío ni comprobante. Los estudiantes deben consultar a la
+Dirección de Transferencia Tecnológica y conservar la respuesta fuera del repositorio. [Política de Propiedad
+Intelectual de INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf)
 
 ## 6. Preguntas probables del examinador (y respuesta con evidencia)
 
@@ -216,8 +226,8 @@ Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.ina
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
    local tiene tres alertas de riesgo medio aceptadas; D-124 descartó staging y no hay análisis remoto acreditado.
    No decir que la aplicación está aprobada.
-6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Falta». Sin autorización escrita del
-   HHHA
+6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Parcial». Sin autorización
+   escrita del HHHA
    (G0), no hay sesiones con personal de la unidad. La alternativa con estudiantes (KIN-041) requiere que el docente la
    habilite.
    Las metas de tiempo (KPI-P2 ≤ 2 min) son metas, no resultados.
@@ -238,9 +248,9 @@ Tecnológica. [Política de Propiedad Intelectual de INACAP](https://digital.ina
     tiempo profesional (95,3 %); el desembolso en caja fue $79.100 (Informe 1, Tabla 18).
 11. **¿Qué pasa con la ley de datos?** La Ley 21.855, publicada el 23-nov-2026, posterga la vigencia de la Ley 21.719 al
     15-oct-2027
-    (`docs/sustentabilidad.md` §4). Con datos sintéticos no hay
-    tratamiento de
-    datos personales de pacientes. [Ley 21.855 en el Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf)
+   (`docs/sustentabilidad.md` §4). Con datos sintéticos no hay tratamiento de datos personales de pacientes. Texto
+   verificado con [BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520) y el
+   [Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf).
 12. **¿El papel desaparece?** No. El piloto no reemplaza los formularios del hospital ni se integra con sus sistemas. El
     efecto
     esperado es menos transcripción, y ese efecto todavía no está medido.
@@ -260,9 +270,10 @@ haya datos reales, el acuerdo del HHHA (G0).
 ## 8. Pendientes antes del 9-dic-2026
 
 - Confirmar con el docente la numeración EA5 (3.1.2.4 y 3.1.2.5) y la versión de ASVS.
-- Conservar comprobante o respuesta de la Dirección de Transferencia Tecnológica antes del plazo conservador del
-  7-dic-2026. No está acreditado en el repositorio.
-- Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan pendientes.
+- Consultar hoy, 7-dic, a la Dirección de Transferencia Tecnológica y conservar fuera del repositorio el comprobante o
+  la respuesta. No está acreditado en el repositorio.
+- Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan
+  pendientes.
 - Si el docente aprueba el Escenario B, ejecutar las sesiones y registrar resultados solo fuera del repositorio.
 - Completar la prueba en Android físico y Edge escritorio.
-- Confirmar la aplicación en producción de `00071` y `00072`, configuración de TOTP y humo posdespliegue.
+- Confirmar la aplicación en producción de `00071`–`00075`, configuración de TOTP y humo posdespliegue.

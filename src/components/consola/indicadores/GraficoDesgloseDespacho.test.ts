@@ -127,4 +127,15 @@ describe("GraficoDesgloseDespacho (T6/S2: gráfico presentacional del desglose K
     expect(html).toContain("var(--color-");
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
+
+  it("dibuja grilla de referencia, marcas de escala y latencia P50/P90 solo para filas visibles", async () => {
+    const html = await render([
+      fila({ claveId: 4, conteo: 10, p50Min: 18, p90Min: 29 }),
+      fila({ claveId: 5, estado: "suprimido_rnf12", conteo: null, p50Min: 11, p90Min: 22 }),
+    ]);
+
+    expect(html).toContain('stroke-dasharray="3 3"');
+    expect(html).toContain("P50 18 min · P90 29 min");
+    expect(html).not.toContain("P50 11 min");
+  });
 });

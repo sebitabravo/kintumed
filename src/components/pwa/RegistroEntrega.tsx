@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
+import { emitirToast } from "@/components/ui/toast";
 import {
   ANILLO_FOCO,
   AVISO_BASE,
@@ -158,6 +159,11 @@ export default function RegistroEntrega({
       seguimiento.current = { ids, clase };
       setRegistrada(true);
       setAviso(avisoRegistro(clase, "pendiente"));
+      // Sin tono de éxito cuando no hay conformidad (DESIGN.md, Entrega declarada y recepción confirmada).
+      emitirToast(
+        resultado.datos.conforme ? "Recepción conforme guardada" : "Entrega guardada sin conformidad",
+        resultado.datos.conforme ? "exito" : "info",
+      );
       void Promise.all([store.leerEventos(), store.leerAcuses(ids)]).then(([lista, acuses]) => {
         if (seguimiento.current?.ids !== ids) return;
         const fase = faseAvisoSync(ids, lista, acuses);

@@ -113,6 +113,8 @@ describe("página /admin/auditoria (KIN-029)", () => {
     const html = await render(JEFATURA, "/admin/auditoria?resultado=rechazo&desde=2029-03-01");
     expect(html).toMatch(/href="\/admin\/auditoria\?[^"]*resultado=rechazo[^"]*pagina=2"/);
     expect(html).toMatch(/href="\/admin\/auditoria\?[^"]*desde=2029-03-01[^"]*pagina=2"/);
+    expect(html).toMatch(/href="\/api\/admin\/auditoria\?[^"]*resultado=rechazo[^"]*formato=csv"/);
+    expect(html).toContain("Exportar CSV");
     expect(adaptador.cargarAuditoria).toHaveBeenCalledWith(expect.anything(), {
       pagina: 1,
       tamano: 20,

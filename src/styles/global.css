@@ -241,6 +241,13 @@ input.peer:focus-visible {
     transform var(--motion-press) var(--ease-standard);
 }
 
+/* Reserva el ancho del texto y del spinner en la misma celda para evitar saltos horizontales al enviar. */
+.contenido-envio > [hidden] {
+  display: inline-flex;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 a[data-nav-href] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;

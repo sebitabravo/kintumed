@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
+import { emitirToast } from "@/components/ui/toast";
 import {
   ANILLO_FOCO,
   AVISO_BASE,
@@ -188,6 +189,7 @@ export default function RegistroSignosIncidente({
       seguimientoControl.current = [id];
       setValoresControl({});
       setAvisoControl(avisoRegistro("control", "pendiente"));
+      emitirToast("Control de signos guardado", "exito");
       await reflejarTrasEncolar("control", [id]);
     } catch {
       seguimientoControl.current = null;
@@ -222,6 +224,10 @@ export default function RegistroSignosIncidente({
       setImpideContinuar(false);
       setDescripcionIncidente("");
       setAvisoIncidente(avisoRegistro(clase, "pendiente"));
+      emitirToast(
+        resultado.datos.impideContinuar ? "Incidente crítico guardado" : "Incidente en ruta guardado",
+        resultado.datos.impideContinuar ? "alerta" : "info",
+      );
       await reflejarTrasEncolar(clase, [id]);
     } catch {
       seguimientoIncidente.current = null;

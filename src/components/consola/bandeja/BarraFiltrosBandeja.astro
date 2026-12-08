@@ -267,6 +267,7 @@ const enlaceEstadoRapido = (estado: string): string => {
 
     <nav
       aria-label="Accesos rápidos por estado"
+      data-estados-rapidos
       class="scrollbar-none -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-t
           border-hairline px-1 pt-3 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
     >
@@ -325,5 +326,16 @@ const enlaceEstadoRapido = (estado: string): string => {
       buscador.focus();
       buscador.select();
     });
+  }
+
+  // En móvil, centra la píldora activa del filtro rápido horizontal sin mover el scroll vertical.
+  const centrarEstadoActivo = () => {
+    const activo = document.querySelector<HTMLElement>('[data-estados-rapidos] [aria-current="true"]');
+    activo?.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+  };
+  centrarEstadoActivo();
+  if (document.documentElement.dataset.centrarEstadoBandeja !== "1") {
+    document.documentElement.dataset.centrarEstadoBandeja = "1";
+    document.addEventListener("astro:page-load", centrarEstadoActivo);
   }
 </script>

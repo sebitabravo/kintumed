@@ -46,6 +46,9 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/login")).toBe(true);
       expect(esRutaPublica("/login/")).toBe(true);
       expect(esRutaPublica("/api/auth/login")).toBe(true);
+      expect(esRutaPublica("/recuperar-clave")).toBe(true);
+      expect(esRutaPublica("/api/auth/recuperar-clave")).toBe(true);
+      expect(esRutaPublica("/auth/recuperacion")).toBe(true);
       // Sin endpoint /api/auth/callback en src/pages/api/auth (solo login/logout):
       // no debe quedar como ruta pública muerta.
       expect(esRutaPublica("/api/auth/callback")).toBe(false);
@@ -488,6 +491,19 @@ describe("onRequest middleware", () => {
     expect(resConsola.status).toBe(302);
     expect(contextoConsola.redirect).toHaveBeenCalledWith("/login");
     expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("conserva no-referrer y no-store en la confirmación del enlace de recuperación", async () => {
+    const contexto = crearContexto("/recuperar-clave?token_hash=token-opaco&type=recovery");
+    mockNext = vi.fn(async () => new Response("confirmación", {
+      status: 200,
+      headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    }));
+
+    const respuesta = await onRequest(contexto, mockNext) as Response;
+
+    expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
+    expect(respuesta.headers.get("Referrer-Policy")).toBe("no-referrer");
   });
 
   it("redirige a /login cuando se accede a /pwa sin sesión", async () => {

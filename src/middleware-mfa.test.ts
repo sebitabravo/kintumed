@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { onRequest } from "./middleware";
 import * as serverSupabase from "./lib/supabase/server";
 import * as adminSupabase from "./lib/supabase/admin";
+import { COOKIE_RECUPERACION, crearSelloRecuperacion } from "./lib/supabase/sello-recuperacion";
 
 const base64Url = (objeto: unknown): string => Buffer.from(JSON.stringify(objeto), "utf8").toString("base64url");
 const accessToken = (aal: string): string => `${base64Url({ alg: "HS256" })}.${base64Url({ sub: "u", aal })}.firma`;
@@ -34,12 +35,20 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
     mockGetSession.mockResolvedValueOnce({ data: { session: sesionCon(authUser, aal, idSesion) }, error: null });
   };
 
-  const peticion = (pathname: string, method = "GET"): { context: APIContext; respuesta: Promise<Response> } => {
+  const peticion = (
+    pathname: string,
+    method = "GET",
+    sello?: string,
+  ): { context: APIContext; respuesta: Promise<Response> } => {
     const url = new URL(`http://localhost:4321${pathname}`);
     const context = {
       url,
       request: new Request(url, { method }),
-      cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+      cookies: {
+        get: vi.fn((nombre: string) => nombre === COOKIE_RECUPERACION && sello ? { value: sello } : undefined),
+        set: vi.fn(),
+        delete: vi.fn(),
+      },
       locals: {} as App.Locals,
       redirect: (destino: string, status = 302) => new Response(null, { status, headers: { Location: destino } }),
     } as unknown as APIContext;
@@ -48,6 +57,7 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
     mockGetUser = vi.fn().mockResolvedValue({ data: { user: null }, error: null });
     mockGetSession = vi.fn().mockResolvedValue({ data: { session: null }, error: null });
@@ -75,6 +85,23 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
       const res = await peticion("/api/bandeja").respuesta;
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: "mfa_requerido" });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("recupera contraseña con sello firmado y mantiene MFA en la consola", async () => {
+      const secreto = "clave-de-prueba-suficientemente-larga";
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", secreto);
+      const sello = crearSelloRecuperacion("u", Date.now() + 15 * 60_000, secreto);
+
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      const recuperacion = await peticion("/cuenta/clave", "GET", sello).respuesta;
+      expect(recuperacion.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
+
+      mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
+      configurarSesion(usuario("u", "operadora", true), "aal1");
+      const consola = await peticion("/consola", "GET", sello).respuesta;
+      expect(consola.headers.get("Location")).toBe("/login/mfa");
       expect(mockNext).not.toHaveBeenCalled();
     });
 

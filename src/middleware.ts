@@ -20,6 +20,7 @@ import {
   segundoFactorPendiente,
   tieneFactorVerificado,
 } from "@/lib/mfa/aal";
+import { COOKIE_RECUPERACION, validarSelloRecuperacion } from "@/lib/supabase/sello-recuperacion";
 
 /**
  * Matriz de reglas de acceso por rol según prefijo de ruta protegida.
@@ -135,6 +136,9 @@ export function esRutaPublica(pathname: string): boolean {
     "/login",
     "/api/auth/login",
     "/api/auth/logout",
+    "/recuperar-clave",
+    "/api/auth/recuperar-clave",
+    "/auth/recuperacion",
   ];
 
   return rutasPublicas.includes(normalizada);
@@ -209,6 +213,9 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   const usuario = context.locals.user;
   const mfa = context.locals.mfa ?? SIN_MFA;
   const esApi = rutaNormalizada.startsWith("/api/");
+  const recuperacionVerificada = usuario !== null &&
+    (rutaNormalizada === RUTA_CAMBIO_CLAVE || rutaNormalizada === "/api/cuenta/recuperacion") &&
+    validarSelloRecuperacion(context.cookies.get(COOKIE_RECUPERACION)?.value, usuario.id);
 
   // Redirigir a usuario autenticado fuera de /login a su vista de inicio, o al código si falta el segundo factor.
   if (rutaNormalizada === "/login" && usuario) {
@@ -232,7 +239,7 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   }
 
   // El segundo factor va antes que el RBAC: con el código pendiente, ninguna ruta responde según el rol.
-  if (requiereVerificacionSegundoFactor({ ruta: rutaNormalizada, ...mfa })) {
+  if (!recuperacionVerificada && requiereVerificacionSegundoFactor({ ruta: rutaNormalizada, ...mfa })) {
     return esApi ? respuestaErrorApi(403, "mfa_requerido") : context.redirect("/login/mfa");
   }
 
@@ -268,7 +275,13 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
 }
 
 function withSecurityHeaders(response: Response): Response {
-  Object.entries(__SECURITY_HEADERS__).forEach(([nombre, valor]) => response.headers.set(nombre, valor));
+  const protegerTokenRecuperacion = response.headers.get("Referrer-Policy") === "no-referrer";
+
+  Object.entries(__SECURITY_HEADERS__).forEach(([nombre, valor]) => {
+    // El token de recuperación llega en la URL; no exponerlo como Referer.
+    if (nombre === "Referrer-Policy" && protegerTokenRecuperacion) return;
+    response.headers.set(nombre, valor);
+  });
   return response;
 }
 

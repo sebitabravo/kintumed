@@ -7,7 +7,14 @@ export const CODIGO_CAMBIO_CLAVE_REQUERIDO = "cambio_clave_requerido";
 
 // Rutas que sirven mientras la clave está vencida: cambiarla, cerrar sesión y sincronizar. La sincronización
 // entrega lo que la tripulación ya registró sin conexión: un 403 lo dejaría «en revisión» como si fuera inválido.
-const RUTAS_EXENTAS = new Set([RUTA_CAMBIO_CLAVE, "/api/cuenta/clave", "/logout", "/api/auth/logout", "/api/sync"]);
+const RUTAS_EXENTAS = new Set([
+  RUTA_CAMBIO_CLAVE,
+  "/api/cuenta/clave",
+  "/api/cuenta/recuperacion",
+  "/logout",
+  "/api/auth/logout",
+  "/api/sync",
+]);
 
 // Solo true exacto: un valor ajeno no debe bloquear ni desbloquear por accidente.
 const esquemaMetadatos = z.object({ [CLAVE_DEBE_CAMBIAR]: z.literal(true) }).partial();

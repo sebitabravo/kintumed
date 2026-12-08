@@ -143,6 +143,19 @@ describe("login.astro (página de login)", () => {
     expect(html).not.toContain('role="alert"');
   });
 
+  it("ofrece recuperación de contraseña y confirma el cambio al volver al login", async () => {
+    const base = await container.renderToString(LoginPage, {
+      request: new Request("http://localhost:4321/login"),
+    });
+    const confirmacion = await container.renderToString(LoginPage, {
+      request: new Request("http://localhost:4321/login?aviso=clave_restablecida"),
+    });
+
+    expect(base).toContain('href="/recuperar-clave"');
+    expect(base).toContain("¿Olvidó su contraseña?");
+    expect(confirmacion).toContain("La contraseña se actualizó. Inicie sesión con su nueva contraseña.");
+  });
+
   it("aplica tokens de diseño y objetivos accesibles a los controles de acceso", async () => {
     const html = await container.renderToString(LoginPage);
 

@@ -3,7 +3,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
 import Icono from "@/components/ui/Icono.astro";
 import SimboloRuta from "@/components/ui/SimboloRuta.astro";
-import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
+import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, CAMPO, ENLACE, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import { MINUTOS_BLOQUEO } from "@/lib/login";
 
 const errorParam = Astro.url.searchParams.get("error");
@@ -31,6 +31,9 @@ const mensajeError = errorParam
   ? (Object.hasOwn(MENSAJES_ERROR, errorParam)
     ? MENSAJES_ERROR[errorParam]
     : "Ha ocurrido un error al iniciar sesión. Inténtelo nuevamente.")
+  : null;
+const mensajeAviso = Astro.url.searchParams.get("aviso") === "clave_restablecida"
+  ? "La contraseña se actualizó. Inicie sesión con su nueva contraseña."
   : null;
 
 // Asanoha Hanami: SVG propio, decorativo, solo en esta página (T2/S2). En currentColor con tokens;
@@ -153,6 +156,8 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
           )
         }
 
+        {mensajeAviso && <Aviso tono="exito">{mensajeAviso}</Aviso>}
+
         <form
           class="grid gap-4"
           action="/api/auth/login"
@@ -236,6 +241,12 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
             </span>
           </button>
         </form>
+
+        <p class="text-base text-body">
+          <a href="/recuperar-clave" class={`${ENLACE} inline-flex min-h-11 items-center`}>
+            ¿Olvidó su contraseña?
+          </a>
+        </p>
 
         <Aviso tono="info">Si no puede acceder, contacte al administrador de su unidad.</Aviso>
       </div>

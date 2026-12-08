@@ -65,6 +65,12 @@ interface RutaAuditada {
 const RUTAS_AUDITADAS: readonly RutaAuditada[] = [
   { patron: "/", rol: null, ruta: () => "/", encabezado: "Kintumed" },
   { patron: "/login", rol: null, ruta: () => "/login", encabezado: "Iniciar sesión" },
+  {
+    patron: "/recuperar-clave",
+    rol: null,
+    ruta: () => "/recuperar-clave",
+    encabezado: "Recuperar contraseña",
+  },
   { patron: "/estado", rol: null, ruta: () => "/estado", encabezado: "Estado del servicio" },
   { patron: "/manual", rol: null, ruta: () => "/manual", encabezado: "Manual de usuario de Kintumed" },
   { patron: "/pwa/sin-conexion", rol: null, ruta: () => "/pwa/sin-conexion", encabezado: "Sin conexión" },

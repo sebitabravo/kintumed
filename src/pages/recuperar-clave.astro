@@ -1,0 +1,79 @@
+---
+import Aviso from "@/components/ui/Aviso.astro";
+import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { avisoRecuperacion } from "@/lib/clave/avisos";
+import { esquemaConfirmacionRecuperacion } from "@/lib/clave/recuperacion";
+import { BOTON_PRIMARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const tokenHash = Astro.url.searchParams.get("token_hash");
+const tipo = Astro.url.searchParams.get("type");
+const confirmacion = esquemaConfirmacionRecuperacion.safeParse({ accion: "confirmar", token_hash: tokenHash });
+const esConfirmacion = tipo === "recovery" && confirmacion.success;
+const tieneParametrosEnlace = Astro.url.searchParams.has("token_hash") || Astro.url.searchParams.has("type");
+const enlaceInvalido = tieneParametrosEnlace && !esConfirmacion;
+const aviso = enlaceInvalido
+  ? avisoRecuperacion("enlace_invalido")
+  : avisoRecuperacion(Astro.url.searchParams.get("aviso"));
+const titulo = esConfirmacion ? "Verificar enlace de recuperación" : "Recuperar contraseña";
+const descripcion = esConfirmacion
+  ? "Pulse el botón para verificar el enlace y elegir una contraseña nueva."
+  : "Si la cuenta existe, recibirá un enlace para elegir una contraseña nueva.";
+---
+
+<BaseLayout title={`${titulo} | Kintumed`}>
+  <main class="mx-auto grid w-full max-w-xl gap-6 px-4 py-8">
+    <section>
+      <EncabezadoPagina titulo={titulo} descripcion={descripcion} />
+    </section>
+
+    {aviso && <Aviso tono={aviso.tipo}>{aviso.texto}</Aviso>}
+
+    {esConfirmacion && confirmacion.success
+      ? (
+        <form
+          action="/api/auth/recuperar-clave"
+          method="post"
+          data-astro-reload
+          class={`${TARJETA} grid gap-4 p-4 sm:p-6`}
+        >
+          <input type="hidden" name="accion" value="confirmar" />
+          <input type="hidden" name="token_hash" value={confirmacion.data.token_hash} />
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`}>
+            Verificar enlace
+          </button>
+        </form>
+      )
+      : enlaceInvalido
+      ? <p><a href="/recuperar-clave" class={ENLACE}>Solicitar otro enlace</a></p>
+      : (
+        <form
+          action="/api/auth/recuperar-clave"
+          method="post"
+          data-astro-reload
+          class={`${TARJETA} grid gap-4 p-4 sm:p-6`}
+        >
+          <div class="grid gap-1">
+            <label for="email" class={ETIQUETA_CAMPO}>Correo electrónico institucional</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              maxlength={254}
+              required
+              class={CAMPO}
+            />
+          </div>
+          <button type="submit" class={`${BOTON_PRIMARIO} w-full`}>
+            Solicitar enlace de recuperación
+          </button>
+        </form>
+      )}
+
+    <p><a href="/login" class={ENLACE}>Volver a iniciar sesión</a></p>
+  </main>
+</BaseLayout>

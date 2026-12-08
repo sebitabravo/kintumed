@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisoCambioClave, AVISOS_CAMBIO_CLAVE } from "./avisos";
+import { avisoCambioClave, avisoRecuperacion, AVISOS_CAMBIO_CLAVE } from "./avisos";
 
 // Todo código que el endpoint o el servicio pueden devolver debe tener mensaje; si falta, la pantalla queda en blanco.
 const CODIGOS_DEVUELTOS = [
@@ -31,5 +31,19 @@ describe("avisos de /cuenta/clave", () => {
     for (const mensaje of Object.values(AVISOS_CAMBIO_CLAVE)) {
       expect(mensaje).not.toContain("!");
     }
+  });
+
+  it("explica que la clave cambió, pero no se confirmó la revocación global", () => {
+    expect(avisoRecuperacion("sesiones_no_revocadas")).toEqual({
+      tipo: "error",
+      texto: expect.stringContaining("La contraseña se actualizó"),
+    });
+  });
+
+  it("explica que la clave cambió, pero no se completó el registro de seguridad", () => {
+    expect(avisoRecuperacion("cambio_actualizado_incompleto")).toEqual({
+      tipo: "error",
+      texto: expect.stringContaining("La contraseña se actualizó"),
+    });
   });
 });

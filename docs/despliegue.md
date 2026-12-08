@@ -10,6 +10,9 @@ La [guía de staging](configuracion-staging.md) queda como referencia, no como p
 Supabase `00073`–`00076` sin recargar la semilla. Confirmó 35 tablas y las tablas requeridas; RLS quedó habilitada
 y forzada en todas las tablas `public`. Tres consultas a `/api/health` respondieron
 `estado: ok`, con base y Auth operativas; `/estado` mostró los dos componentes operativos.
+No se recibió el destinatario público age y esta aplicación no tuvo un respaldo cifrado previo; por eso no acredita
+un punto de restauración anterior ni CP-15. Preparar y comprobar el respaldo/restauración sigue pendiente en el
+[runbook](operacion/runbooks.md).
 
 La prueba manual de producción inició sesión con las diez cuentas demo proporcionadas. Nueve alcanzaron sus vistas
 por rol. La cuenta admin fue derivada a enrolamiento MFA, como exige la ruta, y no se configuró un factor. El rol

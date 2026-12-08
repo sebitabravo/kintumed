@@ -40,6 +40,9 @@ El aplicador ahora aísla stdin y recorre una lista ordenada en memoria para que
 siguientes. El 8-dic se reanudó con el aplicador: Drizzle `0025`–`0027` y Supabase `00073`–`00076` quedaron
 aplicadas en `kintumed-prod`. No se volvió a cargar la semilla. La comprobación final confirmó 35 tablas y
 las tablas requeridas; RLS quedó habilitada y forzada en todas las tablas de `public`.
+No se recibió el destinatario público age y no se generó un respaldo cifrado antes de esta aplicación. El despliegue
+no acredita un punto de restauración previo ni CP-15; sigue pendiente preparar y verificar respaldo/restauración según
+el runbook.
 
 El commit `d4e1e9b` se desplegó a Production con Vercel CLI; el alias sirve esa versión. `/api/health`
 respondió `ok` en tres consultas directas y `/estado` mostró base y Auth operativas. En el navegador integrado se

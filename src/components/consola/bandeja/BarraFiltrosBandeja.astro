@@ -53,6 +53,29 @@ const avanzadoConError = ["tipoMovil", "propietario", "desde", "hasta"].some((ca
   errorDe(campo as CampoBandeja),
 );
 const abrirAvanzados = avanzadoConValor || avanzadoConError;
+
+const ESTADOS_RAPIDOS = [
+  { valor: "", etiqueta: "Todos" },
+  { valor: "registrada", etiqueta: ETIQUETA_ESTADO_SOLICITUD.registrada },
+  { valor: "en_gestion_cama", etiqueta: ETIQUETA_ESTADO_SOLICITUD.en_gestion_cama },
+  { valor: "programada", etiqueta: ETIQUETA_ESTADO_SOLICITUD.programada },
+  { valor: "despachada", etiqueta: ETIQUETA_ESTADO_SOLICITUD.despachada },
+  { valor: "suspendida", etiqueta: ETIQUETA_ESTADO_SOLICITUD.suspendida },
+] as const;
+
+// Construye el enlace solo desde filtros ya validados y valorQ saneado: nunca refleja PII rechazada.
+const enlaceEstadoRapido = (estado: string): string => {
+  const params = new URLSearchParams();
+  if (valorQ) params.set("q", valorQ);
+  if (estado) params.set("estado", estado);
+  if (filtros?.claveId !== undefined) params.set("clave", String(filtros.claveId));
+  if (filtros?.tipoMovil) params.set("tipoMovil", filtros.tipoMovil);
+  if (filtros?.desde) params.set("desde", filtros.desde);
+  if (filtros?.hasta) params.set("hasta", filtros.hasta);
+  if (filtros && propietarioElegido !== propietarioBase) params.set("propietario", propietarioElegido);
+  const query = params.toString();
+  return query ? `/consola/solicitudes?${query}` : "/consola/solicitudes";
+};
 ---
 
 <form
@@ -137,7 +160,7 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
         <span>Más filtros</span>
         {etiquetaPropietario && <span class="text-caption font-medium text-body">Propietario: {etiquetaPropietario}</span>}
         <span aria-hidden="true" class="text-muted">
-          <Icono nombre="flecha-derecha" clase="size-5 rotate-90 group-open/filtros:-rotate-90" />
+          <Icono nombre="flecha-derecha" clase="size-5 indicador-detalle rotate-90 group-open/filtros:-rotate-90" />
         </span>
       </summary>
       <div
@@ -238,9 +261,30 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
         <ContenidoEnvio textoCarga="Filtrando…">Filtrar</ContenidoEnvio>
       </button>
       <p id="ayuda-q" class="text-caption text-body">
-        Folio o código sintético (PAC-0000). Nunca nombre ni RUT.
+        Folio o código sintético (PAC-0000). Nunca nombre ni RUT. Atajo: tecla <kbd class="rounded border border-hairline bg-surface-soft px-1.5 py-0.5 font-mono text-caption text-ink">/</kbd> para buscar.
       </p>
     </div>
+
+    <nav aria-label="Accesos rápidos por estado" class="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+      {ESTADOS_RAPIDOS.map((item) => {
+        const activo = (filtros?.estado ?? "") === item.valor;
+        return (
+          <a
+            href={enlaceEstadoRapido(item.valor)}
+            aria-current={activo ? "true" : undefined}
+            class:list={[
+              "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+              ANILLO_FOCO,
+              activo
+                ? "border-brand bg-brand text-canvas"
+                : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
+            ]}
+          >
+            {item.etiqueta}
+          </a>
+        );
+      })}
+    </nav>
   </div>
 </form>
 
@@ -256,4 +300,26 @@ const abrirAvanzados = avanzadoConValor || avanzadoConError;
     if (evento.defaultPrevented) return;
     marcarRegionCargando(document);
   });
+
+  // Atajo `/` para enfocar rápidamente el buscador de la bandeja sin interferir al escribir en campos.
+  if (document.documentElement.dataset.atajoBuscarBandeja !== "1") {
+    document.documentElement.dataset.atajoBuscarBandeja = "1";
+    document.addEventListener("keydown", (evento) => {
+      if (evento.key !== "/" || evento.metaKey || evento.ctrlKey || evento.altKey) return;
+      const activo = document.activeElement;
+      if (
+        activo instanceof HTMLInputElement ||
+        activo instanceof HTMLTextAreaElement ||
+        activo instanceof HTMLSelectElement ||
+        (activo instanceof HTMLElement && activo.isContentEditable)
+      ) {
+        return;
+      }
+      const buscador = document.getElementById("filtro-q");
+      if (!(buscador instanceof HTMLInputElement)) return;
+      evento.preventDefault();
+      buscador.focus();
+      buscador.select();
+    });
+  }
 </script>

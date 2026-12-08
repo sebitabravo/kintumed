@@ -4,15 +4,19 @@ import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import { BOTON_PRIMARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import { evaluarPlazoEntrega } from "@/lib/exportacion/agregar";
 import { puedeAccederExportacion, puedeGenerarExportacion } from "@/lib/exportacion/roles";
+import { calcularAtajosPeriodo, fechaActualChile } from "@/lib/kpi/filtros";
 import { listarExportaciones } from "@/lib/supabase/exportacion";
 import { formatearFechaHora } from "@/lib/solicitud/historial";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user ? puedeAccederExportacion(user.rol) : false;
 const puedeGenerar = user ? puedeGenerarExportacion(user.rol) : false;
+const atajosExportacion = calcularAtajosPeriodo(fechaActualChile(new Date())).filter(
+  (a) => a.id === "mes-anterior" || a.id === "mes-actual" || a.id === "30d",
+);
 
 // Tarjetas de opción del formato (T6/S2): mismos valores y textos que el selector anterior;
 // el default sigue siendo CSV agregado, tal como el primer <option> del select original.
@@ -61,7 +65,21 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
               method="post"
               action="/api/exportacion"
               data-astro-reload
+              data-form-exportacion
             >
+              <div class="flex flex-wrap items-center gap-2 sm:col-span-2" role="group" aria-label="Atajos de período">
+                {atajosExportacion.map((atajo) => (
+                  <button
+                    type="button"
+                    data-export-preset
+                    data-desde={atajo.desde}
+                    data-hasta={atajo.hasta}
+                    class={BOTON_SECUNDARIO}
+                  >
+                    {atajo.etiqueta}
+                  </button>
+                ))}
+              </div>
               <label class="block space-y-1.5">
                 <span class={ETIQUETA_CAMPO}>Desde</span>
                 <input
@@ -209,3 +227,21 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
     )}
   </div>
 </ConsolaLayout>
+
+<script>
+  const iniciarAtajosExportacion = () => {
+    const form = document.querySelector<HTMLFormElement>("[data-form-exportacion]");
+    if (!form || form.dataset.atajosIniciados === "1") return;
+    form.dataset.atajosIniciados = "1";
+    const campoDesde = form.querySelector<HTMLInputElement>('input[name="desde"]');
+    const campoHasta = form.querySelector<HTMLInputElement>('input[name="hasta"]');
+    form.querySelectorAll<HTMLButtonElement>("[data-export-preset]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        if (campoDesde && boton.dataset.desde) campoDesde.value = boton.dataset.desde;
+        if (campoHasta && boton.dataset.hasta) campoHasta.value = boton.dataset.hasta;
+      });
+    });
+  };
+  document.addEventListener("astro:page-load", iniciarAtajosExportacion);
+  iniciarAtajosExportacion();
+</script>

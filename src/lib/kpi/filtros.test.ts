@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   UMBRAL_CELDA_BAJA,
+  calcularAtajosPeriodo,
   calcularPercentil,
   contarDiasHabiles,
   mesChileDeIso,
@@ -65,5 +66,19 @@ describe("kpi/filtros (KIN-026)", () => {
     expect(contarDiasHabiles("2026-10-30", "2026-11-03T01:30:00.000Z")).toBe(1);
     // 2026-10-31T22:30 CLST cae en octubre en Chile aunque sea 2026-11-01 en UTC.
     expect(mesChileDeIso("2026-11-01T01:30:00.000Z")).toBe("2026-10");
+    // 2027-01-01 es feriado legal en Chile (viernes): exportar el lunes 4 cuenta solo 1 día hábil.
+    expect(contarDiasHabiles("2026-12-31", "2027-01-04T15:00:00.000Z")).toBe(1);
+    // Admite feriados móviles adicionales (ej. Semana Santa) por parámetro.
+    expect(contarDiasHabiles("2026-10-30", "2026-11-03T15:00:00.000Z", new Set(["2026-11-02"]))).toBe(1);
+  });
+
+  it("calcula atajos de período incluyendo mes anterior en cruce de año", () => {
+    const atajos = calcularAtajosPeriodo("2026-01-15");
+    expect(atajos.map((a) => [a.id, a.desde, a.hasta])).toEqual([
+      ["7d", "2026-01-09", "2026-01-15"],
+      ["30d", "2025-12-17", "2026-01-15"],
+      ["mes-actual", "2026-01-01", "2026-01-15"],
+      ["mes-anterior", "2025-12-01", "2025-12-31"],
+    ]);
   });
 });

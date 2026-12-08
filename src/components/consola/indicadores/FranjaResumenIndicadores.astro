@@ -12,6 +12,7 @@ interface Props {
 
 const { kpis } = Astro.props;
 const cumplen = kpis.filter((k) => k.estado === "medido" && k.cumpleMeta === true).length;
+const bajoMeta = kpis.filter((k) => k.estado === "medido" && k.cumpleMeta === false).length;
 const sinVeredicto = kpis.filter(
   (k) => k.estado === "informativo" || (k.estado === "medido" && k.cumpleMeta === null),
 ).length;
@@ -19,7 +20,7 @@ const externa = kpis.filter((k) => k.estado === "fuente_externa").length;
 ---
 
 <div class="bloque bloque-3 space-y-2" role="group" aria-label="Resumen de los indicadores">
-  <div class="grid grid-cols-2 gap-3 min-[1408px]:grid-cols-4">
+  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 min-[1408px]:grid-cols-5">
     <div data-tile="total">
       <TileMetrica
         etiqueta="KPI del período"
@@ -33,6 +34,14 @@ const externa = kpis.filter((k) => k.estado === "fuente_externa").length;
         etiqueta="Cumplen meta"
         valor={String(cumplen)}
         detalle="Estado «Cumple meta»"
+        clase={CIFRAS_TABULARES}
+      />
+    </div>
+    <div data-tile="bajo-meta">
+      <TileMetrica
+        etiqueta="Bajo meta"
+        valor={String(bajoMeta)}
+        detalle="Estado «Bajo meta»"
         clase={CIFRAS_TABULARES}
       />
     </div>

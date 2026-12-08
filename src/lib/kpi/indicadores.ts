@@ -473,7 +473,10 @@ function calcularKpiP6(entrada: DatosKpiEntrada, filtros: FiltrosIndicadores): I
     ...META_P6,
     estado: "medido",
     valorTexto: maxDias === 1 ? "1 día hábil" : `${maxDias} días hábiles`,
-    detalle: `Máximo medido en ${dias.length} exportación(es) registrada(s).`,
+    detalle:
+      dias.length === 1
+        ? "Máximo medido en 1 exportación registrada."
+        : `Máximo medido en ${dias.length} exportaciones registradas.`,
     muestra: dias.length,
     cumpleMeta: maxDias <= 1,
     metricasTendencia: [

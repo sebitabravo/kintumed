@@ -191,7 +191,49 @@ export function mesChileDeIso(iso: string): string | null {
   return `${partes.anio}-${String(partes.mes).padStart(2, "0")}`;
 }
 
-export function contarDiasHabiles(finPeriodoIso: string, generadoEnIso: string): number {
+export interface AtajoPeriodo {
+  id: string;
+  etiqueta: string;
+  desde: string;
+  hasta: string;
+}
+
+// Presets deterministas para filtros de indicadores, auditoría y exportación mensual (SLA-03).
+export function calcularAtajosPeriodo(hoyIso: string): readonly AtajoPeriodo[] {
+  const [anio, mes] = hoyIso.split("-").map(Number);
+  const inicioMesActual = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  const mesAnteriorAnio = mes === 1 ? anio! - 1 : anio!;
+  const mesAnteriorNum = mes === 1 ? 12 : mes! - 1;
+  const ultimoDiaMesAnterior = new Date(Date.UTC(mesAnteriorAnio, mesAnteriorNum, 0)).getUTCDate();
+  const inicioMesAnterior = `${mesAnteriorAnio}-${String(mesAnteriorNum).padStart(2, "0")}-01`;
+  const finMesAnterior = `${mesAnteriorAnio}-${String(mesAnteriorNum).padStart(2, "0")}-${String(ultimoDiaMesAnterior).padStart(2, "0")}`;
+
+  return [
+    { id: "7d", etiqueta: "Últimos 7 días", desde: desplazarFecha(hoyIso, -6), hasta: hoyIso },
+    { id: "30d", etiqueta: "Últimos 30 días", desde: desplazarFecha(hoyIso, -29), hasta: hoyIso },
+    { id: "mes-actual", etiqueta: "Mes actual", desde: inicioMesActual, hasta: hoyIso },
+    { id: "mes-anterior", etiqueta: "Mes anterior", desde: inicioMesAnterior, hasta: finMesAnterior },
+  ];
+}
+
+// Feriados nacionales fijos de Chile (MM-DD) para el cómputo de días hábiles de KPI-P6 y SLA-03.
+export const FERIADOS_FIJOS_CHILE: ReadonlySet<string> = new Set([
+  "01-01",
+  "05-01",
+  "05-21",
+  "08-15",
+  "09-18",
+  "09-19",
+  "11-01",
+  "12-08",
+  "12-25",
+]);
+
+export function contarDiasHabiles(
+  finPeriodoIso: string,
+  generadoEnIso: string,
+  feriadosAdicionales?: ReadonlySet<string>,
+): number {
   const [anio, mes, dia] = finPeriodoIso.split("-").map(Number);
   const finMs = Date.UTC(anio!, mes! - 1, dia!);
   const gen = partesFechaChile(generadoEnIso);
@@ -202,8 +244,13 @@ export function contarDiasHabiles(finPeriodoIso: string, generadoEnIso: string):
 
   let habiles = 0;
   for (let cursor = finMs + 86_400_000; cursor <= genMs; cursor += 86_400_000) {
-    const diaSemana = new Date(cursor).getUTCDay();
-    if (diaSemana !== 0 && diaSemana !== 6) habiles += 1;
+    const fecha = new Date(cursor);
+    const diaSemana = fecha.getUTCDay();
+    if (diaSemana === 0 || diaSemana === 6) continue;
+    const iso = fecha.toISOString().slice(0, 10);
+    const mmdd = iso.slice(5);
+    if (FERIADOS_FIJOS_CHILE.has(mmdd) || feriadosAdicionales?.has(iso)) continue;
+    habiles += 1;
   }
   return habiles;
 }

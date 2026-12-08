@@ -2,6 +2,7 @@
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import { RESULTADOS_AUDITORIA } from "@/lib/auditoria/resultados";
+import { calcularAtajosPeriodo, fechaActualChile } from "@/lib/kpi/filtros";
 import type { CampoAuditoria, ErrorAuditoria } from "@/lib/supabase/auditoria";
 
 // Formulario GET: sin JavaScript, los filtros viajan en la URL y la paginación los conserva.
@@ -20,13 +21,22 @@ const primerError = errores.find((error) => CAMPOS_FORMULARIO.includes(error.cam
 const describedbyUsuario = [usuarios === null && "aviso-usuarios", errorDe("usuario") && "error-usuario"]
   .filter(Boolean)
   .join(" ");
+const atajosAuditoria = calcularAtajosPeriodo(fechaActualChile(new Date()));
+const enlaceAtajoAuditoria = (desde: string, hasta: string): string => {
+  const qs = new URLSearchParams();
+  if (valores.usuario) qs.set("usuario", valores.usuario);
+  if (valores.resultado) qs.set("resultado", valores.resultado);
+  qs.set("desde", desde);
+  qs.set("hasta", hasta);
+  return `/admin/auditoria?${qs.toString()}`;
+};
 ---
 
 <form
   method="get"
   action="/admin/auditoria"
   aria-label="Filtros de auditoría"
-  class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-4`}
+  class={`no-imprimir grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-4`}
 >
   <div class="space-y-1">
     <label for="filtro-usuario" class={`block ${ETIQUETA_CAMPO}`}>Usuario</label>
@@ -109,4 +119,28 @@ const describedbyUsuario = [usuarios === null && "aviso-usuarios", errorDe("usua
     </button>
     <a href="/admin/auditoria" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
   </div>
+
+  <nav
+    aria-label="Atajos de período para auditoría"
+    class="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 md:col-span-2 lg:col-span-4"
+  >
+    {atajosAuditoria.map((atajo) => {
+      const activo = valores.desde === atajo.desde && valores.hasta === atajo.hasta;
+      return (
+        <a
+          href={enlaceAtajoAuditoria(atajo.desde, atajo.hasta)}
+          aria-current={activo ? "true" : undefined}
+          class:list={[
+            "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+            "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
+            activo
+              ? "border-brand bg-brand text-canvas"
+              : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
+          ]}
+        >
+          {atajo.etiqueta}
+        </a>
+      );
+    })}
+  </nav>
 </form>

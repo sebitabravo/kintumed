@@ -1,5 +1,7 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
+import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -69,12 +71,17 @@ const erroresSinCampoFormulario = errores.filter((error) => error.campo === "pag
 
 <ConsolaLayout title="Auditoría de accesos">
   <div data-entrar class="space-y-6">
-    <section class="bloque bloque-3">
+    <EncabezadoImpresion
+      titulo="Auditoría de accesos"
+      folio={filtros?.desde || filtros?.hasta ? `Rango: ${filtros.desde ?? "inicio"} a ${filtros.hasta ?? "hoy"}` : "Sin rango fijo"}
+    />
+    <section class="bloque bloque-3 flex flex-wrap items-start justify-between gap-3">
       <EncabezadoPagina
         titulo="Auditoría de accesos"
         descripcion={"Revise quién accedió, cuándo y con qué resultado. " +
           "Los registros no incluyen el contenido de los eventos."}
       />
+      {autorizado && !errorCarga && <BotonImprimir etiqueta="Imprimir auditoría" />}
     </section>
 
     {!autorizado && (

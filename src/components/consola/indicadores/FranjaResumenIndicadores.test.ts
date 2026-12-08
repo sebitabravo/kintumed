@@ -44,6 +44,7 @@ describe("FranjaResumenIndicadores (port Hanami: cifras antes de las tablas)", (
 
     expect(conteo(html, "total")).toBe("9");
     expect(conteo(html, "cumplen-meta")).toBe("2");
+    expect(conteo(html, "bajo-meta")).toBe("1");
     expect(conteo(html, "sin-linea-base-informativo")).toBe("2");
     expect(conteo(html, "fuente-externa")).toBe("3");
   });
@@ -55,7 +56,7 @@ describe("FranjaResumenIndicadores (port Hanami: cifras antes de las tablas)", (
 
     expect(explicacion.split("«Fuente externa»")).toHaveLength(2);
     expect(html.split("«Fuente externa» señala KPI medidos fuera de la tabla evento")).toHaveLength(2);
-    expect((html.match(/data-tile=/g) ?? []).length).toBe(4);
+    expect((html.match(/data-tile=/g) ?? []).length).toBe(5);
     expect(html).toContain("tabular-nums");
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Resumen de los indicadores"');

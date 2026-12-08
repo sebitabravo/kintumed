@@ -86,7 +86,7 @@ Se abre la pantalla inicial de su rol: la consola (operadora, gestor de cama, je
 
 ### Errores comunes
 
-- **Olvidé mi contraseña**: Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad: puede generarle una contraseña temporal. La pantalla indica: «Si no puede acceder, contacte al administrador de su unidad.»
+- **Olvidé mi contraseña**: Presione «¿Olvidó su contraseña?» en la pantalla de inicio de sesión (dirección /recuperar-clave), escriba su correo electrónico institucional y presione «Solicitar enlace de recuperación». Al abrir el enlace recibido en su correo, presione «Verificar enlace» y defina una nueva clave de acceso. Si no tiene acceso a su casilla o no puede acceder, contacte a la persona administradora de su unidad para que le genere una contraseña temporal.
 - **Aparece «Credenciales inválidas. Verifique su correo electrónico y contraseña.»**: Revise que el correo y la contraseña estén bien escritos y vuelva a intentarlo.
 - **Aparece «Demasiados intentos fallidos. Su cuenta quedó bloqueada temporalmente; intente en {minutos} minutos.»**: Espere los minutos indicados y vuelva a intentarlo. Si el bloqueo se repite, contacte a la persona administradora.
 - **Aparece «Su cuenta no posee un rol institucional asignado. Contacte al administrador.»**: La cuenta no puede ingresar sin rol. Pida a la persona administradora que le asigne uno.

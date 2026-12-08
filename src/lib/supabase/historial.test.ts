@@ -158,6 +158,33 @@ describe("cargarHistorialSolicitud", () => {
     expect(resultado).toEqual({ ok: false, motivo: "error" });
   });
 
+  it("resuelve el motivo de suspensión numérico contra la tabla motivo_suspension", async () => {
+    const falso = crearSupabaseFalso({
+      ...TABLAS,
+      motivo_suspension: [{ id: 9002, nombre: "Motivo sintético alfa" }],
+      evento: [
+        ...TABLAS.evento!,
+        {
+          id: "00000000-0000-4000-8000-000000000003",
+          agregado: "solicitud_traslado",
+          agregado_id: SOLICITUD,
+          tipo: "suspender",
+          estado_anterior: "en_gestion_cama",
+          estado_nuevo: "suspendida",
+          datos: { motivo: "9002" },
+          actor_id: ACTOR,
+          origen: "web",
+          ocurrido_en: "2026-10-20T12:05:00.000Z",
+          recibido_en: "2026-10-20T12:05:01.000Z",
+        },
+      ],
+    });
+    const resultado = await cargarHistorialSolicitud(falso.supabase, SOLICITUD);
+    if (!resultado.ok) throw new Error("se esperaba historial");
+    const suspension = resultado.historial.entradas.find((item) => item.hito === "Suspensión de la solicitud");
+    expect(suspension?.detalle).toBe("Motivo: Motivo sintético alfa");
+  });
+
   it("falla la carga completa si la consulta devuelve una fila evento malformada", async () => {
     const tablasConEventoInvalido = {
       ...TABLAS,

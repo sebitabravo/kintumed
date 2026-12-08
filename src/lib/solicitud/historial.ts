@@ -32,6 +32,7 @@ export type EntradaHistorial = {
 export type CatalogosHistorial = {
   recintos: ReadonlyMap<number, string>;
   motivosRechazo: ReadonlyMap<number, string>;
+  motivosSuspension?: ReadonlyMap<number, string>;
 };
 
 const ROLES_HISTORIAL: readonly UserRole[] = [
@@ -156,6 +157,30 @@ function resultadoDe(evento: EventoHistorial): string {
   return "Evento registrado";
 }
 
+const ES_ENTERO_POSITIVO = /^\d+$/;
+
+// Resuelve el motivo de suspensión contra el catálogo cuando el evento histórico guardó un ID numérico
+// (p. ej. "9002" en la semilla KIN-006) o solo `motivo_suspension_id`, evitando exponer IDs crudos en UI.
+export function resolverMotivoSuspension(
+  datos: Record<string, unknown> | null | undefined,
+  motivosSuspension?: ReadonlyMap<number, string>,
+): string | null {
+  if (!datos) return null;
+  const idExplicito = leerEntero(datos.motivo_suspension_id);
+  if (idExplicito !== null) {
+    const nombre = motivosSuspension?.get(idExplicito);
+    if (nombre) return nombre;
+  }
+  const texto = leerTexto(datos.motivo)?.trim() ?? null;
+  if (texto) {
+    if (ES_ENTERO_POSITIVO.test(texto)) {
+      return motivosSuspension?.get(Number(texto)) ?? "Motivo no disponible";
+    }
+    return texto;
+  }
+  return idExplicito !== null ? "Motivo no disponible" : null;
+}
+
 function detalleDe(evento: EventoHistorial, catalogos: CatalogosHistorial): string | null {
   const datos = evento.datos;
 
@@ -177,7 +202,7 @@ function detalleDe(evento: EventoHistorial, catalogos: CatalogosHistorial): stri
     case "evaluar":
       return "Derivada a gestión de cama";
     case "suspender": {
-      const motivo = leerTexto(datos?.motivo);
+      const motivo = resolverMotivoSuspension(datos, catalogos.motivosSuspension);
       return motivo ? `Motivo: ${motivo}` : null;
     }
     default:

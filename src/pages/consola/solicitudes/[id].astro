@@ -13,6 +13,7 @@ import { ENLACE, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { z } from "zod";
 import { accionesDisponibles } from "@/lib/solicitud/evaluacion";
+import { resolverMotivoSuspension } from "@/lib/solicitud/historial";
 import { cargarTiposIncidente } from "@/lib/supabase/incidentes";
 import { suspensionPorIncidenteAplica, textoAvisoSuspensionPorIncidente } from "@/lib/solicitud/bandeja";
 import { puedeReprogramarSolicitud, puedeSuspenderSolicitud } from "@/lib/solicitud/suspension-presentacion";
@@ -129,7 +130,7 @@ if (autorizado && idValido) {
       motivosSuspension = (Array.isArray(motivosSuspensionResp.data) ? motivosSuspensionResp.data : [])
         .map((fila) => ({ id: Number(fila.id), nombre: String(fila.nombre) }));
       const ultimaSuspension = Array.isArray(suspensionesResp.data) ? suspensionesResp.data[0] : undefined;
-      const datosSuspension = ultimaSuspension?.datos as { motivo?: unknown; observacion?: unknown } | undefined;
+      const datosSuspension = ultimaSuspension?.datos as Record<string, unknown> | null | undefined;
       const ultimaSuspensionPorIncidente = Array.isArray(incidenteResp.data) ? incidenteResp.data[0] : undefined;
       const datosIncidente = ultimaSuspensionPorIncidente?.datos as { tipoIncidenteId?: unknown } | null | undefined;
       const tipoIncidenteId = Number(datosIncidente?.tipoIncidenteId);
@@ -143,7 +144,8 @@ if (autorizado && idValido) {
         else errorCarga = true;
       }
       if (solicitud.estado === "suspendida") {
-        motivoSuspension = typeof datosSuspension?.motivo === "string" ? datosSuspension.motivo : null;
+        const mapaMotivosSuspension = new Map(motivosSuspension.map((item) => [item.id, item.nombre]));
+        motivoSuspension = resolverMotivoSuspension(datosSuspension, mapaMotivosSuspension);
         observacionSuspension = typeof datosSuspension?.observacion === "string" && datosSuspension.observacion.trim()
           ? datosSuspension.observacion : null;
       }

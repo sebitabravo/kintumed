@@ -21,7 +21,7 @@ assert.ok(!urls.some((url) => url.startsWith("api/")), "La API no debe entrar al
 
 assert.match(sw, /maxAgeSeconds:3600/, "Las fichas deben vencer a la hora.");
 assert.match(sw, /NetworkFirst/, "Las páginas PWA deben usar NetworkFirst.");
-assert.match(sw, /networkTimeoutSeconds:3/, "NetworkFirst debe esperar tres segundos.");
+assert.match(sw, /networkTimeoutSeconds:8/, "NetworkFirst debe esperar ocho segundos.");
 assert.match(sw, /PrecacheFallbackPlugin/);
 assert.match(
   sw,

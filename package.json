@@ -43,6 +43,7 @@
     "db:start": "node scripts/db/start.ts",
     "db:stop": "supabase stop",
     "db:seed": "node scripts/seed/cli.ts",
+    "db:seed:demo": "node scripts/seed/demo-reciente.ts",
     "manual:generar": "node scripts/manual/generar.ts"
   },
   "dependencies": {

@@ -20,6 +20,7 @@ import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
 import { ANILLO_FOCO, BOTON_SECUNDARIO, CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
 import LimiteErrorIsla from "@/components/ui/LimiteErrorIsla";
+import { emitirToast } from "@/components/ui/toast";
 import {
   esLecturaObsoleta,
   formatearFrescura,
@@ -136,10 +137,12 @@ const EnlaceDetalle = ({
   fila,
   rol,
   apilado = false,
+  estirarTarjeta = false,
 }: {
   fila: FilaBandeja;
   rol: UserRole;
   apilado?: boolean;
+  estirarTarjeta?: boolean;
 }) => {
   const enlace = enlaceDetalle(fila, rol);
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
@@ -155,7 +158,7 @@ const EnlaceDetalle = ({
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${estirarTarjeta ? " after:absolute after:inset-0" : ""}`}
         >
           {etiqueta}
         </a>
@@ -166,7 +169,7 @@ const EnlaceDetalle = ({
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${estirarTarjeta ? " relative z-10" : ""}`}
         >
           Ver historial
         </a>
@@ -286,10 +289,12 @@ function BandejaSolicitudesInterna({
         }
         if (temporizadorAnuncio) clearTimeout(temporizadorAnuncio);
         if (cambios > 0) {
+          const textoCambios = cambios === 1
+            ? "1 solicitud nueva o cambiada"
+            : `${cambios} solicitudes nuevas o cambiadas`;
           temporizadorAnuncio = setTimeout(() => {
-            setAnuncioCambios(
-              cambios === 1 ? "1 solicitud nueva o cambiada" : `${cambios} solicitudes nuevas o cambiadas`,
-            );
+            setAnuncioCambios(textoCambios);
+            emitirToast(textoCambios, nuevasSuspensiones ? "alerta" : "info");
           }, 250);
         } else {
           setAnuncioCambios("");
@@ -652,7 +657,8 @@ function BandejaSolicitudesInterna({
                 <li
                   key={fila.id}
                   data-testid={`bandeja-fila-${fila.id}`}
-                  class="rounded-surface border border-hairline bg-canvas p-4 sombra-suave"
+                  class="relative rounded-surface border border-hairline bg-canvas p-4 sombra-suave transition-colors
+                      hover:border-brand has-[a:focus-visible]:border-brand"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-base font-semibold tabular-nums text-ink">
@@ -702,7 +708,7 @@ function BandejaSolicitudesInterna({
                     </div>
                   </dl>
                   <div class="mt-2 border-t border-hairline pt-2">
-                    <EnlaceDetalle fila={fila} rol={rol} />
+                    <EnlaceDetalle fila={fila} rol={rol} estirarTarjeta />
                   </div>
                 </li>
               );

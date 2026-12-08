@@ -1,0 +1,50 @@
+---
+// Host flotante de confirmaciones breves (sin desplazar el layout). En móvil vive sobre la Bottom Tab Bar;
+// en escritorio en la esquina inferior derecha. Respeta prefers-reduced-motion.
+---
+
+<div
+  transition:persist
+  data-toast-host
+  aria-live="polite"
+  aria-atomic="true"
+  class="no-imprimir pointer-events-none fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40
+      flex justify-center lg:inset-x-auto lg:right-6 lg:bottom-6 lg:justify-end"
+>
+  <p
+    hidden
+    role="status"
+    data-toast-mensaje
+    class="toast-flotante pointer-events-auto max-w-sm rounded-pill border border-hairline bg-navy px-4 py-2.5
+        text-label font-medium text-navy-text sombra-suave"
+  ></p>
+</div>
+
+<script>
+  import { EVENTO_TOAST, type DetalleToast } from "@/components/ui/toast";
+
+  const DURACION_TOAST_MS = 3200;
+
+  if (document.documentElement.dataset.toastInstalado !== "1") {
+    document.documentElement.dataset.toastInstalado = "1";
+    let temporizador: ReturnType<typeof setTimeout> | null = null;
+
+    window.addEventListener(EVENTO_TOAST, (evento) => {
+      const detalle = (evento as CustomEvent<DetalleToast>).detail;
+      const mensaje = detalle?.mensaje?.trim();
+      const nodo = document.querySelector<HTMLElement>("[data-toast-mensaje]");
+      if (!mensaje || !nodo) return;
+
+      if (temporizador) clearTimeout(temporizador);
+      nodo.dataset.tono = detalle.tono ?? "exito";
+      nodo.textContent = mensaje;
+      nodo.hidden = false;
+      nodo.dataset.visible = "true";
+
+      temporizador = setTimeout(() => {
+        nodo.dataset.visible = "false";
+        nodo.hidden = true;
+      }, DURACION_TOAST_MS);
+    });
+  }
+</script>

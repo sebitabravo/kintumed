@@ -156,6 +156,7 @@ const mensajeError = error
 
 <script>
   import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+  import { emitirToast } from "@/components/ui/toast";
 
   const MENSAJE_FALLO = "No se pudo generar el código QR. Recargue la página e inténtelo nuevamente.";
 
@@ -176,6 +177,7 @@ const mensajeError = error
       const texto = secreto?.textContent?.trim() ?? "";
       if (!texto) return;
       const copiado = await copiarAlPortapapeles(texto);
+      if (copiado) emitirToast("Secreto copiado al portapapeles.");
       if (estado) {
         estado.textContent = copiado
           ? "Secreto copiado al portapapeles."

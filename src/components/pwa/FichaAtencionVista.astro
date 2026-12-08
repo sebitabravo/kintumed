@@ -9,7 +9,7 @@ import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { ENLACE, PILDORA, TARJETA } from "@/components/ui/clases";
+import { BOTON_PRIMARIO, ENLACE, PILDORA, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { VERSION_MANIFIESTO_PWA } from "@/lib/sync/constantes";
 import { cargarFat } from "@/lib/supabase/fat";
@@ -107,7 +107,38 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <section aria-label="Datos de la atención" class={`bloque bloque-2 ${TARJETA} overflow-hidden`}>
+      <nav
+        aria-label="Secciones de la ficha"
+        data-fat-nav
+        class="no-imprimir scrollbar-none sticky top-0 z-20 -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto
+            overscroll-x-contain border-y border-hairline bg-glass px-4 py-2 backdrop-blur-xl sm:mx-0 sm:rounded-surface
+            sm:border"
+      >
+        {[
+          { id: "fat-datos", etiqueta: "Datos" },
+          { id: "fat-hitos", etiqueta: "Hitos" },
+          { id: "fat-signos", etiqueta: "Signos" },
+          { id: "fat-entrega", etiqueta: "Entrega" },
+          { id: "fat-cierre", etiqueta: "Cierre" },
+        ].map((seccion, indice) => (
+          <a
+            href={`#${seccion.id}`}
+            data-fat-seccion={seccion.id}
+            aria-current={indice === 0 ? "location" : undefined}
+            class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-pill border border-input-border
+                bg-canvas px-4 text-label font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft
+                aria-[current=location]:border-brand aria-[current=location]:bg-brand
+                aria-[current=location]:text-canvas focus-visible:ring-2 focus-visible:ring-focus
+                focus-visible:ring-offset-2"
+          >
+            {seccion.etiqueta}
+          </a>
+        ))}
+      </nav>
+    )}
+
+    {fat && (
+      <section id="fat-datos" aria-label="Datos de la atención" class={`bloque bloque-2 scroll-mt-20 ${TARJETA} overflow-hidden`}>
         <header
           class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface-soft p-4 sm:p-6"
         >
@@ -156,7 +187,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-4">
+      <div id="fat-hitos" class="bloque bloque-4 scroll-mt-20">
         <FatHitosCola
           client:load
           fat={fat}
@@ -167,7 +198,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5 no-imprimir">
+      <div id="fat-signos" class="bloque bloque-5 no-imprimir">
         <RegistroSignosIncidente
           client:load
           atencionId={fat.id}
@@ -180,7 +211,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5 no-imprimir">
+      <div id="fat-entrega" class="bloque bloque-5 no-imprimir">
         <RegistroEntrega
           client:load
           atencionId={fat.id}
@@ -196,7 +227,7 @@ else if (noEncontrada) Astro.response.status = 404;
     )}
 
     {fat && (
-      <div class="bloque bloque-5 no-imprimir">
+      <div id="fat-cierre" class="bloque bloque-5 no-imprimir">
         <CierreAtencion
           client:load
           atencionId={fat.id}
@@ -208,5 +239,107 @@ else if (noEncontrada) Astro.response.status = 404;
         />
       </div>
     )}
+
+    {fat && (
+      <div
+        hidden
+        data-barra-hito-fija
+        class="no-imprimir barra-hito-fija fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20
+            mx-auto flex max-w-md items-center justify-between gap-3 rounded-surface border border-brand bg-glass p-3
+            sombra-suave backdrop-blur-xl lg:bottom-6"
+      >
+        <div class="min-w-0">
+          <p class="text-caption font-medium text-muted">Siguiente hito</p>
+          <p data-barra-hito-nombre class="truncate text-base font-semibold text-ink"></p>
+        </div>
+        <button type="button" data-barra-hito-accion class={`${BOTON_PRIMARIO} shrink-0`}>
+          Registrar
+        </button>
+      </div>
+    )}
   </div>
 </ConsolaLayout>
+
+<script>
+  const iniciarErgonomiaFat = () => {
+    const nav = document.querySelector<HTMLElement>("[data-fat-nav]");
+    if (!nav || nav.dataset.iniciado === "1") return;
+    nav.dataset.iniciado = "1";
+
+    const enlaces = Array.from(nav.querySelectorAll<HTMLAnchorElement>("[data-fat-seccion]"));
+    const secciones = enlaces
+      .map((a) => document.getElementById(a.dataset.fatSeccion ?? ""))
+      .filter((el): el is HTMLElement => el !== null);
+
+    // Sigue el desplazamiento de la ficha y resalta la sección activa sin bloquear el scroll.
+    const observadorSecciones = new IntersectionObserver(
+      (entradas) => {
+        const visible = entradas.find((e) => e.isIntersecting);
+        if (!visible) return;
+        const idActivo = visible.target.id;
+        enlaces.forEach((enlace) => {
+          if (enlace.dataset.fatSeccion === idActivo) {
+            enlace.setAttribute("aria-current", "location");
+          } else {
+            enlace.removeAttribute("aria-current");
+          }
+        });
+      },
+      { rootMargin: "-35% 0px -55% 0px" },
+    );
+    secciones.forEach((sec) => observadorSecciones.observe(sec));
+
+    // Barra flotante al pulgar para el próximo hito disponible cuando el botón real sale de pantalla.
+    const barra = document.querySelector<HTMLElement>("[data-barra-hito-fija]");
+    const nombre = barra?.querySelector<HTMLElement>("[data-barra-hito-nombre]");
+    const botonFlotante = barra?.querySelector<HTMLButtonElement>("[data-barra-hito-accion]");
+    const contenedorHitos = document.getElementById("fat-hitos");
+    if (!barra || !nombre || !botonFlotante || !contenedorHitos) return;
+
+    let observadorBoton: IntersectionObserver | null = null;
+    let botonReal: HTMLButtonElement | null = null;
+
+    const vincularSiguiente = () => {
+      observadorBoton?.disconnect();
+      const candidato = contenedorHitos.querySelector<HTMLButtonElement>("[data-hito-siguiente]");
+      botonReal = candidato && !candidato.disabled ? candidato : null;
+      if (!botonReal) {
+        barra.hidden = true;
+        return;
+      }
+      const etiqueta = botonReal.dataset.hitoSiguiente ?? "";
+      nombre.textContent = etiqueta;
+      botonFlotante.textContent = "Avanzar";
+      botonFlotante.setAttribute("aria-label", `Atajo rápido: avanzar a ${etiqueta.toLocaleLowerCase("es-CL")}`);
+      observadorBoton = new IntersectionObserver(
+        (entradas) => {
+          const entrada = entradas[0];
+          barra.hidden = Boolean(entrada?.isIntersecting) || !botonReal || botonReal.disabled;
+        },
+        { rootMargin: "0px 0px -96px 0px" },
+      );
+      observadorBoton.observe(botonReal);
+    };
+
+    botonFlotante.addEventListener("click", () => {
+      if (botonReal && !botonReal.disabled) botonReal.click();
+    });
+
+    const observadorMutacion = new MutationObserver(vincularSiguiente);
+    observadorMutacion.observe(contenedorHitos, { childList: true, subtree: true, attributes: true });
+    vincularSiguiente();
+
+    window.addEventListener(
+      "pagehide",
+      () => {
+        observadorSecciones.disconnect();
+        observadorBoton?.disconnect();
+        observadorMutacion.disconnect();
+      },
+      { once: true },
+    );
+  };
+
+  document.addEventListener("astro:page-load", iniciarErgonomiaFat);
+  iniciarErgonomiaFat();
+</script>

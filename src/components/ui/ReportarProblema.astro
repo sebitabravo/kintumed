@@ -24,6 +24,8 @@ import { BOTON_PRIMARIO, BOTON_SECUNDARIO, BOTON_TERCIARIO, CAMPO, ETIQUETA_CAMP
 </reporte-problema>
 
 <script>
+  import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+  import { emitirToast } from "@/components/ui/toast";
   import { prepararReporteProblema } from "@/lib/reporte-problema";
 
   class ReporteProblema extends HTMLElement {
@@ -47,12 +49,16 @@ import { BOTON_PRIMARIO, BOTON_SECUNDARIO, BOTON_TERCIARIO, CAMPO, ETIQUETA_CAMP
         dialogo.showModal();
       };
       cerrar.onclick = () => dialogo.close();
+      dialogo.onclick = (evento) => {
+        if (evento.target === dialogo) dialogo.close();
+      };
 
       copiar.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(contexto.value);
+        const copiado = await copiarAlPortapapeles(contexto.value);
+        if (copiado) {
           estado.textContent = "Datos copiados.";
-        } catch {
+          emitirToast("Datos del reporte copiados.");
+        } else {
           contexto.focus();
           contexto.select();
           estado.textContent = "Copie el texto seleccionado con el teclado o el menú del dispositivo.";

@@ -30,6 +30,7 @@ const { claveTemporal, correo } = Astro.props;
 
 <script>
   import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+  import { emitirToast } from "@/components/ui/toast";
 
   const iniciarCopiaClave = () => {
     const boton = document.querySelector<HTMLButtonElement>("[data-copiar-clave-temporal]");
@@ -42,6 +43,7 @@ const { claveTemporal, correo } = Astro.props;
       const texto = valor?.textContent?.trim() ?? "";
       if (!texto) return;
       const copiado = await copiarAlPortapapeles(texto);
+      if (copiado) emitirToast("Contraseña temporal copiada.");
       if (estado) {
         estado.textContent = copiado
           ? "Contraseña temporal copiada."

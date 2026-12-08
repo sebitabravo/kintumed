@@ -265,7 +265,11 @@ const enlaceEstadoRapido = (estado: string): string => {
       </p>
     </div>
 
-    <nav aria-label="Accesos rápidos por estado" class="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+    <nav
+      aria-label="Accesos rápidos por estado"
+      class="scrollbar-none -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-t
+          border-hairline px-1 pt-3 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+    >
       {ESTADOS_RAPIDOS.map((item) => {
         const activo = (filtros?.estado ?? "") === item.valor;
         return (
@@ -273,7 +277,7 @@ const enlaceEstadoRapido = (estado: string): string => {
             href={enlaceEstadoRapido(item.valor)}
             aria-current={activo ? "true" : undefined}
             class:list={[
-              "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+              "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-pill border px-4 text-label font-medium boton-presion",
               ANILLO_FOCO,
               activo
                 ? "border-brand bg-brand text-canvas"

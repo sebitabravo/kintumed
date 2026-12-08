@@ -7,6 +7,7 @@ import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
 import ReportarProblema from "@/components/ui/ReportarProblema.astro";
+import ToastHost from "@/components/ui/ToastHost.astro";
 import {
   ANCHO_BARRA_EXPANDIDA_MIN,
   ANCHO_BARRA_MAX,
@@ -88,7 +89,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
         id="contenido"
         tabindex="-1"
         transition:animate={transicionContenido}
-        class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
+        class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
       >
         <AvisoConexion modo={pwa ? "pwa" : "consola"} />
         {pwa && <IndicadorCola client:load usuarioId={usuario?.id} versionManifiesto={VERSION_MANIFIESTO_PWA} />}
@@ -110,6 +111,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
       </main>
     </div>
   </div>
+  <ToastHost />
   {usuario && !pwa && <ControlInactividad />}
 </BaseLayout>
 

@@ -83,6 +83,26 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
     );
   }
 
+  const compactoEnReposo =
+    vista !== null && vista.pendientes === 0 && vista.enRevision === 0 && !vista.error && !vista.sincronizando;
+
+  if (compactoEnReposo) {
+    return (
+      <section data-indicador-cola class="mb-4">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class="inline-flex max-w-full items-center gap-2 rounded-pill border border-hairline bg-canvas px-3.5 py-1.5
+              text-label font-medium text-body"
+        >
+          <span aria-hidden="true" class="size-2 shrink-0 rounded-full bg-finished-accent" />
+          <span>{textoContador(vista)}</span>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section data-indicador-cola class={`${TARJETA} mb-6 p-4`}>
       <div role="status" aria-live="polite" aria-atomic="true">

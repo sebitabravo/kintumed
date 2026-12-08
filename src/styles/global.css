@@ -232,11 +232,91 @@ input.peer:focus-visible {
 }
 
 .boton-presion {
+  -webkit-touch-callout: none;
   transition:
     background-color var(--motion-press) ease,
     border-color var(--motion-press) ease,
     color var(--motion-press) ease,
+    scale var(--motion-press) var(--ease-standard),
     transform var(--motion-press) var(--ease-standard);
+}
+
+a[data-nav-href] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Oculta barras inferiores fijas cuando se abre el teclado virtual en un campo móvil. */
+.barra-movil-fija,
+.barra-hito-fija {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+body:has(:is(input, select, textarea):focus) [data-barra-movil],
+body:has(:is(input, select, textarea):focus) [data-barra-hito-fija] {
+  transform: translateY(115%);
+  pointer-events: none;
+}
+
+/* Bloquea el scroll de fondo cuando un diálogo nativo está abierto y desenfoca el telón. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+dialog::backdrop {
+  backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: entrar-bloque var(--motion-base) var(--ease-standard) both;
+  }
+
+  .toast-flotante[data-visible="true"] {
+    animation: entrar-bloque var(--motion-base) var(--ease-standard) both;
+  }
+}
+
+/* Respuesta táctil inmediata en pantallas sin hover (móviles y tablets). */
+.tarjeta-interactiva:active {
+  scale: 0.985;
+}
+
+@media (hover: none) {
+  a:not(.boton-presion):active,
+  summary:active {
+    opacity: 0.65;
+  }
+}
+
+/* Acordeones <details> con interpolación progresiva de altura sin JS cuando el navegador lo soporta. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .detalle-animado::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size var(--motion-base) var(--ease-standard),
+        content-visibility var(--motion-base) allow-discrete;
+    }
+
+    .detalle-animado[open]::details-content {
+      block-size: auto;
+    }
+  }
 }
 
 @keyframes entrar-elemento {
@@ -993,6 +1073,14 @@ input.peer:focus-visible {
   .barra-carga {
     transform: scaleX(1) !important;
     transition: opacity var(--motion-fast) linear !important;
+  }
+
+  .barra-movil-fija,
+  .barra-hito-fija,
+  dialog[open],
+  .toast-flotante[data-visible="true"] {
+    animation: none !important;
+    transition: none !important;
   }
 
   .consola-shell[data-animando-barra="true"],

@@ -18,9 +18,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Validar commit promovido
+        id: commit
+        shell: bash
+        env:
+          DEPLOYMENT_SHA: ${{ github.event.client_payload.git.sha || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            [[ "$DEPLOYMENT_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+              echo 'El evento de Vercel no incluye un SHA completo válido.' >&2
+              exit 1
+            }
+            printf 'ref=%s\n' "$DEPLOYMENT_SHA" >> "$GITHUB_OUTPUT"
+          else
+            printf 'ref=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ steps.commit.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium

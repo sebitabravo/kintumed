@@ -430,6 +430,8 @@ describe("kpi/indicadores (KIN-026)", () => {
     expect(p5?.muestra).toBeNull();
     expect(p5?.detalle).not.toContain("12 despachos");
     expect(p5?.detalle).toContain("RNF-12");
+    expect(p5?.tendenciaSuprimida).toBe(true);
+    expect(p5?.metricasTendencia).toEqual([]);
   });
 
   it("KPI-P5 exige >= 5 muestras en mes base y mes actual para decidir cumplimiento", () => {

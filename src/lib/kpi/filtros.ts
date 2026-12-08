@@ -10,6 +10,52 @@ export type FiltrosIndicadores = {
   claveId?: number;
 };
 
+export type PeriodosComparablesKpi = {
+  actual: Required<Pick<FiltrosIndicadores, "desde" | "hasta">> & Pick<FiltrosIndicadores, "claveId">;
+  anterior: Required<Pick<FiltrosIndicadores, "desde" | "hasta">> & Pick<FiltrosIndicadores, "claveId">;
+};
+
+const FORMATO_FECHA_ACTUAL_CHILE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Santiago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function fechaActualChile(instante: Date): string {
+  const partes = FORMATO_FECHA_ACTUAL_CHILE.formatToParts(instante);
+  const parte = (tipo: string): string => partes.find((p) => p.type === tipo)?.value ?? "";
+  return `${parte("year")}-${parte("month")}-${parte("day")}`;
+}
+
+function desplazarFecha(fecha: string, dias: number): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(Date.UTC(anio!, mes! - 1, dia! + dias)).toISOString().slice(0, 10);
+}
+
+function contarDiasInclusivos(desde: string, hasta: string): number {
+  const inicio = Date.parse(`${desde}T00:00:00.000Z`);
+  const fin = Date.parse(`${hasta}T00:00:00.000Z`);
+  return Math.floor((fin - inicio) / 86_400_000) + 1;
+}
+
+export function calcularPeriodosComparables(
+  filtros: FiltrosIndicadores,
+  hoyChile: string,
+): PeriodosComparablesKpi {
+  const hasta = filtros.hasta ?? hoyChile;
+  const desde = filtros.desde ?? desplazarFecha(hasta, -29);
+  const duracion = contarDiasInclusivos(desde, hasta);
+  const hastaAnterior = desplazarFecha(desde, -1);
+  const desdeAnterior = desplazarFecha(hastaAnterior, -(duracion - 1));
+  const clave = filtros.claveId === undefined ? {} : { claveId: filtros.claveId };
+
+  return {
+    actual: { desde, hasta, ...clave },
+    anterior: { desde: desdeAnterior, hasta: hastaAnterior, ...clave },
+  };
+}
+
 export type ErrorFiltroIndicadores = {
   campo: "desde" | "hasta" | "claveId";
   mensaje: string;

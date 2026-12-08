@@ -21,13 +21,21 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   const { data: factores, error: errorFactores } = await locals.supabase.auth.mfa.listFactors();
   if (errorFactores || !factores) return json(503, { error: "servicio_no_disponible" });
   // `totp` solo lista factores verificados; los pendientes quedan en `all` y se retiran antes del alta nueva.
+  const nombresUsados = new Set<string>();
   for (const factor of factores.all) {
     if (factor.factor_type === "totp" && factor.status === "unverified") {
       await locals.supabase.auth.mfa.unenroll({ factorId: factor.id });
+    } else if (factor.friendly_name) {
+      nombresUsados.add(factor.friendly_name);
     }
   }
 
-  const { data, error } = await locals.supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: NOMBRE_FACTOR });
+  let friendlyName = NOMBRE_FACTOR;
+  for (let indice = 2; nombresUsados.has(friendlyName); indice += 1) {
+    friendlyName = `${NOMBRE_FACTOR} ${indice}`;
+  }
+
+  const { data, error } = await locals.supabase.auth.mfa.enroll({ factorType: "totp", friendlyName });
   if (error || !data) return json(503, { error: "servicio_no_disponible" });
 
   // El QR llega como data URI SVG para <img>. Cualquier otro esquema se rechaza antes de llegar al navegador.

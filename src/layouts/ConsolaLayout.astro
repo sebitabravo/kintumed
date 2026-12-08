@@ -6,6 +6,8 @@ import ControlInactividad from "@/components/consola/ControlInactividad.astro";
 import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
+import ReportarProblema from "@/components/ui/ReportarProblema.astro";
+import ToastHost from "@/components/ui/ToastHost.astro";
 import {
   ANCHO_BARRA_EXPANDIDA_MIN,
   ANCHO_BARRA_MAX,
@@ -39,7 +41,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
 ---
 
 <BaseLayout title={title} transiciones sesionExpiraEn={pwa ? Astro.locals.sesionExpiraEn : undefined}>
-  <div class:list={["min-h-screen bg-washi", usuario && "consola-shell"]}>
+  <div class:list={["min-h-dvh bg-washi", usuario && "consola-shell"]}>
     {usuario && (
       <a
         href="#contenido"
@@ -81,15 +83,15 @@ const transicionContenido: TransitionDirectionalAnimations = {
         </script>
       )
     }
-    <div class="flex min-h-screen min-w-0 flex-col">
+    <div class="flex min-h-dvh min-w-0 flex-col">
       {usuario && <BarraSuperior usuario={usuario} enlaces={enlaces} />}
       <main
         id="contenido"
         tabindex="-1"
         transition:animate={transicionContenido}
-        class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
+        class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
       >
-        {pwa && <AvisoConexion />}
+        <AvisoConexion modo={pwa ? "pwa" : "consola"} />
         {pwa && <IndicadorCola client:load usuarioId={usuario?.id} versionManifiesto={VERSION_MANIFIESTO_PWA} />}
         {
           pwa && (
@@ -104,10 +106,12 @@ const transicionContenido: TransitionDirectionalAnimations = {
         }
         <div data-contenido-sesion>
           <slot />
+          {usuario && <ReportarProblema />}
         </div>
       </main>
     </div>
   </div>
+  <ToastHost />
   {usuario && !pwa && <ControlInactividad />}
 </BaseLayout>
 
@@ -122,7 +126,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
     siguienteAnchoTeclado,
   } from "@/components/ui/barra-lateral";
 
-  const DURACION_ANIMACION_BARRA_MS = 260;
+  const DURACION_ANIMACION_BARRA_MS = 380;
 
   const inicializarRedimensionBarra = () => {
     const aside = document.querySelector<HTMLElement>("[data-barra-lateral]");
@@ -219,8 +223,33 @@ const transicionContenido: TransitionDirectionalAnimations = {
       const siguiente = siguienteAnchoTeclado(actual, evento.key);
       if (siguiente === null) return;
       evento.preventDefault();
-      aplicarAncho(siguiente, { guardar: true, animar: true });
+      // Los ajustes finos por flechas responden de inmediato sin animación diferida.
+      const animar = evento.key !== "ArrowLeft" && evento.key !== "ArrowRight";
+      aplicarAncho(siguiente, { guardar: true, animar });
     });
+
+    // Atajo global Cmd/Ctrl+B para alternar la barra lateral en escritorio.
+    if (document.documentElement.dataset.atajoBarraLateral !== "1") {
+      document.documentElement.dataset.atajoBarraLateral = "1";
+      document.addEventListener("keydown", (evento) => {
+        if (!(evento.metaKey || evento.ctrlKey) || evento.altKey || evento.shiftKey) return;
+        if (evento.key.toLowerCase() !== "b") return;
+        const activo = document.activeElement;
+        if (
+          activo instanceof HTMLInputElement ||
+          activo instanceof HTMLTextAreaElement ||
+          activo instanceof HTMLSelectElement ||
+          (activo instanceof HTMLElement && activo.isContentEditable)
+        ) {
+          return;
+        }
+        const barraActual = document.querySelector<HTMLElement>("[data-barra-lateral]");
+        const tiradorActual = barraActual?.querySelector<HTMLElement>("[data-redimensionar-barra]");
+        if (!barraActual || !tiradorActual) return;
+        evento.preventDefault();
+        tiradorActual.dispatchEvent(new MouseEvent("dblclick"));
+      });
+    }
   };
 
   const marcarNavegacion = () => {

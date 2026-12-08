@@ -18,6 +18,14 @@ name: CI
 # Disparo manual: no corre en push ni en pull_request mientras no haya minutos (D-114).
 on:
   workflow_dispatch:
+    inputs:
+      e2e_suite:
+        description: Suite de navegador
+        type: choice
+        default: full
+        options:
+          - full
+          - critical
 
 permissions:
   contents: read
@@ -33,6 +41,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm check
   lint:
@@ -41,6 +51,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm lint
   # Cobertura con umbrales (vitest.config: líneas 80, ramas 70, funciones 90; KPI-S6). Sin --coverage no se aplicaban.
@@ -50,6 +62,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm audit --audit-level moderate
       - run: pnpm test:coverage
@@ -60,6 +74,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test:sw-build
   # D-41: obligatorio en cada PR a develop/main. Drizzle se aplica antes que Supabase dentro de test:integration.
@@ -69,6 +85,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm db:start
         env:
@@ -83,6 +101,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm db:start
         env:
@@ -94,6 +114,7 @@ jobs:
           pnpm exec supabase migration up --db-url "$URL"
           pnpm db:seed
       - name: Cuenta Auth de tripulación para CP-05 (D-90)
+        if: inputs.e2e_suite != 'critical'
         run: |
           STATUS="$(pnpm exec supabase status -o json)"
           API_URL="$(jq -r .API_URL <<<"$STATUS")"
@@ -118,6 +139,9 @@ jobs:
           echo "E2E_TRIPULACION_CLAVE=$CLAVE" >> "$GITHUB_ENV"
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+        if: inputs.e2e_suite != 'critical'
+      - run: pnpm test:e2e:critical
+        if: inputs.e2e_suite == 'critical'
       - name: Subir trazas de Playwright si el e2e falla
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -132,5 +156,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec vitest run --project unit --reporter=verbose

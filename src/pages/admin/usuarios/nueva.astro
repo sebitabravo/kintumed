@@ -6,6 +6,7 @@ import { procesarAltaCuenta } from "@/lib/admin/clave-http";
 import { redirigirAdminUsuarios } from "@/lib/admin/respuesta";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente } from "@/lib/supabase/auditoria";
 import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
 
 // La clave temporal viaja solo en la respuesta de este POST: no se guarda, no va en la URL y no se registra.
@@ -17,7 +18,11 @@ if (!usuario) return Astro.redirect("/login", 303);
 const resultado = await procesarAltaCuenta({
   request: Astro.request,
   actorId: usuario.id,
-  obtenerPuerto: () => crearPuertoAdminUsuarios(crearClienteAdmin()),
+  obtenerPuerto: () =>
+    crearPuertoAdminUsuarios(crearClienteAdmin(), {
+      ip: direccionCliente(Astro),
+      userAgent: Astro.request.headers.get("user-agent"),
+    }),
 });
 if (resultado.tipo === "aviso") return redirigirAdminUsuarios(Astro.url, resultado.codigo);
 ---

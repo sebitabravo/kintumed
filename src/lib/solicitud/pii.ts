@@ -11,6 +11,12 @@ export type HallazgoPii = {
   fragmento: string;
 };
 
+export type HallazgoPiiPublico = Pick<HallazgoPii, "campo" | "tipo">;
+
+export function resumirHallazgosPii(hallazgos: readonly HallazgoPii[]): HallazgoPiiPublico[] {
+  return hallazgos.map(({ campo, tipo }) => ({ campo, tipo }));
+}
+
 // Mismos formatos del guard de la semilla (KIN-006): con puntos y con guion. Los lookaround en vez de \b
 // dejan pasar un prefijo pegado («RUN12345678-5»), porque \b no ve frontera entre letra y dígito.
 const PATRONES_RUN: readonly RegExp[] = [

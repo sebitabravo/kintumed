@@ -22,7 +22,7 @@ const FOCO_REGION = "focus-visible:outline-2 focus-visible:outline-offset-2 focu
 // desde el envoltorio para que toda tabla de escritorio los herede sin tocar el marcado de cada
 // consumidor.
 const TABLA_ESCRITORIO =
-  "tabular-nums [&_tr]:h-12 [&_tr]:align-middle [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-brand-soft [&_th+th]:border-l [&_th+th]:border-l-hairline [&_td+td]:border-l [&_td+td]:border-l-hairline";
+  "tabular-nums [&_tr]:h-12 [&_tr]:align-middle [&_tbody_tr]:transition-colors [@media(hover:hover)_and_(pointer:fine)]:[&_tbody_tr:hover]:bg-brand-soft [&_th+th]:border-l [&_th+th]:border-l-hairline [&_td+td]:border-l [&_td+td]:border-l-hairline";
 ---
 
 <div

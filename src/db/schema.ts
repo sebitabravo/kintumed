@@ -207,6 +207,7 @@ export const paciente = pgTable(
     check("paciente_sintetico", sql`es_sintetico IS TRUE`),
     check("paciente_codigo_sintetico_largo", sql`char_length(codigo_sintetico) <= 12`),
     check("paciente_prevision_largo", sql`char_length(prevision) <= 20`),
+    check("paciente_edad_no_negativa", sql`edad IS NULL OR edad >= 0`),
   ],
 );
 
@@ -282,6 +283,7 @@ export const solicitudTraslado = pgTable(
     // Return type breaks the circular inference of the self reference.
     solicitudOrigenId: uuid("solicitud_origen_id").references((): AnyPgColumn => solicitudTraslado.id, { onDelete: "restrict" }),
     observaciones: text("observaciones"),
+    registroDiferido: boolean("registro_diferido").notNull().default(false),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull(),
   },
   (t) => [
@@ -310,6 +312,7 @@ export const solicitudTraslado = pgTable(
       "solicitud_traslado_servicio_sala_cama_destino_largo",
       sql`char_length(servicio_sala_cama_destino) <= 80`,
     ),
+    check("solicitud_traslado_dias_espera_no_negativos", sql`dias_espera IS NULL OR dias_espera >= 0`),
   ],
 );
 

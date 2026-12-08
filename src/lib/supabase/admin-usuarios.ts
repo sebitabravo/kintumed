@@ -6,7 +6,7 @@ import type { CambioCuenta } from "@/lib/admin/usuarios";
 import type { FilaUsuario, PuertoAdminUsuarios, UsuarioListado } from "@/lib/admin/servicio-usuarios";
 import { fijarMarcaCambioClave } from "@/lib/clave/exigencia";
 import { registrarAcceso } from "./auditoria";
-import { fijarClaveConMarca } from "./cambio-clave";
+import { fijarClaveConMarca, type ContextoAuditoriaPeticion } from "./cambio-clave";
 
 const TAMANO_PAGINA = 50;
 // listUsers devuelve hasta 1000 cuentas por llamada; el piloto no supera ese volumen.
@@ -31,7 +31,10 @@ function esCorreoDuplicado(error: { code?: string; message: string }): boolean {
   return error.code === "email_exists" || /already (been )?registered/i.test(error.message);
 }
 
-export function crearPuertoAdminUsuarios(admin: SupabaseClient): PuertoAdminUsuarios {
+export function crearPuertoAdminUsuarios(
+  admin: SupabaseClient,
+  contexto?: ContextoAuditoriaPeticion,
+): PuertoAdminUsuarios {
   const ejecutar = async (funcion: string, parametros: Record<string, unknown>): Promise<Resultado> => {
     const { error } = await admin.rpc(funcion, parametros);
     return error ? { ok: false, codigo: codigoDeError(error) } : { ok: true };
@@ -78,8 +81,8 @@ export function crearPuertoAdminUsuarios(admin: SupabaseClient): PuertoAdminUsua
         accion,
         recurso,
         resultado: "exito",
-        ip: null,
-        userAgent: null,
+        ip: contexto?.ip ?? null,
+        userAgent: contexto?.userAgent ?? null,
         ocurridoEn: new Date(),
       });
     },

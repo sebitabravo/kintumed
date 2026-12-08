@@ -112,7 +112,9 @@ test.afterAll(async () => {
   await db?.end();
 });
 
-test("CP-08: túnel, cinco toques y reapertura conservan la hora y sincronizan sin duplicados", async ({
+test("CP-08: túnel, cinco toques y reapertura conservan la hora y sincronizan sin duplicados", {
+  tag: "@critical",
+}, async ({
   context,
   page,
 }) => {

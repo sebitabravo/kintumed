@@ -37,15 +37,18 @@ intentan el respaldo: sin `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY` en 
 app. En un host que solo tenga la integración, hay que exportar `DATABASE_URL` con el valor de
 `POSTGRES_URL_NON_POOLING` antes de migrar. La conexión con pooler (`POSTGRES_URL`) no sirve para migrar.
 
-## Entornos: local, staging y producción
+## Entornos vigentes (D-124)
 
 | Entorno | Código | Base de datos | Dónde viven los valores |
 |---|---|---|---|
 | Local | Rama de trabajo | Supabase CLI en Docker (`pnpm db:start`) | `.env` local, ignorado por git |
-| Staging | `develop` y previews de PR | Proyecto `kintumed-staging` | Variables de Vercel (Preview) |
-| Producción | `main` | Proyecto `kintumed-prod` | Variables de Vercel (Production) |
+| Piloto | `develop` mediante deploy hook | `kintumed-prod` | Vercel Production y Supabase |
+| `main` | Sin despliegue del piloto | — | Rama protegida; requiere validación docente |
+| Preview | Opcional, no es staging | Sin base dedicada verificada | No usar como entorno de validación |
 
-Supabase Free admite exactamente 2 proyectos activos: uno de producción y uno de staging. Para una base efímera se usa el CLI en Docker, no un tercer proyecto en la nube.
+Por D-124, el único entorno remoto del piloto es producción. No hay proyecto de staging activo. Para
+pruebas con base efímera se usa Supabase CLI en Docker. El despliegue vigente está en
+[docs/despliegue.md](despliegue.md).
 
 ## Cómo agregar una variable nueva
 

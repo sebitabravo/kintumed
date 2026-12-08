@@ -1,11 +1,15 @@
 export const CAMPOS_ALTA = [
   { campo: "pacienteCodigo", etiqueta: "Código sintético del paciente" },
+  { campo: "edad", etiqueta: "Edad sintética" },
+  { campo: "prevision", etiqueta: "Previsión sintética" },
   { campo: "claveId", etiqueta: "Clave de traslado" },
   { campo: "viaIngresoId", etiqueta: "Vía de ingreso" },
   { campo: "servicioOrigenId", etiqueta: "Servicio de origen" },
   { campo: "destinoSolicitadoId", etiqueta: "Recinto de destino" },
   { campo: "tipoMovilReqId", etiqueta: "Tipo de móvil requerido" },
   { campo: "salaCamaOrigen", etiqueta: "Sala o cama de origen" },
+  { campo: "solicitanteCargo", etiqueta: "Cargo del solicitante" },
+  { campo: "diasEspera", etiqueta: "Días de espera" },
   { campo: "observaciones", etiqueta: "Observaciones" },
 ] as const;
 

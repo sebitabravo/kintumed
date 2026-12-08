@@ -38,4 +38,36 @@ describe("supabase/config.toml (Auth del stack local)", () => {
     expect(valor(seccion("auth"), "site_url")).toBe('"http://127.0.0.1:4321"');
     expect(valor(seccion("auth"), "additional_redirect_urls")).toBe('["http://127.0.0.1:4321"]');
   });
+
+  it("activa avisos de cambio de contraseña y de alta o baja de MFA con plantillas del repositorio", () => {
+    for (const tipo of ["password_changed", "mfa_factor_enrolled", "mfa_factor_unenrolled"]) {
+      const bloque = seccion(`auth.email.notification.${tipo}`);
+      expect(valor(bloque, "enabled")).toBe("true");
+      const ruta = valor(bloque, "content_path")?.replaceAll('"', "");
+      expect(ruta).toMatch(/^\.\/supabase\/templates\/[a-z0-9_]+\.html$/u);
+      expect(readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8")).toContain("contacte al administrador");
+    }
+  });
+
+  it("usa el token hash de recuperación y no incluye claves en la notificación", () => {
+    const recuperacion = seccion("auth.email.template.recovery");
+    const template = readFileSync(new URL("../supabase/templates/recovery.html", import.meta.url), "utf8");
+    const notificacion = readFileSync(
+      new URL("../supabase/templates/password_changed_notification.html", import.meta.url),
+      "utf8",
+    );
+
+    expect(valor(recuperacion, "content_path")).toBe('"./supabase/templates/recovery.html"');
+    expect(template).toContain("{{ .TokenHash }}");
+    expect(template).toContain("type=recovery");
+    expect(notificacion).not.toContain("{{ .Password }}");
+    expect(notificacion).toContain("se cambió");
+  });
+
+  it("limita la frecuencia de reenvío de correos de Auth a al menos 60 segundos", () => {
+    const frecuencia = valor(seccion("auth.email"), "max_frequency")?.replaceAll('"', "");
+    expect(frecuencia).toMatch(/^(\d+)s$/u);
+    const segundos = Number(frecuencia?.slice(0, -1));
+    expect(segundos).toBeGreaterThanOrEqual(60);
+  });
 });

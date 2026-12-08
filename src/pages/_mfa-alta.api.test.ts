@@ -81,6 +81,24 @@ describe("POST /api/auth/mfa/alta", () => {
     expect(await respuesta.json()).toEqual({ error: "qr_invalido" });
   });
 
+  it("asigna un friendlyName único al enrolar un segundo factor para rotar TOTP", async () => {
+    clienteAuth.auth.mfa.listFactors.mockResolvedValueOnce({
+      data: {
+        totp: [{ id: "vigente", status: "verified", factor_type: "totp", friendly_name: "Kintumed" }],
+        phone: [],
+        all: [{ id: "vigente", status: "verified", factor_type: "totp", friendly_name: "Kintumed" }],
+      },
+      error: null,
+    });
+    const respuesta = await altaPost(contexto({ user: SESION, mfa: { aal: "aal2", factorVerificado: true } }).context);
+
+    expect(respuesta.status).toBe(200);
+    expect(clienteAuth.auth.mfa.enroll).toHaveBeenCalledWith({
+      factorType: "totp",
+      friendlyName: "Kintumed 2",
+    });
+  });
+
   it("responde 503 si Auth no lista los factores", async () => {
     clienteAuth.auth.mfa.listFactors.mockResolvedValueOnce({ data: null, error: { status: 0 } });
     const respuesta = await altaPost(contexto({ user: SESION, mfa: { aal: "aal1", factorVerificado: false } }).context);

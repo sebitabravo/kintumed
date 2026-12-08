@@ -1,8 +1,10 @@
 name: Respaldo PostgreSQL
 
-# D-114: no programar respaldos mientras la cuenta no tenga minutos de Actions.
+# D-114: el job programado no se ejecuta hasta habilitar el respaldo.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
 
 permissions:
   contents: read
@@ -14,7 +16,7 @@ concurrency:
 jobs:
   pending:
     name: Requisitos de habilitación
-    if: vars.KIN_BACKUP_ENABLED != 'true'
+    if: github.event_name == 'workflow_dispatch' && vars.KIN_BACKUP_ENABLED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -22,14 +24,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s\n' \
-            '### Respaldo deshabilitado (KIN-034)' \
-            '- Resolver la cuota de GitHub Actions (D-114); mientras tanto, usar `scripts/db/backup.sh` a mano.' \
-            '- Configurar el secreto `DATABASE_URL` para un origen con datos sintéticos.' \
-            '- Restringir el acceso a los artefactos y confirmar que GitHub permite retenerlos 90 días.' \
-            '- Validar la restauración desde el artefacto en un destino aislado.' \
-            '- Solo después, fijar la variable del repositorio `KIN_BACKUP_ENABLED` a `true`.' \
-            >> "$GITHUB_STEP_SUMMARY"
+          cat >> "$GITHUB_STEP_SUMMARY" <<'RESUMEN'
+          ### Respaldo programado no habilitado (D-114)
+          - Resolver la cuota de GitHub Actions; mientras tanto, seguir el procedimiento manual cifrado.
+          - Configurar el secreto `DATABASE_URL` para un origen con datos sintéticos.
+          - Configurar `KIN_BACKUP_AGE_RECIPIENT` con el destinatario público; custodiar la identidad fuera de CI.
+          - Restringir el acceso a los artefactos y confirmar que GitHub permite retenerlos 90 días.
+          - Validar la restauración desde el artefacto en un destino aislado.
+          - Solo después, fijar la variable del repositorio `KIN_BACKUP_ENABLED` a `true`.
+          RESUMEN
 
   backup:
     name: Generar respaldo sintético
@@ -45,21 +48,27 @@ jobs:
         with:
           node-version: '22.22.3'
           package-manager-cache: false
-      - name: Generar dump y SHA-256
+      - name: Preparar age
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends age
+          bash scripts/db/backup.test.sh
+      - name: Generar dump cifrado y SHA-256
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          KIN_BACKUP_AGE_RECIPIENT: ${{ vars.KIN_BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
           mkdir -m 700 -- "$RUNNER_TEMP/kintumed-backups"
-          bash scripts/db/backup.sh "$RUNNER_TEMP/kintumed-backups"
-      - name: Guardar el dump y su checksum como artefacto
+          bash scripts/db/backup.sh --encrypt "$RUNNER_TEMP/kintumed-backups"
+      - name: Guardar el dump cifrado y su checksum como artefacto
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kintumed-backup-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/kintumed-backups/*/*.dump
-            ${{ runner.temp }}/kintumed-backups/*/*.dump.sha256
+            ${{ runner.temp }}/kintumed-backups/*/*.dump.age
+            ${{ runner.temp }}/kintumed-backups/*/*.dump.age.sha256
           if-no-files-found: error
           retention-days: 90
           compression-level: 0

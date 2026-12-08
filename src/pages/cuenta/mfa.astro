@@ -117,11 +117,14 @@ const mensajeError = error
       <div class="grid gap-4" data-mfa-alta hidden>
         <div data-mfa-qr class="size-52 rounded-control border border-hairline bg-canvas p-2"></div>
         <p class="text-base text-body">Si no puede escanear el código, ingrese este secreto en la aplicación:</p>
-        <code
-          class="break-all rounded-control bg-washi p-2 text-base text-ink"
-          data-testid="mfa-secreto"
-          data-mfa-secreto
-        ></code>
+        <div class="flex flex-wrap items-center gap-3">
+          <code
+            class="break-all rounded-control bg-washi p-2 text-base text-ink"
+            data-testid="mfa-secreto"
+            data-mfa-secreto
+          ></code>
+          <button type="button" class={BOTON_SECUNDARIO} data-mfa-copiar-secreto>Copiar secreto</button>
+        </div>
 
         <form action="/api/auth/mfa/confirmar-alta" method="POST" class="grid gap-4" data-mfa-confirmar>
           <input type="hidden" name="factorId" data-mfa-factor />
@@ -152,6 +155,9 @@ const mensajeError = error
 </ConsolaLayout>
 
 <script>
+  import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+  import { emitirToast } from "@/components/ui/toast";
+
   const MENSAJE_FALLO = "No se pudo generar el código QR. Recargue la página e inténtelo nuevamente.";
 
   const iniciarAlta = () => {
@@ -163,8 +169,21 @@ const mensajeError = error
     const alta = document.querySelector<HTMLElement>("[data-mfa-alta]");
     const contenedorQr = document.querySelector<HTMLElement>("[data-mfa-qr]");
     const secreto = document.querySelector<HTMLElement>("[data-mfa-secreto]");
+    const copiarSecreto = document.querySelector<HTMLButtonElement>("[data-mfa-copiar-secreto]");
     const campoFactor = document.querySelector<HTMLInputElement>("[data-mfa-factor]");
     const campoCodigo = document.querySelector<HTMLInputElement>("#codigo-alta");
+
+    copiarSecreto?.addEventListener("click", async () => {
+      const texto = secreto?.textContent?.trim() ?? "";
+      if (!texto) return;
+      const copiado = await copiarAlPortapapeles(texto);
+      if (copiado) emitirToast("Secreto copiado al portapapeles.");
+      if (estado) {
+        estado.textContent = copiado
+          ? "Secreto copiado al portapapeles."
+          : "Copie el secreto manualmente desde el recuadro.";
+      }
+    });
 
     boton.addEventListener("click", async () => {
       boton.disabled = true;

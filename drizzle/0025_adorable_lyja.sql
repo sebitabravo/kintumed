@@ -1,0 +1,1 @@
+ALTER TABLE "paciente" ADD CONSTRAINT "paciente_edad_no_negativa" CHECK (edad IS NULL OR edad >= 0);

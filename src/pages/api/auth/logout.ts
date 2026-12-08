@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { leerFormularioAcotado } from "@/lib/cuerpo";
+import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
 
 /**
  * Endpoint de cierre de sesión (/api/auth/logout).
@@ -30,6 +31,7 @@ export const POST: APIRoute = async (context) => {
   }
 
   await context.locals.supabase.auth.signOut({ scope: "local" });
+  context.cookies.delete(COOKIE_RECUPERACION, { path: "/" });
   return context.redirect("/login");
 };
 

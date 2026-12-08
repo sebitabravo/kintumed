@@ -36,6 +36,7 @@ describe("esRutaExentaDeCambioClave", () => {
     "/cuenta/clave",
     "/cuenta/clave/",
     "/api/cuenta/clave",
+    "/api/cuenta/recuperacion",
     "/logout",
     "/api/auth/logout",
   ])("permite %s mientras la clave está vencida", (ruta) => {

@@ -11,6 +11,7 @@ import {
   esquemaEvaluacion,
   traducirErrorEvaluacion,
 } from "@/lib/solicitud/evaluacion";
+import { resumirHallazgosPii } from "@/lib/solicitud/pii";
 
 const json = (estado: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
@@ -43,7 +44,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     observacion: datos.accion === "rechazar" ? datos.observacion : null,
   });
   if (hallazgos.length > 0) {
-    return json(422, { error: "posible_pii", hallazgos });
+    return json(422, { error: "posible_pii", hallazgos: resumirHallazgosPii(hallazgos) });
   }
 
   const { data, error } = await locals.supabase.rpc("evaluar_solicitud", {

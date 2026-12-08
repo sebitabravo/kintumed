@@ -2,6 +2,7 @@
 // cliente de `locals.supabase` lleva el JWT del usuario, nunca service_role: la RLS de
 // auditoria_acceso revalida el rol en la base.
 import type { APIRoute } from "astro";
+import { serializarCsvAuditoria } from "@/lib/auditoria/csv";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { cargarAuditoria, puedeVerAuditoria, validarConsultaAuditoria } from "@/lib/supabase/auditoria";
 
@@ -28,8 +29,13 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
+  const formato = url.searchParams.get("formato")?.trim().toLowerCase() ?? "json";
+  if (formato !== "json" && formato !== "csv") {
+    return json(400, { error: "formato_invalido" });
+  }
+
   const parametros = Object.fromEntries(
-    [...url.searchParams].filter(([, valor]) => valor.trim() !== ""),
+    [...url.searchParams].filter(([clave, valor]) => clave !== "formato" && valor.trim() !== ""),
   );
   const validacion = validarConsultaAuditoria(parametros);
   if (!validacion.ok) {
@@ -39,6 +45,19 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   const resultado = await cargarAuditoria(locals.supabase, validacion.filtros);
   if (!resultado.ok) {
     return json(500, { error: "error_interno" });
+  }
+
+  if (formato === "csv") {
+    return new Response(serializarCsvAuditoria(resultado.filas), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="auditoria-accesos.csv"',
+        "Cache-Control": "private, no-store",
+        Pragma: "no-cache",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 
   return json(200, {

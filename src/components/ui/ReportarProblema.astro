@@ -1,0 +1,73 @@
+---
+import { BOTON_PRIMARIO, BOTON_SECUNDARIO, BOTON_TERCIARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
+---
+
+<reporte-problema class="no-imprimir mt-6 block" data-ruta={Astro.routePattern} data-peticion={Astro.locals.idPeticion}>
+  <dialog
+    aria-labelledby="reporte-titulo"
+    class="sombra-suave m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto
+        overscroll-contain rounded-surface border border-hairline bg-canvas p-6 text-body backdrop:bg-ink/50"
+  >
+    <h2 id="reporte-titulo" class="text-heading-small font-semibold text-ink">Reportar problema</h2>
+    <p class="mt-2 text-base text-body">Comparta estos datos con el equipo de soporte.</p>
+    <div class="mt-4 grid gap-1">
+      <label for="reporte-contexto" class={ETIQUETA_CAMPO}>Contexto del reporte</label>
+      <textarea id="reporte-contexto" rows="7" readonly class={`${CAMPO} resize-y py-2`}></textarea>
+    </div>
+    <p role="status" class="text-base text-body"></p>
+    <div class="mt-4 flex flex-wrap justify-end gap-2">
+      <button type="button" class={BOTON_SECUNDARIO} data-cerrar-reporte>Cerrar</button>
+      <button type="button" class={BOTON_PRIMARIO} data-copiar-reporte>Copiar datos</button>
+    </div>
+  </dialog>
+  <button type="button" class={BOTON_TERCIARIO} data-abrir-reporte>Reportar problema</button>
+</reporte-problema>
+
+<script>
+  import { copiarAlPortapapeles } from "@/components/ui/portapapeles";
+  import { emitirToast } from "@/components/ui/toast";
+  import { prepararReporteProblema } from "@/lib/reporte-problema";
+
+  class ReporteProblema extends HTMLElement {
+    connectedCallback() {
+      const dialogo = this.querySelector("dialog");
+      const abrir = this.querySelector<HTMLButtonElement>("[data-abrir-reporte]");
+      const copiar = this.querySelector<HTMLButtonElement>("[data-copiar-reporte]");
+      const cerrar = this.querySelector<HTMLButtonElement>("[data-cerrar-reporte]");
+      const contexto = this.querySelector("textarea");
+      const estado = this.querySelector("[role='status']");
+      if (!dialogo || !abrir || !cerrar || !copiar || !contexto || !estado) return;
+
+      abrir.onclick = () => {
+        contexto.value = prepararReporteProblema({
+          ruta: this.dataset.ruta ?? "/",
+          agente: navigator.userAgent,
+          momento: new Date(),
+          idPeticion: this.dataset.peticion,
+        });
+        estado.textContent = "";
+        dialogo.showModal();
+      };
+      cerrar.onclick = () => dialogo.close();
+      dialogo.onclick = (evento) => {
+        if (evento.target === dialogo) dialogo.close();
+      };
+
+      copiar.onclick = async () => {
+        const copiado = await copiarAlPortapapeles(contexto.value);
+        if (copiado) {
+          estado.textContent = "Datos copiados.";
+          emitirToast("Datos del reporte copiados.");
+        } else {
+          contexto.focus();
+          contexto.select();
+          estado.textContent = "Copie el texto seleccionado con el teclado o el menú del dispositivo.";
+        }
+      };
+    }
+  }
+
+  if (!customElements.get("reporte-problema")) {
+    customElements.define("reporte-problema", ReporteProblema);
+  }
+</script>

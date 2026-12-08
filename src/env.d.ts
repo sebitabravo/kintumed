@@ -24,6 +24,8 @@ declare namespace App {
     sesionExpiraEn?: number;
     // Segundo factor (ASVS V4.3.1): nivel de la sesión y si el usuario tiene un factor TOTP verificado.
     mfa?: import("@/lib/mfa/aal").EstadoMfaSesion;
+    // Sesión emitida por un enlace de recuperación de contraseña (claim amr=recovery sin password).
+    sesionRecuperacion?: boolean;
     supabase: SupabaseClient;
     // Identificador corto de la petición. Solo lo fija el middleware; los fixtures de integración lo omiten.
     idPeticion?: string;

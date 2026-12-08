@@ -15,6 +15,16 @@ describe("validarOrigenPeticion", () => {
     });
     expect(validarOrigenPeticion(crossOriginReq, targetUrl)).toBe(false);
 
+    const crossSchemeReq = new Request(targetUrl, {
+      headers: { Origin: "https://localhost:4321" },
+    });
+    expect(validarOrigenPeticion(crossSchemeReq, targetUrl)).toBe(false);
+
+    const refererCrossSchemeReq = new Request(targetUrl, {
+      headers: { Referer: "https://localhost:4321/login" },
+    });
+    expect(validarOrigenPeticion(refererCrossSchemeReq, targetUrl)).toBe(false);
+
     const malformedReq = new Request(targetUrl, {
       headers: { Origin: "not-a-valid-url" },
     });

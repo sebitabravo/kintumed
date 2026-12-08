@@ -17,6 +17,16 @@ const enlace = (destino: number): string => {
 <nav aria-label="Paginación" class="flex flex-wrap items-center justify-between gap-3">
   <p class="text-label tabular-nums text-body">Página {pagina} de {totalPaginas}</p>
   <div class="flex flex-wrap gap-2">
+    {totalPaginas > 2 && pagina > 2 && (
+      <a
+        href={enlace(1)}
+        class="inline-flex min-h-11 items-center rounded-pill border border-input-border bg-canvas px-4 text-base
+            font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        Primera
+      </a>
+    )}
     {pagina > 1 && (
       <a
         href={enlace(pagina - 1)}
@@ -35,6 +45,16 @@ const enlace = (destino: number): string => {
             focus-visible:ring-focus focus-visible:ring-offset-2"
       >
         Página siguiente
+      </a>
+    )}
+    {totalPaginas > 2 && pagina < totalPaginas - 1 && (
+      <a
+        href={enlace(totalPaginas)}
+        class="inline-flex min-h-11 items-center rounded-pill border border-input-border bg-canvas px-4 text-base
+            font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft focus-visible:ring-2
+            focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        Última
       </a>
     )}
   </div>

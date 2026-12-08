@@ -770,15 +770,16 @@ describe("RLS positive matrix: declared policies have allowed paths", () => {
     }
     await asRole("admin", async (db) => {
       const userId = "00000000-0000-4000-8000-000000000951";
-      const inserted = await db.query(
+      // 00076 (SA-003): el alta directa en usuario se retiró; toda gestión pasa por las RPC auditadas de 00031.
+      await expectDenied(
+        db,
         `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, base_id, activo, creado_en)
          VALUES ($1, 1, 'Usuario sintético CRUD', 'Cargo de prueba', 30001, TRUE, $2)`,
         [userId, timestamp],
+        "admin direct INSERT into usuario (must use audited RPC)",
       );
-      expect(inserted.rowCount).toBe(1);
-      expect((await db.query("SELECT id FROM public.usuario WHERE id = $1", [userId])).rowCount).toBe(1);
       // D-121 (00070): el cambio de un usuario va solo por las RPC auditadas de 00031; el PATCH directo no afecta filas.
-      expect((await db.query("UPDATE public.usuario SET activo = FALSE WHERE id = $1", [userId])).rowCount).toBe(0);
+      expect((await db.query("UPDATE public.usuario SET activo = FALSE WHERE id = $1", [fixtures.users.operadora])).rowCount).toBe(0);
     });
   });
 

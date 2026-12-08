@@ -145,6 +145,17 @@ describe("detalle de solicitud para la operadora (KIN-010)", () => {
     expect(texto).not.toContain("registrada: Registrada");
   });
 
+  it("muestra en el detalle cuando una solicitud fue digitalizada desde papel", async () => {
+    const { supabase, renderizado } = render(OPERADORA, conClave(6, { registro_diferido: true }));
+    const texto = await (await renderizado).text();
+
+    expect(supabase.selecciones).toContainEqual(expect.objectContaining({
+      tabla: "solicitud_traslado",
+      columnas: expect.stringContaining("registro_diferido"),
+    }));
+    expect(texto).toContain("Registro diferido (origen en papel)");
+  });
+
   it("ofrece el catálogo para rechazar y las acciones según la clave", async () => {
     const { supabase, renderizado } = render(OPERADORA, conClave(6));
     const sinCama = await (await renderizado).text();

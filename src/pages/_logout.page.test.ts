@@ -41,7 +41,7 @@ describe("logout.astro (confirmación de cierre de sesión)", () => {
   it("aplica tokens de diseño, foco visible y objetivos táctiles", async () => {
     const html = await container.renderToString(LogoutPage);
 
-    expect(html).toContain("min-h-screen");
+    expect(html).toContain("min-h-dvh");
     expect(html).toContain("text-base");
     expect(html).toContain("min-h-11");
     expect(html).toContain("border-input-border");

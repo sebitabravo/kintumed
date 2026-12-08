@@ -72,6 +72,50 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(html).not.toContain("PAC-");
   });
 
+  it("compara cada período con el bloque anterior de igual duración y muestra la tendencia", async () => {
+    const crearDatosDespacho = (minutos: number) => {
+      const solicitudes = Array.from({ length: 10 }, (_, indice) => ({
+        id: `00000000-0000-4000-8000-${String(indice + 1).padStart(12, "0")}`,
+        claveId: 4,
+        recibidaEn: "2026-12-01T10:00:00.000Z",
+      }));
+      const atenciones = solicitudes.map((solicitud, indice) => ({
+        id: `00000000-0000-4000-8001-${String(indice + 1).padStart(12, "0")}`,
+        solicitudId: solicitud.id,
+      }));
+      const eventos = atenciones.map((atencion, indice) => ({
+        id: `despacho-${indice + 1}`,
+        agregado: "atencion",
+        agregadoId: atencion.id,
+        tipo: "hito_despacho",
+        datos: null,
+        origen: "web",
+        ocurridoEn: new Date(Date.parse("2026-12-01T10:00:00.000Z") + minutos * 60_000).toISOString(),
+        recibidoEn: new Date(Date.parse("2026-12-01T10:00:00.000Z") + minutos * 60_000).toISOString(),
+      }));
+      return {
+        claves: [{ id: 4, codigo: "4", descripcion: "Traslado a otro centro hospitalario", vigente: true }],
+        solicitudes,
+        atenciones,
+        eventos,
+        exportaciones: [],
+      };
+    };
+    adaptador.cargarDatosKpi
+      .mockResolvedValueOnce({ ok: true, datos: crearDatosDespacho(20) })
+      .mockResolvedValueOnce({ ok: true, datos: crearDatosDespacho(25) });
+
+    const resp = await render("jefatura");
+    const html = await resp.text();
+    const filaP5 = html.match(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*?>KPI-P5<[\s\S]*?<\/tr>/);
+
+    expect(resp.status).toBe(200);
+    expect(adaptador.cargarDatosKpi).toHaveBeenCalledTimes(2);
+    expect(html).toContain("Comparación con el período anterior de igual duración");
+    expect(html).toContain(">Tendencia</th>");
+    expect(filaP5?.[0]).toContain("Mejora · P90 −5,0 min.");
+  });
+
   it.each(["operadora", "gestor_cama", "tripulacion", "admin", "auditor"])(
     "deniega 403 a %s sin consultar la base",
     async (rol) => {

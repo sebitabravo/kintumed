@@ -1,8 +1,10 @@
 # Baseline de seguridad con OWASP ZAP
 
+Para límites de negocio, superficies y riesgos del piloto, consulte el [modelo de amenazas](modelo-amenazas.md).
+
 Prueba del plan del Informe 2. **No ejecutar contra producción**, servicios de terceros ni con datos reales.
 Por defecto el script solo acepta una URL HTTP(S) de `127.0.0.1` o `localhost`, sin credenciales, consulta ni
-fragmento. Usa un contexto de Docker local y datos sintéticos, incluso para el baseline de staging.
+fragmento. El baseline documentado es local y usa datos sintéticos. D-124 descartó staging.
 
 ## Cómo correrlo
 
@@ -32,21 +34,11 @@ La imagen predeterminada es `zaproxy/zap-stable` (Docker Hub) para evitar la den
 Docker la descarga si no está disponible localmente; no se instala con pnpm. Si ya tienes acceso autenticado
 al registro de GitHub, puedes usar `ZAP_IMAGE=ghcr.io/zaproxy/zap-stable pnpm test:zap`.
 
-## Baseline contra staging
+## Escaneo remoto (sin destino autorizado)
 
-Verifica en Vercel el dominio dedicado a staging, el commit de `develop` y que `/login` responda HTTP 200
-sin redirigir. Confirma que el origen, sus rutas públicas y sus redirecciones no apunten a producción.
-
-```bash
-ZAP_HOSTS_PERMITIDOS=staging.example.invalid \
-  pnpm test:zap --permitir-remoto https://staging.example.invalid/login
-```
-
-Puedes usar `ZAP_ALLOW_REMOTE=1` en vez de `--permitir-remoto`. En ambos casos se exige HTTPS y un hostname
-exacto de `ZAP_HOSTS_PERMITIDOS` (lista separada por comas, sin protocolos, puertos ni comodines). No pongas
-producción en esa lista. Aun si aparecen en ella, se rechazan `kintumed.vercel.app`, nombres con etiqueta
-`prod` o `production`, y nombres con `kintumed` fuera de `.vercel.app`. Las URLs remotas tampoco admiten
-credenciales, consultas ni fragmentos. No uses tokens de bypass. El prechequeo sigue exigiendo HTTP 200.
+D-124 descartó staging y el baseline remoto no se ejecutó. No ejecutes el modo remoto ni apuntes ZAP a producción.
+El runner conserva esa capacidad solo para un destino aislado que se autorice mediante una nueva decisión escrita;
+antes de usarla habrá que documentar el origen exacto, su aislamiento y el alcance de la corrida.
 
 ## Alcance y límites
 
@@ -132,8 +124,8 @@ La aceptación documentada abajo no modifica el resultado del control automatiza
   [Mutaciones y CSRF](#mutaciones-y-csrf).
 - **`Cross-Origin-Embedder-Policy Missing`:** habilitar esta cabecera rompería recursos de Supabase y no aporta
   beneficios a la aplicación sin un contexto aislado entre orígenes.
-- **`X-Content-Type-Options`:** el único caso restante sin `nosniff` corresponde a un recurso estático del
-  servidor de desarrollo. En la plataforma lo agrega el CDN; queda pendiente verificar la cabecera en staging.
+- **`X-Content-Type-Options`:** el caso restante sin `nosniff` corresponde a un recurso estático del servidor de
+  desarrollo. La cabecera del CDN no se verificó en producción; no hay staging desde D-124.
 
 ## Pruebas adversariales
 
@@ -144,22 +136,28 @@ quedan como evidencia. Datos siempre sintéticos.
 
 | ID | Ataque | Defensa | Estado | Prueba |
 |---|---|---|---|---|
-| HITO-FUTURO | Hito con `ocurridoEn` en 2099: congela la cadena de hitos (`hito_hora_incoherente` después) | Hora del dispositivo entre la recepción de la solicitud − 5 min y la hora del servidor + 5 min, en la base (`00064`) y en `/api/sync` y `/api/atenciones/{id}/hitos` | corregido | `tests/integration/ataques-tiempo.test.ts`, `src/pages/api/sync.test.ts`, `src/lib/fat/fat-endpoints.test.ts` |
+| HITO-FUTURO | Hito con `ocurridoEn` en 2099: congela la cadena de hitos (`hito_hora_incoherente` después) | Hora del dispositivo entre la recepción de la solicitud − 5 min y la hora del servidor + 5 min, en la base (`00064`) y en `/api/sync` y `/api/atenciones/{id}/hitos` | corregido | `tests/integration/ataques-tiempo.test.ts`, `src/pages/api/_sync.test.ts`, `src/lib/fat/fat-endpoints.test.ts` |
 | S-01 | Hito con hora de 1970 | Misma cota, límite inferior | corregido | `tests/integration/ataques-tiempo.test.ts` |
 | S-02 | `cerrar_atencion` con hora 1970 o 2099: `cerrada_en` arbitrario sesga los KPI | Misma cota (el cierre también escribe `evento`) | corregido | `tests/integration/ataques-tiempo.test.ts` |
 | S-03 | RPC `sincronizar_eventos` llamada directo por PostgREST (sin Zod) con `'infinity'` | La cota vive en la base, con `isfinite` | corregido | `tests/integration/ataques-tiempo.test.ts` |
-| SYNC-DEPTH | `datos` anidado 5.000 niveles: `RangeError` → 500 → la cola de la PWA lo reintenta para siempre | Error de validación atrapado → 400 `datos_invalidos`, rechazo definitivo | corregido | `src/pages/api/sync.test.ts` |
+| SYNC-DEPTH | `datos` anidado 5.000 niveles: `RangeError` → 500 → la cola de la PWA lo reintenta para siempre | Error de validación atrapado → 400 `datos_invalidos`, rechazo definitivo | corregido | `src/pages/api/_sync.test.ts` |
 | HITO-409 | `hito_hora_incoherente` por el endpoint HTTP devolvía 500 | Mapeado a 409 | corregido | `src/lib/fat/fat.test.ts` |
 | DB-03 | Tripulación edita `observaciones_traslado` de una atención cerrada, con un RUN | Trigger: cerrada → `estado_invalido`; PII → `posible_pii` (`00065`) | corregido | `tests/integration/ataques-observaciones.test.ts` |
 | DB-04 | `gestor_cama` lee signos vitales y receptor con `GET /rest/v1/evento` | `evento_select` le deja solo eventos de la solicitud (`00067`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
 | DB-05 | Operadora pasa la solicitud a `en_curso` o `entregada` con un PATCH, sin hito ni entrega | Solo los triggers del hito y la entrega (`00068`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
 | DB-06 | Operadora cambia `programada_para` o `clave_final_id` después de programar, sin evento | Solo RPC que registran evento (`00069`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
 | DB-07 | Admin se desactiva o degrada al último admin con un PATCH, sin auditoría | Sin política de UPDATE; solo RPC auditadas de `00031` (`00070`, D-121) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-08 | Cuenta con MFA verificado consulta PostgREST con JWT `aal1` | `rol_actual()` y `usuario_asignado_a_atencion()` exigen `aal2` cuando existe factor verificado (`00076`) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-09 | Admin inserta en `public.usuario` por POST directo sin auditoría | Se retira `usuario_insert`; todas las altas pasan por RPC auditada `admin_registrar_usuario` (`00076`) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-10 | Operadora inserta PII en `public.paciente.prevision` por INSERT directo (SP 1.1) | Trigger `paciente_bloquear_pii_prevision` bloquea RUN y nombres con `texto_con_pii` (`00076`) | corregido | `tests/integration/ataques-rls.test.ts` |
+| DB-11 | Sobrecargas duplicadas de `registrar_solicitud` o `dias_espera < 0` en tabla | Única sobrecarga canónica de 15 parámetros (`00076`) y CHECK `dias_espera >= 0` (`0027`) | corregido | `tests/integration/ataques-rls.test.ts` |
+| REC-CONF | Sesión emitida por `verifyOtp(recovery)` accede a consola/API/token o salta MFA | Confinamiento por claim JWT `amr=recovery` + sello HMAC; MFA `aal2` obligatorio antes de cambiar clave; límite de tasa y auditoría en `/api/auth/recuperar-clave` | corregido | `src/middleware-mfa.test.ts`, `src/pages/_recuperar-clave.api.test.ts`, `src/pages/api/cuenta/_recuperacion.test.ts` |
+| SSR-TEST | Archivos `*.test.ts` sin `_` en `src/pages/api/` compilados como rutas SSR en producción | Renombrados con `_` y guarda automática en `src/repo-guardas.test.ts` | corregido | `src/repo-guardas.test.ts` |
 | BODY-CAP | JSON de 4 MB a cualquier endpoint: se parseaba entero | Lector acotado `src/lib/cuerpo.ts` (64 KiB; login 16 KiB; sync 128 KB) → 413 `cuerpo_demasiado_grande` | corregido | `src/pages/_cuerpo-demasiado-grande.api.test.ts`, `src/lib/cuerpo.test.ts`, `src/lib/cuerpo-guarda.test.ts` |
 | AVISOS-PROTO | `/admin/usuarios?aviso=constructor` mostraba un aviso vacío | `Object.hasOwn` sobre el mapa de avisos | corregido | `src/pages/admin/_admin-avisos.test.ts`, `tests/e2e/examinador.spec.ts` |
 | S-05/S-06 | RUN con guion Unicode (U+2013, U+2212), dígitos de ancho completo o prefijo pegado (`RUN0000000-K`); nombre con estado clínico en medio («Juan Grave Pérez») o inicial acentuada | Normalización NFKC y de guiones antes de buscar, en TS y en SQL (`00066`) | corregido | `src/lib/solicitud/pii.test.ts`, `tests/integration/pii-evasiones.test.ts` |
 | PATH-NORM | `/adm%69n/usuarios`, `/admin//usuarios`, `/ADMIN/usuarios` con otro rol | Astro decodifica la ruta antes del middleware; las mayúsculas no existen como ruta | defendido | `tests/e2e/examinador.spec.ts` |
-| ORIGEN | POST sin `Origin` ni `Referer` | `security.checkOrigin` y `SameSite=Lax` | defendido | [Mutaciones y CSRF](#mutaciones-y-csrf) |
+| ORIGEN | POST cross-origin (con `Origin` o `Referer` externo) o formulario cross-site sin `Origin` | `security.checkOrigin` de Astro (rechaza formularios cross-origin), `validarOrigenPeticion` y cookies `SameSite=Lax` (no se envían en POST cross-site; JSON fuerza preflight sin CORS) | defendido | [Mutaciones y CSRF](#mutaciones-y-csrf) |
 | URL de otro rol | Tripulación abre la consola, operadora abre la PWA | Middleware por ruta y RLS por separado | defendido | `tests/e2e/matriz-roles.spec.ts` |
 | Atrás tras logout | Botón atrás después de cerrar sesión | `Cache-Control: private, no-store` y redirección a `/login` | defendido | `tests/e2e/examinador.spec.ts` |
 | Doble envío | Doble clic en «Registrar solicitud» | Clave de idempotencia por operación | defendido | `tests/e2e/examinador.spec.ts` |
@@ -172,9 +170,10 @@ También quedan defendidos y con prueba previa: XSS almacenado (el único `set:h
 `app_metadata`), usuario inactivo con JWT vigente, cruce entre tripulaciones, reenvío del mismo UUID, lote máximo
 de 50 eventos, `service_role` solo en servidor, errores sin detalles internos y enumeración de cuentas en el login.
 
-Las migraciones `00064` a `00070` están probadas en la base local. Aplicarlas en Supabase de producción es una
-decisión del dueño (trabajo humano, ver [despliegue](despliegue.md)). Mientras no se apliquen, en producción
-solo rigen las defensas de la aplicación: la cota superior de hora, el tope de cuerpo y SYNC-DEPTH.
+Las migraciones `00064` a `00070` están probadas en la base local; el dueño reportó haberlas aplicado en producción
+el 5-dic-2026, pero no se inspeccionó la base para verificarlo. No hay confirmación de `00071` a `00075`. Hasta
+verificar el historial en la base, el alcance efectivo en producción sigue sin acreditarse; no se infiere la
+presencia de esas defensas solo por el código o por el reporte de aplicación.
 
 ## Riesgos residuales
 
@@ -206,19 +205,8 @@ No des por cumplido el gate con un reporte fallido, faltante o sin páginas rast
 solo indica que no se observaron alertas medias ni altas en el tráfico cubierto; conserva las pruebas de
 roles y RLS y la revisión manual como evidencia separada.
 
-## Evidencia de staging
+## Evidencia remota
 
-**Baseline de staging pendiente.** Ejecuta el [baseline remoto](#baseline-contra-staging) solo contra el origen
-aprobado de staging. No uses un reporte local como evidencia de staging. Consulta la
-[guía de staging](configuracion-staging.md#ejecutar-las-pruebas-de-staging).
-
-Registra aquí fecha UTC, commit, origen, rutas públicas cubiertas, imagen y digest, código de salida, conteo de
-alertas por riesgo y su revisión. Archiva `report.html`, `report.json` y los estados en `http-status.txt` en
-el espacio privado del equipo, depurados de secretos. Agrega el enlace y el veredicto, no los archivos, a este
-registro. Exige cobertura HTTP 200 en el origen aprobado y cero alertas medias o altas para declarar el gate.
-
-Para respaldar la evidencia operativa de los SLA, conserva también el resultado de CP-16, las pruebas de roles
-/RLS (incluida la asignación de tripulación para SLA-02) y la revisión de que la exportación agregada de SLA-03
-no identifique a nadie. Registra la autorización de acceso al artefacto y el resultado del checksum del ensayo
-CP-15 para SLA-01, sin adjuntar dumps ni claves. Vincula los resúmenes de
-[rendimiento y continuidad](rendimiento.md#archivo-de-evidencia-de-staging).
+No hay un baseline remoto: D-124 descartó staging y no se ejecutó un análisis contra producción. El baseline local
+está descrito arriba y no acredita las cabeceras, rutas, roles ni RLS desplegados. Una nueva decisión y un destino
+aislado autorizado son requisitos previos para cualquier evidencia remota; CP-15 sigue sin acreditarse.

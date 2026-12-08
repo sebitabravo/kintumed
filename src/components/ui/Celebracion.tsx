@@ -37,11 +37,21 @@ export default function Celebracion({ visible, titulo, detalle, fase, onCerrar }
 
   if (!visible) return null;
 
+  const enfocarEscena = (elemento: HTMLDivElement | null) => {
+    if (!elemento || typeof window === "undefined") return;
+    const reducido =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    elemento.scrollIntoView?.({ behavior: reducido ? "auto" : "smooth", block: "nearest" });
+  };
+
   return (
     <div
+      ref={enfocarEscena}
       class="bloque bloque-3 flex flex-col gap-3 rounded-surface sombra-suave border border-hairline bg-canvas p-4"
       role="status"
     >
+      <div class="flex max-w-full justify-center overflow-hidden">
       <div class="celebracion-escena" data-fase={disparada ?? "reposo"}>
         <svg class="ruta" viewBox="55 155 585 370" aria-hidden="true" focusable="false">
           <path
@@ -66,6 +76,7 @@ export default function Celebracion({ visible, titulo, detalle, fase, onCerrar }
           <circle class="rueda" cx="56" cy="33" r="6" />
           <circle class="cubo" cx="56" cy="33" r="2" />
         </svg>
+      </div>
       </div>
       <p class="flex min-h-11 items-center gap-2 text-base font-semibold text-ink">
         <svg

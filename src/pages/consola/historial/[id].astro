@@ -10,17 +10,20 @@ import Vacio from "@/components/ui/Vacio.astro";
 import { ENLACE, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { formatearFechaHora, puedeVerHistorial } from "@/lib/solicitud/historial";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
 import { cargarHistorialSolicitud, type HistorialCargado } from "@/lib/supabase/historial";
 
 const { supabase, user } = Astro.locals;
 const autorizado = user ? puedeVerHistorial(user.rol) : false;
 const id = Astro.params.id ?? "";
 const idValido = z.uuid().safeParse(id).success;
+const rutaActual = `/consola/historial/${encodeURIComponent(id)}`;
 
 let historial: HistorialCargado | null = null;
 let errorCarga = false;
 
-if (!autorizado) Astro.response.status = 403;
+if (!user || !autorizado) Astro.response.status = 403;
 else if (!idValido) Astro.response.status = 404;
 else {
   const resultado = await cargarHistorialSolicitud(supabase, id);
@@ -28,11 +31,27 @@ else {
   else if (!resultado.ok) {
     Astro.response.status = 500;
     errorCarga = true;
-  } else historial = resultado.historial;
+  } else {
+    try {
+      await registrarAcceso(crearClienteAdmin(), {
+        usuarioId: user.id,
+        accion: "consulta_historial",
+        recurso: rutaActual,
+        resultado: "exito",
+        ip: direccionCliente(Astro),
+        userAgent: Astro.request.headers.get("user-agent"),
+        ocurridoEn: new Date(),
+      });
+      historial = resultado.historial;
+    } catch {
+      console.error("[consola/historial] auditoria_acceso no disponible");
+      Astro.response.status = 500;
+      errorCarga = true;
+    }
+  }
 }
 Astro.response.headers.set("Cache-Control", "private, no-store");
 
-const rutaActual = `/consola/historial/${encodeURIComponent(id)}`;
 const DESCRIPCION =
   "Solo lectura. Consulte los eventos registrados y cuándo se recibieron.";
 const estadoDistinto = Boolean(

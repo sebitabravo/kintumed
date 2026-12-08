@@ -97,7 +97,7 @@ verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
 - **RF-07:** el alta comprueba las marcas de ocurrencia y recepción; el despacho comprueba el orden por ocurrencia.
   La migración `00038_marcas_de_tiempo_evento.sql` usa `clock_timestamp()`; no es una prueba.
 - **RF-34:** `pwa-kin016.spec.ts` y `fat.spec.ts` cubren el manifiesto, los íconos, el service worker y la FAT a 360 px.
-  Sigue Parcial: falta añadir la PWA a inicio, abrirla y recorrer la FAT con toques en un iPhone físico.
+  Sigue Parcial: falta instalar la PWA en Android 10 o superior con Chrome y probar la consola en Edge de escritorio.
 - **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
   `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
 - **RNF-04:** la guía de despliegue está en [despliegue](despliegue.md) y la semilla fija de `scripts/seed/` regenera el
@@ -135,7 +135,8 @@ a `/consola/solicitudes`.
   de `select:not([multiple])`; la corrección se verificó en producción.
 - La consola solo mostró errores del widget de feedback de Vercel, bloqueado por la CSP y ajeno a la aplicación.
 
-No se usó un iPhone físico ni se probó añadir la PWA a su pantalla de inicio.
+El simulador iOS no acredita el piloto definido para Android con Chrome. Sigue pendiente instalar la PWA en Android
+10 o superior y probar la consola en Edge de escritorio.
 
 ### Cómo localizar los casos de rechazo y reversión
 
@@ -181,7 +182,7 @@ No se usó un iPhone físico ni se probó añadir la PWA a su pantalla de inicio
 | CP-03 | E2E | Clave 4: dos intentos sin cama y uno aceptado; destino final = recinto que aceptó | KIN-009 |
 | CP-04 | Integración | Dos operadoras despachan el mismo móvil: una transacción confirma, la otra falla | KIN-014 |
 | CP-05 | E2E | Despachar y abrir FAT en la PWA: muestra datos sin digitarlos | KIN-015 |
-| CP-06 | Unitaria | Registrar «entrega» antes de «llegada»: transición rechazada por la máquina de estados | KIN-015 |
+| CP-06 | Integración | Rechazar «entrega» antes de «llegada» | KIN-015 |
 | CP-07 | Unitaria | Glasgow 18 y SAT 120: ambos rechazados con mensaje de rango | KIN-019 |
 | CP-08 | Sin conexión | Desconectar, registrar 3 hitos + 2 controles + entrega, reconectar: todo sincronizado ≤ 60 s | KIN-023 |
 | CP-09 | API | Enviar el mismo lote dos veces: segunda respuesta «duplicados», sin filas nuevas | KIN-018 |
@@ -253,7 +254,7 @@ Los tres SLA son propuestas del equipo sujetas a la firma institucional del gate
 | EC-08 | Workflows de GitHub Actions | `.github/workflows/` | KIN-001, KIN-013 |
 | EC-09 | Generador y semilla de datos sintéticos | `scripts/seed/` con semilla fija | KIN-006 |
 | EC-10 | Diagramas del sistema | [SVG editables](diagramas/README.md), derivados del código | KIN-038 |
-| EC-11 | Runbooks, guía rápida y manual | `docs/operacion/` | KIN-031 |
+| EC-11 | Operación | Runbooks, guía PWA A4 y manual de usuario | KIN-031 |
 
 ## Puntos de control (gates G0 a G7)
 

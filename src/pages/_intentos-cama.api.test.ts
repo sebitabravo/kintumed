@@ -84,13 +84,15 @@ describe("POST /api/intentos-cama", () => {
 
   it("bloquea nombres como PII sin invocar RPC", async () => {
     const res = await intentosCamaPost(
-      crearContexto({ cuerpo: { ...INTENTO_VALIDO, receptorCargo: "nombre: Juan Pérez" } }),
+      crearContexto({ cuerpo: { ...INTENTO_VALIDO, receptorCargo: "nombre: Personal Sintético" } }),
     );
     expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({
+    const cuerpo = await res.json();
+    expect(cuerpo).toEqual({
       error: "posible_pii",
-      hallazgos: [{ campo: "receptorCargo", tipo: "nombre", fragmento: "Juan Pérez" }],
+      hallazgos: [{ campo: "receptorCargo", tipo: "nombre" }],
     });
+    expect(JSON.stringify(cuerpo)).not.toContain("Personal Sintético");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

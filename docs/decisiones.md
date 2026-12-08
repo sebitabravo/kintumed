@@ -147,6 +147,9 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-132 | HSTS en la app, código de soporte `X-Request-Id` y Dependabot con 3 días de espera. | ASVS V14.4.5, V7.4.1 y V14.2.1. | [Dueño, 2026-12-05](#d-132) |
 | D-133 | La consola cierra la sesión tras 30 minutos sin actividad, con aviso de 60 segundos. | Estaciones compartidas del hospital. | [Dueño, 2026-12-05](#d-133) |
 | D-134 | Historial y FAT imprimibles con `@media print`, sin librerías ni ruta nueva. | Respaldo en papel del traslado. | [Dueño, 2026-12-05](#d-134) |
+| D-135 | Alta opcional de edad y previsión sintéticas. | Anexo E; sin datos reales. | [Dueño, 2026-12-06](#d-135) |
+| D-136 | Recuperación por correo. | SMTP prod lo configura el dueño. | [Dueño, 2026-12-06](#d-136) |
+| D-137 | Marca origen papel; conserva hora de digitalización. | Informe 2, RB-01/04. | [Dueño, 2026-12-06](#d-137) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -451,7 +454,8 @@ deja por escrito la diferencia.
 migraciones, variables y cron, y se pausa por inactividad igual que producción. Consecuencias: CP-15 (restauración
 en staging) y la línea base de ZAP en staging quedan sin acreditar; la restauración se ensaya contra la base local
 (`docs/operacion/runbooks.md`), lo que no acredita RPO ni RTO de producción. Las migraciones nuevas se prueban en
-local y se aplican a producción una por una, con respaldo previo (`docs/TODO-de-la-IA.md`).
+local y se aplican a producción una por una, con respaldo previo (`docs/TODO-de-la-IA.md`). Esta decisión deja sin
+efecto para el piloto la referencia a staging de D-34.
 
 ### D-125
 
@@ -482,7 +486,11 @@ El Informe 2 (Tabla 32) prometía una lista OWASP ASVS nivel 1 «completa y arch
 [`docs/asvs-l1.md`](asvs-l1.md) evalúa los 127 requisitos L1 de ASVS 4.0.3, tomados del CSV oficial: 55 cumplen,
 34 parciales, 11 no cumplen y 27 no aplican, con evidencia. Los incumplimientos son riesgos residuales conocidos
 (`docs/seguridad.md`). La Ley 21.855 (publicada el 23-nov-2026) posterga la vigencia de la Ley 21.719 al
-15-oct-2027; el Informe 2 decía 1-dic-2026. Falta confirmar la fecha en el Diario Oficial.
+15-oct-2027; el Informe 2 decía 1-dic-2026. La fecha y el texto se cotejaron con la
+[Ley 21.855 en BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520) y el
+[Diario Oficial del 23-nov-2026][diario-oficial-ley-21855].
+
+[diario-oficial-ley-21855]: https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf
 
 ### D-129
 
@@ -550,6 +558,38 @@ El historial de una solicitud y la FAT tienen «Imprimir registro» (`window.pri
 ocultan el menú, los formularios y los botones, y el papel muestra el folio o el número de FAT, la fecha de impresión
 y el aviso no clínico (RF-21, D-122). No hay ruta nueva: el historial ya muestra solo lo que cada rol puede leer
 según la Tabla 20.
+
+### D-135
+
+El dueño autorizó en chat el 6-dic-2026 agregar al alta piloto los campos opcionales `paciente.edad` y
+`paciente.prevision`, que ya existían en el esquema pero no se capturaban. Solo admiten valores inventados para casos
+sintéticos. La aplicación rechaza RUN y nombres en previsión tanto en el navegador, el endpoint como la RPC; nunca
+admite nombres, apellidos, RUN/RUT ni filas de la planilla. Si el código sintético ya tiene edad o previsión, una
+alta posterior puede completarlos si están vacíos, pero no reemplazarlos por valores distintos. La previsión se toma
+del Informe 2, no de una columna de la planilla. Esta decisión no habilita uso clínico ni datos reales (G0).
+
+### D-136
+
+El dueño pidió en chat el 6-dic-2026 resolver las brechas pendientes de los informes, incluida la recuperación por
+correo y el aviso `password_changed`. Kintumed ofrece solicitud con respuesta genérica para evitar enumerar cuentas,
+enlace de un solo uso verificado por `token_hash`; el GET solo presenta una confirmación y el POST explícito verifica
+el OTP para evitar que un prefetch de correo lo consuma. Luego usa un sello HMAC de 15 minutos ligado al usuario,
+cambio de clave, auditoría y cierre de sesiones. El SMTP por defecto de Supabase no es suficiente: el dueño configura
+un proveedor, la plantilla y el remitente en el proyecto remoto, y verifica el envío de recuperación y de cambio de
+clave antes de dar esta función por disponible en producción. No guardar claves SMTP en el repositorio ni enviarlas
+al agente.
+La decisión D-131 sigue vigente para creación de cuentas, contraseñas temporales y restablecimiento administrativo;
+esta decisión añade el autoservicio por correo cuando el SMTP esté listo.
+
+### D-137
+
+El dueño autorizó en chat el 6-dic-2026 completar el flujo de «registro diferido» que el Informe 2 nombra en la
+Tabla 40, RB-01 y RB-04. El formulario de alta permite marcar `solicitud_traslado.registro_diferido` solo cuando se
+digitaliza una solicitud recibida en papel durante una contingencia; el detalle muestra esa marca y el evento de alta
+la conserva para auditoría e idempotencia. `recibida_en` y `creada_en` siguen usando la hora del servidor al
+digitalizar: no se pide ni se inventa una hora de papel, no se reconstruyen eventos previos y no se reutiliza
+`via_ingreso` como indicador. El flujo sigue limitado a casos sintéticos y no habilita uso clínico ni datos reales
+(G0 pendiente).
 
 ## Aclaraciones por resolver
 

@@ -10,3 +10,8 @@ export const esquemaCodigoSegundoFactor = z.object({
 export function claveSegundoFactor(usuarioId: string, claveHmac: string): string {
   return `mfa:${createHmac("sha256", claveHmac).update(usuarioId).digest("hex")}`;
 }
+
+// Contador propio para solicitudes de recuperación: evita abuso de correo sin bloquear el login con clave.
+export function claveRecuperacion(correo: string, claveHmac: string): string {
+  return `recuperacion:${createHmac("sha256", claveHmac).update(correo.trim().toLowerCase()).digest("hex")}`;
+}

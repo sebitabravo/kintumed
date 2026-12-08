@@ -1,32 +1,47 @@
 ---
 // Gráfico presentacional del desglose KPI-P5 (T6/S2). Repite exactamente el conteo ya publicado por
-// calcularKpis en la tabla; no agrega ni calcula nada. Una fila suprimida por RNF-12 no dibuja barra
-// ni cifra: solo aparece en la leyenda con su etiqueta de estado.
+// calcularKpis en la tabla; no agrega ni calcula nada. Barras horizontales ordenadas por conteo
+// descendente para soportar todas las claves del catálogo sin solapar etiquetas ni cifras.
+// Una fila suprimida por RNF-12 no dibuja barra ni cifra: muestra solo su etiqueta de estado.
+import { calcularMarcasEscala } from "@/lib/kpi/geometria-grafico";
 import type { DesgloseDespachoClave } from "@/lib/kpi/indicadores";
 
 interface Props {
   filas: readonly DesgloseDespachoClave[];
+  periodoTexto?: string;
 }
 
-const { filas } = Astro.props;
+const { filas, periodoTexto } = Astro.props;
 
-const ANCHO = 370;
-const BASE = 150;
-const BARRA_MAX = 132;
-const BARRA_ANCHO = 56;
-// Aire real bajo la línea base: con ALTO = 160 y etiquetas en ALTO - 2, el descensor de la fuente
-// quedaba recortado por el borde del viewBox y pegado a la leyenda (T6, defecto visual del gráfico).
-const ALTO = 176;
-const ETIQUETA_EJE_Y = ALTO - 10;
+const ANCHO = 600;
+const ETIQUETA_X = 148;
+const BARRA_X = 160;
+const BARRA_MAX = 330;
+const BARRA_ALTO = 20;
+const ALTO_FILA = 34;
+const MARGEN_VERTICAL = 10;
+const ALTO_EJE = 22;
 
 const visibles = filas.filter((fila) => fila.estado === "visible");
+const ordenadas = [
+  ...visibles.toSorted((a, b) => (b.conteo ?? 0) - (a.conteo ?? 0)),
+  ...filas.filter((fila) => fila.estado !== "visible"),
+];
 const maximo = Math.max(...visibles.map((fila) => fila.conteo ?? 0), 1);
-const paso = (ANCHO - 10) / filas.length;
-const centro = (indice: number): number => 10 + paso * (indice + 0.5);
+const EJE_Y = MARGEN_VERTICAL + ordenadas.length * ALTO_FILA + 2;
+const ALTO = EJE_Y + ALTO_EJE;
+const marcasEscala = calcularMarcasEscala(maximo);
 
-const codigoDe = (etiqueta: string): string => etiqueta.split(" · ")[0] ?? etiqueta;
 const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
   estado === "suprimido_rnf12" ? "Suprimido (RNF-12)" : "Sin datos";
+
+const etiquetaCorta = (etiqueta: string): string =>
+  etiqueta.length > 22 ? `${etiqueta.slice(0, 21)}…` : etiqueta;
+
+const resumenLatencia = (fila: DesgloseDespachoClave): string =>
+  fila.estado === "visible" && fila.p50Min !== null && fila.p90Min !== null
+    ? `P50 ${fila.p50Min} min · P90 ${fila.p90Min} min`
+    : "";
 ---
 
 {visibles.length > 0 && (
@@ -37,44 +52,85 @@ const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
       aria-label="Solicitudes despachadas por clave de traslado en el período"
       class="h-auto w-full max-w-2xl"
     >
-      <line x1="10" x2={ANCHO - 10} y1={BASE} y2={BASE} stroke="var(--color-hairline)" />
-      {filas.map((fila, indice) => {
-        const x = centro(indice);
+      {marcasEscala.map((marca) => {
+        const x = BARRA_X + Math.round((marca / maximo) * BARRA_MAX);
+        return (
+          <line
+            x1={x}
+            x2={x}
+            y1={MARGEN_VERTICAL}
+            y2={EJE_Y}
+            stroke="var(--color-hairline)"
+            stroke-dasharray={marca === 0 ? undefined : "3 3"}
+          />
+        );
+      })}
+      <line
+        x1={BARRA_X}
+        x2={BARRA_X + BARRA_MAX}
+        y1={EJE_Y}
+        y2={EJE_Y}
+        stroke="var(--color-hairline)"
+      />
+      {ordenadas.map((fila, indice) => {
+        const filaTop = MARGEN_VERTICAL + indice * ALTO_FILA;
+        const centroY = filaTop + ALTO_FILA / 2;
+        const barraY = centroY - BARRA_ALTO / 2;
         if (fila.estado !== "visible") {
           return (
             <g>
+              <title>{`${fila.etiquetaClave}: ${textoEstado(fila.estado)}`}</title>
+              <text
+                x={ETIQUETA_X}
+                y={centroY + 4}
+                text-anchor="end"
+                font-size="12"
+                fill="var(--color-muted)"
+              >
+                {etiquetaCorta(fila.etiquetaClave)}
+              </text>
               <line
-                x1={x - 4}
-                x2={x + 4}
-                y1={BASE - 1}
-                y2={BASE - 1}
+                x1={BARRA_X + 6}
+                x2={BARRA_X + 14}
+                y1={centroY}
+                y2={centroY}
                 stroke="var(--color-muted)"
                 stroke-width="2"
               />
-              <text x={x} y={BASE - 8} text-anchor="middle" font-size="11" fill="var(--color-muted)">
+              <text x={BARRA_X + 22} y={centroY + 4} font-size="11" fill="var(--color-muted)">
                 {textoEstado(fila.estado)}
               </text>
             </g>
           );
         }
         const conteo = fila.conteo ?? 0;
-        const altura = (conteo / maximo) * BARRA_MAX;
+        const anchoBarra = Math.max(4, Math.round((conteo / maximo) * BARRA_MAX));
+        const latencia = resumenLatencia(fila);
         return (
           <g>
+            <title>{latencia ? `${fila.etiquetaClave}: ${conteo} (${latencia})` : `${fila.etiquetaClave}: ${conteo}`}</title>
+            <text
+              x={ETIQUETA_X}
+              y={centroY + 4}
+              text-anchor="end"
+              font-size="12"
+              fill="var(--color-ink)"
+            >
+              {etiquetaCorta(fila.etiquetaClave)}
+            </text>
             <rect
-              x={x - BARRA_ANCHO / 2}
-              y={BASE - altura}
-              width={BARRA_ANCHO}
-              height={altura}
+              x={BARRA_X}
+              y={barraY}
+              width={anchoBarra}
+              height={BARRA_ALTO}
               fill="var(--color-brand-soft)"
               stroke="var(--color-brand)"
               stroke-width="1.5"
               rx="4"
             />
             <text
-              x={x}
-              y={BASE - altura - 8}
-              text-anchor="middle"
+              x={BARRA_X + anchoBarra + 8}
+              y={centroY + 4}
               font-size="12"
               fill="var(--color-ink)"
               class="tabular-nums"
@@ -84,26 +140,42 @@ const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
           </g>
         );
       })}
-      {filas.map((fila, indice) => (
-        <text x={centro(indice)} y={ETIQUETA_EJE_Y} text-anchor="middle" font-size="12" fill="var(--color-muted)">
-          {codigoDe(fila.etiquetaClave)}
-        </text>
-      ))}
+      {marcasEscala.map((marca) => {
+        const x = BARRA_X + Math.round((marca / maximo) * BARRA_MAX);
+        return (
+          <text
+            x={x}
+            y={EJE_Y + 14}
+            text-anchor="middle"
+            font-size="11"
+            fill="var(--color-muted)"
+            class="tabular-nums"
+          >
+            {marca}
+          </text>
+        );
+      })}
     </svg>
     <figcaption class="text-label text-body">
-      <span class="font-medium text-ink">Leyenda:</span> solicitudes despachadas por clave de traslado en el
-      período.
+      <span class="font-medium text-ink">Leyenda:</span> solicitudes despachadas por clave de traslado
+      {periodoTexto ? ` (${periodoTexto})` : " en el período"}.
       <ul class="mt-1 space-y-0.5">
-        {filas.map((fila) => (
-          <li>
-            {fila.etiquetaClave}:{" "}
-            {fila.estado === "visible" ? (
-              <span class="tabular-nums text-ink">{fila.conteo}</span>
-            ) : (
-              <span>{textoEstado(fila.estado)}</span>
-            )}
-          </li>
-        ))}
+        {ordenadas.map((fila) => {
+          const latencia = resumenLatencia(fila);
+          return (
+            <li>
+              {fila.etiquetaClave}:{" "}
+              {fila.estado === "visible" ? (
+                <>
+                  <span class="tabular-nums text-ink">{fila.conteo}</span>
+                  {latencia && <span class="text-muted">{` · ${latencia}`}</span>}
+                </>
+              ) : (
+                <span>{textoEstado(fila.estado)}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </figcaption>
   </figure>

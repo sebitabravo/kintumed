@@ -10,9 +10,12 @@ export type AccionAuditada =
   | "login"
   | "login_bloqueado"
   | "acceso_denegado"
+  | "consulta_historial"
   | "cierre_mes"
   | "usuario_clave_restablecida"
   | "usuario_clave_cambiada"
+  | "recuperacion_solicitada"
+  | "recuperacion_confirmada"
   | "mfa_verificar"
   | "mfa_alta"
   | "mfa_baja";

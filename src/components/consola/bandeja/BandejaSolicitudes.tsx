@@ -18,7 +18,16 @@ import {
 } from "@/lib/solicitud/bandeja";
 import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
-import { ANILLO_FOCO, CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_SECUNDARIO, CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
+import LimiteErrorIsla from "@/components/ui/LimiteErrorIsla";
+import { emitirToast } from "@/components/ui/toast";
+import {
+  esLecturaObsoleta,
+  formatearFrescura,
+  guardarPreferenciaSonido,
+  leerPreferenciaSonido,
+  reproducirAvisoSonoro,
+} from "@/lib/consola/aviso-sonoro";
 import { crearClienteRealtime } from "@/lib/supabase/client";
 
 interface Props {
@@ -128,10 +137,12 @@ const EnlaceDetalle = ({
   fila,
   rol,
   apilado = false,
+  estirarTarjeta = false,
 }: {
   fila: FilaBandeja;
   rol: UserRole;
   apilado?: boolean;
+  estirarTarjeta?: boolean;
 }) => {
   const enlace = enlaceDetalle(fila, rol);
   const historial = puedeVerHistorial(rol) ? enlaceHistorial(fila) : null;
@@ -147,7 +158,7 @@ const EnlaceDetalle = ({
         <a
           href={enlace}
           aria-label={`${etiqueta} de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${estirarTarjeta ? " after:absolute after:inset-0" : ""}`}
         >
           {etiqueta}
         </a>
@@ -158,7 +169,7 @@ const EnlaceDetalle = ({
         <a
           href={historial}
           aria-label={`Ver historial de la solicitud ${fila.folio}`}
-          class={`${ENLACE} whitespace-nowrap font-semibold`}
+          class={`${ENLACE} whitespace-nowrap font-semibold${estirarTarjeta ? " relative z-10" : ""}`}
         >
           Ver historial
         </a>
@@ -192,7 +203,21 @@ const AvisoSuspensiones = ({ suspensiones }: { suspensiones: SuspensionPendiente
   </section>
 );
 
-export default function BandejaSolicitudes({
+const COLOR_PUNTO_VIVO: Record<EstadoVivo, string> = {
+  activo: "bg-finished-accent",
+  conectando: "bg-pending-accent",
+  inactivo: "bg-alert-accent",
+};
+
+export default function BandejaSolicitudes(props: Props) {
+  return (
+    <LimiteErrorIsla nombreSeccion="la bandeja de solicitudes">
+      <BandejaSolicitudesInterna {...props} />
+    </LimiteErrorIsla>
+  );
+}
+
+function BandejaSolicitudesInterna({
   filas: filasIniciales,
   total: totalInicial,
   pagina: paginaInicial,
@@ -209,10 +234,24 @@ export default function BandejaSolicitudes({
   const [estadoVivo, setEstadoVivo] = useState<EstadoVivo>("conectando");
   const [anuncioCambios, setAnuncioCambios] = useState("");
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
+  const [actualizando, setActualizando] = useState(false);
+  const [sonidoActivo, setSonidoActivo] = useState(false);
+  const [relojMs, setRelojMs] = useState(() => Date.now());
   const [errorActualizacion, setErrorActualizacion] = useState<string | null>(null);
   const filasActuales = useRef(filasIniciales);
+  const suspensionesPrevias = useRef(suspensionesIniciales.length);
+  const sonidoActivoRef = useRef(false);
+  const recargarRef = useRef<(() => Promise<void>) | null>(null);
   const secuencia = useRef(0);
   const enVuelo = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const preferencia = leerPreferenciaSonido();
+    sonidoActivoRef.current = preferencia;
+    setSonidoActivo(preferencia);
+    const reloj = setInterval(() => setRelojMs(Date.now()), 60_000);
+    return () => clearInterval(reloj);
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
@@ -228,6 +267,7 @@ export default function BandejaSolicitudes({
       enVuelo.current?.abort();
       const controlador = new AbortController();
       enVuelo.current = controlador;
+      setActualizando(true);
       try {
         const parametros = new URLSearchParams(consulta);
         parametros.set("pagina", String(pagina));
@@ -240,11 +280,21 @@ export default function BandejaSolicitudes({
         const cuerpo = (await respuesta.json()) as RespuestaBandeja;
         if (actual !== secuencia.current) return;
         const cambios = resumenCambios(filasActuales.current, cuerpo.filas);
+        const nuevasSuspensiones = cuerpo.suspensiones.length > suspensionesPrevias.current;
         filasActuales.current = cuerpo.filas;
+        suspensionesPrevias.current = cuerpo.suspensiones.length;
+        if (sonidoActivoRef.current) {
+          if (nuevasSuspensiones) reproducirAvisoSonoro("urgente");
+          else if (cambios > 0) reproducirAvisoSonoro("cambio");
+        }
         if (temporizadorAnuncio) clearTimeout(temporizadorAnuncio);
         if (cambios > 0) {
+          const textoCambios = cambios === 1
+            ? "1 solicitud nueva o cambiada"
+            : `${cambios} solicitudes nuevas o cambiadas`;
           temporizadorAnuncio = setTimeout(() => {
-            setAnuncioCambios(`${cambios} solicitudes nuevas o cambiadas`);
+            setAnuncioCambios(textoCambios);
+            emitirToast(textoCambios, nuevasSuspensiones ? "alerta" : "info");
           }, 250);
         } else {
           setAnuncioCambios("");
@@ -254,7 +304,9 @@ export default function BandejaSolicitudes({
         setTotal(cuerpo.total);
         setPagina(cuerpo.pagina);
         setPaginas(cuerpo.paginas);
-        setActualizadoEn(new Date());
+        const instante = new Date();
+        setActualizadoEn(instante);
+        setRelojMs(instante.getTime());
         setErrorActualizacion(null);
       } catch {
         if (controlador.signal.aborted) return;
@@ -262,9 +314,13 @@ export default function BandejaSolicitudes({
           "No se pudo actualizar la bandeja. Se muestra la última información disponible.",
         );
       } finally {
-        if (enVuelo.current === controlador) enVuelo.current = null;
+        if (enVuelo.current === controlador) {
+          enVuelo.current = null;
+          setActualizando(false);
+        }
       }
     };
+    recargarRef.current = recargar;
 
     const programarRecarga = (): void => {
       if (temporizadorRecarga) clearTimeout(temporizadorRecarga);
@@ -320,7 +376,12 @@ export default function BandejaSolicitudes({
         .channel(`bandeja-${rol}`)
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "solicitud_traslado" },
+          { event: "INSERT", schema: "public", table: "solicitud_traslado" },
+          programarRecarga,
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "solicitud_traslado" },
           programarRecarga,
         )
         .on(
@@ -366,37 +427,76 @@ export default function BandejaSolicitudes({
     };
   }, [consulta, pagina, rol]);
 
+  const alternarSonido = () => {
+    const siguiente = !sonidoActivo;
+    sonidoActivoRef.current = siguiente;
+    setSonidoActivo(siguiente);
+    guardarPreferenciaSonido(siguiente);
+    if (siguiente) reproducirAvisoSonoro("cambio");
+  };
+
   const estadoVivoTexto = mensajeEstadoVivo(estadoVivo);
 
   const sinFilas = filas.length === 0;
-  const ahora = new Date();
+  const ahora = new Date(relojMs);
+  const lecturaObsoleta = esLecturaObsoleta(actualizadoEn ? actualizadoEn.getTime() : null, relojMs);
 
   return (
     <section id="bandeja-solicitudes" class="space-y-4" aria-labelledby="bandeja-titulo-lista">
       {suspensiones.length > 0 ? <AvisoSuspensiones suspensiones={suspensiones} /> : null}
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="bandeja-titulo-lista" class="text-heading-medium font-semibold text-ink">
           Solicitudes
         </h2>
-        <p data-testid="bandeja-estado-vivo" role="status" class="text-base text-body">
-          {estadoVivoTexto}
-        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p data-testid="bandeja-estado-vivo" role="status" class="inline-flex items-center gap-2 text-base text-body">
+            <span aria-hidden="true" class={`size-2.5 shrink-0 rounded-full ${COLOR_PUNTO_VIVO[estadoVivo]}`} />
+            {estadoVivoTexto}
+          </p>
+          <button
+            type="button"
+            disabled={actualizando}
+            aria-busy={actualizando || undefined}
+            onClick={() => void recargarRef.current?.()}
+            class={BOTON_SECUNDARIO}
+          >
+            {actualizando ? "Actualizando…" : "Actualizar"}
+          </button>
+          <button
+            type="button"
+            aria-pressed={sonidoActivo}
+            onClick={alternarSonido}
+            class={BOTON_SECUNDARIO}
+          >
+            {sonidoActivo ? "Sonido activo" : "Avisos sonoros"}
+          </button>
+        </div>
       </div>
       <p data-testid="bandeja-resumen-cambios" role="status" aria-live="polite" class="sr-only">
         {anuncioCambios}
       </p>
       {actualizadoEn ? (
-        <p data-testid="bandeja-actualizado" class="text-caption text-body">
-          Actualizado: {FORMATO_HORA.format(actualizadoEn)}
+        <p data-testid="bandeja-actualizado" class="flex flex-wrap items-center gap-2 text-caption text-body">
+          <span>
+            Actualizado: {FORMATO_HORA.format(actualizadoEn)} ({formatearFrescura(actualizadoEn.getTime(), relojMs)})
+          </span>
+          {lecturaObsoleta ? (
+            <span class="inline-flex rounded-pill border border-pending-accent bg-pending-background px-2.5 py-0.5 text-caption font-medium text-ink">
+              Lectura con más de 2 min; use Actualizar
+            </span>
+          ) : null}
         </p>
       ) : null}
       {errorActualizacion ? (
-        <p
+        <div
           role="alert"
-          class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink"
         >
-          {errorActualizacion}
-        </p>
+          <p>{errorActualizacion}</p>
+          <button type="button" onClick={() => void recargarRef.current?.()} class={BOTON_SECUNDARIO}>
+            Reintentar
+          </button>
+        </div>
       ) : null}
       {sinFilas ? (
         <p class="rounded-control border border-input-border bg-surface-soft p-4 text-base text-ink">
@@ -557,7 +657,8 @@ export default function BandejaSolicitudes({
                 <li
                   key={fila.id}
                   data-testid={`bandeja-fila-${fila.id}`}
-                  class="rounded-surface border border-hairline bg-canvas p-4 sombra-suave"
+                  class="relative rounded-surface border border-hairline bg-canvas p-4 sombra-suave transition-colors
+                      hover:border-brand has-[a:focus-visible]:border-brand"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-base font-semibold tabular-nums text-ink">
@@ -607,7 +708,7 @@ export default function BandejaSolicitudes({
                     </div>
                   </dl>
                   <div class="mt-2 border-t border-hairline pt-2">
-                    <EnlaceDetalle fila={fila} rol={rol} />
+                    <EnlaceDetalle fila={fila} rol={rol} estirarTarjeta />
                   </div>
                 </li>
               );

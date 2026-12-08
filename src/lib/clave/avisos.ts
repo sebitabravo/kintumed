@@ -19,3 +19,28 @@ export const AVISOS_CAMBIO_CLAVE: Readonly<Record<string, string>> = {
 export function avisoCambioClave(codigo: string | null): string | undefined {
   return codigo !== null && Object.hasOwn(AVISOS_CAMBIO_CLAVE, codigo) ? AVISOS_CAMBIO_CLAVE[codigo] : undefined;
 }
+
+const AVISOS_RECUPERACION = {
+  solicitud_enviada: {
+    tipo: "exito",
+    texto: "Si el correo corresponde a una cuenta, recibirá un enlace. Revise su bandeja y el correo no deseado.",
+  },
+  datos_invalidos: { tipo: "error", texto: "Ingrese un correo electrónico válido." },
+  enlace_invalido: { tipo: "error", texto: "El enlace no es válido o venció. Solicite uno nuevo." },
+  sesiones_no_revocadas: {
+    tipo: "error",
+    texto: "La contraseña se actualizó, pero no se confirmó el cierre de las demás sesiones. Solicite otro enlace.",
+  },
+  cambio_actualizado_incompleto: {
+    tipo: "error",
+    texto:
+      "La contraseña se actualizó, pero no se completó el registro de seguridad. " +
+      "Inicie sesión y avise a la jefatura.",
+  },
+} as const;
+
+export function avisoRecuperacion(codigo: string | null) {
+  return codigo !== null && Object.hasOwn(AVISOS_RECUPERACION, codigo)
+    ? AVISOS_RECUPERACION[codigo as keyof typeof AVISOS_RECUPERACION]
+    : undefined;
+}

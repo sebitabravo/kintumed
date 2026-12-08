@@ -233,3 +233,40 @@ export const expectFocoVisibleYTeclado = async (
   expect(visitados.size, `navegación por Tab ${contexto}`).toBeGreaterThan(0);
   expect(sinIndicador, `controles sin indicador de foco visible ${contexto}`).toEqual([]);
 };
+
+export const expectSinSolapamientoControles = async (page: Page, contexto = ""): Promise<void> => {
+  const solapes = await page.evaluate((selector: string) => {
+    const cajas: Array<{ nombre: string; left: number; top: number; right: number; bottom: number }> = [];
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+      if (el.matches('a[href="#contenido"]')) continue;
+      const detailsCerrado = el.closest("details:not([open])");
+      if (detailsCerrado && el.closest("summary")?.parentElement !== detailsCerrado) continue;
+      const estilo = getComputedStyle(el);
+      if (estilo.display === "none" || estilo.visibility === "hidden" || estilo.opacity === "0") continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      const nombre = (el.getAttribute("aria-label") || el.textContent || el.tagName)
+        .trim().replace(/\s+/g, " ").slice(0, 30);
+      cajas.push({ nombre, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+    }
+    const hallazgos: string[] = [];
+    for (let i = 0; i < cajas.length; i += 1) {
+      const a = cajas[i]!;
+      for (let j = i + 1; j < cajas.length; j += 1) {
+        const b = cajas[j]!;
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x <= 1 || y <= 1) continue;
+        const areaInter = x * y;
+        const areaMenor = Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top));
+        if (areaMenor > 0 && areaInter / areaMenor > 0.12) {
+          hallazgos.push(`${a.nombre} <> ${b.nombre}`);
+          if (hallazgos.length >= 5) return hallazgos;
+        }
+      }
+    }
+    return hallazgos;
+  }, SELECTOR_CONTROLES);
+
+  expect(solapes, `controles interactivos solapados ${contexto}`).toEqual([]);
+};

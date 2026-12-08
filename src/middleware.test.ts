@@ -14,13 +14,19 @@ import { createSecurityHeaders } from "../astro.config.mjs";
 
 function expectSecurityHeaders(headers: Headers): void {
   expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
-  expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=(), payment=()");
+  expect(headers.get("Permissions-Policy")).toBe(
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), " +
+    "accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()",
+  );
+  expect(headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
   expect(headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
   expect(headers.get("X-Frame-Options")).toBe("DENY");
+  expect(headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
   expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   const csp = headers.get("Content-Security-Policy");
   expect(csp?.split("; ")).toEqual(expect.arrayContaining([
-    "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "frame-ancestors 'none'",
+    "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "worker-src 'self'",
+    "manifest-src 'self'", "frame-ancestors 'none'",
     "base-uri 'self'", "object-src 'none'", "form-action 'self'",
     "script-src 'self' 'unsafe-inline'", "script-src-attr 'none'", "style-src 'self' 'unsafe-inline'",
   ]));
@@ -46,6 +52,9 @@ describe("middleware helpers", () => {
       expect(esRutaPublica("/login")).toBe(true);
       expect(esRutaPublica("/login/")).toBe(true);
       expect(esRutaPublica("/api/auth/login")).toBe(true);
+      expect(esRutaPublica("/recuperar-clave")).toBe(true);
+      expect(esRutaPublica("/api/auth/recuperar-clave")).toBe(true);
+      expect(esRutaPublica("/auth/recuperacion")).toBe(true);
       // Sin endpoint /api/auth/callback en src/pages/api/auth (solo login/logout):
       // no debe quedar como ruta pública muerta.
       expect(esRutaPublica("/api/auth/callback")).toBe(false);
@@ -70,6 +79,7 @@ describe("middleware helpers", () => {
     it("reconoce activos estáticos y rutas internas de Astro", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
+      expect(esRutaPublica("/.well-known/security.txt")).toBe(true);
       expect(esRutaPublica("/manifest.webmanifest")).toBe(true);
       expect(esRutaPublica("/pwa/sin-conexion")).toBe(true);
       expect(esRutaPublica("/pwa/sin-conexion/")).toBe(true);
@@ -488,6 +498,19 @@ describe("onRequest middleware", () => {
     expect(resConsola.status).toBe(302);
     expect(contextoConsola.redirect).toHaveBeenCalledWith("/login");
     expect(mockNext).not.toHaveBeenCalled();
+  });
+
+  it("conserva no-referrer y no-store en la confirmación del enlace de recuperación", async () => {
+    const contexto = crearContexto("/recuperar-clave?token_hash=token-opaco&type=recovery");
+    mockNext = vi.fn(async () => new Response("confirmación", {
+      status: 200,
+      headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    }));
+
+    const respuesta = await onRequest(contexto, mockNext) as Response;
+
+    expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
+    expect(respuesta.headers.get("Referrer-Policy")).toBe("no-referrer");
   });
 
   it("redirige a /login cuando se accede a /pwa sin sesión", async () => {

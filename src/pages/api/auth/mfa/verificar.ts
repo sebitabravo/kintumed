@@ -7,6 +7,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente } from "@/lib/supabase/auditoria";
 import { auditarSegundoFactor, authNoDisponible, leerClaveHmacAuditoria } from "@/lib/supabase/mfa";
+import { COOKIE_RECUPERACION, validarSelloRecuperacion } from "@/lib/supabase/sello-recuperacion";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const MAX_BYTES_CODIGO = 4 * 1024;
@@ -27,7 +28,12 @@ export const POST: APIRoute = async (context) => {
 
   const usuario = locals.user;
   if (!usuario) return context.redirect("/login");
-  if (!segundoFactorPendiente(locals.mfa ?? SIN_MFA)) return context.redirect(obtenerRutaInicioPorRol(usuario.rol));
+
+  const enRecuperacion = Boolean(locals.sesionRecuperacion) ||
+    validarSelloRecuperacion(context.cookies?.get(COOKIE_RECUPERACION)?.value, usuario.id);
+  const destinoFinal = enRecuperacion ? "/cuenta/clave?recuperacion=1" : obtenerRutaInicioPorRol(usuario.rol);
+
+  if (!segundoFactorPendiente(locals.mfa ?? SIN_MFA)) return context.redirect(destinoFinal);
 
   const claveHmac = leerClaveHmacAuditoria();
   if (!claveHmac) return volver("servicio_no_disponible");
@@ -47,29 +53,41 @@ export const POST: APIRoute = async (context) => {
   }
 
   const { data: factores, error: errorFactores } = await locals.supabase.auth.mfa.listFactors();
-  const factor = factores?.totp.find((candidato) => candidato.status === "verified");
-  if (errorFactores || !factor) return volver("servicio_no_disponible");
+  const factoresVerificados = (factores?.totp ?? []).filter((candidato) => candidato.status === "verified");
+  if (errorFactores || factoresVerificados.length === 0) return volver("servicio_no_disponible");
 
-  const { error } = await locals.supabase.auth.mfa.challengeAndVerify({
-    factorId: factor.id,
-    code: datos.data.codigo,
-  });
-  if (error) {
+  // Si la cuenta está rotando factores TOTP, acepta el código de cualquiera de sus factores verificados.
+  let ultimoError: { status?: number } | null = null;
+  let verificado = false;
+  for (const factor of factoresVerificados) {
+    const { error } = await locals.supabase.auth.mfa.challengeAndVerify({
+      factorId: factor.id,
+      code: datos.data.codigo,
+    });
+    if (!error) {
+      verificado = true;
+      break;
+    }
+    ultimoError = error;
+    if (authNoDisponible(error)) break;
+  }
+
+  if (!verificado) {
     const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_verificar", resultado: "rechazo", contexto });
-    return volver(!auditado || authNoDisponible(error) ? "servicio_no_disponible" : "codigo_invalido");
+    return volver(!auditado || authNoDisponible(ultimoError) ? "servicio_no_disponible" : "codigo_invalido");
   }
 
   const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_verificar", resultado: "exito", contexto });
   if (!auditado) {
-    await locals.supabase.auth.signOut();
+    await locals.supabase.auth.signOut({ scope: "local" });
     return volver("servicio_no_disponible");
   }
   try {
     await confirmarExitoLogin(admin, recurso);
   } catch (error) {
     console.error("[auth/mfa] no se pudo confirmar el éxito del segundo factor", error);
-    await locals.supabase.auth.signOut();
+    await locals.supabase.auth.signOut({ scope: "local" });
     return volver("servicio_no_disponible");
   }
-  return context.redirect(obtenerRutaInicioPorRol(usuario.rol));
+  return context.redirect(destinoFinal);
 };

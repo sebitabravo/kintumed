@@ -1,7 +1,7 @@
 # Fe de erratas al Informe 2
 
 **Proyecto:** Kintumed (TIHI84, Proyecto de Título). **Informe:** Desarrollo e implementación del proyecto de título,
-entregado el 30 de septiembre de 2026. **Fecha de corte:** 5 de diciembre de 2026.
+entregado el 30 de septiembre de 2026. **Fecha de corte:** 7 de diciembre de 2026.
 
 Las siguientes afirmaciones del Informe 2 no coinciden con el producto en su estado actual. Cada entrada indica la
 ubicación en el informe (sección, tabla o fila), lo que dice, el estado real y la decisión o evidencia que lo respalda.
@@ -49,18 +49,20 @@ erratas se adjunta al informe; no reemplaza su texto.
 6. **Vigencia de la Ley 21.719.**
    - Ubicación: Tabla 36 (instrumentos jurídicos y éticos), filas de la Ley N.º 19.628 («a partir del 1 de diciembre de
      2026») y de la Ley N.º 21.719 («vigente desde el 1 de diciembre de 2026»).
-   - Estado real: la Ley N.º 21.855, publicada en el Diario Oficial el 23 de noviembre de 2026, posterga la vigencia de
-     la Ley N.º 21.719 al 15 de octubre de 2027. Antes de imprimir, cotejar la cita con el texto oficial en la
-     Biblioteca del Congreso Nacional.
-   - Evidencia: `docs/despliegue.md` (sección de cumplimiento, con la referencia a datos.bcn.cl, ley 21855).
+   - Estado real: la Ley N.º 21.855 posterga la entrada en vigencia al 15 de octubre de 2027 y amplía de tres a cinco
+     integrantes el Consejo Directivo. Texto y publicación del 23 de noviembre de 2026 cotejados con la
+     [BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520) y el
+     [Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf).
+   - Evidencia: `docs/decisiones.md` (D-127), `docs/despliegue.md` y `docs/sustentabilidad.md`.
 
 7. **CI y respaldo automáticos.**
    - Ubicación: Tabla 6, fila «Repositorio, CI/CD y respaldos»; Tabla 19, fila «Repositorio y GitHub Actions» («respaldo
      nocturno»); Tabla 21, fila «GitHub Actions → PostgreSQL» («Volcado nocturno»); §5.1.6, viñeta «Resultados sin
      maquillaje» («quedan registradas en el pipeline de CI/CD»).
    - Estado real: el CI se dispara a demanda (`workflow_dispatch`) mientras la cuenta no tenga minutos de GitHub
-     Actions. El respaldo nocturno está deshabilitado y se ejecuta a mano con `scripts/db/backup.sh`. La verificación
-     válida es local: `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las pruebas e2e.
+     Actions. El respaldo nocturno tiene un workflow cifrado con age, pendiente de habilitación. Se verificó
+     localmente el cifrado y la restauración de las 35 tablas del esquema `public`. Las pruebas se ejecutan
+     localmente con `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites de integración y E2E.
    - Evidencia: D-114; `.github/workflows/ci.yml`; `.github/workflows/backup.yml`.
 
 8. **Resultado esperado de CP-11.**
@@ -156,9 +158,140 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 21. **Incidente que impide continuar.**
     - Ubicación: Anexo A, Tabla 56 (`incidente`): «si impide continuar, dispara la suspensión (clave 16)».
-    - Estado real: el incidente se registra con el indicador, pero no dispara la suspensión. Queda pendiente.
-    - Evidencia: `src/lib/fat/incidente.ts`; `supabase/migrations/00045_incidente_sync.sql`; RF-37 en
-      `docs/trazabilidad.md`.
+    - Estado real: conforme al flujo alterno de CU-19, el incidente con ese indicador solicita la suspensión a
+      la operadora. La operadora verifica la situación y ejecuta la suspensión en consola (D-129).
+    - Evidencia: `supabase/migrations/00071_suspension_solicitada.sql`;
+      `tests/integration/suspension-solicitada.test.ts`; RF-37 en `docs/trazabilidad.md`.
+
+22. **Revisión cruzada de PR.**
+    - Ubicación: §5.1.6, regla de revisión por el otro integrante.
+    - Estado real: D-45 exige aprobación de otra persona, aunque permite al dueño hacer el merge administrativo. GitHub
+      registra #109, #119 y #184 creados y mergeados por Sebastián sin revisión formal; #144 fue creado por Luis y
+      mergeado por Sebastián, también sin revisión formal. #110 y #118 sí tienen aprobación de Sebastián después de
+      solicitar cambios; #139 solo tiene un comentario, no una aprobación. La revisión cruzada se acredita en parte,
+      no en todos los PR mencionados en la sección.
+    - Evidencia: D-45; [PR #109](https://github.com/sebitabravo/kintumed/pull/109), [#110](https://github.com/sebitabravo/kintumed/pull/110),
+      [#118](https://github.com/sebitabravo/kintumed/pull/118), [#119](https://github.com/sebitabravo/kintumed/pull/119),
+      [#139](https://github.com/sebitabravo/kintumed/pull/139), [#144](https://github.com/sebitabravo/kintumed/pull/144) y
+      [#184](https://github.com/sebitabravo/kintumed/pull/184).
+
+23. **Ruta de exportación.**
+    - Ubicación: §5.1.1 y Tablas 19 y 31.
+    - Dice: `/api/export`.
+    - Estado real: el endpoint de exportación agregada es `/api/exportacion`.
+    - Evidencia: `src/pages/api/exportacion.ts`.
+
+24. **Líneas base.**
+    - Ubicación: §6.3.1 y Tabla 42.
+    - Dice: líneas base `v0.1.0`, `v0.2.0`, `v0.3.0` y `v1.0.0`.
+    - Estado real: el repositorio remoto publica `v1.0.0`. Las tres líneas anteriores requieren identificar
+      el commit aprobado de cada hito antes de etiquetarlo.
+    - Evidencia: referencias del repositorio, verificadas con `git ls-remote --tags origin`, e historial en
+      `CHANGELOG.md`.
+
+25. **Tendencia de los indicadores (CU-11).**
+    - Ubicación: Tabla 76; descripción de la vista de indicadores.
+    - Dice: cada KPI se muestra «con su meta y su tendencia».
+    - Estado real: el candidato compara el período seleccionado con el período inmediatamente anterior de igual
+      duración y muestra la dirección de cambio para métricas con datos locales. KPI externos indican que no hay
+      serie local. Las tasas con menos de cinco observaciones comparables se suprimen para respetar RNF-12.
+    - Evidencia: `src/lib/kpi/tendencias.ts`; `src/pages/consola/indicadores.astro`.
+
+26. **Prueba de estrés de sincronización.**
+    - Ubicación: Tabla 9 (k6) y Tabla 32 (rampa hasta falla para `POST /api/sync`).
+    - Estado real: el candidato agrega una rampa k6 a `/api/sync`, acepta solo hitos del catálogo sin texto libre,
+      valida su orden con `K6_HITO_ORDEN` y exige replay completo del mismo lote; aborta ante respuestas inesperadas.
+      Es una rampa limitada a 150 VUs. La corrida local de `2026-12-08T02:32:26.716Z` hizo 5.577 peticiones con
+      un único hito sintético y replay idempotente: p95 1.965,35 ms, cero fallos o respuestas inesperadas, replay
+      final 100 % y saturación no observada hasta 150 VUs. La cuenta de prueba quedó inactiva y sin asignación; el
+      evento append-only permanece solo en la base local. Esto no acredita capacidad ni SLA de producción.
+    - Evidencia: `scripts/k6/sync.js`, `scripts/k6/sync-fixture.mjs`, `scripts/k6/sync-contrato.mjs` y
+      `docs/rendimiento.md` (reporte y límites de la medición).
+
+27. **Registro diferido y respaldo nocturno.**
+    - Ubicación: Tabla 40, RB-01 y RB-04.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): el alta permite marcar y auditar la
+      digitalización desde papel con `registro_diferido`; conserva la hora de digitalización y no inventa la hora ni
+      los eventos originales (D-137). El script y el workflow de respaldo cifran con age y se restauraron localmente,
+      pero el cron y destino externo no están habilitados.
+    - Evidencia: `src/components/consola/FormularioAltaSolicitud.tsx`,
+      `supabase/migrations/00075_registro_diferido.sql`,
+      `scripts/db/backup.sh`, `.github/workflows/backup.yml`, `docs/despliegue.md` (D-114).
+
+28. **Humo después de cada despliegue.**
+    - Ubicación: Tabla 32 y Tabla 40, RB-02.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): existe `pnpm test:smoke` y el
+      workflow `.github/workflows/smoke.yml`. La corrida local anterior pasó 1/1; la repetición final se detuvo antes
+      del login por faltar `SMOKE_CORREO` y `SMOKE_CLAVE`. No hay evidencia de una corrida posdespliegue en producción.
+    - Evidencia: `docs/operacion/runbooks.md`, sección «Humo posdespliegue».
+
+29. **Diagramas BPMN y complementarios (EC-10).**
+    - Ubicación: §6.3.1, §6.3.2 y Tabla 42.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): `docs/diagramas/` incluye síntesis
+      BPMN de P1–P3, tres diagramas de casos de uso y una vista UML de despliegue. Los BPMN no expanden SP 1.3,
+      SP 2.2 ni SP 3.1; ninguna vista fue validada por la contraparte institucional (G2). El Informe 2 dice que se
+      generarían desde scripts; estos SVG se mantienen a mano conforme a la convención vigente del repositorio.
+    - Evidencia: `docs/diagramas/README.md`, fuentes de cada figura y documentación enlazada en cada SVG.
+
+30. **Monitoreo, capacidad y reversión.**
+    - Ubicación: Tablas 6, 9, 21 y 38.
+    - Estado real: no hay evidencia de monitor externo cada 5 min, serie mensual para MTBF/MTRS, uso bajo 70 % de
+      capacidad ni ensayo de rollback en Vercel. La página propia se actualiza por visitas y cron.
+    - Evidencia: `docs/despliegue.md`, `docs/operacion/runbooks.md` y el estado actual de `/estado`.
+
+31. **Compatibilidad física del piloto.**
+    - Ubicación: Tabla 32 y RF-34.
+    - Estado real: la prueba documentada de RNF-16 usó un simulador Safari iOS. No hay evidencia de PWA instalada
+      en Android físico con Chrome ni de prueba de consola en Edge de escritorio.
+    - Evidencia: `docs/requisitos.md`, sección «Prueba móvil en producción».
+
+32. **Campos del Anexo E en el alta.**
+    - Ubicación: Anexo E, Tabla 28; Informe 2, Tablas 47–48.
+    - Estado real: el candidato captura opcionalmente edad y previsión sintéticas, las valida y guarda en las columnas
+      existentes. `solicitante_cargo` y `dias_espera` siguen opcionales. Nombres, apellidos, RUN/RUT y filas reales
+      permanecen excluidos.
+    - Evidencia: D-135; `src/components/consola/FormularioAltaSolicitud.tsx`; migración `00073`.
+
+33. **Fecha y hora al abrir el alta (CU-02, paso 2).**
+    - Dice: la fecha y hora actuales se precargan en el formulario.
+    - Estado real: el candidato muestra fecha y hora actuales de Chile al abrir el alta, solo lectura. La base fija
+      `recibida_en` y `creada_en` al guardar; esa hora es la definitiva.
+    - Evidencia: `tests/e2e/solicitud-alta-requerimientos.spec.ts`; `src/pages/consola/solicitudes/nueva.astro`.
+
+34. **Recuperación y avisos de seguridad por correo.**
+    - Ubicación: Tabla 35 (OWASP ASVS), V2.2.3 y V2.5.5; V2.5.6 trata el mecanismo de recuperación.
+    - Estado real en el candidato local `feat/defense-candidate` (no integrado): agrega solicitud neutral, enlace de
+      un solo uso, cambio de contraseña, auditoría, invalidación de sesiones y avisos Auth por cambio de contraseña
+      y de MFA. El GET del enlace solo muestra una confirmación; el OTP se verifica al enviar el formulario, para
+      evitar que el prefetch del correo lo consuma. Las plantillas locales están en el repositorio; SMTP, allowlist
+      de redirección y prueba de entrega en producción siguen pendientes del dueño.
+      V2.5.6 se marca Parcial hasta acreditar el mecanismo en el entorno real.
+    - Evidencia: D-136; `docs/configuracion-supabase.md`; `src/pages/api/auth/recuperar-clave.ts`;
+      `src/pages/auth/recuperacion.ts`; `supabase/config.toml`.
+
+35. **Diferencias específicas respecto de los diagramas incrustados del Informe 2 (Figs. 1–25).**
+    - Ubicación: Figuras 1, 2, 5, 10, 12, 16, 17, 19, 23, 24 y 25 del Informe 2.
+    - Estado real verificado frente al código del candidato:
+      - **Acceso a datos (Figs. 1, 2 y 23):** los diagramas muestran acceso en ejecución vía Supavisor (puerto 6543)
+        y Drizzle sobre un esquema `kintumed`. En ejecución, Astro accede a PostgreSQL en el esquema `public` mediante
+        PostgREST y RPC con el JWT de usuario bajo RLS; Drizzle define el esquema y las migraciones DDL (`drizzle/`).
+      - **Realtime y avisos a la PWA (Figs. 2, 5, 19 y 23):** los diagramas BPMN muestran tareas de envío y una flecha
+        WebSocket hacia la PWA. En la implementación, Supabase Realtime (`INSERT`/`UPDATE`) actualiza la consola
+        (`BandejaSolicitudes.tsx`, con respaldo HTTP cada 30 s); la PWA consulta asignaciones por HTTP y sincroniza por
+        lotes vía `POST /api/sync` al volver la señal (ADR-05).
+      - **Estado `suspendida` (Fig. 10 vs Fig. 17):** la Fig. 10 omite la transición desde `en_curso`; la máquina de
+        estados vigente sigue la Fig. 17 y permite suspender antes de `entregada` (`src/lib/estados.ts`), además del
+        flujo alterno de aviso por incidente en ruta (`00071`).
+      - **Despacho y programación (Figs. 12 y 16):** el hito `despacho` lo inserta el servidor de forma atómica al
+        despachar (`despachar_solicitud`), evitando doble registro; `FijarProgramacion` fija fecha/hora de traslado sin
+        cambiar el tipo de móvil ya requerido en el alta; `solicitud_requerimiento.detalle` existe en esquema pero no se
+        expone como texto libre en el alta para reducir la superficie de PII.
+      - **Respaldo, retención y cron (Figs. 24 y 25):** el cifrado de respaldos usa `age` en lugar de GPG
+        (`scripts/db/backup.sh`), la retención de artefactos de respaldo en workflow es de 30 días (vs. 90 días en el
+        texto), y el keep-alive / cierre mensual corren en `/api/cron/keep-alive` y `/api/cron/cierre-mes` además del
+        health check público `/api/health`.
+    - Evidencia: `docs/diagramas/componentes.svg`, `src/lib/estados.ts`, `src/components/consola/bandeja/BandejaSolicitudes.tsx`,
+      `scripts/db/backup.sh`, `supabase/migrations/00076_endurecer_mfa_pii_y_rpc.sql`.
 
 ## 2. Contenido del Informe 1 que el Informe 2 no repite
 

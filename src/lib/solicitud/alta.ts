@@ -3,13 +3,18 @@
 
 import { z } from "zod";
 import type { UserRole } from "../../db/enums.ts";
-import { detectarPii, type HallazgoPii } from "./pii.ts";
+import { detectarPii, type HallazgoPii, type HallazgoPiiPublico } from "./pii.ts";
+
+export { resumirHallazgosPii } from "./pii.ts";
+export type { HallazgoPiiPublico } from "./pii.ts";
 
 // smallint: el mismo límite de las columnas de catálogo del esquema (D-17).
 export const idCatalogo = z.number().int().min(1).max(32767);
 
 // Replica el CHECK `^PAC-[0-9]+$` y el largo 12 de `paciente` en `src/db/schema.ts`.
 export const CODIGO_PACIENTE = /^PAC-[0-9]+$/;
+export const MAX_DIAS_ESPERA = 32767;
+export const MAX_EDAD_PACIENTE = 32767;
 
 export const esquemaAltaSolicitud = z.object({
   claveId: idCatalogo,
@@ -18,6 +23,11 @@ export const esquemaAltaSolicitud = z.object({
   destinoSolicitadoId: idCatalogo,
   tipoMovilReqId: idCatalogo,
   pacienteCodigo: z.string().trim().max(12).regex(CODIGO_PACIENTE, "Código sintético inválido (PAC-0000)"),
+  edad: z.number().int().min(0).max(MAX_EDAD_PACIENTE).nullish(),
+  prevision: z.string().trim().max(20).transform((valor) => valor || null).nullish(),
+  solicitanteCargo: z.string().trim().max(60).transform((valor) => valor || null).nullish(),
+  diasEspera: z.number().int().min(0).max(MAX_DIAS_ESPERA).nullish(),
+  registroDiferido: z.boolean().default(false),
   salaCamaOrigen: z
     .string()
     .trim()
@@ -49,11 +59,15 @@ export function puedeRegistrarSolicitud(rol: UserRole): boolean {
 export function revisarPiiAlta(datos: {
   salaCamaOrigen?: string | null;
   observaciones?: string | null;
+  solicitanteCargo?: string | null;
+  prevision?: string | null;
 }): HallazgoPii[] {
   // Las observaciones son texto libre: también marcan nombres sin marcador (D-57). La sala es una etiqueta.
   return [
     ...detectarPii({ observaciones: datos.observaciones }, { nombresSinMarcadorEn: ["observaciones"] }),
     ...detectarPii({ salaCamaOrigen: datos.salaCamaOrigen }),
+    ...detectarPii({ solicitanteCargo: datos.solicitanteCargo }, { nombresSinMarcadorEn: ["solicitanteCargo"] }),
+    ...detectarPii({ prevision: datos.prevision }, { nombresSinMarcadorEn: ["prevision"] }),
   ];
 }
 
@@ -65,7 +79,7 @@ export type RespuestaAlta = {
 
 export type ResultadoEnvioAlta =
   | { tipo: "exito"; id: string; folio: number }
-  | { tipo: "pii"; hallazgos: HallazgoPii[] }
+  | { tipo: "pii"; hallazgos: HallazgoPiiPublico[] }
   | { tipo: "error"; mensaje: string };
 
 const MENSAJE_GENERICO = "No se pudo registrar la solicitud. Intente nuevamente.";
@@ -81,7 +95,7 @@ export const MENSAJES_ERROR: Record<string, string> = {
 };
 
 const esquemaHallazgos = z.array(
-  z.object({ campo: z.string(), tipo: z.enum(["run", "nombre"]), fragmento: z.string() }),
+  z.object({ campo: z.string(), tipo: z.enum(["run", "nombre"]) }),
 );
 
 /** Traduce la respuesta del endpoint al estado que muestra la isla. Solo decide, no toca la red. */

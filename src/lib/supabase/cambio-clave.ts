@@ -35,7 +35,15 @@ function recursoCuenta(correo: string): string {
   return claveCuenta(correo, claveHmac);
 }
 
-export function crearPuertoCambioClave(admin: SupabaseClient): PuertoCambioClave {
+export interface ContextoAuditoriaPeticion {
+  ip?: string | null;
+  userAgent?: string | null;
+}
+
+export function crearPuertoCambioClave(
+  admin: SupabaseClient,
+  contexto?: ContextoAuditoriaPeticion,
+): PuertoCambioClave {
   return {
     reservarIntento: (correo) => reservarIntentoLogin(admin, recursoCuenta(correo), new Date()),
 
@@ -66,8 +74,8 @@ export function crearPuertoCambioClave(admin: SupabaseClient): PuertoCambioClave
         accion: "usuario_clave_cambiada",
         recurso: `usuario:${usuarioId}`,
         resultado,
-        ip: null,
-        userAgent: null,
+        ip: contexto?.ip ?? null,
+        userAgent: contexto?.userAgent ?? null,
         ocurridoEn: new Date(),
       });
     },

@@ -1,11 +1,13 @@
 ---
 import Aviso from "@/components/ui/Aviso.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
+import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Paginacion from "@/components/ui/Paginacion.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import FormularioFiltros from "@/components/consola/auditoria/FiltrosAuditoria.astro";
 import TablaAuditoria from "@/components/consola/auditoria/TablaAuditoria.astro";
-import { CIFRAS_TABULARES, TARJETA } from "@/components/ui/clases";
+import { BOTON_SECUNDARIO, CIFRAS_TABULARES, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import {
   cargarActoresAuditoria,
@@ -65,16 +67,42 @@ const formato = new Intl.NumberFormat("es-CL");
 const rango = `${formato.format(desde)}–${formato.format(hasta)} de ${formato.format(total)}`;
 const filasReservadas = Math.min(tamano, total);
 const erroresSinCampoFormulario = errores.filter((error) => error.campo === "pagina" || error.campo === "tamano");
+const paramsCsv = new URLSearchParams({
+  ...filtrosActivos,
+  pagina: String(pagina),
+  tamano: String(tamano),
+  formato: "csv",
+});
+const enlaceCsv = `/api/admin/auditoria?${paramsCsv.toString()}`;
 ---
 
 <ConsolaLayout title="Auditoría de accesos">
   <div data-entrar class="space-y-6">
-    <section class="bloque bloque-3">
+    <EncabezadoImpresion
+      titulo="Auditoría de accesos"
+      folio={filtros?.desde || filtros?.hasta ? `Rango: ${filtros.desde ?? "inicio"} a ${filtros.hasta ?? "hoy"}` : "Sin rango fijo"}
+    />
+    <section class="bloque bloque-3 flex flex-wrap items-start justify-between gap-3">
       <EncabezadoPagina
         titulo="Auditoría de accesos"
         descripcion={"Revise quién accedió, cuándo y con qué resultado. " +
           "Los registros no incluyen el contenido de los eventos."}
       />
+      {autorizado && !errorCarga && (
+        <div class="flex flex-wrap items-center gap-2 no-imprimir">
+          {filtros && filas.length > 0 && (
+            <a
+              href={enlaceCsv}
+              download="auditoria-accesos.csv"
+              data-astro-reload
+              class={BOTON_SECUNDARIO}
+            >
+              Exportar CSV
+            </a>
+          )}
+          <BotonImprimir etiqueta="Imprimir auditoría" />
+        </div>
+      )}
     </section>
 
     {!autorizado && (

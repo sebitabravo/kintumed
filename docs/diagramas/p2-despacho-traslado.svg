@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 980" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">P2 · Despacho y ejecución del traslado</title>
+  <desc id="desc">Proceso BPMN simplificado desde la asignación del móvil hasta la entrega.
+    La tripulación registra en la PWA y puede sincronizar los eventos cuando vuelve la conexión.</desc>
+  <defs>
+    <marker id="flecha" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2C3A8A"/>
+    </marker>
+    <style>
+      text { fill: #1B2140; font: 400 18px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 30px; font-weight: 600; }
+      .subtitulo { fill: #363D5C; font-size: 17px; }
+      .carril { fill: #FFFEFB; stroke: #6A7194; stroke-width: 1.5; }
+      .sistema { fill: #E8EBF9; stroke: #2C3A8A; stroke-width: 2; }
+      .tarea { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .texto-tarea { font-size: 17px; font-weight: 600; text-anchor: middle; }
+      .etiqueta { fill: #363D5C; font-size: 15px; }
+      .conexion { fill: none; stroke: #2C3A8A; stroke-width: 2; marker-end: url(#flecha); }
+      .evento { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 3; }
+      .decision { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="1920" height="980" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">P2 · Despacho y ejecución del traslado</text>
+  <text class="subtitulo" x="32" y="74">De Programada a entrega, con registro móvil y rama a P3.</text>
+  <rect class="carril" x="30" y="110" width="1860" height="150"/>
+  <rect class="carril" x="30" y="260" width="1860" height="170"/>
+  <rect class="carril" x="30" y="430" width="1860" height="280"/>
+  <rect class="carril" x="30" y="710" width="1860" height="170"/>
+  <rect x="30" y="110" width="180" height="770" fill="#F0ECE4" stroke="#6A7194" stroke-width="1.5"/>
+  <text x="120" y="170" class="texto-tarea">
+    <tspan x="120">Despachador /</tspan>
+    <tspan x="120" dy="24">operadora</tspan>
+  </text>
+  <text x="120" y="325" class="texto-tarea">
+    <tspan x="120">Kintumed</tspan>
+    <tspan x="120" dy="24">(sistema)</tspan>
+  </text>
+  <text x="120" y="545" class="texto-tarea">
+    <tspan x="120">Tripulación</tspan>
+    <tspan x="120" dy="24">del móvil · PWA</tspan>
+  </text>
+  <text x="120" y="780" class="texto-tarea">
+    <tspan x="120">Servicio</tspan>
+    <tspan x="120" dy="24">receptor</tspan>
+  </text>
+  <circle class="evento" cx="250" cy="185" r="22"/>
+  <text class="etiqueta" x="215" y="245">Desde P1 · Programada</text>
+  <rect class="tarea" x="300" y="145" width="205" height="80" rx="14"/>
+  <text class="texto-tarea" x="402" y="176">
+    <tspan x="402">Asignar móvil,</tspan>
+    <tspan x="402" dy="23">base y tripulación</tspan>
+  </text>
+  <rect class="sistema" x="560" y="300" width="210" height="88" rx="14"/>
+  <text class="texto-tarea" x="665" y="331">
+    <tspan x="665">Generar FAT</tspan>
+    <tspan x="665" dy="23">y avisar a la PWA</tspan>
+  </text>
+  <rect class="tarea" x="565" y="485" width="180" height="82" rx="14"/>
+  <text class="texto-tarea" x="655" y="516">
+    <tspan x="655">Revisar FAT,</tspan>
+    <tspan x="655" dy="23">documentos y requisitos</tspan>
+  </text>
+  <rect class="tarea" x="785" y="485" width="200" height="82" rx="14"/>
+  <text class="texto-tarea" x="885" y="516">
+    <tspan x="885">Registrar despacho,</tspan>
+    <tspan x="885" dy="23">salida y recepción</tspan>
+  </text>
+  <rect class="tarea" x="1025" y="485" width="205" height="82" rx="14"/>
+  <text class="texto-tarea" x="1127" y="516">
+    <tspan x="1127">Registrar controles</tspan>
+    <tspan x="1127" dy="23">e incidentes en ruta</tspan>
+  </text>
+  <path class="decision" d="M 1290 490 L 1335 535 L 1290 580 L 1245 535 Z"/>
+  <text class="etiqueta" x="1242" y="478">¿Continúa?</text>
+  <rect class="tarea" x="1370" y="485" width="175" height="82" rx="14"/>
+  <text class="texto-tarea" x="1457" y="516">
+    <tspan x="1457">Registrar llegada</tspan>
+    <tspan x="1457" dy="23">a destino</tspan>
+  </text>
+  <rect class="tarea" x="1570" y="745" width="190" height="82" rx="14"/>
+  <text class="texto-tarea" x="1665" y="776">
+    <tspan x="1665">Recibir y validar</tspan>
+    <tspan x="1665" dy="23">la entrega</tspan>
+  </text>
+  <rect class="tarea" x="1580" y="485" width="190" height="82" rx="14"/>
+  <text class="texto-tarea" x="1675" y="516">
+    <tspan x="1675">Registrar entrega,</tspan>
+    <tspan x="1675" dy="23">receptor y hora</tspan>
+  </text>
+  <rect class="sistema" x="1780" y="300" width="95" height="88" rx="14"/>
+  <text class="texto-tarea" x="1827" y="331">
+    <tspan x="1827">Sync y</tspan>
+    <tspan x="1827" dy="23">bandeja</tspan>
+  </text>
+  <circle class="evento" cx="1860" cy="535" r="22"/>
+  <text class="etiqueta" x="1805" y="590">A P3 · Entregada</text>
+  <rect class="sistema" x="1330" y="145" width="230" height="80" rx="14"/>
+  <text class="texto-tarea" x="1445" y="176">
+    <tspan x="1445">Derivar a P3:</tspan>
+    <tspan x="1445" dy="23">suspensión con motivo</tspan>
+  </text>
+  <circle class="evento" cx="1620" cy="185" r="22"/>
+  <text class="etiqueta" x="1595" y="225">No realizable</text>
+  <path class="conexion" d="M 272 185 H 300"/>
+  <path class="conexion" d="M 505 185 H 530 V 344 H 560"/>
+  <path class="conexion" d="M 665 388 V 485"/>
+  <path class="conexion" d="M 745 526 H 785"/>
+  <path class="conexion" d="M 985 526 H 1025"/>
+  <path class="conexion" d="M 1230 526 H 1245"/>
+  <path class="conexion" d="M 1335 535 H 1370"/>
+  <text class="etiqueta" x="1340" y="520">Sí</text>
+  <path class="conexion" d="M 1290 490 V 185 H 1330"/>
+  <text class="etiqueta" x="1340" y="410">No · incidente</text>
+  <path class="conexion" d="M 1545 526 V 786 H 1570"/>
+  <path class="conexion" d="M 1665 745 V 567"/>
+  <path class="conexion" d="M 1827 388 V 535 H 1838"/>
+  <path class="conexion" d="M 1770 526 V 344 H 1780"/>
+  <path class="conexion" d="M 1560 185 H 1598"/>
+  <text class="etiqueta" x="32" y="916">La PWA guarda UUID y hora en IndexedDB; envía lotes al volver la señal.</text>
+  <text class="etiqueta" x="32" y="946">BPMN 2.0.2 · Síntesis del Informe 2 y el flujo vigente; G2 pendiente.</text>
+</svg>

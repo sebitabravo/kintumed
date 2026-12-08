@@ -131,14 +131,14 @@ describe("POST /api/solicitudes/evaluacion", () => {
 
   it("responde 422 con los hallazgos cuando la observación contiene datos personales", async () => {
     const res = await evaluacionPost(
-      crearContexto({ cuerpo: { ...RECHAZAR, observacion: "Sra. María" } }),
+      crearContexto({ cuerpo: { ...RECHAZAR, observacion: "Nombre Sintético" } }),
     );
 
     expect(res.status).toBe(422);
     const cuerpo = await res.json();
     expect(cuerpo.error).toBe("posible_pii");
-    expect(cuerpo.hallazgos).toHaveLength(1);
-    expect(cuerpo.hallazgos[0].campo).toBe("observacion");
+    expect(cuerpo.hallazgos).toEqual([{ campo: "observacion", tipo: "nombre" }]);
+    expect(JSON.stringify(cuerpo)).not.toContain("Nombre Sintético");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 

@@ -33,6 +33,7 @@ export function activarBarraCarga(documento: Pick<Document, "querySelector">): (
 export default function BotonEnviando({ enviando, children, class: clase, disabled, ...resto }: Props) {
   useEffect(() => {
     if (enviando) return activarBarraCarga(document);
+    return undefined;
   }, [enviando]);
 
   return (

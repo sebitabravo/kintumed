@@ -20,8 +20,9 @@ Las cifras de costo, energía y papel son estimaciones.
 - **ES3.** Dato a confirmar con la retroalimentación del docente: ES3 se registró como «Bueno» en 3.1.1.1 y 3.1.2.5. La
   retroalimentación del docente sobre qué faltó para
   «Excelente» no está en el repositorio: pedirla antes de la defensa.
-- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`). El Informe 2 cita 5.0. Ver pregunta 4 de
-  la sección 6.
+- **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`), reproducido desde el CSV de esa versión.
+  El Informe 2 cita ASVS 5.0 como referencia; sus resultados no se trasladan a la lista 4.0.3 porque cambian los IDs.
+  OWASP publica un mapeo entre versiones, aún no aplicado a esta auditoría. Ver pregunta 4 de la sección 6.
 - **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. La prueba de RNF-16 se hizo en el
   simulador
   de Safari iOS (`docs/requisitos.md`, «Prueba móvil en producción»). Decir ambas cosas tal cual.
@@ -65,7 +66,21 @@ actual es 0,20 puntos.
 - Las matrices las puntuó el propio equipo. El Informe 2 lo dice: «valoración documental del equipo, no una medición».
 - El equipo conoce Next.js mejor que Astro (experiencia 5 frente a 4). Eso favorece a Next.js y está reflejado en la
   tabla.
-- El tamaño del bundle no está medido en un dispositivo representativo: el Informe 2 lo declara como pendiente.
+- El 5-dic-2026, el build Vercel de `2451c60` produjo 46 chunks de cliente en `.vercel/output/static/_astro`,
+  con 575.297 bytes en bruto y 181.044 bytes gzip (nivel 9, suma por archivo). El mayor chunk corresponde a
+  la bandeja, con 231.267 bytes en bruto y 59.908 bytes gzip. Se reproduce con `pnpm build` seguido de
+  `node scripts/perf/bundle.mjs`. El total cuenta todos los chunks del directorio. La transferencia por pantalla
+  y la comparación con un build equivalente de Next.js quedan por medir.
+- El 6-dic-2026, la rama candidata en `53ea069` produjo 46 chunks: 578.068 bytes en bruto y
+  181.773 bytes gzip. El mayor chunk fue la bandeja, con 231.269 bytes en bruto y 59.896 bytes gzip. Es una medida
+  de build local; no representa una descarga por pantalla ni una medición de producción.
+- El 7-dic-2026, el build local de `35eb549` más el worktree produjo 46 archivos JavaScript: 580.836 bytes en
+  bruto y 182.369 bytes gzip. El mayor archivo fue la bandeja, con 231.269 bytes en bruto y 59.897 bytes gzip.
+  Se reproduce con `pnpm build` y `node scripts/perf/bundle.mjs`; en esa medición había cambios sin commitear y
+  la cifra no representa una descarga por pantalla ni una medición de producción.
+- En la revalidación final del 7-dic, el build del código hasta `7a9577b` produjo 46 archivos JavaScript:
+  580.836 bytes en bruto y 182.373 bytes gzip. El mayor archivo fue la bandeja (231.269 bytes; 59.897 gzip).
+  La medición corresponde al build local, no a una descarga por pantalla ni a producción.
 - El plan Hobby de Vercel que usa el prototipo es «solo para uso personal no comercial» (Informe 1, Tabla 19). Un
   despliegue
   institucional necesita otro plan. Ver `docs/sustentabilidad.md`, sección 3.
@@ -87,7 +102,7 @@ La guía pide evaluar técnica, operativa, económica, legal y ambiental. Dónde
 
 | Evaluación | Dónde está la evidencia | Estado honesto |
 |---|---|---|
-| Técnica | `docs/sustentabilidad.md` §1; `docs/modelo.md`; `docs/adr/` (seis ADR); `docs/rendimiento.md`, «Resultados en producción» | Diseño y pruebas en el repositorio. El despliegue en staging no está verificado. |
+| Técnica | `docs/modelo.md`, ADR y rendimiento | D-124 descartó staging; candidato sin verificar en producción. |
 | Operativa | `docs/sustentabilidad.md` §2; `docs/despliegue.md`; `docs/operacion/` | Procedimientos escritos. El mapa del proceso aún no está validado por la unidad (G2). |
 | Económica | Informe 2, §2.1.6 (Tablas 6 y 7); `docs/sustentabilidad.md` §3 | Piloto: $0 en infraestructura. Implementación: ≈ $50.006/mes, precio de lista, no cotización. |
 | Legal | `docs/sustentabilidad.md` §4; `docs/decisiones.md` (D-16 y la fila de G0) | Revisión documental, no dictamen. Sin autorización del HHHA (G0). |
@@ -101,6 +116,9 @@ La guía pide evaluar técnica, operativa, económica, legal y ambiental. Dónde
   encima del
   0 % nominal; el dueño adoptó un SLA de fallos ≤ 0,05 % por ráfagas EOF de la plataforma (decisión registrada en
   KIN-031).
+- Estrés local separado de `POST /api/sync`: rampa hasta 150 VUs, 5.577 peticiones, cero fallos y replay idempotente
+  completo. No observó saturación en el límite probado y no acredita capacidad de producción
+  (`docs/rendimiento.md`).
 - Lighthouse en producción: rendimiento 1,00; accesibilidad 1,00; buenas prácticas 0,92.
 - Seguridad: pruebas adversariales en `docs/seguridad.md` (sección «Pruebas adversariales»). Son 21 entradas en la tabla
   de pruebas adversariales, cada una con estado «corregido» o «defendido» y su prueba.
@@ -117,13 +135,16 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 | Estándar | Uso en Kintumed | Estado honesto |
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
-| OWASP ASVS 4.0.3, nivel 1 | `docs/asvs-l1.md`: 127 requisitos. | 55 Cumple · 6 Cumple tras feat/auth-hardening · 33 Parcial · 6 No cumple · 27 No aplica. Sin certificación. |
+| ASVS 4.0.3 L1 | `docs/asvs-l1.md` | Revisión interna; sin certificación. |
 | WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
-| ISO/IEC/IEEE 29119-3 | Estructura del plan de pruebas (Informe 2, §5.1). | Estructura adoptada. Ejecución incompleta: falta staging y falta la evaluación de F6. |
-| ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restauración no validada. |
+| ISO/IEC/IEEE 29119-3 | Estructura del plan (Informe 2, §5.1). | Incompleto: CP-15 y F6; D-124 descartó staging. |
+| ISO 22301 | BIA, RTO 4 h y RPO 24 h declarados (Informe 2, §6.2). | Metas declaradas. Restore remoto sin validar. |
 | ISO 8601 | Marcas de tiempo en UTC (Informe 2). | Declarado. No auditado en esta revisión. |
+
+La matriz ASVS revisa 127 IDs: 62 Cumple, 2 integrados con verificación pendiente, 35 Parcial, 4 No cumple y
+24 No aplica.
 
 ## 3. Evidencia de seguridad para el examinador
 
@@ -135,8 +156,9 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
   alto** siguen aceptadas
   (`docs/seguridad.md`, «Resultados del baseline local»). Según ese documento, con esas tres el control no queda
   aprobado.
-  El baseline de staging está pendiente.
-- **Migraciones:** `00064` a `00070` están probadas en la base local y no aplicadas a producción (decisión del dueño).
+  No hay baseline remoto; D-124 descartó staging.
+- **Migraciones:** el dueño reportó aplicar `00064`–`00070` en producción el 5-dic-2026; no hay verificación
+  independiente. `00071`–`00075` requieren confirmación (ver `docs/TODO-de-la-IA.md`).
 
 ## 4. ES4 · Criterio 3.1.3 · Decisiones técnicas y de gestión con ética
 
@@ -149,8 +171,8 @@ es reflexionar sobre ellas.
 | Solo datos sintéticos (`AGENTS.md`; D-11; RNF-01) | Nadie queda expuesto en el piloto. | El piloto no prueba resultados clínicos ni el flujo institucional completo. G0 sigue pendiente. |
 | Sin integración con el HIS ni con la red del HHHA (ADR-06) | Evita exponer sistemas clínicos a un prototipo. | El papel y los canales informales siguen existiendo. El beneficio depende de la adopción de la unidad. |
 | Cola IndexedDB en claro en el teléfono (S-10; KIN-044) | Si el teléfono se pierde o se comparte, los eventos pendientes son legibles. | Es un riesgo residual. Hoy los datos son sintéticos. Si los teléfonos son personales, el riesgo cambia (ver `docs/sustentabilidad.md` §5). |
-| La contraseña inicial la conoce quien da de alta la cuenta (`src/lib/clave/temporal.ts`; V2.3.1) | La persona que da de alta la cuenta conoce la clave temporal de otra. | Cumple V2.3.1 en esta rama: la genera el servidor con `randomInt`. Queda el procedimiento de entrega fuera de la aplicación (V2.5.1, Parcial). |
-| Cuentas administrativas con segundo factor (V4.3.1) | Una cuenta admin comprometida sin segundo factor accede a todo. | Cumple tras feat/auth-hardening: TOTP incluido en el plan Free; el middleware exige el segundo factor antes del RBAC. El MFA por teléfono sí es un complemento de pago y no se usa (`docs/buenas-practicas.md` §3). |
+| Clave temporal (V2.3.1) | Admin conoce clave ajena. | #184 la genera; entrega externa parcial. |
+| Cuentas admin (V4.3.1) | Riesgo si se roba la cuenta. | TOTP en #184; producción sin configurar ni probar. |
 | Bloqueo estricto de texto con RUN o nombres (D-42; `src/lib/solicitud/pii.ts`) | Protege a pacientes, pero bloquea observaciones legítimas con mayúsculas. | Hay falsos positivos. Los nombres en mayúsculas o minúsculas no se detectan (riesgo residual). |
 | Exportación agregada sin campos identificables (HU-10; RNF-12) | Un grupo pequeño puede reidentificar a alguien. | Las celdas de 1 a 4 casos se suprimen, pero la exportación no prueba anonimato (`docs/innovacion.md`). |
 | Excepción escrita del dueño: nombre y cargo del personal receptor (D-14) | Son datos de personas trabajadoras, no de pacientes. | Es una excepción a la regla general «sin nombres». Dato sintético. |
@@ -160,35 +182,34 @@ es reflexionar sobre ellas.
 | Plan Free de Supabase para el piloto | Sin respaldos gestionados; el proyecto se pausa tras una semana sin uso. | Es un riesgo de disponibilidad. Mitigación: chequeo diario y respaldo manual (`docs/despliegue.md`). |
 | Matrices de decisión puntuadas por el equipo (Tablas 2 a 5) | Sesgo de autoría. | Admitirlo en voz alta. El Informe 2 ya lo declara. |
 
-## 5. ES4 · Criterio 3.1.4 · Retroalimentación del equipo (plantilla a completar)
+## 5. ES4 · Criterio 3.1.4 · Retroalimentación del equipo
 
-**Esta plantilla la completa el equipo con hechos.** No inventar contenido: cada campo se llena con una fuente
-verificable
-(acta, commit, issue, PR o revisión). Lo que no tenga evidencia se deja fuera.
+### 5.1 Contribuciones verificables
 
-### 5.1 Retroalimentación individual (una por integrante)
+| Integrante | Trabajo registrado | Evidencia |
+|---|---|---|
+| Sebastián Bravo | Despacho atómico, sync offline, auth e impresión. | PR #109, #119 y #184. |
+| Luis J. | Historial, indicadores y pruebas de trazabilidad/accesibilidad. | PR #110, #118, #139 y #144. |
 
-| Campo | Contenido |
-|---|---|
-| Integrante | `<nombre>` |
-| Período | `<fecha inicio> a <fecha fin>` |
-| Rol de jefatura en el período | `<rol o «no aplica»>` |
-| Fortaleza observada | `<conducta concreta>` · evidencia: `<commit, issue, PR o acta>` |
-| Aspecto a mejorar | `<conducta concreta>` · evidencia: `<fuente>` |
-| Acuerdo para el siguiente período | `<acción medible>` |
-| Fecha de revisión del acuerdo | `<fecha>` |
-| Recibida por | `<integrante>` · `<fecha>` |
+### 5.2 Coordinación y acuerdos
 
-### 5.2 Retroalimentación grupal
+- En los PR #110 y #118, Luis fue autor y Sebastián pidió cambios y luego aprobó formalmente. El #139 tiene un comentario
+  de Sebastián, pero no una aprobación; el #144 fue creado por Luis y mergeado por Sebastián sin revisión formal.
+- Los PR #109, #119 y #184 fueron creados y mergeados por Sebastián sin revisiones formales registradas. D-45 exige
+  aprobación de otra persona, aunque permite al dueño hacer el merge administrativo; estos registros no acreditan
+  revisión cruzada. La evidencia del Informe 2, §5.1.6, no se cumple de manera uniforme.
+- El historial de cambios acredita el reparto de entregables. Las minutas semanales, la rotación formal de jefatura
+  y la retroalimentación recibida por cada integrante quedan pendientes de constancias del equipo.
+- La socialización de resultados con la unidad queda condicionada a G0 y a la coordinación con la contraparte.
+  El Escenario B del protocolo puede aportar evidencia de estudiantes una vez autorizado por el docente.
 
-| Ámbito | Qué funcionó | Qué cambiar | Acuerdo | Responsable | Fecha |
-|---|---|---|---|---|---|
-| Coordinación | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
-| Calidad técnica | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
-| Comunicación con la unidad | `<hecho>` | `<hecho>` | `<acuerdo>` | `<nombre>` | `<fecha>` |
+### 5.3 Comunicación a INACAP
 
-Con dos integrantes, la rotación de jefatura que pide la guía no se aplica tal cual. Describir cómo se hizo la rotación
-real, si la hubo.
+La Política de Propiedad Intelectual de INACAP, §5.4, incluye a estudiantes y fija 60 días corridos desde la
+creación. D-16 usa el primer commit (`f436110`, 8-oct-2026) como referencia conservadora para el 7-dic-2026.
+El plazo conservador vence hoy, 7-dic-2026; no consta envío ni comprobante. Los estudiantes deben consultar a la
+Dirección de Transferencia Tecnológica y conservar la respuesta fuera del repositorio. [Política de Propiedad
+Intelectual de INACAP](https://digital.inacap.cl/documentos/politica-de-propiedad-intelectual-INACAP.pdf)
 
 ## 6. Preguntas probables del examinador (y respuesta con evidencia)
 
@@ -201,25 +222,25 @@ real, si la hubo.
 3. **¿Qué pasa si alguien accede a la base?** Las filas se restringen por RLS y los datos son sintéticos. Si fueran
    reales, habría
    que cumplir antes la Ley 21.719 y la autorización del HHHA (G0).
-4. **¿Cumplen OWASP?** Cumple 55 de los 127 requisitos de nivel 1 de ASVS 4.0.3, y 6 más quedan cumplidos con el código de esta rama pendiente de verificación en producción y E2E; 33 quedan parciales y 6 no se cumplen
-   (`docs/asvs-l1.md`). No hay certificación. El Informe 2 cita ASVS 5.0: si el docente lo pide, el mapeo a 5.0 no está
-   hecho.
+4. **¿Qué versión de OWASP se evaluó?** La revisión usa los 127 IDs L1 marcados en el CSV de ASVS 4.0.3 (ver
+   `docs/asvs-l1.md`). La guía de migración de OWASP reporta 128 para esa versión; la diferencia queda declarada.
+   El Informe 2 cita ASVS 5.0.0, publicada el 30 de mayo de 2025, que tiene 345 requisitos y 70 L1 y reorganiza
+   capítulos e identificadores. OWASP ofrece mapeos entre versiones; Kintumed aún no los aplicó y no afirma
+   cumplimiento de 5.0.0. V6 es Authentication y V7 es Session Management; MFA se exige desde L2.
+   [Guía oficial de migración](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x05-For-Users-Of-4.0.md)
 5. **¿La seguridad está probada?** Hay pruebas adversariales automatizadas (`docs/seguridad.md`). El baseline de ZAP
-   local tiene
-   tres alertas de riesgo medio aceptadas y el de staging está pendiente. No decir que la aplicación está aprobada.
-6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Falta». Sin autorización escrita del
-   HHHA
+   local tiene tres alertas de riesgo medio aceptadas; D-124 descartó staging y no hay análisis remoto acreditado.
+   No decir que la aplicación está aprobada.
+6. **¿Hicieron la evaluación con usuarios (F6)?** No. Los RNF-05 y RNF-06 están en «Parcial». Sin autorización
+   escrita del HHHA
    (G0), no hay sesiones con personal de la unidad. La alternativa con estudiantes (KIN-041) requiere que el docente la
    habilite.
    Las metas de tiempo (KPI-P2 ≤ 2 min) son metas, no resultados.
-7. **¿Hay un ambiente de staging?** Está documentado en `docs/configuracion-staging.md`, pero el baseline de ZAP en
-   staging y la
-   verificación de cabeceras reales siguen pendientes.
-8. **¿Tienen respaldos?** El workflow `backup.yml` solo se ejecuta a mano y está deshabilitado por la cuota de Actions
-   (D-114).
-   Hay un script `scripts/db/backup.sh` que se corre manualmente. **La restauración no está validada**, así que el RPO
-   de 24 h
-   es una meta. Decirlo así.
+7. **¿Hay un ambiente de staging?** No. D-124 descartó staging para el piloto; `docs/configuracion-staging.md` se
+   conserva como guía histórica y no debe ejecutarse.
+8. **¿Tienen respaldos?** Hay un respaldo manual cifrado y una restauración local probada de 35 tablas. El workflow
+   `backup.yml` está deshabilitado por la cuota de Actions (D-114). **La recuperación remota y CP-15 no están
+   acreditados**; el RPO de 24 horas tampoco. Nunca restaurar en producción.
 9. **¿Los KPI los midió alguien ajeno al equipo?** No. Los KPI de uso (tiempo de reconstrucción, redigitación) son metas
    que requieren
    sesiones con participantes. El rendimiento (p95, Lighthouse) lo midió el equipo con k6 y Lighthouse en producción.
@@ -232,9 +253,9 @@ real, si la hubo.
     tiempo profesional (95,3 %); el desembolso en caja fue $79.100 (Informe 1, Tabla 18).
 11. **¿Qué pasa con la ley de datos?** La Ley 21.855, publicada el 23-nov-2026, posterga la vigencia de la Ley 21.719 al
     15-oct-2027
-    (`docs/sustentabilidad.md` §4; fecha pendiente de confirmar en el Diario Oficial). Con datos sintéticos no hay
-    tratamiento de
-    datos personales. El Informe 2 dice 1-dic-2026: eso está superado.
+   (`docs/sustentabilidad.md` §4). Con datos sintéticos no hay tratamiento de datos personales de pacientes. Texto
+   verificado con [BCN](https://www.bcn.cl/leychile/navegar?idNorma=1230520) y el
+   [Diario Oficial](https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/23/44606/01/2907953.pdf).
 12. **¿El papel desaparece?** No. El piloto no reemplaza los formularios del hospital ni se integra con sus sistemas. El
     efecto
     esperado es menos transcripción, y ese efecto todavía no está medido.
@@ -254,6 +275,10 @@ haya datos reales, el acuerdo del HHHA (G0).
 ## 8. Pendientes antes del 9-dic-2026
 
 - Confirmar con el docente la numeración EA5 (3.1.2.4 y 3.1.2.5) y la versión de ASVS.
-- Verificar en el Diario Oficial la fecha 15-oct-2027 de la Ley 21.855 antes de citarla como hecho.
-- Correr las pruebas de integración y E2E sobre el estado final del código, y pegar el resultado en la presentación.
-- Completar la plantilla de la sección 5 con hechos del equipo, no antes.
+- Consultar hoy, 7-dic, a la Dirección de Transferencia Tecnológica y conservar fuera del repositorio el comprobante o
+  la respuesta. No está acreditado en el repositorio.
+- Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan
+  pendientes.
+- Si el docente aprueba el Escenario B, ejecutar las sesiones y registrar resultados solo fuera del repositorio.
+- Completar la prueba en Android físico y Edge escritorio.
+- Confirmar la aplicación en producción de `00071`–`00075`, configuración de TOTP y humo posdespliegue.

@@ -28,7 +28,7 @@ const indice = PASOS.indexOf(estado as (typeof PASOS)[number]) + 1;
       <span>Progreso del traslado</span>
       <span class="tabular-nums">{indice} de {PASOS.length}</span>
     </div>
-    <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:gap-1">
+    <ol aria-label="Progreso del traslado" class="flex flex-col gap-2 overflow-x-auto pb-1 xl:flex-row xl:flex-nowrap xl:gap-1">
       {PASOS.map((paso, pasoIndice) => {
         const alcanzado = pasoIndice + 1 < indice;
         const actual = pasoIndice + 1 === indice;

@@ -22,10 +22,13 @@ describe("esquemaCambioClave", () => {
     expect(motivo({ ...base, claveNueva: "once-chars!", confirmacion: "once-chars!" })).toBe("clave_corta");
   });
 
-  it("rechaza más de 72 bytes (límite de bcrypt en GoTrue)", () => {
+  it("rechaza más de 72 bytes (límite de bcrypt en GoTrue), incluso con caracteres multibyte", () => {
     expect(LARGO_MAXIMO_CLAVE).toBe(72);
     const larga = "a".repeat(LARGO_MAXIMO_CLAVE + 1);
     expect(motivo({ ...base, claveNueva: larga, confirmacion: larga })).toBe("clave_larga");
+    // 37 caracteres 'á' = 74 bytes UTF-8 (> 72 aunque tenga menos de 72 caracteres).
+    const multibyte = "á".repeat(37);
+    expect(motivo({ ...base, claveNueva: multibyte, confirmacion: multibyte })).toBe("clave_larga");
   });
 
   it("exige que la confirmación coincida", () => {
@@ -46,8 +49,12 @@ describe("esquemaCambioClave", () => {
   });
 
   it("no ecoa los valores en el error", () => {
-    const secreto = "secreto-distintivo-9Qz";
-    const r = esquemaCambioClave.safeParse({ ...base, claveNueva: secreto, confirmacion: "otra" });
-    expect(JSON.stringify(r)).not.toContain(secreto);
+    const claveSintetica = "CLAVE-SINTETICA-DE-PRUEBA-0001";
+    const r = esquemaCambioClave.safeParse({
+      ...base,
+      claveNueva: claveSintetica,
+      confirmacion: "Otra-CLAVE-SINTETICA-0002",
+    });
+    expect(JSON.stringify(r)).not.toContain(claveSintetica);
   });
 });

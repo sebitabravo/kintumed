@@ -28,13 +28,13 @@ colors:
   status:
     pending:
       background: "#FFFBEB"
-      accent: "#F59E0B"
+      accent: "#B45309"
     active:
       background: "#EFF6FF"
       accent: "#3B82F6"
     finished:
       background: "#ECFDF5"
-      accent: "#10B981"
+      accent: "#047857"
     alert:
       background: "#FEF2F2"
       accent: "#B93A62"
@@ -410,8 +410,9 @@ Ante una necesidad visual nueva, comprobar primero los tokens y componentes exis
   camas, indicadores, exportación, administración y PWA usan el vocabulario de `src/components/ui/clases.ts`.
 - Duraciones de la celebración (1,1 s y 1,4 s) viven literales en `global.css` sin token de movimiento; quedan
   fijadas como decisión en D-113.
-- Sin `<link rel="preload">` dedicado para Source Sans 3: la fuente se sirve con la aplicación y su disponibilidad
-  sin conexión en la PWA depende del precache del build (D-95).
+- Precarga de Source Sans 3 Variable (subconjunto Latin `.woff2`) mediante `<link rel="preload" as="font" ... crossorigin />`
+  en `BaseLayout.astro` y `sin-conexion.astro`; su disponibilidad sin conexión en la PWA sigue garantizada por el
+  precache del build (D-95).
 - El diseño offline de la PWA no ha sido revisado por usuarios (F6).
 
 ## Atribución

@@ -2,8 +2,16 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const adaptador = vi.hoisted(() => ({ cargarHistorialSolicitud: vi.fn() }));
+const adaptador = vi.hoisted(() => ({ cargarHistorialSolicitud: vi.fn(), insertarAuditoria: vi.fn() }));
 vi.mock("@/lib/supabase/historial", () => adaptador);
+vi.mock("@/lib/supabase/admin", () => ({
+  crearClienteAdmin: () => ({
+    from: (tabla: string) => {
+      expect(tabla).toBe("auditoria_acceso");
+      return { insert: adaptador.insertarAuditoria };
+    },
+  }),
+}));
 
 import HistorialPage from "./consola/historial/[id].astro";
 
@@ -44,6 +52,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adaptador.cargarHistorialSolicitud.mockResolvedValue({ ok: true, historial: CARGADO });
+    adaptador.insertarAuditoria.mockResolvedValue({ error: null });
   });
 
   const render = (rol: string, id = ID) =>
@@ -71,6 +80,14 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
     expect(html).toContain("Solo lectura");
     expect(respuesta.headers.get("Cache-Control")).toBe("private, no-store");
     expect(adaptador.cargarHistorialSolicitud).toHaveBeenCalledWith({}, ID);
+    expect(adaptador.insertarAuditoria).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        usuario_id: VIEWER_ID,
+        accion: "consulta_historial",
+        recurso: `/consola/historial/${ID}`,
+        resultado: "exito",
+      }),
+    );
   });
 
   it("deniega a tripulación antes de consultar", async () => {
@@ -83,6 +100,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
       "Esta pantalla está disponible para operadora, gestor de cama, jefatura, administración y auditoría.",
     );
     expect(adaptador.cargarHistorialSolicitud).not.toHaveBeenCalled();
+    expect(adaptador.insertarAuditoria).not.toHaveBeenCalled();
   });
 
   it("devuelve 404 para un UUID inválido sin consultar el adaptador", async () => {
@@ -90,6 +108,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(respuesta.status).toBe(404);
     expect(adaptador.cargarHistorialSolicitud).not.toHaveBeenCalled();
+    expect(adaptador.insertarAuditoria).not.toHaveBeenCalled();
   });
 
   it("devuelve 404 cuando no existe la solicitud", async () => {
@@ -98,6 +117,17 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
 
     expect(respuesta.status).toBe(404);
     expect(await respuesta.text()).toContain("No se encontró la solicitud.");
+    expect(adaptador.insertarAuditoria).not.toHaveBeenCalled();
+  });
+
+  it("responde con error y oculta el historial si no puede registrar la consulta", async () => {
+    adaptador.insertarAuditoria.mockResolvedValueOnce({ error: { message: "Servicio de auditoría no disponible" } });
+
+    const respuesta = await render("jefatura");
+    expect(respuesta.status).toBe(500);
+    const html = await respuesta.text();
+    expect(html).toContain("Reintentar");
+    expect(html).not.toContain("N.º 6001");
   });
 
   it("devuelve error de carga sin exponer un historial parcial", async () => {
@@ -106,6 +136,7 @@ describe("historial /consola/historial/[id] (KIN-012)", () => {
     const html = await respuesta.text();
 
     expect(respuesta.status).toBe(500);
+    expect(adaptador.insertarAuditoria).not.toHaveBeenCalled();
     expect(html).toContain("Reintentar");
     expect(html).not.toContain("Operadora Sintética");
     const enlaceReintentar = html.match(

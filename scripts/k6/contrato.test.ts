@@ -4,16 +4,14 @@ const first = { id: "9dd84005-3ec8-49f3-9ece-9a86f345c160", folio: 6001 };
 const second = { id: "1e7770d9-6299-4ea5-9cb5-8f25883a8c73", folio: 6002 };
 
 describe("KIN-031", () => {
-  it("solo acepta bucle local o un origen HTTPS dedicado a staging", async () => {
+  it("solo acepta loopback local o producción con autorización expresa", async () => {
     const { resolveOrigin } = await import("./destino.mjs");
     expect(resolveOrigin({})).toBe("http://localhost:4321");
     expect(resolveOrigin({ K6_BASE_URL: "http://127.0.0.1:4322/" })).toBe("http://127.0.0.1:4322");
     expect(() => resolveOrigin({ K6_BASE_URL: "https://app.example.test" })).toThrow("loopback");
-    expect(() => resolveOrigin({ K6_ENV: "prod" })).toThrow("local o staging");
-    expect(() => resolveOrigin({ K6_ENV: "staging", K6_BASE_URL: "https://app.example.test" })).toThrow();
-    expect(() => resolveOrigin({ K6_ENV: "staging", K6_STAGING_ORIGIN: "http://staging.example.test" })).toThrow();
-    expect(resolveOrigin({ K6_ENV: "staging", K6_STAGING_ORIGIN: "https://staging.example.test" }))
-      .toBe("https://staging.example.test");
+    expect(() => resolveOrigin({ K6_ENV: "prod" })).toThrow("local o produccion");
+    expect(() => resolveOrigin({ K6_ENV: "staging", K6_STAGING_ORIGIN: "https://staging.example.test" }))
+      .toThrow("D-124 descartó staging");
   });
 
   it("rechaza una página que no coincida con el fixture completo o incluya filas ajenas", async () => {

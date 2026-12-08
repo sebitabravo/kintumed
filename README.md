@@ -1,5 +1,7 @@
 # Kintumed
 
+[Demo](#demo) · [Restricciones](#restricciones-del-proyecto) · [Stack](#stack) · [Entorno local](#entorno-local) · [Pruebas y verificación](#pruebas-y-verificación) · [Documentación](#documentación) · [Solución de problemas](#solución-de-problemas-frecuentes)
+
 Sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes para la Unidad de Gestión y Transporte
 de Pacientes en Red del Hospital Dr. Hernán Henríquez Aravena (HHHA), Temuco, Chile. El hospital se menciona como
 contexto del problema: no existe aún autorización institucional (gate G0) y el piloto no se conecta a sus sistemas.
@@ -94,10 +96,12 @@ Para entrar a la consola, el responsable del entorno debe crear una cuenta **sin
 al perfil activo en `public.usuario` con el rol adecuado. Usa [la guía de Auth][auth]; no hay usuario ni clave de
 entrada por defecto. Detén Astro con `Ctrl+C` y luego usa `pnpm db:stop` para parar Supabase conservando los datos.
 
-### Staging y producción
+### Producción y entornos
 
-No hay staging disponible. Crear los entornos y verificar el despliegue queda **pendiente de KIN-034**.
-Los [pasos previstos][despliegue] no son evidencia de un despliegue ni son necesarios para el arranque local.
+Por decisión D-124 se descartó un entorno de staging separado. El despliegue remoto del piloto opera en
+<https://kintumed.vercel.app> (plan Hobby de Vercel y Supabase gestionado, solo datos sintéticos). Los cambios en la
+rama candidata deben integrarse vía PR a `develop` y desplegarse aplicando primero `drizzle/` y luego
+`supabase/migrations/` (ver [Despliegue][despliegue]).
 
 ## Pruebas y verificación
 
@@ -109,6 +113,10 @@ Los [pasos previstos][despliegue] no son evidencia de un despliegue ni son neces
 | `pnpm lint` | ESLint, incluidas las restricciones de import del dominio |
 | `pnpm check` | Verificación de tipos con `astro check` |
 | `pnpm build` | Compila el artefacto para Vercel; no despliega |
+| `pnpm test:sw-build` | Compila y verifica el Service Worker y el límite de precache (≤ 300 KB gzip) |
+| `pnpm test:bundle` | Verifica el presupuesto del JavaScript cliente tras `pnpm build` (≤ 220 KB gzip) |
+| `pnpm test:backup` | Prueba unitaria de cifrado `age` y verificación SHA-256 del respaldo |
+| `pnpm test:smoke` | Prueba de humo Playwright (salud, login y bandeja) |
 
 - Para integración y E2E, mantén Docker y Supabase activos con `KIN_INCLUDE_REALTIME=1`.
   Usa una base local dedicada a pruebas: se escriben fixtures. El E2E de la bandeja comprueba CP-01/KPI-S3 (≤ 5 s).
@@ -125,7 +133,8 @@ Los [pasos previstos][despliegue] no son evidencia de un despliegue ni son neces
 2. Entra como operadora sintética activa. Carga `K6_COOKIE` de forma privada según la [guía de rendimiento][k6].
 3. Corre `pnpm test:k6`, retira la variable de la shell y conserva solo el resumen sin secretos.
 
-**No ejecutes esta prueba contra producción.** El resultado local no acredita el KPI en staging: pendiente de KIN-034.
+**No ejecutes esta prueba contra producción sin autorización explícita.** Por D-124 no existe staging; el procedimiento
+controlado de producción y el escenario de estrés de `/api/sync` (`pnpm test:k6:sync`) están en la [guía de rendimiento][k6].
 
 ## Cómo abrir un PR
 
@@ -138,18 +147,54 @@ Los [pasos previstos][despliegue] no son evidencia de un despliegue ni son neces
 ## Ramas
 
 ```text
-main        → rama prevista para producción (protegida, sin push directo)
-└── develop → integración; su entorno de staging está pendiente de KIN-034
+main        → rama de producción (protegida, sin push directo; valida el docente)
+└── develop → integración (sin staging separado por D-124)
     └── feat/<nombre> / fix/<nombre>
 ```
 
 ## Documentación
 
-- [Guía de incorporación](docs/incorporacion.md) y [requisitos con evidencia](docs/requisitos.md).
-- [Modelo de datos](docs/modelo.md) y [diagramas del sistema](docs/diagramas/README.md):
-  [componentes](docs/diagramas/componentes.svg), [estados](docs/diagramas/estados.svg),
-  [modelo](docs/diagramas/modelo.svg) y [flujo de traslado](docs/diagramas/flujo-traslado.svg).
+- [Guía de incorporación](docs/incorporacion.md), [requisitos con evidencia](docs/requisitos.md) y [estrategia de pruebas del piloto](docs/pruebas-piloto.md).
+- [Guía de revisión de código](REVIEW.md), [política de seguridad](SECURITY.md) y [licencias de terceros](THIRD_PARTY_NOTICES.md).
+- [Modelo de datos](docs/modelo.md) y [11 diagramas del sistema](docs/diagramas/README.md):
+  [componentes](docs/diagramas/componentes.svg), [despliegue](docs/diagramas/despliegue.svg),
+  [estados](docs/diagramas/estados.svg), [modelo](docs/diagramas/modelo.svg),
+  [flujo de traslado](docs/diagramas/flujo-traslado.svg), BPMN
+  ([P1](docs/diagramas/p1-recepcion.svg), [P2](docs/diagramas/p2-despacho-traslado.svg),
+  [P3](docs/diagramas/p3-cierre-suspension.svg)) y casos de uso
+  ([coordinación](docs/diagramas/casos-uso-coordinacion.svg), [PWA](docs/diagramas/casos-uso-pwa.svg),
+  [supervisión](docs/diagramas/casos-uso-supervision.svg)).
 - [Configuración de Supabase][supabase], [entornos](docs/configuracion-entornos.md) y [despliegue][despliegue].
+
+## Solución de problemas frecuentes
+
+<details>
+<summary><strong><code>pnpm dev</code> responde 500 o el login devuelve 503</strong></summary>
+
+Ejecute `pnpm diagnostico` para verificar Docker, Supabase local y `.env`. Asegúrese de definir `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y `AUDIT_HMAC_KEY` (mínimo 16 caracteres en local; 32 en producción).
+
+</details>
+
+<details>
+<summary><strong>La bandeja muestra respaldo de 30 s en lugar de actualización en vivo</strong></summary>
+
+Inicie el stack local con Realtime habilitado: `KIN_INCLUDE_REALTIME=1 pnpm db:start`, y verifique con `pnpm preflight http://127.0.0.1:4321 --realtime`.
+
+</details>
+
+<details>
+<summary><strong>Error al aplicar migraciones o tablas faltantes</strong></summary>
+
+Respete siempre el orden único (D-04): primero `DATABASE_URL="$URL" pnpm db:migrate` (Drizzle DDL) y luego `pnpm exec supabase migration up --db-url "$URL"` (RLS, triggers y RPCs).
+
+</details>
+
+<details>
+<summary><strong>Verificación completa antes de abrir PR o defender el piloto</strong></summary>
+
+Ejecute `pnpm verify` (espejo local *fail-closed* de CI: typecheck, lint, cobertura, iconos PWA, build + SW, bundle, backup, `shellcheck`, `actionlint` y `gitleaks`). Use `pnpm verify --full` para incluir integración en Postgres real y la suite E2E `@critical`.
+
+</details>
 
 ## Licencia
 

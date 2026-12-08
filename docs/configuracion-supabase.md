@@ -1,12 +1,14 @@
 # Configuración de Supabase
 
-Elemento de configuración EC-07. Crear los proyectos es trabajo humano: el repositorio solo documenta los pasos. Son los pasos previstos por la guía de arquitectura (§4 y §6) y todavía no están verificados; KIN-034 los verifica y los deja archivados.
+Elemento de configuración EC-07. El piloto usa `kintumed-prod` y la base local en Docker. KIN-034 está cerrada;
+D-124 descartó staging. La configuración vigente del piloto está en [despliegue](despliegue.md). Las referencias
+a `kintumed-staging` en esta guía son históricas y no autorizan crear un proyecto.
 
-## Crear los proyectos kintumed-prod y kintumed-staging
+## Topología vigente
 
-1. Crear dos proyectos: `kintumed-prod` y `kintumed-staging`.
-2. No crear un tercero. El plan Free admite exactamente 2 proyectos activos; los pausados no cuentan.
-3. Para una base efímera (pruebas, desarrollo) usar el CLI de Supabase en Docker.
+- Proyecto remoto del piloto: `kintumed-prod`.
+- Entorno local desechable: Supabase CLI en Docker.
+- No hay un proyecto remoto de staging.
 
 ## Región y plan
 
@@ -22,14 +24,37 @@ Elemento de configuración EC-07. Crear los proyectos es trabajo humano: el repo
 La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones basadas en cookies seguras en el servidor Astro:
 
 - **Proveedor:** Email y contraseña (cuentas sintéticas de prueba).
-- **Confirmación de correo:** Desactivada en desarrollo y staging para permitir el inicio inmediato de usuarios operativos sintéticos sin servicio SMTP externo.
+- **Confirmación de correo:** desactivada en la configuración local para permitir pruebas con cuentas sintéticas.
+  La configuración actual de Auth en producción requiere verificación del dueño; no se inspeccionó el panel.
 - **Duración de sesión:** JWT estándar de 3600 segundos (1 hora) con refresco automático transparente mediante cookies `HttpOnly`, `SameSite=Lax` y flag `Secure` en producción (`src/lib/supabase/server.ts`). El `access_token` que la isla de la bandeja pide para Realtime también dura hasta 3600 s; el residual y sus mitigaciones están en D-37 (`docs/decisiones.md`): no hay `refresh_token` en JS, el cliente no persiste la sesión y el endpoint valida origen y responde `no-store`.
   El cliente de servidor usa los métodos `getAll`/`setAll` de `@supabase/ssr` (los métodos `get`/`set`/`remove` están deprecados y pierden refrescos de sesión) y el middleware copia a cada respuesta las cabeceras anticaché que la librería entrega al escribir la sesión.
 - **Roles en JWT y prevención de escalada de privilegios:** La fuente exclusiva y no editable por el cliente para el rol institucional del usuario es `app_metadata.role` (controlado estrictamente por el servidor). Por motivos de seguridad y control de acceso, `user_metadata` NUNCA se utiliza como fuente de rol; cualquier intento de inyectar o alterar el rol vía `user_metadata` es rechazado retornando `null`. El rol se valida exhaustivamente contra `USER_ROLES` (`operadora`, `gestor_cama`, `tripulacion`, `jefatura`, `admin`, `auditor`).
 - **Fuente del rol y cuentas inactivas:** `app_metadata.role` no se edita a mano. El trigger `usuario_sincronizar_rol_jwt` (`supabase/migrations/00004_sincronizar_rol_jwt.sql`) lo escribe desde `usuario.rol_id` y lo elimina cuando `usuario.activo = false`. Así el middleware (JWT) y RLS (`rol_actual()`) leen el mismo rol, y una cuenta inactiva no inicia sesión (CU-01, Tabla 76 del Informe 2). Para crear una cuenta: crear el usuario en Supabase Auth y luego su fila en `usuario`.
 - **Auditoría y bloqueo temporal (CU-01):** `/api/auth/login` registra cada intento en `auditoria_acceso` (`accion` `login` o `login_bloqueado`, `resultado` `exito` o `rechazo`, IP y navegador) con el cliente `service_role` de `src/lib/supabase/admin.ts`, que solo se usa en el servidor. La cuenta se identifica en `recurso` como `cuenta:<HMAC-SHA256 del correo normalizado>`, usando `AUDIT_HMAC_KEY` solo en el servidor y sin guardar el correo. Si la clave falta o está vacía, el login devuelve 503 antes de consultar la bitácora o autenticar. Tras 5 rechazos consecutivos la cuenta queda bloqueada 15 minutos (HTTP 429). Si la bitácora no responde, el login devuelve 503 y no autentica. Requiere `SUPABASE_SERVICE_ROLE_KEY` y `AUDIT_HMAC_KEY` en el servidor.
-- **Cierre de sesión seguro y salvaguarda offline (KIN-044):** El endpoint `/api/auth/logout` es exclusivo mediante método HTTP POST. Las solicitudes GET son rechazadas inmediatamente con HTTP 405 (Method Not Allowed) y cabecera `Allow: POST`, sin ejecutar `signOut()`. Además exige confirmación explícita (`confirmar=si` en formulario o `{"confirmar": true}` en JSON): sin ella no cierra la sesión y lleva a `/logout`, que muestra el aviso de registros sin sincronizar (HTTP 409 con el aviso en JSON). Así se cumple la salvaguarda de #9 («avisar y exigir acción explícita») mientras KIN-044 (#50) siga abierto. Esta medida previene cierres de sesión involuntarios inducidos por prefetching de navegadores, extensiones o peticiones CSRF embebidas, y actúa como salvaguarda crítica para KIN-044 mientras permanezca abierta la decisión arquitectónica sobre la cola y sincronización de eventos offline (#50), protegiendo la persistencia del estado y los eventos pendientes de despacho.
+- **Cierre de sesión seguro y salvaguarda offline (KIN-044):** `/api/auth/logout` solo acepta POST y exige
+  confirmación explícita. Sin ella, conserva la sesión y muestra los eventos pendientes. Es la política provisional
+  de KIN-044; la decisión final del dueño sigue pendiente.
 - **Middleware y RBAC:** `src/middleware.ts` intercepta las solicitudes SSR, verifica la validez del usuario contra `supabase.auth.getUser()`, e inyecta la sesión en `Astro.locals.user`. Rutas protegidas (`/consola`, `/pwa`, `/admin`) exigen autenticación previa y restringen accesos según matriz de roles; cualquier solicitud no autorizada es redirigida a `/login`.
+
+### Recuperación y avisos de seguridad por correo (D-136)
+
+La app ya implementa `/recuperar-clave`: respuesta genérica, enlace de recuperación de un solo uso con `token_hash`,
+cambio de contraseña, auditoría y cierre de las demás sesiones. La sesión temporal del flujo queda en una cookie
+`HttpOnly`, `SameSite=Strict`, firmada por 15 minutos. Auth local usa las plantillas de
+[`supabase/templates/`](../supabase/templates/): recuperación, contraseña cambiada y factor MFA agregado o quitado.
+
+**El proyecto remoto no queda listo solo con este código.** El dueño configura manualmente en Supabase `kintumed-prod`
+un SMTP propio y, en Auth, habilita `password_changed`, `mfa_factor_enrolled` y `mfa_factor_unenrolled`. Debe copiar
+las plantillas al editor del proyecto, permitir como redirección `https://kintumed.vercel.app/auth/recuperacion` y
+verificar el remitente y la entrega. Los datos del proveedor se ingresan directamente en el panel y nunca se guardan
+en Git, archivos `.env` versionados, issues ni conversaciones.
+
+La prueba de puesta en marcha usa una cuenta y correo sintéticos: solicitar el enlace, abrirlo y pulsar «Verificar
+enlace», comprobar que el primero funciona y que el mismo enlace no se puede reutilizar, cambiar la contraseña,
+confirmar el cierre de otras sesiones y revisar los avisos de cambio de contraseña y alta/baja de MFA. El primer GET
+no consume el OTP para que el prefetch del correo no invalide el enlace. Guardar fecha, commit y veredicto sin
+direcciones de correo ni tokens. Hasta realizar esa prueba, recuperación y notificaciones cuentan como implementadas
+en código, pero no verificadas en producción.
 
 ## Aplicar migraciones (drizzle/ y luego supabase/migrations/)
 
@@ -146,25 +171,14 @@ el rol de la fila seed y exige `tripulacion`, crea la cuenta con una clave aleat
 corrida (enmascarada con `::add-mask::`) y la exporta a `E2E_TRIPULACION_CLAVE` solo para
 ese job. Usa la clave `service_role` del stack local efímero, nunca un secret del repositorio.
 
-## Producción (trabajo humano)
+## Aplicación en producción (trabajo humano)
 
-Mismo orden que local, otra URL. Nada de esto lo ejecuta la IA; sigue el protocolo de operaciones destructivas.
+La aplicación de migraciones es trabajo del dueño y sigue
+[el procedimiento vigente](despliegue.md#aplicar-el-esquema-a-la-base-del-despliegue). No crear staging ni usar
+este documento para apuntar a otra base.
 
-1. Crear `kintumed-staging` y después `kintumed-prod` en el panel de Supabase.
-2. Copiar la cadena de conexión directa (puerto 5432) desde el panel. Exportarla solo en la shell. Si la contraseña
-   tiene caracteres especiales, codificarla en formato URL.
-3. `pnpm db:migrate`: aplica `drizzle/` primero.
-4. `pnpm exec supabase db push --db-url "$DATABASE_URL" --dry-run`: revisar qué se aplicaría.
-5. Confirmar contra qué base apunta la URL. Después, `pnpm exec supabase db push --db-url "$DATABASE_URL"`.
-6. Verificar: 33 tablas en `public` y una fila por migración en `drizzle.__drizzle_migrations`.
-
-Paridad: local y producción usan Postgres 17 de Supabase y los mismos roles (`anon`, `authenticated`, `service_role`).
-Local omite servicios (storage, realtime, studio, etc.) por defecto; Realtime se activa con el opt-in de KIN-011.
-`supabase/config.toml` rige el stack local; los ajustes de Auth de producción se cargan en el panel.
-
-Ajustes de Auth en el panel de `kintumed-staging` y `kintumed-prod` (paso humano, D-34): registro público de usuarios
-desactivado (equivale a `enable_signup = false` local), contraseña mínima de 12 caracteres, y Site URL y URL de
-redirección con la URL pública del despliegue, no con `127.0.0.1`. Verificar en el panel después de crear cada proyecto.
+`supabase/config.toml` rige el stack local. La configuración de Auth de producción reside en Supabase y no se
+verificó en esta revisión.
 
 Paridad de Auth local (KIN-009): `supabase/config.toml` declara `[auth.email] enable_signup = true`, que activa el proveedor
 de correo para el inicio de sesión con contraseña, como en producción. El registro público sigue cerrado con

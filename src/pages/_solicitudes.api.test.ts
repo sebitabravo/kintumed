@@ -88,7 +88,8 @@ describe("POST /api/solicitudes", () => {
     expect(res.status).toBe(422);
     const json = await res.json();
     expect(json.error).toBe("posible_pii");
-    expect(json.hallazgos).toEqual([{ campo: "observaciones", tipo: "run", fragmento: "00.000.000-0" }]);
+    expect(json.hallazgos).toEqual([{ campo: "observaciones", tipo: "run" }]);
+    expect(JSON.stringify(json)).not.toContain("00.000.000-0");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
@@ -109,6 +110,70 @@ describe("POST /api/solicitudes", () => {
       p_requerimientos: [],
       p_operacion_id: OPERACION,
     });
+  });
+
+  it("envía el cargo sintético normalizado y conserva cero días de espera", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, solicitanteCargo: " coordinación de turno ", diasEspera: 0 },
+    }));
+    expect(res.status).toBe(201);
+    expect(mockRpc).toHaveBeenCalledWith("registrar_solicitud", expect.objectContaining({
+      p_solicitante_cargo: "coordinación de turno",
+      p_dias_espera: 0,
+    }));
+  });
+
+  it("envía edad y previsión sintéticas por la RPC ampliada", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, edad: 42, prevision: " Fonasa B " },
+    }));
+
+    expect(res.status).toBe(201);
+    expect(mockRpc).toHaveBeenCalledWith("registrar_solicitud", expect.objectContaining({
+      p_solicitante_cargo: null,
+      p_dias_espera: null,
+      p_edad: 42,
+      p_prevision: "Fonasa B",
+    }));
+  });
+
+  it("envía la marca de origen en papel por la RPC ampliada", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, registroDiferido: true },
+    }));
+
+    expect(res.status).toBe(201);
+    expect(mockRpc).toHaveBeenCalledWith("registrar_solicitud", expect.objectContaining({
+      p_solicitante_cargo: null,
+      p_dias_espera: null,
+      p_edad: null,
+      p_prevision: null,
+      p_registro_diferido: true,
+    }));
+  });
+
+  it("bloquea nombre o RUN dentro de previsión antes de la RPC", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, prevision: "Nombre Sintético" },
+    }));
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe("posible_pii");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it.each([-1, 1.5, 32768])("rechaza días de espera fuera del dominio: %s", async (diasEspera) => {
+    const res = await solicitudesPost(crearContexto({ cuerpo: { ...ALTA_VALIDA, diasEspera } }));
+    expect(res.status).toBe(400);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("bloquea el cargo si parece contener un nombre", async () => {
+    const res = await solicitudesPost(crearContexto({
+      cuerpo: { ...ALTA_VALIDA, solicitanteCargo: "Nombre Ejemplo" },
+    }));
+    expect(res.status).toBe(422);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it.each(["", "no-es-uuid"])("rechaza un alta sin clave de operación válida (%j)", async (clave) => {

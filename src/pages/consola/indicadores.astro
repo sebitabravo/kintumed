@@ -1,7 +1,9 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import Aviso from "@/components/ui/Aviso.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
+import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import Vacio from "@/components/ui/Vacio.astro";
@@ -11,11 +13,15 @@ import FranjaResumenIndicadores from "@/components/consola/indicadores/FranjaRes
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, CIFRAS_TABULARES, ETIQUETA_CAMPO, TARJETA } from "@/components/ui/clases";
 import {
   puedeVerIndicadores,
+  calcularAtajosPeriodo,
+  calcularPeriodosComparables,
+  fechaActualChile,
   validarConsultaIndicadores,
   type ErrorFiltroIndicadores,
   type FiltrosIndicadores,
 } from "@/lib/kpi/filtros";
 import { calcularKpis, type ClaveKpi, type IndicadorKpi, type ResumenIndicadores } from "@/lib/kpi/indicadores";
+import { calcularTendencias, type TendenciaKpi } from "@/lib/kpi/tendencias";
 import { cargarClavesKpi, cargarDatosKpi } from "@/lib/supabase/kpi";
 
 const { supabase, user } = Astro.locals;
@@ -25,13 +31,19 @@ const parametros = Object.fromEntries(
   [...Astro.url.searchParams].filter(([, valor]) => valor.trim() !== ""),
 );
 const validacion = autorizado ? validarConsultaIndicadores(parametros) : null;
-const filtros: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const filtrosSolicitados: FiltrosIndicadores | null = validacion?.ok ? validacion.filtros : null;
+const periodos = filtrosSolicitados
+  ? calcularPeriodosComparables(filtrosSolicitados, fechaActualChile(new Date()))
+  : null;
+const filtros: FiltrosIndicadores | null = periodos?.actual ?? filtrosSolicitados;
 const errores: ErrorFiltroIndicadores[] = validacion && !validacion.ok ? validacion.errores : [];
 
 let resumen: ResumenIndicadores | null = null;
+let tendencias: Record<string, TendenciaKpi> | null = null;
 let clavesDisponibles: ClaveKpi[] = [];
 let errorCarga = false;
 let periodoDemasiadoAmplio = false;
+let errorCargaTendencia: "limite" | "error" | null = null;
 
 if (!autorizado) {
   Astro.response.status = 403;
@@ -46,14 +58,22 @@ if (!autorizado) {
 
   if (validacion && !validacion.ok) {
     if (!errorCarga) Astro.response.status = 400;
-  } else if (filtros && !errorCarga) {
-    const carga = await cargarDatosKpi(supabase, filtros, { claves: clavesDisponibles });
-    if (!carga.ok) {
-      periodoDemasiadoAmplio = carga.limite === true;
+  } else if (filtros && periodos && !errorCarga) {
+    const [cargaActual, cargaAnterior] = await Promise.all([
+      cargarDatosKpi(supabase, periodos.actual, { claves: clavesDisponibles }),
+      cargarDatosKpi(supabase, periodos.anterior, { claves: clavesDisponibles }),
+    ]);
+    if (!cargaActual.ok) {
+      periodoDemasiadoAmplio = cargaActual.limite === true;
       Astro.response.status = periodoDemasiadoAmplio ? 422 : 500;
       errorCarga = !periodoDemasiadoAmplio;
     } else {
-      resumen = calcularKpis(carga.datos, filtros);
+      resumen = calcularKpis(cargaActual.datos, periodos.actual);
+      if (cargaAnterior.ok) {
+        tendencias = calcularTendencias(resumen, calcularKpis(cargaAnterior.datos, periodos.anterior));
+      } else {
+        errorCargaTendencia = cargaAnterior.limite === true ? "limite" : "error";
+      }
     }
   }
 }
@@ -64,6 +84,14 @@ const clavesVigentes = clavesDisponibles.filter((clave) => clave.vigente !== fal
 const primerError = errores[0]?.campo;
 const claveSeleccionada = filtros?.claveId !== undefined ? String(filtros.claveId) : parametros.claveId;
 const reintentar = `${Astro.url.pathname}${Astro.url.search}`;
+const hoyChile = fechaActualChile(new Date());
+const atajosPeriodo = calcularAtajosPeriodo(hoyChile);
+const enlaceAtajoPeriodo = (desde: string, hasta: string): string => {
+  const qs = new URLSearchParams({ desde, hasta });
+  if (claveSeleccionada) qs.set("claveId", claveSeleccionada);
+  return `/consola/indicadores?${qs.toString()}`;
+};
+const periodoImpresion = filtros ? `${filtros.desde} a ${filtros.hasta}` : "Últimos 30 días";
 
 const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
   errores.find((e) => e.campo === campo)?.mensaje;
@@ -119,14 +147,42 @@ const hayBarrasDesglose = resumen
   : false;
 
 const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const tendenciaDe = (kpi: IndicadorKpi): TendenciaKpi =>
+  tendencias?.[kpi.codigo] ?? {
+    estado: "sin_datos",
+    texto:
+      errorCargaTendencia === "limite"
+        ? "Tendencia no disponible: el período anterior supera el límite de registros."
+        : "Tendencia no disponible por un error de lectura.",
+  };
+
+const CLASE_TENDENCIA: Record<TendenciaKpi["estado"], string> = {
+  mejora: "inline-flex items-center gap-1 rounded-control border border-finished-accent bg-finished-background px-2 py-0.5 font-medium text-ink",
+  empeora: "inline-flex items-center gap-1 rounded-control border border-alert-accent bg-alert-background px-2 py-0.5 font-medium text-ink",
+  mixta: "inline-flex items-center gap-1 rounded-control border border-pending-accent bg-pending-background px-2 py-0.5 font-medium text-ink",
+  sin_cambio: "inline-flex items-center gap-1 rounded-control border border-fuji-accent bg-fuji-background px-2 py-0.5 font-medium text-ink",
+  sin_datos: "text-body",
+  suprimida: "text-muted",
+  fuente_externa: "text-muted",
+};
+const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
+  mejora: "Mejora",
+  empeora: "Empeora",
+  mixta: "Mixta",
+  sin_cambio: "Estable",
+};
 ---
 
 <ConsolaLayout title="Indicadores de gestión">
   <div data-entrar class="space-y-6">
-    <EncabezadoPagina
-      titulo="Indicadores de gestión (KPI)"
-      descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
-    />
+    <EncabezadoImpresion titulo="Indicadores de gestión (KPI)" folio={`Período: ${periodoImpresion}`} />
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <EncabezadoPagina
+        titulo="Indicadores de gestión (KPI)"
+        descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
+      />
+      {autorizado && resumen && <BotonImprimir etiqueta="Imprimir informe" />}
+    </div>
 
     {user && <PrimerosPasos rol={user.rol} usuarioId={user.id} />}
 
@@ -141,7 +197,7 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
           method="get"
           action="/consola/indicadores"
           aria-label="Filtros de indicadores"
-          class={`grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
+          class={`no-imprimir grid gap-4 ${TARJETA} p-4 md:grid-cols-2 lg:grid-cols-3`}
         >
           <div class="space-y-1">
             <label for="filtro-desde" class={`block ${ETIQUETA_CAMPO}`}>Desde</label>
@@ -201,6 +257,30 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
             </button>
             <a href="/consola/indicadores" class={BOTON_SECUNDARIO}>Limpiar filtros</a>
           </div>
+
+          <nav
+            aria-label="Atajos de período para indicadores"
+            class="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 md:col-span-2 lg:col-span-3"
+          >
+            {atajosPeriodo.map((atajo) => {
+              const activo = filtros?.desde === atajo.desde && filtros?.hasta === atajo.hasta;
+              return (
+                <a
+                  href={enlaceAtajoPeriodo(atajo.desde, atajo.hasta)}
+                  aria-current={activo ? "true" : undefined}
+                  class:list={[
+                    "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+                    "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
+                    activo
+                      ? "border-brand bg-brand text-canvas"
+                      : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
+                  ]}
+                >
+                  {atajo.etiqueta}
+                </a>
+              );
+            })}
+          </nav>
         </form>
 
         {errores.length > 0 && (
@@ -243,7 +323,46 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                 Privacidad RNF-12: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
                 muestran como «Suprimido (RNF-12)».
               </p>
+              {periodos && (
+                <p>
+                  Comparación con el período anterior de igual duración: {periodos.actual.desde} a{" "}
+                  {periodos.actual.hasta} frente a {periodos.anterior.desde} a {periodos.anterior.hasta}. Fuentes
+                  externas no tienen serie local; las celdas suprimidas no muestran tendencia.
+                </p>
+              )}
+              <details class="detalle-animado mt-2">
+                <summary
+                  class="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control px-1
+                    text-label font-semibold text-brand underline-offset-4 hover:underline
+                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  Cómo interpretar metas, denominadores y supresión RNF-12
+                </summary>
+                <ul class="mt-2 list-disc space-y-1 pl-5 text-label text-body">
+                  <li>
+                    <strong>Cumple meta / Bajo meta:</strong> compara el valor medido del período contra la meta
+                    definida para el indicador en la especificación de la unidad.
+                  </li>
+                  <li>
+                    <strong>Denominador (n):</strong> la columna «Detalle» informa cuántos registros válidos componen
+                    cada cálculo para evaluar el tamaño de muestra.
+                  </li>
+                  <li>
+                    <strong>Suprimido (RNF-12):</strong> cuando un corte reúne menos de {resumen.umbralRnf12}{" "}
+                    registros, se oculta su valor para prevenir reidentificación indirecta.
+                  </li>
+                </ul>
+              </details>
             </Aviso>
+
+            {errorCargaTendencia && (
+              <Aviso tono="info">
+                <p>
+                  No se pudo calcular la tendencia del período anterior. Los valores actuales sí están disponibles;
+                  reduzca el rango y vuelva a consultar.
+                </p>
+              </Aviso>
+            )}
 
             <FranjaResumenIndicadores kpis={resumen.kpis} />
 
@@ -269,17 +388,20 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                           <th scope="col" class="px-4 py-3">Valor</th>
                           <th scope="col" class="px-4 py-3">Meta</th>
                           <th scope="col" class="px-4 py-3">Estado</th>
+                          <th scope="col" class="px-4 py-3">Tendencia</th>
                           <th scope="col" class="px-4 py-3">Detalle</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-hairline">
                         {grupo.lista.map((kpi) => {
                           const badge = insigniaMeta(kpi);
+                          const tendencia = tendenciaDe(kpi);
                           return (
                             <tr class="divide-x divide-hairline">
                               <th scope="row" class="px-4 py-3 align-top font-semibold text-ink">
                                 <div>{kpi.codigo}</div>
                                 <div class="font-normal text-body">{kpi.nombre}</div>
+                                <div class="mt-1 text-caption font-normal text-muted">Fórmula: {kpi.formula}</div>
                               </th>
                               <td class={`px-4 py-3 align-top text-heading-small font-semibold ${CIFRAS_TABULARES} text-ink`}>
                                 {kpi.valorTexto}
@@ -300,6 +422,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                   </span>
                 )}
               </td>
+                              <td class="px-4 py-3 align-top text-label text-body">
+                                {ETIQUETA_TENDENCIA[tendencia.estado] && (
+                                  <span class={`${CLASE_TENDENCIA[tendencia.estado]} mb-1`}>
+                                    {ETIQUETA_TENDENCIA[tendencia.estado]}
+                                  </span>
+                                )}
+                                <span class="block">{tendencia.texto}</span>
+                              </td>
                               <td class="px-4 py-3 align-top text-label text-body">{kpi.detalle}</td>
                             </tr>
                           );
@@ -310,12 +440,14 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                   <ul slot="movil" aria-label={grupo.titulo} class="divide-y-2 divide-hairline">
                     {grupo.lista.map((kpi) => {
                       const badge = insigniaMeta(kpi);
+                      const tendencia = tendenciaDe(kpi);
                       return (
                         <li class="space-y-3 p-4">
                           <div class="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p class="font-semibold text-ink">{kpi.codigo}</p>
                               <p class="text-base text-body">{kpi.nombre}</p>
+                              <p class="mt-0.5 text-caption text-muted">Fórmula: {kpi.formula}</p>
                             </div>
                             {badge.compacto ? (
                               <span class={insigniaCompacta}>
@@ -339,6 +471,17 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
                             <div class="grid grid-cols-12 items-start gap-x-3 py-2">
                               <dt class="col-span-4 font-medium text-muted">Meta</dt>
                               <dd class="col-span-8 min-w-0 text-ink">{kpi.meta}</dd>
+                            </div>
+                            <div class="grid grid-cols-12 items-start gap-x-3 py-2">
+                              <dt class="col-span-4 font-medium text-muted">Tendencia</dt>
+                              <dd class="col-span-8 min-w-0 text-body">
+                                {ETIQUETA_TENDENCIA[tendencia.estado] && (
+                                  <span class={`${CLASE_TENDENCIA[tendencia.estado]} mb-1 text-label`}>
+                                    {ETIQUETA_TENDENCIA[tendencia.estado]}
+                                  </span>
+                                )}
+                                <span class="block">{tendencia.texto}</span>
+                              </dd>
                             </div>
                             <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
                               <dt class="col-span-4 font-medium text-muted">Detalle</dt>
@@ -465,7 +608,10 @@ const formatoDecimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1
               )}
               {hayBarrasDesglose && (
                 <div class="border-t border-hairline p-4">
-                  <GraficoDesgloseDespacho filas={resumen.desgloseDespachoPorClave} />
+                  <GraficoDesgloseDespacho
+                    filas={resumen.desgloseDespachoPorClave}
+                    periodoTexto={periodoImpresion}
+                  />
                 </div>
               )}
             </section>

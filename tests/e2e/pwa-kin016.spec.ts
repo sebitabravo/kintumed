@@ -166,7 +166,7 @@ test("KIN-016: sirve manifiesto web e íconos PNG 192/512 any y maskable sin dat
   expect(await respuestaSvg.text()).toContain("<svg");
 });
 
-test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", async ({
+test("KIN-016 / CU-16: la FAT asignada abre desde caché y el fallback offline respeta la sesión", async ({
   context,
   page,
 }) => {
@@ -193,12 +193,17 @@ test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", 
   });
   expect(swControlaPagina).toBe(true);
 
-  await medirRutaPwa(
-    page,
-    `/pwa/atenciones/${atencion.id}`,
-    new RegExp(`FAT N.º ${atencion.numero_fat}`),
-  );
+  const rutaFat = `/pwa/atenciones/${atencion.id}`;
+  await medirRutaPwa(page, rutaFat, new RegExp(`FAT N.º ${atencion.numero_fat}`));
   await expect(page.getByText(atencion.codigo_sintetico, { exact: true })).toBeVisible();
+  await expect.poll(() => rutasEnCachePwa(page)).toContain(rutaFat);
+
+  await page.getByRole("button", { name: "Reportar problema" }).click();
+  const reporte = page.getByRole("dialog", { name: "Reportar problema" });
+  const contexto = reporte.getByLabel("Contexto del reporte");
+  await expect(contexto).toHaveValue(/Ruta: \/pwa\/atenciones\/\[id\]/);
+  expect(await contexto.inputValue()).not.toContain(atencion.id);
+  await reporte.getByRole("button", { name: "Cerrar" }).click();
 
   await context.setOffline(true);
   try {
@@ -225,8 +230,10 @@ test("KIN-016: start_url, páginas PWA y fallback offline respetan la sesión", 
     expect(sinDesbordeHorizontal).toBe(true);
     await expectSinViolacionesAxe(page);
 
-    await page.goto(`/pwa/atenciones/${atencion.id}`);
-    expect(new URL(page.url()).pathname).toBe(`/pwa/atenciones/${atencion.id}`);
+    const copia = await page.goto(rutaFat);
+    expect(copia?.fromServiceWorker()).toBe(true);
+    expect(copia?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe(rutaFat);
     await expect(
       page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` }),
     ).toBeVisible();

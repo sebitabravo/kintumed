@@ -17,7 +17,8 @@ FAT es la ficha de atención que se genera al despachar y que la tripulación co
 | `NOMBRES` | **«no se captura»**: el alta identifica al paciente solo por código sintético. |
 | `APELLIDOS` | **«no se captura»**: el alta no registra la identidad del paciente. |
 | `RUT` | **«no se captura»**: el alta no admite identificadores reales del paciente. |
-| `EDAD` | **«no se captura»**: `paciente.edad` existe en el esquema, pero el alta no la pide ni la guarda. |
+| `EDAD` | `paciente.edad`: dato opcional del registro sintético; el alta no admite edades de personas reales. |
+| `PREVISIÓN` | No aparece en la planilla. El Informe 2 la incluye en Anexo E; alta opcional y sintética. |
 | `DESTINO SOLICITADO (SERVICIO/UNIDAD)` | `solicitud_traslado.destino_solicitado_id`: recinto en alta y FAT. |
 | `NRO. FAT` | `atencion_traslado.numero_fat`: se genera al despachar y se muestra en FAT. No es el folio del alta. |
 | `HORA ACTIVACION MÓVIL` | `hito_atencion.ocurrido_en` del hito `despacho`, generado al asignar el móvil. |
@@ -34,19 +35,26 @@ El alta registra el destino a nivel de recinto, no el servicio o unidad solicita
 
 ## Datos deliberadamente excluidos
 
-Por RNF-01, el producto usa el código sintético `paciente.codigo_sintetico` en vez de capturar nombres, apellidos, RUT
-o edad del paciente, datos que la planilla contiene por ser un registro clínico y que el prototipo no debe replicar.
+El producto usa el código sintético `paciente.codigo_sintetico` y no captura nombres, apellidos ni RUT. Edad y
+previsión son opcionales en el alta y solo admiten valores inventados para casos sintéticos. La planilla contiene la
+columna edad, pero su valor no se copia. Previsión proviene del Informe 2, no de una columna de la planilla. No se
+ingresan ni cargan filas de la unidad.
 
 ## Datos y registros sin columna propia en la planilla base
 
 Referencias al Informe 2 según la [trazabilidad del repositorio](requisitos.md#requisitos-funcionales-rf).
 
+- Cargo del solicitante y días de espera: el alta permite registrar ambos como datos logísticos opcionales
+  (Informe 1, Tabla 28, e Informe 2, Tabla 48). El cargo es sintético y se captura sin nombre.
 - Requerimientos del traslado (RF-31): el alta los registra en `solicitud_requerimiento` y la FAT los muestra.
 - Acompañante: el piloto no tiene un campo para registrarlo; falta cotejar el requisito aplicable en el Informe 2.
 - Signos vitales (RF-36): la tripulación registra controles en `control_signos`.
 - Incidentes (RF-37): la tripulación registra el tipo y una descripción en `incidente`.
 - Entrega con receptor (RF-24): `entrega_paciente` registra recinto, receptor sintético, cargo y conformidad.
 - Hitos (RF-33): la FAT registra una secuencia en `hito_atencion`; las horas sueltas no reflejan esa secuencia completa.
+- Registro diferido (Informe 2, Tabla 40, RB-01 y RB-04): `solicitud_traslado.registro_diferido` marca que la solicitud
+  se digitalizó desde papel durante una contingencia. `recibida_en` guarda la hora de digitalización; no existe una
+  columna de hora original en papel y no se debe inferirla ni copiar datos reales de la hoja.
 
 Por eso, la planilla no sirve como espejo del producto, sino como fuente del vocabulario y del orden operativo.
 

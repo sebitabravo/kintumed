@@ -69,6 +69,14 @@ export type DatosKpiEntrada = {
   entregasAtencionIds?: readonly string[];
 };
 
+export type MetricaTendenciaKpi = {
+  clave: string;
+  valor: number;
+  unidad: string;
+  direccion: "mayor" | "menor";
+  decimales?: number;
+};
+
 export type IndicadorKpi = {
   codigo: CodigoKpi;
   grupo: GrupoKpi;
@@ -80,6 +88,8 @@ export type IndicadorKpi = {
   detalle: string;
   muestra: number | null;
   cumpleMeta: boolean | null;
+  metricasTendencia?: readonly MetricaTendenciaKpi[];
+  tendenciaSuprimida?: boolean;
 };
 
 export type DesgloseDespachoClave = {
@@ -222,6 +232,10 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
       : `${total} atenciones cerradas; el desglose con 9 hitos y receptor se omite por RNF-12.`,
     muestra: total,
     cumpleMeta: porcentajeRedondeado >= 95,
+    tendenciaSuprimida: !puedeMostrarPar(completas, total),
+    metricasTendencia: puedeMostrarPar(completas, total)
+      ? [{ clave: "Valor", valor: porcentajeRedondeado, unidad: "pp", direccion: "mayor", decimales: 1 }]
+      : [],
   };
 }
 
@@ -253,6 +267,10 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
       : `${total} rechazos o suspensiones; el desglose por motivo se omite por RNF-12.`,
     muestra: total,
     cumpleMeta: porcentaje === 100,
+    tendenciaSuprimida: !puedeMostrarPar(conMotivo, total),
+    metricasTendencia: puedeMostrarPar(conMotivo, total)
+      ? [{ clave: "Valor", valor: porcentaje, unidad: "pp", direccion: "mayor", decimales: 1 }]
+      : [],
   };
 }
 
@@ -403,6 +421,10 @@ function calcularKpiP5(
         : `${muestras.length} despachos medidos. ${detalleBase}`,
       muestra: hayCeldaSuprimida ? null : muestras.length,
       cumpleMeta,
+      tendenciaSuprimida: hayCeldaSuprimida,
+      metricasTendencia: hayCeldaSuprimida
+        ? []
+        : [{ clave: "P90", valor: p90, unidad: "min", direccion: "menor", decimales: 1 }],
     },
     desglose,
   };
@@ -451,9 +473,15 @@ function calcularKpiP6(entrada: DatosKpiEntrada, filtros: FiltrosIndicadores): I
     ...META_P6,
     estado: "medido",
     valorTexto: maxDias === 1 ? "1 día hábil" : `${maxDias} días hábiles`,
-    detalle: `Máximo medido en ${dias.length} exportación(es) registrada(s).`,
+    detalle:
+      dias.length === 1
+        ? "Máximo medido en 1 exportación registrada."
+        : `Máximo medido en ${dias.length} exportaciones registradas.`,
     muestra: dias.length,
     cumpleMeta: maxDias <= 1,
+    metricasTendencia: [
+      { clave: "Valor", valor: maxDias, unidad: "días hábiles", direccion: "menor", decimales: 0 },
+    ],
   };
 }
 
@@ -527,6 +555,12 @@ function calcularKpiS4(entrada: DatosKpiEntrada): IndicadorKpi {
       `(recibido_en - ocurrido_en)${notaDescartes}. ${metricas}. ${NOTA_META_S4}`,
     muestra: pwa.length,
     cumpleMeta: null,
+    metricasTendencia: [
+      { clave: "p95", valor: p95Seg, unidad: "s", direccion: "menor", decimales: 1 },
+      ...(duplicados === 0 || duplicados >= UMBRAL_CELDA_BAJA
+        ? [{ clave: "duplicados", valor: duplicados, unidad: "dup.", direccion: "menor" as const, decimales: 0 }]
+        : []),
+    ],
   };
 }
 

@@ -4,6 +4,7 @@ import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
 import Celebracion, { type FaseCelebracion } from "@/components/ui/Celebracion";
+import { emitirToast } from "@/components/ui/toast";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -191,7 +192,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
         aria-busy={ocupado}
         disabled={deshabilitado}
         onClick={cambiar}
-        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} w-full justify-between gap-3 p-3 text-left ${
+        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} rounded-control w-full justify-between gap-3 p-3 text-left ${
           !deshabilitado && item.marcado ? "border-brand bg-brand-soft" : ""
         }`}
       >
@@ -262,6 +263,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         setPreparaciones((actuales) => actuales.map((item) => item.id === itemId ? { ...item, marcado } : item));
       }
       setMensaje({ tipo: "exito", texto: "Lista de verificación actualizada." });
+      emitirToast("Lista de verificación actualizada.");
     } catch {
       setMensaje({ tipo: "error", texto: errorChecklist });
       throw new Error(errorChecklist);
@@ -407,6 +409,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                   {!hito.registrado && codigo !== "entrega" && (
                     <button
                       type="button"
+                      data-hito-siguiente={puedeRegistrar ? etiqueta : undefined}
                       aria-label={`Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
                       aria-describedby={solicitudSuspendida ? `${descripcionId} hitos-suspension-aviso` : descripcionId}
                       aria-busy={ocupado === `hito-${codigo}`}

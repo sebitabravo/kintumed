@@ -2,6 +2,7 @@ import { TIEMPO_LECTURA_PWA_MS, TIEMPO_MAXIMO_SYNC_MS } from "@/lib/sync/constan
 import { useEffect, useState } from "preact/hooks";
 import { z } from "zod";
 import BotonEnviando from "@/components/ui/BotonEnviando";
+import { emitirToast } from "@/components/ui/toast";
 import {
   AVISO_BASE,
   BOTON_PRIMARIO,
@@ -184,7 +185,9 @@ export default function CierreAtencion({
     faltantesLocales === null
       ? MENSAJE_SIN_DATOS
       : faltantesLocales.length > 0
-        ? `Faltan ${faltantesLocales.length} registros para cerrar la atención.`
+        ? faltantesLocales.length === 1
+          ? "Falta 1 registro para cerrar la atención."
+          : `Faltan ${faltantesLocales.length} registros para cerrar la atención.`
         : cierre === "pendiente"
           ? "El cierre ya está guardado y se enviará con señal."
           : "Todo está guardado. Puede cerrar la atención.";
@@ -233,6 +236,7 @@ export default function CierreAtencion({
       setConfirmando(false);
       setFoco("razon");
       setAviso({ tono: "neutro", texto: "Cierre guardado en este dispositivo: pendiente de sincronizar." });
+      emitirToast("Cierre guardado en cola local", "info");
     } catch (error) {
       const texto = !store
         ? error instanceof Error && error.message === MENSAJE_CIERRE_YA_RESUELTO

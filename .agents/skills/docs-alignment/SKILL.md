@@ -1,3 +1,8 @@
+---
+name: docs-alignment
+description: Mantiene docs/ y AGENTS.md alineados con el código y el Informe 2 sin inventar identificadores ni fechas. Úsala cuando cambie la arquitectura, stack, restricciones o plan de fases.
+---
+
 # Skill: kintumed-docs-alignment
 
 ## Propósito

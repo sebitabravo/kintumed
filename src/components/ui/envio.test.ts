@@ -10,7 +10,7 @@ describe("marcarEnvio", () => {
     expect(boton).toEqual({
       disabled: true,
       textContent: "Iniciando sesión…",
-      dataset: { loadingText: "Iniciando sesión…" },
+      dataset: { loadingText: "Iniciando sesión…", envioBloqueado: "1" },
     });
   });
 
@@ -94,6 +94,34 @@ describe("marcarEnvio", () => {
     restaurarEnvio(boton);
 
     expect(boton.disabled).toBe(true);
+    expect(texto.hidden).toBe(false);
+    expect(spinner.hidden).toBe(true);
+  });
+
+  it("restaura un botón real de navegador donde boton.disabled=true refleja el atributo disabled (bfcache)", () => {
+    const texto = { hidden: false };
+    const spinner = { hidden: true };
+    const boton = {
+      disabled: false,
+      textContent: "Iniciar sesión",
+      dataset: {} as { envioBloqueado?: string },
+      hasAttribute(nombre: string) {
+        return nombre === "disabled" && this.disabled;
+      },
+      querySelector: (selector: string) => {
+        if (selector === "[data-texto-envio]") return texto;
+        if (selector === "[data-spinner-envio]") return spinner;
+        return null;
+      },
+    };
+
+    marcarEnvio(boton);
+    expect(boton.disabled).toBe(true);
+    expect(boton.hasAttribute("disabled")).toBe(true);
+
+    restaurarEnvio(boton);
+    expect(boton.disabled).toBe(false);
+    expect(boton.dataset.envioBloqueado).toBeUndefined();
     expect(texto.hidden).toBe(false);
     expect(spinner.hidden).toBe(true);
   });

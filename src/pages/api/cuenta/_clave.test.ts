@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/cambio-clave", () => ({ crearPuertoCambioClave: vi.fn(()
 
 const contexto = (
   campos: Record<string, string>,
-  opciones: { usuario?: unknown; origen?: string; cabeceraLargo?: string } = {},
+  opciones: { usuario?: unknown; origen?: string; cabeceraLargo?: string; signOut?: ReturnType<typeof vi.fn> } = {},
 ): APIContext => {
   const direccion = new URL("/api/cuenta/clave", ORIGEN);
   const cabeceras: Record<string, string> = { Origin: opciones.origen ?? ORIGEN };
@@ -32,7 +32,11 @@ const contexto = (
       headers: cabeceras,
       body: new URLSearchParams(campos),
     }),
-    locals: { user: opciones.usuario === undefined ? USUARIO : opciones.usuario },
+    cookies: { delete: vi.fn() },
+    locals: {
+      user: opciones.usuario === undefined ? USUARIO : opciones.usuario,
+      supabase: { auth: { signOut: opciones.signOut ?? vi.fn().mockResolvedValue({ error: null }) } },
+    },
   } as unknown as APIContext;
 };
 
@@ -64,13 +68,17 @@ describe("POST /api/cuenta/clave", () => {
     expect(ubicacion(res)).toBe("/login");
   });
 
-  it("cambia la clave y redirige a login, que envía a la pantalla de inicio por rol", async () => {
-    const res = await POST(contexto(FORMULARIO));
+  it("cambia la clave, limpia la sesión local y redirige a login", async () => {
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const ctx = contexto(FORMULARIO, { signOut });
+    const res = await POST(ctx);
 
     expect(res.status).toBe(303);
     expect(ubicacion(res)).toBe("/login");
     expect(puertoMock.verificarClaveActual).toHaveBeenCalledWith(USUARIO.email, ACTUAL);
     expect(puertoMock.fijarClavePropia).toHaveBeenCalledWith(USUARIO.id, NUEVA);
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(ctx.cookies.delete).toHaveBeenCalledWith("kintumed_recuperacion", { path: "/" });
   });
 
   it("muestra clave_actual_incorrecta sin fijar la nueva", async () => {

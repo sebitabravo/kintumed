@@ -1,69 +1,85 @@
 # OWASP ASVS 4.0.3, nivel 1: lista de verificación de Kintumed
 
-Revisión del 5-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas prácticas)
-y para el gate G5. Antes de presentarlo como evidencia, el docente debe revisarlo.
+Revisión del 8-dic-2026. Documento de trabajo para la defensa (EA5 3.1.2, razonabilidad por normas y buenas
+prácticas) y para el gate G5. Antes de presentarlo como evidencia, el docente debe revisarlo.
 
 **Fuente.** Lista oficial del tag `v4.0.3` de OWASP/ASVS: `4.0/docs_en/OWASP Application Security Verification Standard
 4.0.3-en.csv`
 (<https://github.com/OWASP/ASVS/blob/v4.0.3/4.0/docs_en/OWASP%20Application%20Security%20Verification%20Standard%204.0.3-en.csv>).
-Tiene 286 requisitos y 127 de nivel 1. Los 127 identificadores de este documento se compararon con ese CSV: ninguno
-falta,
-ninguno sobra y ninguno está repetido. V1 no tiene requisitos de nivel 1 en 4.0.3.
+El CSV contiene 286 filas y 127 identificadores marcados como nivel 1. Los 127 identificadores de este documento se
+compararon con ese CSV: ninguno falta, ninguno sobra y ninguno está repetido. V1 no tiene requisitos de nivel 1 en
+4.0.3.
+
+**Discrepancia de conteo.** La guía de migración de OWASP para ASVS 5.0.0 cifra 278 requisitos y 128 de nivel 1
+para 4.0.3; el CSV oficial del tag `v4.0.3` marca 127 IDs de nivel 1. Esta lista conserva los IDs del CSV como
+criterio reproducible y no resuelve la diferencia de un requisito.
 
 **Versión.** El Informe 2 (Tabla 32 y la tabla de estándares) cita **OWASP ASVS 5.0** nivel 1. Este documento usa 4.0.3,
-que es la versión pedida para la revisión. ASVS 5.0 se publicó en mayo de 2025 con capítulos y numeración distintos (17 capítulos
-frente a 14 en 4.0.3), así que sus identificadores no corresponden a los de este documento. No hay mapeo entre ambas versiones y
-no se citan requisitos de 5.0 aquí. Si el docente pide 5.0, el mapeo es trabajo pendiente; ver `docs/buenas-practicas.md` §1.
-La defensa debe decir la versión que se usó.
+que es la versión usada para esta revisión. ASVS 5.0.0 se publicó el 30 de mayo de 2025 y reorganizó los capítulos
+y los identificadores. OWASP sí publica mapeos bidireccionales entre 4.0.3 y 5.0.0, pero Kintumed aún no los ha
+aplicado. En 5.0.0, V6 es Authentication y V7 es Session Management; MFA es obligatorio desde nivel 2. Esta lista
+no afirma cumplimiento de ASVS 5.0.0. La defensa debe identificar la versión usada.
 
-**Alcance.** Solo nivel 1. Los niveles 2 y 3 no se evaluaron en esta revisión. La lista no reemplaza
-la verificación en staging: el baseline de ZAP en staging sigue pendiente (`docs/seguridad.md`, «Evidencia de staging»).
+**Alcance.** Solo nivel 1. Los niveles 2 y 3 no se evaluaron en esta revisión. D-124 descartó staging: el
+baseline ZAP disponible es local, conserva tres alertas medias aceptadas y no acredita un análisis remoto.
 
 ## Estados
 
 - **Cumple:** el repositorio tiene código, configuración o prueba que lo implementa, sin depender de una verificación
   de plataforma que no está documentada.
-- **Cumple tras feat/auth-hardening:** el código y sus pruebas están en esta rama, pero no se verificaron en producción ni con E2E en esta revisión. Pasa a **Cumple** cuando esa verificación se haga.
-- **Parcial:** implementado en parte; delegado a Supabase o a Vercel sin evidencia en el repositorio; o aplicado solo en
-  la
-  base local (migraciones `00064` a `00070`, no aplicadas en producción según `docs/seguridad.md`).
+- **Integrado, verificación pendiente:** el código y sus pruebas ingresaron a `develop` en el PR #184. Queda por
+  verificar el control en el flujo completo o en producción.
+- **Parcial:** implementado en parte, delegado a una plataforma sin evidencia suficiente o con verificación
+  incompleta. El dueño reportó aplicar `00064` a `00070` en producción el 5-dic-2026; no se inspeccionó la base.
+  No hay confirmación de `00071`–`00076` ni de Drizzle `0025`–`0027`.
 - **No cumple:** requisito aplicable que el repositorio no implementa. No se marca como cumplido por compensación
   parcial; la compensación se describe en la evidencia.
 - **No aplica:** la aplicación no tiene la funcionalidad que el requisito regula. Cada caso dice por qué.
 
-**Resumen (55 Cumple · 6 Cumple tras feat/auth-hardening · 33 Parcial · 6 No cumple · 27 No aplica).**
+**Resumen (62 Cumple · 2 Integrado, verificación pendiente · 35 Parcial · 4 No cumple · 24 No aplica).**
 
 ## Qué se verificó y qué no
 
-- Las pruebas citadas existen en el repositorio. **No se ejecutaron en esta revisión:** las de integración y E2E
-  dependen de Postgres y de Docker, y la base local es compartida. Que pasen debe comprobarse con `pnpm
-  test:integration`
-  y `pnpm test:e2e` antes de presentarlo.
-- `supabase/config.toml` es la configuración del CLI local. La de producción vive en el panel de Supabase, y
-  `docs/configuracion-supabase.md` dice que los pasos de creación «todavía no están verificados» (KIN-034). Por eso un
-  valor
-  de Auth en el archivo prueba solo el entorno local, y los requisitos que dependen de producción quedan en Parcial.
+- La revisión inicial del 6-dic-2026 registró `pnpm test` (238 archivos, 2.515 pruebas), `pnpm test:integration`
+  (67 archivos, 1.037 pruebas), `pnpm lint`, `pnpm check` (0 errores, 0 advertencias y 2 sugerencias) y
+  `pnpm build`. Esa integración corresponde a la ejecución anterior, no al worktree candidato actual.
+- En `feat/defense-candidate`, sobre `origin/develop` (`2451c60`), la revalidación del 7-dic registró `pnpm check`
+  (0 errores, 0 advertencias, 2 hints), `pnpm lint`, build y 2.586 pruebas unitarias aprobadas en 250 archivos.
+  La medición fresca de cobertura del worktree fue 97,71 % de líneas en `src/lib` y 96,75 % global. La corrida E2E
+  completa del 7-dic pasó 643/644; CP-05 se omitió por falta de clave y pasó 1/1 por separado. Una corrida anterior
+  de tres specs seleccionadas tuvo un `page.goto` en `cierre.spec.ts` con `net::ERR_FAILED`; el reintento aislado
+  pasó 1/1. La recuperación de clave pasó la auditoría E2E de accesibilidad en Chromium y 360 px (2/2).
+  La integración limpia más reciente aplicó `00001`–`00075` y pasó 1.039 pruebas en el stack local
+  reconstruido con autorización. No se aumentaron límites ni asserts. No se verificó staging (D-124). Producción se
+  comprobó solo con las sondas y cabeceras descritas abajo; no se probó allí el flujo completo del candidato.
+- `supabase/config.toml` configura el CLI local. Auth de producción reside en el panel, que no se inspeccionó.
+  El dueño reportó aplicar `00064` a `00070` el 5-dic-2026; no se verificó de forma independiente.
+  `00071`–`00076` (y Drizzle `0025`–`0027`), TOTP y el smoke posdespliegue no están confirmados en producción.
 - Los controles de cabeceras se leyeron en `astro.config.mjs` (`createSecurityHeaders`) y en `src/middleware.ts`.
-  No se inspeccionó la respuesta real de producción ni de staging.
+  El 5-dic-2026 se comprobó HSTS en producción: `/` y `/api/health` (200), `/admin/auditoria` sin sesión
+  (302) y una ruta inexistente (404) devolvieron `max-age=31536000; includeSubDomains`.
 
 ## Pendientes que cambiarían el estado
 
 Trabajo o decisión del equipo, ordenado por impacto en la defensa:
 
-- **Cuentas administrativas sin MFA (V4.3.1).** TOTP va incluido en todos los planes de Supabase (<https://supabase.com/docs/guides/auth/auth-mfa/totp>), así que no hace falta el plan Pro. Esta rama lo implementa: el middleware exige el segundo factor antes del RBAC y el rol `admin` debe enrolar un factor (ver V4.3.1). El MFA por teléfono sí es un complemento de pago y no se usa (<https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone>).
-- **Cabecera HSTS (V14.4.5).** `createSecurityHeaders` la envía solo en build de producción (`max-age=31536000; includeSubDomains`), y Vercel la envía por defecto. Falta verificar con `curl -sI` en la URL de producción qué valor llega.
+- **Cuentas administrativas sin MFA (V4.3.1).** TOTP va incluido en todos los planes de Supabase
+  ([guía TOTP](https://supabase.com/docs/guides/auth/auth-mfa/totp)), así que no hace falta el plan Pro. El PR #184
+  incorporó la implementación: el middleware exige el segundo factor antes del RBAC y el rol `admin` debe enrolar
+  un factor (ver V4.3.1). El MFA por teléfono sí es un complemento de pago y no se usa
+  ([planes](https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone)).
 - **Content-Disposition en respuestas JSON (V14.4.2).** Riesgo bajo: `nosniff` y `Content-Type` JSON están presentes.
 - **Riesgos residuales de `docs/seguridad.md` que aparecen aquí:** token anti-CSRF (V4.2.2), `'unsafe-inline'` en
   `script-src` (V5.3.3, V14.4.3), JWT vigente hasta 3.600 s tras revocar (V3.3.1), sin límite de tasa global (V2.2.1,
-  V11.1.4), cola IndexedDB en claro (V8.2.2) y aplicación de las migraciones `00064` a `00070` en producción (V4.2.1,
-  V5.1.2, V11.1.1, V11.1.2).
+  V11.1.4), cola IndexedDB en claro (V8.2.2), falta de confirmación de `00071`–`00075` en producción y falta de
+  verificación independiente de `00064` a `00070` (V4.2.1, V5.1.2, V11.1.1, V11.1.2).
 
 ## Tabla de requisitos
 
 
 ### V2 · Autenticación (27 de nivel 1)
 
-Estados: Cumple 7 · Cumple tras feat/auth-hardening 3 · Parcial 7 · No cumple 4 · No aplica 6.
+Estados: Cumple 11 · Parcial 11 · No cumple 2 · No aplica 3.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
@@ -71,8 +87,8 @@ Estados: Cumple 7 · Cumple tras feat/auth-hardening 3 · Parcial 7 · No cumple
 | V2.1.2 | Admite 64 o más caracteres y rechaza más de 128 | Parcial | Sin configuración en el repositorio; depende de Supabase Auth. Sin prueba. |
 | V2.1.3 | Sin truncado de contraseñas | Parcial | Delegado a Supabase Auth; sin prueba en el repositorio. |
 | V2.1.4 | Admite cualquier carácter Unicode | Parcial | Sin restricción de caracteres en `src/pages/login.astro`; delegado a Supabase Auth; sin prueba. |
-| V2.1.5 | El usuario puede cambiar su contraseña | Cumple tras feat/auth-hardening | `src/pages/cuenta/clave.astro` y `src/pages/api/cuenta/clave.ts`, con el servicio en `src/lib/clave/servicio-cambio.ts`. Pruebas: `src/pages/api/cuenta/clave.test.ts` y `src/lib/clave/servicio-cambio.test.ts`. Sin E2E en esta revisión. |
-| V2.1.6 | El cambio exige la contraseña actual y la nueva | Cumple tras feat/auth-hardening | `src/lib/supabase/cambio-clave.ts` verifica la clave actual con `signInWithPassword` antes de `updateUserById`. El rechazo es `clave_actual_incorrecta`. |
+| V2.1.5 | Cambiar contraseña | Cumple | UI/API implementadas; pruebas de servicio y endpoint. |
+| V2.1.6 | Exigir clave actual | Cumple | Valida clave actual antes de actualizar; rechaza `clave_actual_incorrecta`. |
 | V2.1.7 | Comprobación contra contraseñas filtradas | No cumple | Sin HIBP en `supabase/config.toml` ni comprobación en `src/`. |
 | V2.1.8 | Medidor de fortaleza de contraseña | No cumple | Sin medidor en `src/pages/login.astro` ni en `src/`. |
 | V2.1.9 | Sin reglas de composición de caracteres | Cumple | `password_requirements = ""` en `supabase/config.toml`; ningún código valida composición. |
@@ -81,19 +97,19 @@ Estados: Cumple 7 · Cumple tras feat/auth-hardening 3 · Parcial 7 · No cumple
 | V2.1.12 | Permite ver la contraseña enmascarada | Cumple | Botón «Mostrar contraseña» (`data-testid="password-toggle-button"`) en `src/pages/login.astro`. |
 | V2.2.1 | Anti-automatización frente a fuerza bruta | Parcial | Bloqueo por cuenta: `reservar_intento_login` (`supabase/migrations/00017_bloqueo_login.sql`, D-38) y 429 en `src/pages/api/auth/login.ts`; límite por IP de Supabase en `supabase/config.toml`. Sin límite global (riesgo residual en `docs/seguridad.md`). |
 | V2.2.2 | Correo y SMS solo como verificación secundaria | Cumple | Solo correo y contraseña; SMS deshabilitado (`[auth.sms.twilio] enabled = false`). |
-| V2.2.3 | Aviso al usuario tras cambios de autenticación | No cumple | `password_changed` comentado en `supabase/config.toml`; sin código de notificación. |
-| V2.3.1 | Contraseña inicial generada aleatoriamente | Cumple tras feat/auth-hardening | `src/lib/clave/temporal.ts` genera la clave en el servidor con `randomInt` de `node:crypto` (16 caracteres, con las cuatro clases). `src/lib/admin/servicio-usuarios.ts` la usa por defecto y se muestra en la pantalla de alta. La cuenta queda marcada con `debe_cambiar_clave` (`src/lib/clave/exigencia.ts`). El procedimiento de entrega fuera de la aplicación sigue en V2.5.1 (Parcial). |
+| V2.2.3 | Avisos de cambios Auth | Parcial | Plantilla local; SMTP y prueba prod pendientes (D-136). |
+| V2.3.1 | Clave inicial aleatoria | Cumple | `randomInt`, 16 caracteres; el alta la muestra y exige el cambio. |
 | V2.5.1 | El secreto inicial no viaja en texto claro | Parcial | La contraseña inicial la comunica el administrador fuera de la aplicación; el procedimiento no está documentado. |
 | V2.5.2 | Sin preguntas secretas ni pistas | Cumple | No hay preguntas secretas en el repositorio. |
-| V2.5.3 | La recuperación no revela la contraseña actual | No aplica | La aplicación no tiene flujo de recuperación de contraseña. |
+| V2.5.3 | No muestra clave actual | Cumple | Solo define una clave nueva (`recuperacion.ts`). |
 | V2.5.4 | Sin cuentas compartidas ni por defecto | Parcial | Cuentas sintéticas de prueba y semilla (`docs/configuracion-supabase.md`); no verificable en producción desde el repositorio. |
-| V2.5.5 | Aviso al usuario por cambio de factor de autenticación | No cumple | Igual que V2.2.3: sin notificación configurada ni implementada. |
-| V2.5.6 | Recuperación con mecanismo seguro | No aplica | Sin flujo de recuperación en la aplicación. |
+| V2.5.5 | Aviso por cambio MFA | Parcial | Plantillas locales; SMTP y prueba prod pendientes (D-136). |
+| V2.5.6 | Recuperación segura | Parcial | Token de un uso y sello HMAC; correo prod sin probar (D-136). |
 | V2.7.1 | Sin SMS ni PSTN por defecto | Cumple | SMS deshabilitado en `supabase/config.toml`. |
 | V2.7.2 | Caducidad de 10 minutos en autenticador fuera de banda | No aplica | No hay autenticadores fuera de banda activos. |
 | V2.7.3 | Código fuera de banda de un solo uso | No aplica | No hay autenticadores fuera de banda activos. |
 | V2.7.4 | Canal independiente y seguro fuera de banda | No aplica | No hay autenticadores fuera de banda activos. |
-| V2.8.1 | Vida definida para OTP basados en tiempo | No aplica | TOTP deshabilitado (`[auth.mfa.totp] enroll_enabled = false` en `supabase/config.toml`). |
+| V2.8.1 | Vida TOTP | Parcial | Verificar ventana OTP en producción. |
 
 ### V3 · Gestión de sesión (11 de nivel 1)
 
@@ -115,7 +131,7 @@ Estados: Cumple 9 · Parcial 1 · No cumple 1.
 
 ### V4 · Control de acceso (8 de nivel 1)
 
-Estados: Cumple 5 · Cumple tras feat/auth-hardening 1 · Parcial 2.
+Estados: Cumple 5 · Integrado, verificación pendiente 1 · Parcial 2.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
@@ -123,9 +139,9 @@ Estados: Cumple 5 · Cumple tras feat/auth-hardening 1 · Parcial 2.
 | V4.1.2 | Atributos de autorización no manipulables por el usuario | Cumple | El rol sale de `app_metadata.role`, sincronizado por el trigger `usuario_sincronizar_rol_jwt`; `user_metadata` nunca es fuente (`docs/configuracion-supabase.md`). |
 | V4.1.3 | Mínimo privilegio | Cumple | `REGLAS_RUTAS_ROLES` y `REGLAS_METODOS_RUTAS_ROLES` en `src/middleware.ts`; `tests/integration/privilegios-authenticated.test.ts`. |
 | V4.1.5 | El control de acceso falla de forma segura | Cumple | Sin sesión: redirección a `/login` o 401 en `/api/` (`src/middleware.ts`); el login responde 503 si no puede registrar la auditoría (`src/pages/api/auth/login.ts`). |
-| V4.2.1 | Protección contra referencias directas inseguras (IDOR) | Parcial | RLS por fila y pruebas `tests/integration/ataques-rls.test.ts` (DB-04 a DB-07 dependen de `00067` a `00070`, aplicadas solo en local) y `tests/integration/rls-reassignment.test.ts`. |
+| V4.2.1 | IDOR por solicitud | Parcial | RLS por fila y pruebas DB-04–07; producción no verificada. |
 | V4.2.2 | Mecanismo anti-CSRF robusto | Parcial | Validación de origen (`src/lib/origen.ts`, `security.checkOrigin`) y `SameSite=Lax`; sin token anti-CSRF (advertencia aceptada en `docs/seguridad.md`). |
-| V4.3.1 | Interfaces administrativas con MFA | Cumple tras feat/auth-hardening | TOTP activo en `supabase/config.toml`. `src/middleware.ts` exige el segundo factor (AAL2) antes del RBAC y redirige a `/login/mfa`. El rol `admin` debe enrolar un factor (`src/lib/mfa/aal.ts`). Pruebas: `src/lib/mfa/aal.test.ts` y `src/lib/mfa/codigo.test.ts`. El E2E de `tests/e2e/_sesion.ts` no se ejecutó en esta revisión. |
+| V4.3.1 | MFA admin | Integrado, verificación pendiente | Pruebas locales: OK (6-dic); producción no verificada. |
 | V4.3.2 | Sin listado de directorios | Cumple | Astro sirve las rutas definidas y los archivos de `public/`; no hay listado de directorios. |
 
 ### V5 · Validación, sanitización y codificación (27 de nivel 1)
@@ -135,7 +151,7 @@ Estados: Cumple 15 · Parcial 4 · No aplica 8.
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
 | V5.1.1 | Defensa contra contaminación de parámetros HTTP | Parcial | `src/pages/api/bandeja.ts` e `src/pages/api/indicadores.ts` reducen los parámetros con `Object.fromEntries`; sin prueba específica. |
-| V5.1.2 | Protección contra asignación masiva | Parcial | Escrituras solo por RPC y triggers (`00069`, `00070`, aplicadas solo en local); sin políticas UPDATE directas en el código de RLS revisado (`tests/integration/ataques-rls.test.ts`). |
+| V5.1.2 | Asignación masiva | Parcial | Escrituras RPC/triggers; producción no verificada. |
 | V5.1.3 | Validación positiva de toda entrada | Parcial | Escrituras con Zod (`src/pages/api/solicitudes.ts`, `src/pages/api/atenciones/[id]/checklist.ts`); consultas con `validarConsultaIndicadores` (`src/lib/kpi/filtros.ts`, `safeParse`). 13 de 32 archivos de `src/pages/api/` no importan Zod ni `esquema` directamente y no se verificó cada uno. |
 | V5.1.4 | Datos estructurados tipados y validados contra un esquema | Cumple | Esquemas Zod en `/api/sync` (`tests/integration/validadores-sync.test.ts`) y en endpoints de escritura. |
 | V5.1.5 | Redirecciones solo a destinos permitidos | Cumple | Destinos constantes y mapa cerrado de errores en `src/pages/login.astro`; redirección abierta defendida en `docs/seguridad.md`. |
@@ -172,13 +188,13 @@ Estados: Cumple 1.
 
 ### V7 · Manejo de errores y registro (3 de nivel 1)
 
-Estados: Cumple 2 · Parcial 1.
+Estados: Cumple 3.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
 | V7.1.1 | Sin credenciales ni tokens de sesión en logs | Cumple | `console.error` solo registra mensajes genéricos (`src/pages/api/auth/login.ts`, `src/middleware.ts`). |
 | V7.1.2 | Sin otros datos sensibles en logs | Cumple | La causa de un cuerpo ilegible se registra sin el mensaje crudo (`src/lib/cuerpo.ts`); la auditoría usa clave HMAC (`AUDIT_HMAC_KEY`). |
-| V7.4.1 | Mensaje genérico con identificador de error para soporte | Parcial | Mensajes genéricos y mapas cerrados de errores. `src/middleware.ts` añade `X-Request-Id` a las respuestas y `idPeticion` a los 5xx JSON; el registro de errores no controlados del middleware incluye el identificador. La interfaz no lo muestra al usuario, y la página de error es la de Astro. |
+| V7.4.1 | ID soporte | Cumple | Respuestas y botón «Reportar problema» exponen el ID. |
 
 ### V8 · Protección de datos (7 de nivel 1)
 
@@ -200,7 +216,7 @@ Estados: Parcial 3.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
-| V9.1.1 | TLS en toda conexión del cliente | Parcial | HTTPS lo proveen Vercel y Supabase; cookies `Secure` en producción; sin HSTS en el repositorio y sin verificación en staging. |
+| V9.1.1 | TLS en el cliente | Parcial | HTTPS/HSTS configurados; versión y suites TLS de plataforma sin auditar. |
 | V9.1.2 | Solo suites de cifrado fuertes | Parcial | Delegado a la plataforma; el repositorio no configura TLS; sin prueba. |
 | V9.1.3 | Solo versiones recientes de TLS | Parcial | Delegado a la plataforma; el repositorio no configura TLS; sin prueba. |
 
@@ -216,15 +232,15 @@ Estados: Cumple 1 · No aplica 2.
 
 ### V11 · Lógica de negocio (5 de nivel 1)
 
-Estados: Parcial 5.
+Estados: Cumple 1 · Parcial 4.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
-| V11.1.1 | Pasos de negocio en orden secuencial | Parcial | Máquina de estados única (`src/lib/estados.ts`) y pruebas `tests/integration/transiciones-solicitud.test.ts` y `tests/integration/fat-hitos.test.ts`; los triggers de `00068` y `00069` solo están aplicados en local. |
-| V11.1.2 | Pasos en tiempo humano realista | Parcial | Cota de hora del dispositivo (`00064`, caso HITO-FUTURO en `docs/seguridad.md`); sin tiempos mínimos por paso. |
-| V11.1.3 | Límites por usuario en acciones de negocio | Parcial | Topes de 50 eventos por lote y 64 KiB de cuerpo, y bloqueo por cuenta en el login; sin límite de acciones de negocio por usuario. |
+| V11.1.1 | Orden de pasos | Parcial | Máquina de estados y pruebas; producción no verificada. |
+| V11.1.2 | Tiempo realista | Parcial | Cota `00064`; producción no verificada y sin tiempos mínimos por paso. |
+| V11.1.3 | Límites por usuario | Parcial | 50 eventos/lote, 128 KiB y bloqueo login; sin límites de negocio. |
 | V11.1.4 | Anti-automatización frente a llamadas masivas | Parcial | Sin límite de tasa global (riesgo residual en `docs/seguridad.md`); límites de Supabase Auth y bloqueo por cuenta. |
-| V11.1.5 | Límites de negocio según modelo de amenazas | Parcial | Amenazas trabajadas en pruebas adversariales (`docs/seguridad.md`); sin modelo de amenazas formal en el repositorio. |
+| V11.1.5 | Límites de negocio | Cumple | Modelo de amenazas: autorización y secuencia de negocio (TM-002/003). |
 
 ### V12 · Archivos y recursos (11 de nivel 1)
 
@@ -259,11 +275,11 @@ Estados: Cumple 3 · Parcial 2 · No aplica 1.
 
 ### V14 · Configuración (15 de nivel 1)
 
-Estados: Cumple 8 · Cumple tras feat/auth-hardening 2 · Parcial 4 · No cumple 1.
+Estados: Cumple 9 · Integrado, verificación pendiente 1 · Parcial 4 · No cumple 1.
 
 | ID | Requisito (resumen) | Estado | Evidencia en el repositorio |
 |---|---|---|---|
-| V14.2.1 | Componentes actualizados | Cumple tras feat/auth-hardening | `.github/dependabot.yml` (actualizaciones semanales de npm y GitHub Actions, cooldown de 3 días igual a `minimumReleaseAge`) y `pnpm audit --audit-level moderate` en `.github/workflows/ci.yml`. Caveat: el lockfile de pnpm tiene dos documentos YAML, y GitHub indica que en ese caso las alertas de seguridad de esas dependencias pueden no aparecer (`docs/buenas-practicas.md` §5). |
+| V14.2.1 | Paquetes | Integrado, verificación pendiente | Dependabot/audit CI; GitHub puede omitir alertas (BP §5). |
 | V14.2.2 | Funciones innecesarias eliminadas | Parcial | No auditado en esta revisión; hay rutas de diagnóstico (`/estado`, `/api/health`). |
 | V14.2.3 | Recursos externos con integridad | Cumple | La aplicación no carga recursos externos; la CSP limita las fuentes a `'self'`. |
 | V14.3.2 | Modo de depuración desactivado en producción | Cumple | El job `build` de `.github/workflows/ci.yml` compila el build de producción de Astro. |
@@ -272,7 +288,7 @@ Estados: Cumple 8 · Cumple tras feat/auth-hardening 2 · Parcial 4 · No cumple
 | V14.4.2 | Content-Disposition attachment en respuestas de API | No cumple | Solo `src/pages/api/exportacion.ts` la envía; las respuestas JSON no la llevan. Riesgo bajo: `nosniff` y `Content-Type` JSON. |
 | V14.4.3 | CSP que mitiga XSS | Parcial | CSP en `createSecurityHeaders` (`astro.config.mjs`): `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`; `script-src` incluye `'unsafe-inline'` (advertencia aceptada en `docs/seguridad.md`). |
 | V14.4.4 | X-Content-Type-Options: nosniff | Cumple | Cabecera en `astro.config.mjs` y en `withSecurityHeaders` (`src/middleware.ts`); residual en el servidor de desarrollo (`docs/seguridad.md`). |
-| V14.4.5 | Strict-Transport-Security en todas las respuestas | Cumple tras feat/auth-hardening | `createSecurityHeaders` en `astro.config.mjs` (`max-age=31536000; includeSubDomains`, solo en build de producción; sin `preload`), probado en `src/cabeceras-hsts.test.ts`. Vercel también la envía por defecto. Verificar el valor efectivo con `curl -sI` en producción antes de citarlo. |
+| V14.4.5 | HSTS | Cumple | HSTS prod; test y respuestas 200/302/404 verificadas (5-dic). |
 | V14.4.6 | Referrer-Policy adecuada | Cumple | `strict-origin-when-cross-origin` en `createSecurityHeaders`. |
 | V14.4.7 | Sin incrustación en sitios de terceros | Cumple | `frame-ancestors 'none'` y `X-Frame-Options: DENY` en `createSecurityHeaders`. |
 | V14.5.1 | Métodos permitidos y registro de métodos rechazados | Parcial | Solo `logout` rechaza explícitamente otros métodos; no hay registro de métodos rechazados; `OPTIONS` no verificado. |

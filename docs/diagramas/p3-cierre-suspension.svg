@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1020" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">P3 · Cierre, suspensión y registro estadístico</title>
+  <desc id="desc">Proceso BPMN simplificado para cerrar la atención, registrar una suspensión
+    y consolidar una exportación estadística agregada.</desc>
+  <defs>
+    <marker id="flecha" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2C3A8A"/>
+    </marker>
+    <style>
+      text { fill: #1B2140; font: 400 18px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 30px; font-weight: 600; }
+      .subtitulo { fill: #363D5C; font-size: 17px; }
+      .carril { fill: #FFFEFB; stroke: #6A7194; stroke-width: 1.5; }
+      .sistema { fill: #E8EBF9; stroke: #2C3A8A; stroke-width: 2; }
+      .tarea { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .texto-tarea { font-size: 17px; font-weight: 600; text-anchor: middle; }
+      .etiqueta { fill: #363D5C; font-size: 15px; }
+      .conexion { fill: none; stroke: #2C3A8A; stroke-width: 2; marker-end: url(#flecha); }
+      .evento { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 3; }
+      .decision { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="1720" height="1020" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">P3 · Cierre, suspensión y registro estadístico</text>
+  <text class="subtitulo" x="32" y="74">Tres disparadores: entrega, traslado no realizable y cierre del período.</text>
+  <rect class="carril" x="30" y="110" width="1660" height="220"/>
+  <rect class="carril" x="30" y="330" width="1660" height="180"/>
+  <rect class="carril" x="30" y="510" width="1660" height="230"/>
+  <rect class="carril" x="30" y="740" width="1660" height="180"/>
+  <rect x="30" y="110" width="180" height="810" fill="#F0ECE4" stroke="#6A7194" stroke-width="1.5"/>
+  <text x="120" y="200" class="texto-tarea">
+    <tspan x="120">Tripulación</tspan>
+    <tspan x="120" dy="24">del móvil</tspan>
+  </text>
+  <text x="120" y="400" class="texto-tarea">
+    <tspan x="120">Operadora</tspan>
+    <tspan x="120" dy="24">de turno</tspan>
+  </text>
+  <text x="120" y="610" class="texto-tarea">
+    <tspan x="120">Kintumed</tspan>
+    <tspan x="120" dy="24">(sistema)</tspan>
+  </text>
+  <text x="120" y="805" class="texto-tarea">
+    <tspan x="120">Jefatura</tspan>
+    <tspan x="120" dy="24">de la unidad</tspan>
+  </text>
+  <circle class="evento" cx="250" cy="215" r="22"/>
+  <text class="etiqueta" x="215" y="285">Desde P2 · Entregada</text>
+  <rect class="tarea" x="295" y="165" width="230" height="100" rx="14"/>
+  <text class="texto-tarea" x="410" y="198">
+    <tspan x="410">Registrar regreso,</tspan>
+    <tspan x="410" dy="23">en base y disponible</tspan>
+  </text>
+  <rect class="tarea" x="820" y="165" width="210" height="90" rx="14"/>
+  <text class="texto-tarea" x="925" y="198">
+    <tspan x="925">Completar los</tspan>
+    <tspan x="925" dy="23">datos faltantes</tspan>
+  </text>
+  <circle class="evento" cx="250" cy="420" r="22"/>
+  <text class="etiqueta" x="215" y="495">Desde P1 o P2</text>
+  <rect class="tarea" x="295" y="375" width="235" height="90" rx="14"/>
+  <text class="texto-tarea" x="412" y="408">
+    <tspan x="412">Elegir motivo</tspan>
+    <tspan x="412" dy="23">y registrar suspensión</tspan>
+  </text>
+  <rect class="sistema" x="570" y="555" width="235" height="90" rx="14"/>
+  <text class="texto-tarea" x="687" y="588">
+    <tspan x="687">Liberar móvil y</tspan>
+    <tspan x="687" dy="23">validar completitud</tspan>
+  </text>
+  <path class="decision" d="M 875 565 L 920 610 L 875 655 L 830 610 Z"/>
+  <text class="etiqueta" x="785" y="545">¿Completa?</text>
+  <rect class="sistema" x="570" y="655" width="235" height="70" rx="14"/>
+  <text class="texto-tarea" x="687" y="685">
+    <tspan x="687">Guardar suspensión</tspan>
+    <tspan x="687" dy="22">como evento inmutable</tspan>
+  </text>
+  <rect class="sistema" x="1080" y="565" width="240" height="90" rx="14"/>
+  <text class="texto-tarea" x="1200" y="598">
+    <tspan x="1200">Cerrar solicitud</tspan>
+    <tspan x="1200" dy="23">con clave final</tspan>
+  </text>
+  <circle class="evento" cx="1370" cy="610" r="22"/>
+  <text class="etiqueta" x="1337" y="654">Cerrada</text>
+  <circle class="evento" cx="930" cy="694" r="20"/>
+  <text class="etiqueta" x="906" y="728">Suspendida</text>
+  <circle class="evento" cx="250" cy="830" r="22"/>
+  <text class="etiqueta" x="215" y="900">Cierre de período</text>
+  <rect class="tarea" x="295" y="785" width="220" height="90" rx="14"/>
+  <text class="texto-tarea" x="405" y="818">
+    <tspan x="405">Consolidar</tspan>
+    <tspan x="405" dy="23">indicadores del período</tspan>
+  </text>
+  <rect class="tarea" x="580" y="785" width="220" height="90" rx="14"/>
+  <text class="texto-tarea" x="690" y="818">
+    <tspan x="690">Revisar indicadores,</tspan>
+    <tspan x="690" dy="23">suspensiones y alertas</tspan>
+  </text>
+  <rect class="sistema" x="865" y="785" width="230" height="90" rx="14"/>
+  <text class="texto-tarea" x="980" y="818">
+    <tspan x="980">Exportar estadística</tspan>
+    <tspan x="980" dy="23">agregada CSV/XLSX</tspan>
+  </text>
+  <circle class="evento" cx="1190" cy="830" r="22"/>
+  <text class="etiqueta" x="1225" y="836">Registro entregado</text>
+  <path class="conexion" d="M 272 215 H 295"/>
+  <path class="conexion" d="M 525 215 H 545 V 600 H 570"/>
+  <path class="conexion" d="M 805 600 H 830"/>
+  <path class="conexion" d="M 920 610 H 1080"/>
+  <text class="etiqueta" x="976" y="596">Sí</text>
+  <path class="conexion" d="M 875 565 V 255 H 820"/>
+  <text class="etiqueta" x="885" y="545">No</text>
+  <path class="conexion" d="M 820 210 H 760 V 510 H 687 V 555"/>
+  <path class="conexion" d="M 1320 610 H 1348"/>
+  <path class="conexion" d="M 530 420 H 545 V 690 H 570"/>
+  <path class="conexion" d="M 805 690 H 910"/>
+  <path class="conexion" d="M 530 420 H 550 V 145 H 270 V 215 H 295"/>
+  <text class="etiqueta" x="570" y="155">Si móvil ya salió</text>
+  <path class="conexion" d="M 272 830 H 295"/>
+  <path class="conexion" d="M 515 830 H 580"/>
+  <path class="conexion" d="M 800 830 H 865"/>
+  <path class="conexion" d="M 1095 830 H 1168"/>
+  <text class="etiqueta" x="32" y="950">Cierre: 9 hitos, entrega y signos; reprogramar crea solicitud vinculada.</text>
+  <text class="etiqueta" x="32" y="975">Si el móvil salió, la tripulación registra regreso y disponibilidad.</text>
+  <text class="etiqueta" x="32" y="1000">Tendencia KPI entre períodos implementada (errata 25); validación G2 pendiente.</text>
+</svg>

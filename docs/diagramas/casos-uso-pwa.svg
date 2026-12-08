@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 930" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">Casos de uso · atención del traslado en la PWA</title>
+  <desc id="desc">Casos de uso de la tripulación en la PWA y sincronización automática con
+    el servidor Kintumed cuando existe conexión.</desc>
+  <defs>
+    <style>
+      text { fill: #1B2140; font: 400 18px 'Source Sans 3 Variable', 'Source Sans 3', sans-serif; }
+      .titulo { font-size: 30px; font-weight: 600; }
+      .subtitulo { fill: #363D5C; font-size: 17px; }
+      .limite { fill: #FFFEFB; stroke: #6A7194; stroke-width: 2; }
+      .elipse { fill: #FFFEFB; stroke: #2C3A8A; stroke-width: 2; }
+      .actor { fill: none; stroke: #1B2140; stroke-width: 2.5; stroke-linecap: round; }
+      .asociacion { fill: none; stroke: #6A7194; stroke-width: 1.7; }
+      .caso { text-anchor: middle; font-size: 16px; font-weight: 600; }
+      .etiqueta { fill: #363D5C; font-size: 15px; }
+    </style>
+  </defs>
+  <rect width="1500" height="930" fill="#FAF7F1"/>
+  <text class="titulo" x="32" y="44">Casos de uso · atención del traslado en la PWA</text>
+  <text class="subtitulo" x="32" y="74">CU-16–CU-23 · la cola local reintenta al volver la conexión.</text>
+  <rect class="limite" x="280" y="115" width="960" height="740" rx="18"/>
+  <text x="310" y="150" font-weight="600">Kintumed · PWA y sincronización</text>
+  <g aria-label="Tripulación del móvil">
+    <circle class="actor" cx="130" cy="470" r="14"/>
+    <path class="actor" d="M 130 484 V 532 M 100 504 H 160 M 130 532 L 105 565 M 130 532 L 155 565"/>
+    <text class="etiqueta" x="130" y="595" text-anchor="middle">Tripulación</text>
+    <text class="etiqueta" x="130" y="615" text-anchor="middle">del móvil</text>
+  </g>
+  <g aria-label="Servidor Kintumed">
+    <rect class="actor" x="1335" y="620" width="90" height="54" rx="5"/>
+    <path class="actor" d="M 1350 638 H 1410 M 1350 654 H 1410"/>
+    <text class="etiqueta" x="1380" y="704" text-anchor="middle">Servidor</text>
+    <text class="etiqueta" x="1380" y="724" text-anchor="middle">Kintumed</text>
+  </g>
+  <path class="asociacion" d="M 160 500 L 420 205 M 160 500 L 420 300 M 160 500 L 420 395 M 160 500 L 420 490"/>
+  <path class="asociacion" d="M 160 500 L 420 585 M 160 500 L 420 680 M 160 500 L 820 300 M 160 500 L 820 585"/>
+  <path class="asociacion" d="M 1335 650 L 1080 585"/>
+  <ellipse class="elipse" cx="550" cy="205" rx="130" ry="34"/>
+  <text class="caso" x="550" y="201">
+    <tspan x="550">CU-16 Consultar</tspan>
+    <tspan x="550" dy="19">FAT asignada</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="300" rx="130" ry="34"/>
+  <text class="caso" x="550" y="296">
+    <tspan x="550">CU-17 Registrar</tspan>
+    <tspan x="550" dy="19">hitos</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="395" rx="130" ry="34"/>
+  <text class="caso" x="550" y="391">
+    <tspan x="550">CU-18 Registrar</tspan>
+    <tspan x="550" dy="19">signos vitales</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="490" rx="130" ry="34"/>
+  <text class="caso" x="550" y="486">
+    <tspan x="550">CU-19 Registrar</tspan>
+    <tspan x="550" dy="19">incidente en ruta</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="585" rx="130" ry="34"/>
+  <text class="caso" x="550" y="581">
+    <tspan x="550">CU-20 Registrar</tspan>
+    <tspan x="550" dy="19">entrega y receptor</tspan>
+  </text>
+  <ellipse class="elipse" cx="550" cy="680" rx="130" ry="34"/>
+  <text class="caso" x="550" y="676">
+    <tspan x="550">CU-21 Cerrar</tspan>
+    <tspan x="550" dy="19">atención</tspan>
+  </text>
+  <ellipse class="elipse" cx="950" cy="300" rx="130" ry="34"/>
+  <text class="caso" x="950" y="296">
+    <tspan x="950">CU-23 Completar</tspan>
+    <tspan x="950" dy="19">datos faltantes</tspan>
+  </text>
+  <ellipse class="elipse" cx="950" cy="585" rx="130" ry="34"/>
+  <text class="caso" x="950" y="581">
+    <tspan x="950">CU-22 Sincronizar</tspan>
+    <tspan x="950" dy="19">registros offline</tspan>
+  </text>
+  <text class="etiqueta" x="32" y="890">IDs según Tabla 13. La hora del evento se toma del dispositivo.</text>
+  <text class="etiqueta" x="915" y="890">Prueba física Android/Chrome pendiente (errata 31).</text>
+</svg>

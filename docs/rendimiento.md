@@ -48,30 +48,70 @@ correspondiente. El predeterminado es `http://localhost:4321`.
 - Una sesión vencida, un rol distinto o un fixture incompleto invalidan la corrida. Los casos de rechazo se
   verifican por separado, no dentro de la carga que exige cero fallos. No hay rollback de escrituras que medir.
 
-## Staging (pendiente de KIN-034)
+## Staging (descartado por D-124)
 
-1. Usa el [despliegue de `develop`](configuracion-staging.md) con su origen HTTPS exclusivo y una base
-   aislada. Vercel debe servir el SSR compilado con `pnpm build`, no el servidor de desarrollo. Verifica que
-   el checkout del runner coincida con el commit desplegado. **No apuntes el modo `staging` a producción.**
-2. Requiere los 200 casos de KIN-006 (semilla `20260302`) y una cuenta `operadora` sintética activa. La carga
-   remota del fixture está pendiente: `pnpm db:seed` solo acepta Supabase local. No cambies esa protección.
-3. Inicia sesión en `/login` del origen de staging. Copia el valor completo de la cabecera de solicitud `Cookie`
-   de una petición autenticada en ese origen, como en la preparación local. Usa la misma cookie de esa sesión
-   fresca para los 50 VUs; no reutilices la cookie de dev ni la guardes en el reporte.
-4. En Bash, desde la raíz del repo, sustituye el origen de ejemplo por el de staging aprobado y ejecuta:
+No hay staging activo ni destino remoto autorizado para esta prueba. No ejecutes `K6_ENV=staging` ni uses
+producción como sustituto. KIN-031 cubre carga constante de 50 VUs durante 10 min sobre bandeja y detalle SSR;
+no incluye rampa de estrés ni `POST /api/sync`. Una prueba remota futura requiere una nueva decisión escrita y un
+destino aislado aprobado.
 
-   ```bash
-   read -r -s -p 'Cookie de staging: ' K6_COOKIE
-   printf '\n'
-   export K6_COOKIE
-   unset K6_BASE_URL
-   K6_ENV=staging K6_STAGING_ORIGIN=https://staging.example.invalid pnpm test:k6
-   unset K6_COOKIE
-   ```
+## Prueba de estrés de `/api/sync`
 
-5. Conserva el escenario de 50 VUs durante 10 min y todos los umbrales descritos arriba, incluido `p(95)<2000` ms.
-   Cierra la sesión y registra el reporte, el código de salida, el commit, la semilla, el origen y el entorno
-   sin secretos. El runner no puede certificar que el origen HTTPS sea de staging: compruébalo antes de correr.
+[`scripts/k6/sync.js`](../scripts/k6/sync.js) aumenta de 1 a 150 VUs y aborta tras detectar una respuesta HTTP o un
+cuerpo inesperado. Reconoce como controlados solo HTTP 429/503 con JSON de error, mide esos rechazos por separado y
+al terminar reenvía el mismo lote hasta obtener una respuesta completa. El replay debe devolver cada UUID una vez,
+con estado `aceptado` o `duplicado`; `en_revision`, cualquier evento faltante o duplicado hace fallar la prueba. La
+respuesta completa prueba que Auth/Postgres aceptó o ya tenía los UUID del fixture. El escenario estresa el replay
+idempotente de un lote y no mide el caudal de escrituras con UUID únicos. Es una rampa con límite de
+seguridad; si no llega a fallar, el reporte dice que no observó saturación hasta el tope de 150 VUs.
+
+El runner admite solo eventos `hito_*` sin texto libre ni propiedades adicionales, de una cuenta por lote y entre 1
+y 50 eventos. `K6_HITO_ORDEN` recibe el mapa JSON de `codigo` a `orden` obtenido del catálogo `tipo_hito` actual;
+el preflight verifica que la fixture siga ese orden por atención. Use hitos de atenciones y una cuenta de tripulación
+sintéticas. Cada primera aceptación puede registrar esos hitos en la base local; los reintentos repiten los mismos
+UUID y ejercitan la idempotencia. El preflight no consulta el estado de la atención ni sus hitos previos. La RPC del
+servidor valida el siguiente hito dentro de la transacción y rechaza el lote completo si no corresponde. Antes de
+medir, elija una secuencia que continúe los hitos ya registrados; un rechazo invalida la corrida y no mide carga.
+El runner no fija el orden del catálogo en código.
+Nunca ejecute con filas reales, con un origen compartido ni con datos del HHHA. El primer intento del 7-dic en un
+Supabase temporal aislado no envió tráfico: se aplazó mientras otra renderización local superaba 300 % de CPU y,
+después, el SMTP del proyecto temporal no pudo enlazar `54324`, ocupado por el stack local original. Más tarde se
+preparó una cuenta de tripulación sintética en la base local autorizada y se completó la corrida siguiente.
+
+### Corrida local · 2026-12-08T02:32:26.716Z
+
+- Ambiente: `local`; Astro de desarrollo en `http://127.0.0.1:4331`; Supabase local en `127.0.0.1:54322`.
+- Commit: `e8f91e2`. Durante la ejecución existió un runner Playwright temporal sin seguimiento, retirado al terminar.
+- Entorno generador: k6 `v2.4.0`, macOS `darwin/arm64`; sesión y datos solo sintéticos.
+- Fixture: un `hito_transporte` válido después del hito 3 de una atención sintética en curso; 5.577 peticiones
+  repitieron el mismo UUID para probar la idempotencia. La RPC aceptó el evento y el replay final recuperó el lote.
+- Verificación posterior en la base: un evento y un hito `transporte` para la cuenta de prueba; la asignación se
+  quitó y la cuenta quedó inactiva. El evento y la cuenta permanecen en la base local por la política append-only.
+- Resultado: p95 HTTP `1.965,35 ms`; rechazos controlados `0 %`; respuestas inesperadas `0 %`; lote final recuperado
+  `100 %`; fallos HTTP `0 %`.
+- Saturación: no observada hasta el límite de 150 VUs. Esta corrida de desarrollo local no acredita rendimiento,
+  capacidad ni SLA de producción; el escenario tampoco mide escrituras con UUID únicos.
+- Ejecución: `pnpm exec playwright test tests/e2e/k6-sync-local.temp.spec.ts --project chromium`; el spec temporal
+  automatizó el login y ejecutó `node scripts/k6/correr-sync.mjs`. No se guardaron cookies ni logs con credenciales.
+
+Con Astro y Supabase local listos, recupere del DevTools una petición **POST `/api/sync` de una corrida sintética** y
+copie únicamente su lote JSON de `eventos`; no exporte HAR. El validador rechazará controles, entregas u otros eventos
+que puedan llevar texto libre.
+
+```bash
+read -r -s -p 'Cookie de tripulación sintética: ' K6_COOKIE
+printf '\n'
+read -r -p 'Mapa JSON vigente de codigo a orden en tipo_hito: ' K6_HITO_ORDEN
+read -r -s -p 'Lote JSON sintético de eventos hito: ' K6_SYNC_FIXTURE
+printf '\n'
+export K6_COOKIE K6_HITO_ORDEN K6_SYNC_FIXTURE
+pnpm test:k6:sync
+unset K6_COOKIE K6_HITO_ORDEN K6_SYNC_FIXTURE
+```
+
+El runner usa loopback por defecto, no imprime la cookie ni el fixture y evita pasar credenciales ajenas al proceso
+de k6. `K6_ENV=staging` se rechaza de acuerdo con D-124. El modo producción conserva el opt-in explícito y solo se
+usa por decisión del dueño para una ventana acordada; la corrida anterior fue exclusivamente local.
 
 ## Producción (solo con autorización del dueño)
 
@@ -97,7 +137,7 @@ del plan gratuito. Acuerda una ventana con el dueño y detén la corrida si afec
 3. `K6_PRODUCCION_ORIGIN` debe contener solo el origen HTTPS, sin credenciales, ruta, query ni fragmento.
    Además, el permiso debe ser exactamente `K6_PERMITIR_PRODUCCION=si`. Cierra la sesión al terminar. Guarda
    el resumen sin secretos y el código de salida de k6. El resumen incluye `Ambiente: produccion` y el origen
-   medido; los umbrales son los mismos que en local y staging.
+   medido; los umbrales son los mismos que en local y en un eventual destino aislado autorizado.
 
 ## Resultados en producción
 
@@ -137,8 +177,8 @@ que sea alcanzable de forma sostenida.
 
 1. Repetir el mismo escenario en el plan Pro para descartar que el límite de concurrencia del plan gratuito
    explique las ráfagas.
-2. Como alternativa, documentar un umbral de fallos HTTP de ≤ 0,05 % como SLA del piloto, sujeto a decisión
-   del dueño. Hasta que lo apruebe, sigue vigente el 0 %.
+2. Como alternativa, documentar un umbral de fallos HTTP de ≤ 0,05 % como SLA del piloto: el dueño aprobó ese SLA
+   para el piloto en KIN-031 (D-123). Para producción clínica o plan Pro sigue recomendándose validar el 0 %.
 3. Si se busca un 0 % de fallos percibidos, usar reintentos acotados en el cliente ante cortes transitorios,
    solo para lecturas GET idempotentes. Esto no elimina los fallos de plataforma ni cambia la medición sin reintentos.
 
@@ -158,7 +198,7 @@ El plan usó `Seq Scan` y un ordenamiento `top-N heapsort` sobre 200 filas, con 
 (`Execution Time`) de **0,158 ms**. A este volumen, la consulta de orden global en Postgres no explica la latencia.
 El diagnóstico apunta al SSR de desarrollo, que incluye compilación y transformaciones bajo demanda; el plan no
 mide el resto de las consultas ni el SSR por separado. El índice compuesto de D-66 sigue diferido hasta contar con
-volumen real o una medición en staging que justifique reevaluarlo.
+volumen real o una medición autorizada que justifique reevaluarlo.
 
 ## Plantilla de reporte
 
@@ -169,7 +209,7 @@ de la corrida. No se sobrescribe este archivo ni se guardan cookies.
 
 ### Corrida KIN-031 · AAAA-MM-DDTHH:mm:ss.sssZ
 
-- Ambiente: `<local, staging o produccion>`
+- Ambiente: `<local, produccion autorizada o destino aislado autorizado>`
 - Semilla KIN-006: `20260302` (200 solicitudes)
 - Commit: `<hash corto; anotar si el árbol tenía cambios>`
 - Escenario: 50 VUs constantes, 10 min; bandeja y detalle SSR.
@@ -193,6 +233,10 @@ node --check scripts/k6/bandeja.js
 node --check scripts/k6/contrato.js
 node --check scripts/k6/correr.mjs
 node --check scripts/k6/destino.mjs
+node --check scripts/k6/sync.js
+node --check scripts/k6/sync-contrato.mjs
+node --check scripts/k6/sync-fixture.mjs
+node --check scripts/k6/correr-sync.mjs
 pnpm check
 pnpm lint
 pnpm test
@@ -276,8 +320,9 @@ pnpm test:lighthouse https://kintumed.vercel.app/login
 
 ## Archivo de evidencia de staging
 
-Conserva los archivos depurados en el espacio privado del equipo. Agrega aquí el resumen, el veredicto y el
-vínculo a los archivos; incluye fecha UTC, commit desplegado, origen sin parámetros, entorno y código de salida.
+No hay evidencia de staging: D-124 descartó ese entorno. No uses esta sección como registro de una corrida.
+Si una nueva decisión autoriza un destino aislado, archiva fuera de Git los reportes depurados, fecha UTC, commit,
+origen, entorno y código de salida; nunca guardes cookies ni datos reales.
 
 - **k6 (CP-14 / KPI-S2):** guarda el resumen Markdown de k6 (semilla, escenario, p95, errores, checks e
   iteraciones) y la salida depurada. Exige `p(95)<2000` ms, cero errores HTTP y el resto de los umbrales.
@@ -290,5 +335,5 @@ vínculo a los archivos; incluye fecha UTC, commit desplegado, origen sin parám
 - **SLA-03:** conserva el período, fecha de cierre, `exportacion_estadistica.generado_en`, cálculo de días
   hábiles y evidencia de la exportación agregada, sin datos identificables. Exige ≤ 1 día hábil.
 
-Registra el baseline pasivo y las verificaciones de roles y RLS en [seguridad](seguridad.md#evidencia-de-staging),
+Registra un eventual baseline remoto y las verificaciones de roles y RLS en [seguridad](seguridad.md#evidencia-remota),
 por separado. Los presupuestos de Lighthouse y el KPI-S2 no sustituyen las mediciones operativas de los SLA.

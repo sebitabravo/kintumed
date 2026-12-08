@@ -16,7 +16,8 @@ const FECHA_BANDEJA = "2099-12-31";
 const RECIBIDA_EN = `${FECHA_BANDEJA}T12:00:00.000Z`;
 const CONSULTA_BANDEJA = `/consola/solicitudes?desde=${FECHA_BANDEJA}&hasta=${FECHA_BANDEJA}`;
 const MARCA_BASE = "E2E KIN-011";
-const MARCA = `${MARCA_BASE} ${randomUUID()}`;
+// Un UUID con guiones puede parecer un RUN; los datos del fixture no deben activar el bloqueo PII.
+const MARCA = `${MARCA_BASE} ${randomUUID().replaceAll("-", "")}`;
 
 let db: pg.Client;
 let operadoraId = "";
@@ -132,6 +133,7 @@ test.afterAll(async () => {
 });
 
 test("muestra propietario y próxima acción, busca por folio y rechaza identidad", async ({ page }) => {
+  expect(MARCA).toMatch(/^E2E KIN-011 [\da-f]{32}$/i);
   const { id, folio } = await crearSolicitud();
   await iniciarSesion(page, correoEfectivo, clave);
   await abrirBandeja(page);
@@ -330,7 +332,7 @@ test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ pag
   );
   expect(tiempoInsercionMs).toBeLessThanOrEqual(5000);
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
-    "1 solicitudes nuevas o cambiadas",
+    "1 solicitud nueva o cambiada",
     { timeout: 5000 },
   );
   await expect(fila).toContainText("Registrada");
@@ -386,12 +388,12 @@ test("preserva salaCamaOrigen al pasar al siguiente control", async ({ page }) =
   await page.getByLabel("Servicio de origen").selectOption({ index: 1 });
 
   const sala = page.getByLabel("Sala o cama de origen (opcional)");
-  const destino = page.getByLabel("Recinto de destino");
+  const solicitanteCargo = page.getByLabel("Cargo del solicitante (opcional)");
   const valor = "Sala sintética A";
   await sala.pressSequentially(valor);
   await sala.press("Tab");
 
-  await expect(destino).toBeFocused();
+  await expect(solicitanteCargo).toBeFocused();
   await expect(sala).toHaveValue(valor);
 });
 
@@ -514,34 +516,16 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
   expect(transformsActivos).toBe(0);
 });
 
-test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", async ({ page }) => {
-  const { id } = await crearSolicitud();
+test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", {
+  tag: "@critical",
+}, async ({ page }) => {
   const codigoPaciente = `PAC-9${randomInt(10_000, 99_999)}`;
-  await crearPaciente(codigoPaciente);
+  const pacienteId = await crearPaciente(codigoPaciente);
+  const { id } = await crearSolicitud("registrada", pacienteId);
   await iniciarSesion(page, correoEfectivo, clave);
-  await abrirBandeja(page, "/consola/solicitudes");
+  // El orden FIFO coloca las altas junto a otras solicitudes según su fecha, no siempre en la última página.
+  await abrirBandeja(page, `/consola/solicitudes?q=${codigoPaciente}`);
 
-  await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
-    timeout: 15_000,
-  });
-  const paginacion = page.getByRole("navigation", { name: "Paginación de la bandeja" });
-  const textoPagina = (await paginacion.textContent()) ?? "";
-  const [, paginaInicialTexto, paginasTexto] = textoPagina.match(/Página (\d+) de (\d+)/) ?? [];
-  const paginas = Number(paginasTexto);
-  let paginaActual = Number(paginaInicialTexto);
-  expect(paginaActual).toBeGreaterThan(0);
-  expect(paginas).toBeGreaterThan(0);
-  while (paginaActual < paginas) {
-    await paginacion.getByRole("link", { name: "Siguiente" }).click();
-    paginaActual += 1;
-    await page.waitForURL(new RegExp(`pagina=${paginaActual}`));
-    await expect(paginacion).toContainText(`Página ${paginaActual} de ${paginas}`);
-  }
-  const textoUltimaPagina = (await paginacion.textContent()) ?? "";
-  const [, , paginasFinalesTexto] =
-    textoUltimaPagina.match(/Página (\d+) de (\d+) · (?:\d+) solicitudes?/) ?? [];
-  expect(paginaActual).toBe(Number(paginasFinalesTexto));
-  // Lo que importa: la solicitud recién creada aparece en la bandeja, sin depender del total acumulado.
   await expect(page.locator(`[data-testid="bandeja-fila-${id}"]:visible`)).toBeVisible();
   await expect(page.getByTestId("bandeja-estado-vivo")).toHaveText("Actualización en vivo activa.", {
     timeout: 15_000,
@@ -557,19 +541,20 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   await formulario.getByLabel("Recinto de destino").selectOption({ index: 1 });
   await formulario.getByLabel("Tipo de móvil requerido").selectOption({ index: 1 });
   await formulario.getByLabel("Observaciones (opcional)").fill(MARCA);
-  await formulario.evaluate(() => {
-    const form = document.querySelector("form");
+  const registrar = formulario.getByRole("button", { name: "Registrar solicitud" });
+  await registrar.evaluate((boton: HTMLButtonElement) => {
+    const form = boton.form;
     if (!form) throw new Error("No se encontró el formulario de alta.");
     form.addEventListener(
       "submit",
       () => {
-        document.documentElement.dataset.cp01SubmitAt = String(performance.now());
+        performance.mark("cp01-envio-alta");
       },
-      { once: true },
+      { once: true, capture: true },
     );
   });
 
-  await formulario.getByRole("button", { name: "Registrar solicitud" }).click();
+  await registrar.click();
   const estadoAlta = formulario.getByRole("status");
   await expect(estadoAlta).toContainText("Solicitud registrada. Folio N.º");
   const textoAlta = (await estadoAlta.textContent()) ?? "";
@@ -584,7 +569,7 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   await expect(fila.getByText("Registrada", { exact: true })).toBeVisible({ timeout: 5000 });
   await expect(fila.getByText(new RegExp(`^(?:Solicitud )?${folio}$`))).toBeVisible({ timeout: 5000 });
   const transcurridoMs = await formulario.evaluate(() =>
-    performance.now() - Number(document.documentElement.dataset.cp01SubmitAt),
+    performance.measure("cp01-alta-visible", "cp01-envio-alta").duration,
   );
   expect(transcurridoMs).toBeLessThanOrEqual(5000);
 
@@ -599,7 +584,7 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   );
   expect(registro).toEqual({ clave_id: 6, estado: "registrada", folio, evento_registrar: true });
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
-    "1 solicitudes nuevas o cambiadas",
+    "1 solicitud nueva o cambiada",
     { timeout: 5000 },
   );
 

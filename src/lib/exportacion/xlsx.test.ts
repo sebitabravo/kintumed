@@ -153,4 +153,17 @@ describe("serializarXlsx", () => {
     dañado[55] = (dañado[55] ?? 0) ^ 0xff;
     expect(() => leerEncabezadosDesdeXlsx(dañado)).toThrow("xlsx_corrupto");
   });
+
+  it("mantiene integridad OOXML en relaciones y no filtra metadatos locales ni rutas del sistema", () => {
+    const rels = zip.get("xl/_rels/workbook.xml.rels") ?? "";
+    const hojasZip = [...zip.keys()].filter((nombre) => /^xl\/worksheets\/sheet\d+\.xml$/.test(nombre));
+    expect(hojasZip).toHaveLength(3);
+    for (const hoja of hojasZip) {
+      expect(rels).toContain(`Target="worksheets/${hoja.split("/").at(-1)}"`);
+    }
+    for (const [nombre, contenido] of zip.entries()) {
+      expect(contenido.startsWith("<?xml"), `${nombre} debe iniciar con cabecera XML`).toBe(true);
+      expect(contenido).not.toMatch(/\/Users\/|C:\\\\Users|docProps\/core\.xml/i);
+    }
+  });
 });

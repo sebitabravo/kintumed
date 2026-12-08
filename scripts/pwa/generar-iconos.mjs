@@ -44,7 +44,6 @@ export function crearManifiestoPwa(tokens) {
     start_url: "/pwa/atenciones",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: tokens.canvas,
     theme_color: tokens.brand,
     icons: [
@@ -330,13 +329,47 @@ export function inspeccionarCabeceraPng(buffer) {
   };
 }
 
+export function generarFaviconIco(png32Buffer) {
+  const { ancho, alto } = inspeccionarCabeceraPng(png32Buffer);
+  if (ancho !== 32 || alto !== 32) {
+    throw new Error(`El favicon ICO espera un PNG 32x32, recibido ${ancho}x${alto}`);
+  }
+  const encabezado = Buffer.alloc(6);
+  encabezado.writeUInt16LE(0, 0);
+  encabezado.writeUInt16LE(1, 2); // tipo 1 = icono (.ico)
+  encabezado.writeUInt16LE(1, 4); // 1 imagen embebida
+
+  const entrada = Buffer.alloc(16);
+  entrada[0] = 32;
+  entrada[1] = 32;
+  entrada[2] = 0;
+  entrada[3] = 0;
+  entrada.writeUInt16LE(1, 4);
+  entrada.writeUInt16LE(32, 6);
+  entrada.writeUInt32LE(png32Buffer.length, 8);
+  entrada.writeUInt32LE(encabezado.length + entrada.length, 12);
+
+  return Buffer.concat([encabezado, entrada, png32Buffer]);
+}
+
 export function generarActivosPwa() {
   const tokens = extraerTokensDisenoPwa(readFileSync(DESIGN_PATH, "utf8"));
   const manifest = crearManifiestoPwa(tokens);
   const iconsPath = new URL("icons/", PUBLIC_PATH);
   mkdirSync(iconsPath, { recursive: true });
   writeFileSync(new URL("manifest.webmanifest", PUBLIC_PATH), `${JSON.stringify(manifest, null, 2)}\n`);
-  writeFileSync(new URL("icono-maestro.svg", iconsPath), generarSvgIconoMaestro(tokens));
+  writeFileSync(new URL("icons/icono-maestro.svg", PUBLIC_PATH), generarSvgIconoMaestro(tokens));
+  writeFileSync(
+    new URL("favicon.ico", PUBLIC_PATH),
+    generarFaviconIco(
+      generarIconoPngPwa({
+        tamano: 32,
+        maskable: false,
+        brandRgb: tokens.brandRgb,
+        canvasRgb: tokens.canvasRgb,
+      }),
+    ),
+  );
 
   for (const icon of manifest.icons) {
     const size = icon.sizes === "192x192" ? 192 : 512;

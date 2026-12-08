@@ -7,7 +7,7 @@ export function validarOrigenPeticion(request: Request, url: URL): boolean {
   if (origin) {
     try {
       const originUrl = new URL(origin);
-      if (originUrl.host !== url.host) {
+      if (originUrl.origin !== url.origin) {
         return false;
       }
     } catch {
@@ -19,7 +19,7 @@ export function validarOrigenPeticion(request: Request, url: URL): boolean {
   if (referer) {
     try {
       const refererUrl = new URL(referer);
-      if (refererUrl.host !== url.host) {
+      if (refererUrl.origin !== url.origin) {
         return false;
       }
     } catch {

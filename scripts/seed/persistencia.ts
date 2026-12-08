@@ -227,6 +227,7 @@ export async function aplicarCasos(cliente: ClienteSql, casos: CasosSeed): Promi
       "motivo_suspension_id",
       "programada_para",
       "observaciones",
+      "registro_diferido",
     ],
   });
   await insertar(cliente, {

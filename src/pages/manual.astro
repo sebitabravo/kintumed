@@ -1,6 +1,7 @@
 ---
 import { USER_ROLES } from "@/db/enums";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
+import BotonImprimir from "@/components/ui/BotonImprimir.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
 import {
@@ -91,7 +92,7 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
 
     <div class="lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-6">
       <nav aria-label="Índice del manual" class="hidden lg:block">
-        <div class={`${TARJETA} sticky top-6 max-h-[calc(100vh-3rem)] space-y-5 overflow-y-auto p-4`}>
+        <div class={`${TARJETA} sticky top-6 max-h-[calc(100dvh-3rem)] space-y-5 overflow-y-auto p-4`}>
           <div class="space-y-2">
             <label class={ETIQUETA_CAMPO} for="filtro-rol-manual">Ver secciones de</label>
             <select id="filtro-rol-manual" class={`${CAMPO} ${ANILLO_FOCO}`} data-filtro-rol-manual>
@@ -147,7 +148,7 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
                 data-seccion-manual
                 data-roles-manual={seccion.roles.join(" ")}
                 aria-labelledby={`titulo-${seccion.id}`}
-                class={`${TARJETA} scroll-mt-6 space-y-4 p-5 sm:p-6`}
+                class={`${TARJETA} scroll-mt-20 space-y-4 p-5 sm:p-6 lg:scroll-mt-6`}
               >
                 <div class="space-y-2">
                   <h2
@@ -225,12 +226,13 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
           </dl>
         </section>
 
-        <section class={`${TARJETA} p-5`} aria-label="Versión para imprimir">
+        <section class={`${TARJETA} flex flex-wrap items-center justify-between gap-4 p-5`} aria-label="Versión para imprimir">
           <p class="text-base text-body">
             Este mismo contenido está en el archivo
             <span class="font-semibold text-ink">MANUAL_USUARIO.md</span>
             de la raíz del proyecto, listo para imprimir o exportar a PDF.
           </p>
+          <BotonImprimir etiqueta="Imprimir manual" />
         </section>
       </div>
     </div>

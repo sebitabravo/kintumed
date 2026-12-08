@@ -179,14 +179,15 @@ test("CU-23: completa el control de signos que falta y cierra la atención", asy
 
   await page.locator("#cierre-cerrar").click();
   await expect(page.getByText("¿Desea cerrar la atención?")).toBeVisible();
+  const recargaTrasCierre = page.waitForEvent("load", { timeout: PLAZO_SINCRONIZACION_MS });
   await page.locator("#cierre-confirmar-si").click();
 
   await expect
     .poll(async () => (await leerEstado(atencionB!))?.atencion, { timeout: PLAZO_SINCRONIZACION_MS })
     .toBe("cerrada");
   expect(await leerEstado(atencionB!)).toEqual({ atencion: "cerrada", solicitud: "cerrada", movil: "disponible" });
+  await recargaTrasCierre;
   await expect(page.getByTestId("cierre-atencion").getByText("La atención está cerrada.")).toBeVisible();
-  await page.reload();
   await expect(page.getByText("La entrega y el receptor ya están registrados.")).toBeVisible();
   await expect(page.locator("#entrega-enviar")).toHaveCount(0);
   await expect(page.locator("#control-glasgow")).toHaveCount(0);

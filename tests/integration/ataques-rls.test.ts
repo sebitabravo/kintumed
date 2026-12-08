@@ -140,3 +140,103 @@ describe("ataque DB-07: admin edita usuario por PATCH directo, sin las guardas n
       expect(rows[0]).toEqual({ activo: true, rol_id: 5 });
     }));
 });
+
+describe("ataque DB-08 (SA-003): cuenta con MFA verificado intenta leer PostgREST con JWT aal1", () => {
+  it("anula rol_actual() y oculta filas con aal1, y restaura acceso con aal2", () =>
+    transaccion(async (client) => {
+      await client.query(
+        `INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+         VALUES ('00000000-0115-4000-8000-000000000099', $1, 'Kintumed', 'totp', 'verified', now(), now(), 'JBSWY3DPEHPK3PXP')`,
+        [fixtures.users.admin],
+      );
+
+      const rolAal1 = await comoUsuario(client, fixtures.users.admin, "SELECT public.rol_actual() AS rol", [], "aal1");
+      expect(rolAal1.error).toBeUndefined();
+      expect(rolAal1.rows[0]?.rol).toBeNull();
+
+      const solicitudesAal1 = await comoUsuario(
+        client,
+        fixtures.users.admin,
+        "SELECT id FROM public.solicitud_traslado",
+        [],
+        "aal1",
+      );
+      expect(solicitudesAal1.rowCount).toBe(0);
+
+      const rolAal2 = await comoUsuario(client, fixtures.users.admin, "SELECT public.rol_actual() AS rol", [], "aal2");
+      expect(rolAal2.rows[0]?.rol).toBe("admin");
+
+      const solicitudesAal2 = await comoUsuario(
+        client,
+        fixtures.users.admin,
+        "SELECT id FROM public.solicitud_traslado",
+        [],
+        "aal2",
+      );
+      expect(solicitudesAal2.rowCount).toBeGreaterThan(0);
+    }));
+});
+
+describe("ataque DB-09 (SA-003): admin intenta INSERT directo en public.usuario sin RPC auditada", () => {
+  it("rechaza el alta directa en public.usuario", () =>
+    transaccion(async (client) => {
+      const insercion = await como(
+        client,
+        "admin",
+        `INSERT INTO public.usuario (id, rol_id, nombre_visible, cargo, activo, creado_en)
+         VALUES ('00000000-0115-4000-8000-000000000098', 5, 'Admin oculto', 'Cargo', TRUE, now())`,
+      );
+      expect(insercion.error?.code).toBe("42501");
+    }));
+});
+
+describe("ataque DB-10 (SA-004): operadora intenta insertar PII en paciente.prevision por INSERT directo", () => {
+  it("bloquea RUN o nombre propio en public.paciente.prevision con texto_con_pii", () =>
+    transaccion(async (client) => {
+      const conRun = await como(
+        client,
+        "operadora",
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0115-4000-8000-000000000097', 'PAC-9897', TRUE, '12.345.678-9', 40)`,
+      );
+      expect(conRun.error).toMatchObject({ code: "P0001", message: "texto_con_pii" });
+
+      const conNombre = await como(
+        client,
+        "operadora",
+        `INSERT INTO public.paciente (id, codigo_sintetico, es_sintetico, prevision, edad)
+         VALUES ('00000000-0115-4000-8000-000000000096', 'PAC-9896', TRUE, 'Juan Pérez', 40)`,
+      );
+      expect(conNombre.error).toMatchObject({ code: "P0001", message: "texto_con_pii" });
+    }));
+});
+
+describe("ataque DB-11 (SA-006): sobrecarga única de registrar_solicitud y CHECK dias_espera >= 0", () => {
+  it("conserva una única sobrecarga de public.registrar_solicitud y bloquea dias_espera negativos en tabla", () =>
+    transaccion(async (client) => {
+      const { rows } = await client.query<{ total: number }>(
+        `SELECT count(*)::int AS total
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'registrar_solicitud'`,
+      );
+      expect(rows[0]?.total).toBe(1);
+
+      let codigoError: string | undefined;
+      await client.query("SAVEPOINT check_dias");
+      try {
+        await client.query(
+          `INSERT INTO public.solicitud_traslado
+           (id, recibida_en, via_ingreso_id, operadora_id, clave_id, servicio_origen_id,
+            paciente_id, destino_solicitado_id, tipo_movil_req_id, estado, dias_espera, creada_en)
+           VALUES ($1, $2, 30001, $3, 30001, 30001, $4, 30001, 30001, 'registrada', -1, $2)`,
+          [solicitudId, timestamp, fixtures.users.operadora, fixtures.patientIds[2]],
+        );
+      } catch (error) {
+        codigoError = (error as { code?: string }).code;
+      }
+      await client.query("ROLLBACK TO SAVEPOINT check_dias");
+      await client.query("RELEASE SAVEPOINT check_dias");
+      expect(codigoError).toBe("23514");
+    }));
+});

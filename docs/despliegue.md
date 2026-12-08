@@ -4,8 +4,27 @@
 <https://kintumed.vercel.app> y Supabase `kintumed-prod`. Se descartó staging y se eliminó su proyecto.
 La [guía de staging](configuracion-staging.md) queda como referencia, no como paso obligatorio.
 
-**Verificación en producción (25-nov-2026, v1.0.0):** `/api/health` en `ok`, inicio de sesión con la cuenta de
-operadora demo (HTTP 200), acceso a `/consola` y bandeja con sesión (HTTP 200). La [prueba móvil][prueba-móvil]
+**Verificación más reciente (8-dic-2026, `d4e1e9b`):** el despliegue Production de Vercel está en
+<https://kintumed.vercel.app> y su URL inmutable es
+<https://kintumed-38jk44o9u-sebitabravo-projects.vercel.app>. El script operativo aplicó Drizzle `0025`–`0027` y
+Supabase `00073`–`00076` sin recargar la semilla. Confirmó 35 tablas y las tablas requeridas; RLS quedó habilitada
+y forzada en todas las tablas `public`. Tres consultas a `/api/health` respondieron
+`estado: ok`, con base y Auth operativas; `/estado` mostró los dos componentes operativos.
+
+La prueba manual de producción inició sesión con las diez cuentas demo proporcionadas. Nueve alcanzaron sus vistas
+por rol. La cuenta admin fue derivada a enrolamiento MFA, como exige la ruta, y no se configuró un factor. El rol
+tripulación no pudo abrir `/admin/usuarios`; el alta rechazó los campos obligatorios vacíos. La sesión terminó con
+la cola de sincronización vacía. No se crearon ni cambiaron solicitudes, FATs o hitos de viaje. Esta prueba manual
+no reemplaza `pnpm test:smoke`, que sigue pendiente. El commit de aplicación se validó localmente y Vercel Preview
+pasó; los checks de GitHub no quedaron en verde por la cuota de Actions.
+
+La configuración de base revisada en Supabase mostraba SSL entrante habilitado, pero acceso de base desde cualquier
+IP. No se cambiaron las restricciones. El dueño debe evaluar una allowlist compatible con la salida del despliegue
+antes de limitarla. También debe rotar los secretos que compartió en el chat y actualizar las variables de Vercel;
+no se copiaron al repositorio.
+
+**Verificación inicial en producción (25-nov-2026, v1.0.0):** `/api/health` en `ok`, inicio de sesión con la
+cuenta operadora demo (HTTP 200), acceso a `/consola` y bandeja autenticada (HTTP 200). La [prueba móvil][prueba-móvil]
 también verificó el render en Safari iOS, el inicio de sesión en WebKit y el control del service worker.
 
 [prueba-móvil]: requisitos.md#prueba-móvil-en-producción
@@ -51,7 +70,8 @@ público: no copiarla al repositorio, a un issue ni al chat. Revocar el hook no 
 
 ## Aplicar el esquema a la base del despliegue
 
-El esquema y la semilla sintética ya se aplicaron en `kintumed-prod`. Usa este procedimiento al inicializar una
+El esquema y la semilla sintética inicial ya se aplicaron en `kintumed-prod`. El 8-dic se aplicaron las migraciones
+Drizzle `0025`–`0027` y Supabase `00073`–`00076` sin recargar la semilla. Usa este procedimiento al inicializar una
 base o aplicar migraciones pendientes; no es necesario repetir la semilla después de cada despliegue. No aplicar
 el esquema desde el dashboard ni usar `vercel env pull` para obtener la conexión. Copiar la cadena desde
 Supabase → **Settings → Database → Direct connection**.

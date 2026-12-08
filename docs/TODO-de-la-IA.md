@@ -37,9 +37,26 @@ secuencia `00061` en adelante es continua, los nombres coinciden con los archivo
 esquema. Esa adopción registra metadatos y no vuelve a ejecutar el SQL histórico. En la primera reanudación,
 `00072` quedó aplicada, pero el cliente PostgreSQL consumió la entrada del bucle y dejó `00073`–`00076` pendientes.
 El aplicador ahora aísla stdin y recorre una lista ordenada en memoria para que una migración no interrumpa las
-siguientes. Falta reanudar el esquema y desplegar Vercel.
+siguientes. El 8-dic se reanudó con el aplicador: Drizzle `0025`–`0027` y Supabase `00073`–`00076` quedaron
+aplicadas en `kintumed-prod`. No se volvió a cargar la semilla. La comprobación final confirmó 35 tablas y
+las tablas requeridas; RLS quedó habilitada y forzada en todas las tablas de `public`.
+
+El commit `d4e1e9b` se desplegó a Production con Vercel CLI; el alias sirve esa versión. `/api/health`
+respondió `ok` en tres consultas directas y `/estado` mostró base y Auth operativas. En el navegador integrado se
+probaron las diez cuentas demo proporcionadas: nueve llegaron a sus paneles por rol; la cuenta `admin` llegó al
+requisito de MFA y quedó bloqueada hasta enrolar TOTP. Como tripulación, el acceso a `/admin/usuarios` volvió a la
+PWA. La validación del formulario rechazó los campos obligatorios vacíos. Cerré la última sesión con la
+cola vacía. No se crearon ni cambiaron solicitudes, FATs o hitos de viaje. Es una prueba manual, no el smoke
+automatizado `pnpm test:smoke`.
+
+En la revisión de Settings de Supabase se observó SSL entrante habilitado y acceso de base permitido desde cualquier
+IP. No se cambió el firewall. Sigue pendiente que el dueño evalúe una lista de IP segura para el despliegue. Las
+credenciales compartidas en el chat requieren rotación coordinada fuera del repositorio y actualización en Vercel.
 
 ## Revisión de defensa (6–7-dic-2026)
+
+Este apartado conserva el corte histórico del 6–7-dic. Los PR #194–#196 integraron cambios posteriores a `develop`;
+la verificación de Production vigente queda registrada arriba.
 
 - El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` contiene cambios adicionales de
   cierre documentados en [defensa](defensa.md), [acta G6](operacion/acta-g6-2026-12-06.md) y
@@ -82,8 +99,9 @@ siguientes. Falta reanudar el esquema y desplegar Vercel.
 - El acta [G6](operacion/acta-g6-2026-12-06.md) separa la revisión de `da1244e`, las corridas históricas y la
   revalidación del candidato. El commit local final deja el worktree limpio; la rama sigue sin PR ni integración a
   `develop` y no acredita producción, uso con personas, compatibilidad física ni aprobación docente.
-- No hay evidencia en el repositorio de que producción tenga aplicadas `00071`–`00075`, ni de TOTP o humo tras
-  esos cambios. Los controles de producción se dejan al dueño, según `AGENTS.md`.
+- Al corte del 7-dic faltaba evidencia de `00071`–`00075`, TOTP y humo en producción. El registro del 8-dic de arriba
+  actualiza las migraciones y la prueba manual;
+  la cuenta admin aún requiere enrolar TOTP y el smoke automatizado sigue pendiente.
 - Un GET de solo lectura a `/api/health` respondió `estado: ok`, `base: ok` y `auth: ok` el 6-dic-2026. Es una sonda
   puntual; no acredita login, despliegue de esta rama, migraciones, TOTP ni el humo posdespliegue.
 - La comparación ASVS reconoce el mapeo oficial v4.0.3↔5.0.0 y anota la discrepancia de 127/128 L1 entre el
@@ -97,8 +115,8 @@ siguientes. Falta reanudar el esquema y desplegar Vercel.
   temporal no pudo enlazar `54324`. La corrida posterior en Supabase local terminó el 8-dic UTC: 5.577 peticiones,
   p95 1.965,35 ms, cero fallos HTTP y replay final 100 %; no observó saturación hasta 150 VUs. Ver el reporte y sus
   límites en `docs/rendimiento.md`.
-  El humo local pasó en una corrida anterior; el humo de producción sigue sin ejecutarse. `K6_ENV=staging` se rechaza
-  por D-124.
+  El humo local pasó en una corrida anterior; el humo automatizado de producción sigue sin ejecutarse. La prueba
+  manual de acceso tras el despliegue consta en el registro del 8-dic. `K6_ENV=staging` se rechaza por D-124.
 - `scripts/perf/bundle.mjs` midió el build local de `7a9577b`: 46 archivos JavaScript, 580.836 bytes en bruto y
   182.373 bytes gzip. No representa la descarga por pantalla ni producción; `docs/defensa.md` conserva la medición.
 - La fe de erratas #27 y #30–31 deja pendientes el respaldo externo, monitor, métricas mensuales, capacidad, rollback
@@ -119,8 +137,8 @@ siguientes. Falta reanudar el esquema y desplegar Vercel.
 - D-136 agrega recuperación por correo y notificaciones de cambio de contraseña/MFA, con plantillas locales y pruebas.
   La configuración SMTP, la allowlist del callback y la evidencia de entrega de producción pertenecen al dueño y no
   se han realizado. La suite unitaria completa y la integración tras la reconstrucción local pasaron; la ruta pasó
-  la revisión E2E de accesibilidad en Chromium y 360 px y se inspeccionó visualmente a 390 × 844. Producción no se
-  modificó.
+  la revisión E2E de accesibilidad en Chromium y 360 px y se inspeccionó visualmente a 390 × 844. La configuración
+  SMTP de producción no se modificó.
 - La sección 5 de `docs/defensa.md` contiene evidencia de PRs y reconoce que no hay minutas semanales ni rotación
   formal acreditadas. No se reconstruyen minutas retrospectivas.
 
@@ -139,7 +157,7 @@ SP 2.2 y SP 3.1 sigue sujeto a G2 (fila EC-10).
 | Privacidad | HHHA/privacidad | Acordar finalidad, licitud, retención, RLS por unidad/asignación, MFA y auditoría. |
 | Continuidad | HHHA/operación | Aprobar equipos, cifrado local, contingencia, RPO/RTO, TLS y restauración. |
 | Capacidad y CI | Dueño y operación | Restituir Actions y acordar destino aislado; D-124 descartó staging. |
-| Producción | Dueño | Drizzle `0025`–`0026`; Supabase `00071`–`00075`; activar TOTP y correr smoke. |
+| Producción | Dueño | TOTP admin, smoke automático, allowlist Vercel y rotación de secretos compartidos. |
 | Monitor SLA | Dueño del repositorio | Monitor de 5 min; disponibilidad, MTBF/MTRS y uso de capacidad bajo 70 %. |
 | Recuperación por correo | Dueño | Configurar SMTP/callbacks y probar los mensajes con una cuenta sintética. |
 | Compatibilidad física | Equipo | Instalar PWA en Android/Chrome; probar consola Edge con datos sintéticos. |

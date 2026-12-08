@@ -57,10 +57,12 @@ describe("/api/auth/logout", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/logout");
   });
 
-  it("POST con confirmación explícita cierra sesión y redirige a /login", async () => {
-    const res = await logoutPost(crearContextoLogout({ confirmar: true }));
+  it("POST con confirmación explícita cierra sesión, borra la cookie de recuperación y redirige a /login", async () => {
+    const ctx = crearContextoLogout({ confirmar: true });
+    const res = await logoutPost(ctx);
 
     expect(mockSignOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(ctx.cookies.delete).toHaveBeenCalledWith("kintumed_recuperacion", { path: "/" });
     expect(res.status).toBe(302);
     expect(mockRedirect).toHaveBeenCalledWith("/login");
   });

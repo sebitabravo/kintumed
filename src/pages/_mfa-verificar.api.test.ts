@@ -144,11 +144,43 @@ describe("POST /api/auth/mfa/verificar (segundo factor del login)", () => {
     expect(respuesta.headers.get("Location")).toBe("/login/mfa?error=servicio_no_disponible");
   });
 
-  it("revoca la sesión si no puede auditar el éxito", async () => {
+  it("revoca solo la sesión local si no puede auditar el éxito", async () => {
     auditoria.registrarAcceso.mockRejectedValueOnce(new Error("sin conexión"));
     const respuesta = await verificarPost(contexto({ codigo: "123456" }).context);
 
-    expect(clienteAuth.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(clienteAuth.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(respuesta.headers.get("Location")).toBe("/login/mfa?error=servicio_no_disponible");
+  });
+
+  it("acepta el código de un segundo factor TOTP verificado durante la rotación", async () => {
+    const FACTOR_2 = "33333333-3333-4333-8333-333333333333";
+    clienteAuth.auth.mfa.listFactors.mockResolvedValueOnce({
+      data: {
+        totp: [
+          { id: FACTOR, status: "verified" },
+          { id: FACTOR_2, status: "verified" },
+        ],
+        phone: [],
+        all: [],
+      },
+      error: null,
+    });
+    clienteAuth.auth.mfa.challengeAndVerify
+      .mockResolvedValueOnce({ data: null, error: { status: 400, message: "Invalid TOTP code entered" } })
+      .mockResolvedValueOnce({ data: {}, error: null });
+
+    const respuesta = await verificarPost(contexto({ codigo: "654321" }).context);
+
+    expect(clienteAuth.auth.mfa.challengeAndVerify).toHaveBeenNthCalledWith(1, { factorId: FACTOR, code: "654321" });
+    expect(clienteAuth.auth.mfa.challengeAndVerify).toHaveBeenNthCalledWith(2, { factorId: FACTOR_2, code: "654321" });
+    expect(respuesta.headers.get("Location")).toBe("/admin");
+  });
+
+  it("redirige a /cuenta/clave?recuperacion=1 tras verificar MFA en una sesión de recuperación", async () => {
+    const respuesta = await verificarPost(
+      contexto({ codigo: "123456" }, { sesionRecuperacion: true }).context,
+    );
+
+    expect(respuesta.headers.get("Location")).toBe("/cuenta/clave?recuperacion=1");
   });
 });

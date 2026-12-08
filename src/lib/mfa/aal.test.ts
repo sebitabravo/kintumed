@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  esSesionRecuperacion,
   esUltimoFactorAdmin,
   leerNivelAal,
+  requiereConfinamientoRecuperacion,
   requiereEnrolamientoAdmin,
   requiereVerificacionSegundoFactor,
   tieneFactorVerificado,
@@ -80,13 +82,32 @@ describe("requiereEnrolamientoAdmin", () => {
     }
   });
 
-  it("no bloquea la pantalla de alta ni rutas fuera de administración", () => {
-    expect(requiereEnrolamientoAdmin({ rol: "admin", ruta: "/cuenta/mfa", aal: "aal1", factorVerificado: false })).toBe(
-      false,
-    );
-    expect(requiereEnrolamientoAdmin({ rol: "admin", ruta: "/consola", aal: "aal1", factorVerificado: false })).toBe(
-      false,
-    );
+  it("bloquea rutas operativas y de API al admin sin factor (consola, PWA, token y exportación)", () => {
+    for (const ruta of [
+      "/consola",
+      "/pwa",
+      "/api/bandeja",
+      "/api/exportacion",
+      "/api/auth/token",
+      "/cuenta",
+    ]) {
+      expect(requiereEnrolamientoAdmin({ rol: "admin", ruta, aal: "aal1", factorVerificado: false }), ruta).toBe(true);
+    }
+  });
+
+  it("deja abiertas solo el enrolamiento MFA, cambio de clave y cierre de sesión al admin sin factor", () => {
+    for (const ruta of [
+      "/cuenta/mfa",
+      "/api/auth/mfa/alta",
+      "/api/auth/mfa/confirmar-alta",
+      "/cuenta/clave",
+      "/api/cuenta/clave",
+      "/api/cuenta/recuperacion",
+      "/logout",
+      "/api/auth/logout",
+    ]) {
+      expect(requiereEnrolamientoAdmin({ rol: "admin", ruta, aal: "aal1", factorVerificado: false }), ruta).toBe(false);
+    }
   });
 
   it("no afecta a otros roles aunque entren a rutas de administración de auditoría", () => {
@@ -112,5 +133,53 @@ describe("esUltimoFactorAdmin", () => {
 
   it("no limita a los roles que no exigen segundo factor", () => {
     expect(esUltimoFactorAdmin("operadora", 1)).toBe(false);
+  });
+});
+
+describe("esSesionRecuperacion y confinamiento", () => {
+  it("detecta un token emitido por recuperación sin autenticación por contraseña", () => {
+    expect(esSesionRecuperacion(tokenCon({ sub: "u", amr: [{ method: "recovery", timestamp: 1 }] }))).toBe(true);
+    expect(
+      esSesionRecuperacion(
+        tokenCon({ sub: "u", amr: [{ method: "recovery", timestamp: 1 }, { method: "totp", timestamp: 2 }] }),
+      ),
+    ).toBe(true);
+  });
+
+  it("no marca como recuperación una sesión normal de contraseña ni un token mal formado", () => {
+    expect(esSesionRecuperacion(tokenCon({ sub: "u", amr: [{ method: "password", timestamp: 1 }] }))).toBe(false);
+    expect(
+      esSesionRecuperacion(
+        tokenCon({ sub: "u", amr: [{ method: "recovery", timestamp: 1 }, { method: "password", timestamp: 2 }] }),
+      ),
+    ).toBe(false);
+    expect(esSesionRecuperacion(tokenCon({ sub: "u" }))).toBe(false);
+    expect(esSesionRecuperacion(null)).toBe(false);
+    expect(esSesionRecuperacion("invalido")).toBe(false);
+  });
+
+  it("confina la sesión de recuperación a cambio de clave y cierre de sesión", () => {
+    for (const ruta of ["/consola", "/pwa", "/admin", "/cuenta", "/cuenta/mfa", "/api/bandeja", "/api/auth/token"]) {
+      expect(
+        requiereConfinamientoRecuperacion({
+          recuperacionActiva: true,
+          ruta,
+          aal: "aal1",
+          factorVerificado: false,
+        }),
+        ruta,
+      ).toBe(true);
+    }
+    for (const ruta of ["/cuenta/clave", "/api/cuenta/recuperacion", "/logout", "/api/auth/logout"]) {
+      expect(
+        requiereConfinamientoRecuperacion({
+          recuperacionActiva: true,
+          ruta,
+          aal: "aal1",
+          factorVerificado: false,
+        }),
+        ruta,
+      ).toBe(false);
+    }
   });
 });

@@ -49,16 +49,23 @@ export function createSecurityHeaders(url, opciones = {}) {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       "font-src 'self'",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       `connect-src 'self'${connect}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'",
       "form-action 'self'",
+      ...(opciones.hsts ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Permissions-Policy":
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), " +
+      "accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+    "X-Robots-Tag": "noindex, nofollow, noarchive",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     // Solo en build de producción: el navegador ignora HSTS sobre HTTP y fijarlo en localhost estorba.
     ...(opciones.hsts ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
@@ -104,7 +111,15 @@ const securityAndVercelOutput = {
               const outputHeaders = Object.fromEntries(
                 Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]),
               );
-              output.routes.unshift({ src: "/.*", headers: outputHeaders, continue: true });
+              output.routes.unshift(
+                { src: "/.*", headers: outputHeaders, continue: true },
+                // Garantiza que el Service Worker y el manifiesto se revaliden al actualizar el piloto.
+                {
+                  src: "^/(sw\\.js|manifest\\.webmanifest)$",
+                  headers: { "cache-control": "public, max-age=0, must-revalidate" },
+                  continue: true,
+                },
+              );
               await writeFile(configFile, `${JSON.stringify(output, null, 2)}\n`);
             },
           },
@@ -145,9 +160,10 @@ export default defineConfig({
           "manual/index.html",
           "pwa/sin-conexion/index.html",
         ],
-        // Sin exclusiones: 323186 bytes gzip. Esta lista mantiene el precache por debajo de 300000 bytes.
+        // Sin exclusiones: 323186 bytes gzip. Excluir subconjuntos de fuentes no usados (el español vive en latin)
+        // e islas exclusivas de consola mantiene el precache holgadamente bajo el tope de 300000 bytes.
         globIgnores: [
-          "**/source-sans-3-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}*",
+          "**/source-sans-3-{cyrillic,cyrillic-ext,greek,greek-ext,latin-ext,vietnamese}*",
           "**/{BandejaSolicitudes,SuspensionSolicitud,SuspenderPorCupo,ReprogramarSolicitud}*",
           "**/{FormularioIntentoCama,FormularioAltaSolicitud,EvaluacionSolicitud,ClientRouter}*",
           "**/pii.*",

@@ -5,7 +5,9 @@ import { esquemaCambioClave } from "@/lib/clave/politica";
 import { cambiarClavePropia } from "@/lib/clave/servicio-cambio";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente } from "@/lib/supabase/auditoria";
 import { crearPuertoCambioClave } from "@/lib/supabase/cambio-clave";
+import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
 
 const PAGINA_CAMBIO = "/cuenta/clave";
 const CODIGOS_VALIDACION = new Set([
@@ -18,10 +20,11 @@ const CODIGOS_VALIDACION = new Set([
 
 const redirigirCambio = (url: URL, aviso: string): Response => redirigirAdmin(url, PAGINA_CAMBIO, { aviso });
 
-// El inicio de sesión posterior envía a cada rol a su pantalla (middleware, /login autenticado).
+// Cambiar la contraseña cierra la sesión local y pide ingresar con la clave nueva (D-131).
 const irALogin = (): Response => new Response(null, { status: 303, headers: { Location: "/login" } });
 
-export const POST: APIRoute = async ({ request, url, locals }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, url, locals, cookies } = context;
   if (!validarOrigenPeticion(request, url)) return new Response(null, { status: 403 });
   const usuario = locals.user;
   if (!usuario) return irALogin();
@@ -36,12 +39,19 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   }
 
   try {
+    const contextoAuditoria = {
+      ip: direccionCliente(context),
+      userAgent: request.headers.get("user-agent"),
+    };
     const resultado = await cambiarClavePropia(
-      crearPuertoCambioClave(crearClienteAdmin()),
+      crearPuertoCambioClave(crearClienteAdmin(), contextoAuditoria),
       { id: usuario.id, correo: usuario.email },
       validado.data,
     );
-    return resultado.ok ? irALogin() : redirigirCambio(url, resultado.codigo);
+    if (!resultado.ok) return redirigirCambio(url, resultado.codigo);
+    await locals.supabase?.auth.signOut({ scope: "local" }).catch(() => undefined);
+    cookies?.delete(COOKIE_RECUPERACION, { path: "/" });
+    return irALogin();
   } catch (error) {
     console.error("cambio_clave_fallo", error instanceof Error ? error.name : "desconocido");
     return redirigirCambio(url, "error_interno");

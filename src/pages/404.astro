@@ -1,0 +1,52 @@
+---
+import Aviso from "@/components/ui/Aviso.astro";
+import Icono from "@/components/ui/Icono.astro";
+import ReportarProblema from "@/components/ui/ReportarProblema.astro";
+import { BOTON_PRIMARIO, ENLACE, TARJETA } from "@/components/ui/clases";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { obtenerRutaInicioPorRol } from "@/middleware";
+
+Astro.response.status = 404;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const usuario = Astro.locals.user;
+const destinoInicio = usuario ? obtenerRutaInicioPorRol(usuario.rol) : "/login";
+const textoInicio = usuario ? "Volver a su pantalla de inicio" : "Ir al inicio de sesión";
+const idPeticion = Astro.locals.idPeticion;
+---
+
+<BaseLayout title="Página no encontrada | Kintumed">
+  <main class="mx-auto grid min-h-dvh w-full max-w-lg place-items-center px-4 py-10">
+    <section
+      aria-labelledby="titulo-404"
+      class={`w-full space-y-5 ${TARJETA} p-5 sm:p-8`}
+    >
+      <div class="flex items-center gap-3">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-fuji-background text-ink">
+          <Icono nombre="info" />
+        </span>
+        <div>
+          <p class="text-label font-semibold tabular-nums text-muted">Error 404</p>
+          <h1 id="titulo-404" class="text-heading-large font-semibold text-ink">Página no encontrada</h1>
+        </div>
+      </div>
+
+      <Aviso tono="info" rol="note">
+        La dirección solicitada no existe o no está disponible en Kintumed. Verifique el enlace o regrese al inicio.
+      </Aviso>
+
+      {idPeticion && (
+        <p class="text-caption text-muted">
+          Referencia de petición: <code class="font-mono text-ink">{idPeticion}</code>
+        </p>
+      )}
+
+      <div class="flex flex-wrap items-center gap-3">
+        <a href={destinoInicio} class={BOTON_PRIMARIO}>{textoInicio}</a>
+        <a href="/manual" class={ENLACE}>Consultar el manual</a>
+      </div>
+
+      {usuario && <ReportarProblema />}
+    </section>
+  </main>
+</BaseLayout>

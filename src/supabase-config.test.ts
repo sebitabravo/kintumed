@@ -63,4 +63,11 @@ describe("supabase/config.toml (Auth del stack local)", () => {
     expect(notificacion).not.toContain("{{ .Password }}");
     expect(notificacion).toContain("se cambió");
   });
+
+  it("limita la frecuencia de reenvío de correos de Auth a al menos 60 segundos", () => {
+    const frecuencia = valor(seccion("auth.email"), "max_frequency")?.replaceAll('"', "");
+    expect(frecuencia).toMatch(/^(\d+)s$/u);
+    const segundos = Number(frecuencia?.slice(0, -1));
+    expect(segundos).toBeGreaterThanOrEqual(60);
+  });
 });

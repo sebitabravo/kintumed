@@ -1,0 +1,1 @@
+ALTER TABLE "solicitud_traslado" ADD CONSTRAINT "solicitud_traslado_dias_espera_no_negativos" CHECK (dias_espera IS NULL OR dias_espera >= 0);

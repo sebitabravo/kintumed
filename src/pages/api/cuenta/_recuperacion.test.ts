@@ -162,4 +162,18 @@ describe("POST /api/cuenta/recuperacion", () => {
     expect(context.cookies.delete).toHaveBeenCalledWith(COOKIE_RECUPERACION, { path: "/" });
     consola.mockRestore();
   });
+
+  it("rechaza con 403 si la cuenta tiene MFA pendiente (aal1) y redirige a /login/mfa si GoTrue responde insufficient_aal", async () => {
+    const ctxPendiente = crearContexto(formulario, { sello: sello() });
+    (ctxPendiente.locals as App.Locals).mfa = { aal: "aal1", factorVerificado: true };
+    const rechazada = await POST(ctxPendiente);
+    expect(rechazada.status).toBe(403);
+
+    const ctxInsuficiente = crearContexto(formulario, { sello: sello() });
+    vi.mocked((ctxInsuficiente.locals.supabase as App.Locals["supabase"]).auth.updateUser)
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "insufficient_aal" } } as never);
+    const insuf = await POST(ctxInsuficiente);
+    expect(insuf.status).toBe(303);
+    expect(ubicacion(insuf)).toBe("/login/mfa");
+  });
 });

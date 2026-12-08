@@ -1,0 +1,3 @@
+# Piloto sintético privado (sin uso clínico). No indexar.
+User-agent: *
+Disallow: /

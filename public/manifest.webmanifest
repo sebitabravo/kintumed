@@ -8,7 +8,6 @@
   "start_url": "/pwa/atenciones",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#FFFEFB",
   "theme_color": "#2C3A8A",
   "icons": [

@@ -84,6 +84,22 @@ describe("POST /api/auth/login: tamaño del cuerpo", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/login?error=cuerpo_demasiado_grande");
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(mocks.reservarIntentoLogin).not.toHaveBeenCalled();
+  });
+
+  it("devuelve Retry-After y Cache-Control: no-store al responder 429 por bloqueo temporal", async () => {
+    mocks.reservarIntentoLogin.mockResolvedValueOnce(false);
+    const request = new Request(URL_LOGIN, {
+      method: "POST",
+      headers: { Origin: URL_LOGIN.origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "operadora@example.invalid", password: "clave" }),
+    });
+
+    const response = await POST(contexto(request));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("900");
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });

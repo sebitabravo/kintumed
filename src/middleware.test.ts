@@ -14,13 +14,19 @@ import { createSecurityHeaders } from "../astro.config.mjs";
 
 function expectSecurityHeaders(headers: Headers): void {
   expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
-  expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=(), payment=()");
+  expect(headers.get("Permissions-Policy")).toBe(
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), " +
+    "accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()",
+  );
+  expect(headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
   expect(headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
   expect(headers.get("X-Frame-Options")).toBe("DENY");
+  expect(headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
   expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   const csp = headers.get("Content-Security-Policy");
   expect(csp?.split("; ")).toEqual(expect.arrayContaining([
-    "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "frame-ancestors 'none'",
+    "default-src 'self'", "img-src 'self' data:", "font-src 'self'", "worker-src 'self'",
+    "manifest-src 'self'", "frame-ancestors 'none'",
     "base-uri 'self'", "object-src 'none'", "form-action 'self'",
     "script-src 'self' 'unsafe-inline'", "script-src-attr 'none'", "style-src 'self' 'unsafe-inline'",
   ]));
@@ -73,6 +79,7 @@ describe("middleware helpers", () => {
     it("reconoce activos estáticos y rutas internas de Astro", () => {
       expect(esRutaPublica("/favicon.ico")).toBe(true);
       expect(esRutaPublica("/robots.txt")).toBe(true);
+      expect(esRutaPublica("/.well-known/security.txt")).toBe(true);
       expect(esRutaPublica("/manifest.webmanifest")).toBe(true);
       expect(esRutaPublica("/pwa/sin-conexion")).toBe(true);
       expect(esRutaPublica("/pwa/sin-conexion/")).toBe(true);

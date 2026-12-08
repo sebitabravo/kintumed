@@ -13,7 +13,14 @@ import {
 } from "@/lib/clave/exigencia";
 import { adjuntarIdPeticion, generarIdPeticion } from "@/lib/peticion";
 import {
+  conContextoPeticion,
+  registrarPeticionHttp,
+  sanitizarIdPeticionEntrante,
+} from "@/lib/registro";
+import {
+  esSesionRecuperacion,
   leerNivelAal,
+  requiereConfinamientoRecuperacion,
   requiereEnrolamientoAdmin,
   requiereVerificacionSegundoFactor,
   SIN_MFA,
@@ -75,7 +82,7 @@ const RUTAS_ACCESIBLES_POR_ROL_AUTENTICADO = new Set([
 const respuestaErrorApi = (estado: number, error: string): Response =>
   new Response(JSON.stringify({ error }), {
     status: estado,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
 // Vite sustituye la política de astro.config.mjs, la misma que se sirve para los archivos estáticos.
@@ -112,6 +119,7 @@ export function esRecursoEstatico(pathname: string): boolean {
     pathname.startsWith("/_image") ||
     pathname === "/favicon.ico" ||
     pathname === "/robots.txt" ||
+    pathname === "/.well-known/security.txt" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sitemap-index.xml" ||
     /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff|woff2|ttf|map)$/i.test(pathname)
@@ -213,13 +221,15 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
   const usuario = context.locals.user;
   const mfa = context.locals.mfa ?? SIN_MFA;
   const esApi = rutaNormalizada.startsWith("/api/");
-  const recuperacionVerificada = usuario !== null &&
-    (rutaNormalizada === RUTA_CAMBIO_CLAVE || rutaNormalizada === "/api/cuenta/recuperacion") &&
+  const selloRecuperacionValido = usuario !== null &&
     validarSelloRecuperacion(context.cookies.get(COOKIE_RECUPERACION)?.value, usuario.id);
+  const enRecuperacion = usuario !== null && (Boolean(context.locals.sesionRecuperacion) || selloRecuperacionValido);
+  const destinoTrasMfa = (rol: UserRole): string =>
+    enRecuperacion ? `${RUTA_CAMBIO_CLAVE}?recuperacion=1` : obtenerRutaInicioPorRol(rol);
 
-  // Redirigir a usuario autenticado fuera de /login a su vista de inicio, o al código si falta el segundo factor.
+  // Redirigir a usuario autenticado fuera de /login a su vista de inicio, al código MFA o al cierre de recuperación.
   if (rutaNormalizada === "/login" && usuario) {
-    return context.redirect(segundoFactorPendiente(mfa) ? "/login/mfa" : obtenerRutaInicioPorRol(usuario.rol));
+    return context.redirect(segundoFactorPendiente(mfa) ? "/login/mfa" : destinoTrasMfa(usuario.rol));
   }
 
   if (esRutaPublica(context.url.pathname)) {
@@ -228,7 +238,7 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
 
   if (rutaNormalizada === "/login/mfa") {
     if (!usuario) return context.redirect("/login");
-    return segundoFactorPendiente(mfa) ? next() : context.redirect(obtenerRutaInicioPorRol(usuario.rol));
+    return segundoFactorPendiente(mfa) ? next() : context.redirect(destinoTrasMfa(usuario.rol));
   }
 
   if (!usuario) {
@@ -238,9 +248,16 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
     return context.redirect("/login");
   }
 
-  // El segundo factor va antes que el RBAC: con el código pendiente, ninguna ruta responde según el rol.
-  if (!recuperacionVerificada && requiereVerificacionSegundoFactor({ ruta: rutaNormalizada, ...mfa })) {
+  // El segundo factor va antes que cualquier otro paso: incluso durante recuperación, GoTrue exige aal2 para updateUser.
+  if (requiereVerificacionSegundoFactor({ ruta: rutaNormalizada, ...mfa })) {
     return esApi ? respuestaErrorApi(403, "mfa_requerido") : context.redirect("/login/mfa");
+  }
+
+  // Confinamiento de recuperación: una sesión nacida de verifyOtp(recovery) solo puede cambiar su clave o cerrarse.
+  if (requiereConfinamientoRecuperacion({ recuperacionActiva: enRecuperacion, ruta: rutaNormalizada, ...mfa })) {
+    return esApi
+      ? respuestaErrorApi(403, "recuperacion_clave_pendiente")
+      : context.redirect(`${RUTA_CAMBIO_CLAVE}?recuperacion=1`);
   }
 
   // Cambio de clave obligatorio. Con el segundo factor pendiente el código va primero: si la clave fuera
@@ -290,57 +307,72 @@ function withSecurityHeaders(response: Response): Response {
  * inyección de sesión en locals y control de acceso basado en roles (RBAC).
  */
 export const onRequest = defineMiddleware(async (context, next) => {
-  const idPeticion = generarIdPeticion();
+  const inicioMs = performance.now();
+  const idEntrante = context.isPrerendered
+    ? null
+    : sanitizarIdPeticionEntrante(context.request.headers.get("x-request-id"));
+  const idPeticion = idEntrante ?? generarIdPeticion();
+  const ruta = normalizarRuta(context.url.pathname);
+  const metodo = context.request.method;
   context.locals.idPeticion = idPeticion;
 
-  if (esRecursoEstatico(context.url.pathname) || RUTAS_SIN_SESION.has(normalizarRuta(context.url.pathname))) {
-    return withSecurityHeaders(await adjuntarIdPeticion(await next(), idPeticion));
-  }
+  return conContextoPeticion({ idPeticion, ruta, metodo }, async () => {
+    if (esRecursoEstatico(context.url.pathname) || RUTAS_SIN_SESION.has(ruta)) {
+      const estatica = withSecurityHeaders(await adjuntarIdPeticion(await next(), idPeticion));
+      registrarPeticionHttp({ estado: estatica.status, duracionMs: performance.now() - inicioMs, ruta, metodo });
+      return estatica;
+    }
 
-  const cabeceras = new Headers();
-  const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
-  context.locals.supabase = supabase;
-  context.locals.user = null;
-  context.locals.mfa = SIN_MFA;
-  context.locals.sesionExpiraEn = undefined;
+    const cabeceras = new Headers();
+    const supabase = crearClienteServidor({ request: context.request, cookies: context.cookies, cabeceras });
+    context.locals.supabase = supabase;
+    context.locals.user = null;
+    context.locals.mfa = SIN_MFA;
+    context.locals.sesionRecuperacion = false;
+    context.locals.sesionExpiraEn = undefined;
 
-  try {
-    const {
-      data: { user: authUser },
-      error,
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user: authUser },
+        error,
+      } = await supabase.auth.getUser();
 
-    if (authUser && !error) {
-      const rol = obtenerRolDesdeUsuario(authUser);
-      if (rol) {
-        context.locals.user = crearSesionUsuario(authUser, rol);
-        context.locals.mfa = { aal: null, factorVerificado: tieneFactorVerificado(authUser.factors) };
-        // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado. La comparación de
-        // usuario evita publicar el vencimiento de otra sesión si la cookie no coincide con el usuario validado.
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user.id === authUser.id) {
-          context.locals.sesionExpiraEn = session.expires_at;
-          context.locals.mfa = { ...context.locals.mfa, aal: leerNivelAal(session.access_token) };
+      if (authUser && !error) {
+        const rol = obtenerRolDesdeUsuario(authUser);
+        if (rol) {
+          context.locals.user = crearSesionUsuario(authUser, rol);
+          context.locals.mfa = { aal: null, factorVerificado: tieneFactorVerificado(authUser.factors) };
+          // getUser ya validó la sesión; getSession solo aporta su vencimiento almacenado. La comparación de
+          // usuario evita publicar el vencimiento de otra sesión si la cookie no coincide con el usuario validado.
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user.id === authUser.id) {
+            context.locals.sesionExpiraEn = session.expires_at;
+            context.locals.mfa = { ...context.locals.mfa, aal: leerNivelAal(session.access_token) };
+            context.locals.sesionRecuperacion = esSesionRecuperacion(session.access_token);
+          }
         }
       }
+    } catch {
+      context.locals.user = null;
     }
-  } catch {
-    context.locals.user = null;
-  }
 
-  let respuesta: Response;
-  try {
-    respuesta = await resolverAcceso(context, next);
-  } catch (error) {
-    console.error("[middleware] error no controlado", {
-      idPeticion,
-      causa: error instanceof Error ? error.name : "desconocida",
-    });
-    throw error;
-  }
-  cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
-  if (context.locals.user && !respuesta.headers.get("Cache-Control")?.includes("no-store")) {
-    respuesta.headers.set("Cache-Control", "private, no-store");
-  }
-  return withSecurityHeaders(await adjuntarIdPeticion(respuesta, idPeticion));
+    let respuesta: Response;
+    try {
+      respuesta = await resolverAcceso(context, next);
+    } catch (error) {
+      console.error("[middleware] error no controlado", {
+        idPeticion,
+        causa: error instanceof Error ? error.name : "desconocida",
+      });
+      registrarPeticionHttp({ estado: 500, duracionMs: performance.now() - inicioMs, ruta, metodo });
+      throw error;
+    }
+    cabeceras.forEach((valor, nombre) => respuesta.headers.set(nombre, valor));
+    if (context.locals.user && !respuesta.headers.get("Cache-Control")?.includes("no-store")) {
+      respuesta.headers.set("Cache-Control", "private, no-store");
+    }
+    const final = withSecurityHeaders(await adjuntarIdPeticion(respuesta, idPeticion));
+    registrarPeticionHttp({ estado: final.status, duracionMs: performance.now() - inicioMs, ruta, metodo });
+    return final;
+  });
 });

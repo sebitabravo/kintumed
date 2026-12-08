@@ -5,6 +5,7 @@ import {
   crearManifiestoPwa,
   extraerGeometriaSvgMaestro,
   extraerTokensDisenoPwa,
+  generarFaviconIco,
   generarIconoPngPwa,
   generarSvgIconoMaestro,
   inspeccionarCabeceraPng,
@@ -108,5 +109,26 @@ describe("generador PWA (KIN-016)", () => {
       bitDepth: 8,
     });
     expect(decodificarPixelesPng(archivo)).toEqual(decodificarPixelesPng(generado));
+  });
+
+  it("mantiene public/favicon.ico sincronizado como contenedor ICO válido con PNG 32x32", () => {
+    const tokens = extraerTokensDisenoPwa(contenidoDesignMd);
+    const rutaIco = new URL("favicon.ico", raizPublic);
+    expect(existsSync(rutaIco)).toBe(true);
+    const archivo = readFileSync(rutaIco);
+    const esperado = generarFaviconIco(
+      generarIconoPngPwa({
+        tamano: 32,
+        maskable: false,
+        brandRgb: tokens.brandRgb,
+        canvasRgb: tokens.canvasRgb,
+      }),
+    );
+    expect(archivo.equals(esperado)).toBe(true);
+    expect(archivo.readUInt16LE(0)).toBe(0);
+    expect(archivo.readUInt16LE(2)).toBe(1);
+    expect(archivo.readUInt16LE(4)).toBe(1);
+    expect(archivo[6]).toBe(32);
+    expect(archivo[7]).toBe(32);
   });
 });

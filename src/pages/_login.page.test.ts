@@ -164,7 +164,7 @@ describe("login.astro (página de login)", () => {
     expect(html).toContain("data-asanoha");
     expect(html).toContain("aria-hidden=\"true\"");
     expect(html).toContain("lg:min-h-[var(--height-auth-card)]");
-    expect(html).toContain("min-h-screen");
+    expect(html).toContain("min-h-dvh");
     expect(html).toContain("justify-center");
     expect(html).toContain("max-w-sm");
     expect(html).toContain("text-base");

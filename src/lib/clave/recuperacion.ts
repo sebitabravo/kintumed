@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { LARGO_MAXIMO_CLAVE, LARGO_MINIMO_CLAVE } from "./politica";
+import { dentroDeBytesBcrypt, LARGO_MINIMO_CLAVE } from "./politica";
 
 export const esquemaSolicitudRecuperacion = z.object({
-  email: z.email().max(254),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
 }).strict();
 
 export const esquemaConfirmacionRecuperacion = z.object({
@@ -14,7 +14,7 @@ export const esquemaNuevaClave = z.object({
   claveNueva: z
     .string({ error: "datos_invalidos" })
     .min(LARGO_MINIMO_CLAVE, { error: "clave_corta" })
-    .max(LARGO_MAXIMO_CLAVE, { error: "clave_larga" }),
+    .refine(dentroDeBytesBcrypt, { error: "clave_larga" }),
   confirmacion: z.string({ error: "datos_invalidos" }),
 }).strict().superRefine((valor, ctx) => {
   if (valor.confirmacion !== valor.claveNueva) {

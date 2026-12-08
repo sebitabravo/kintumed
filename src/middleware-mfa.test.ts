@@ -7,7 +7,8 @@ import * as adminSupabase from "./lib/supabase/admin";
 import { COOKIE_RECUPERACION, crearSelloRecuperacion } from "./lib/supabase/sello-recuperacion";
 
 const base64Url = (objeto: unknown): string => Buffer.from(JSON.stringify(objeto), "utf8").toString("base64url");
-const accessToken = (aal: string): string => `${base64Url({ alg: "HS256" })}.${base64Url({ sub: "u", aal })}.firma`;
+const accessToken = (aal: string, amr?: readonly { method: string; timestamp?: number }[]): string =>
+  `${base64Url({ alg: "HS256" })}.${base64Url({ sub: "u", aal, ...(amr ? { amr } : {}) })}.firma`;
 
 describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
   let mockNext: MiddlewareNext;
@@ -24,15 +25,25 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
     factors: verificado ? [{ id: "factor-1", status: "verified", factor_type: "totp" }] : [],
   } as unknown as User);
 
-  const sesionCon = (authUser: User, aal: string | null, idSesion = authUser.id) => ({
+  const sesionCon = (
+    authUser: User,
+    aal: string | null,
+    idSesion = authUser.id,
+    amr?: readonly { method: string; timestamp?: number }[],
+  ) => ({
     user: { id: idSesion },
-    access_token: aal ? accessToken(aal) : "no-es-jwt",
+    access_token: aal ? accessToken(aal, amr) : "no-es-jwt",
     expires_at: 1_900_000_000,
   });
 
-  const configurarSesion = (authUser: User, aal: string | null, idSesion?: string) => {
+  const configurarSesion = (
+    authUser: User,
+    aal: string | null,
+    idSesion?: string,
+    amr?: readonly { method: string; timestamp?: number }[],
+  ) => {
     mockGetUser.mockResolvedValueOnce({ data: { user: authUser }, error: null });
-    mockGetSession.mockResolvedValueOnce({ data: { session: sesionCon(authUser, aal, idSesion) }, error: null });
+    mockGetSession.mockResolvedValueOnce({ data: { session: sesionCon(authUser, aal, idSesion, amr) }, error: null });
   };
 
   const peticion = (
@@ -88,21 +99,45 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("recupera contraseña con sello firmado y mantiene MFA en la consola", async () => {
+    it("exige verificar MFA antes de cambiar contraseña en recuperación (evita insufficient_aal en GoTrue)", async () => {
       const secreto = "clave-de-prueba-suficientemente-larga";
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", secreto);
       const sello = crearSelloRecuperacion("u", Date.now() + 15 * 60_000, secreto);
 
-      configurarSesion(usuario("u", "operadora", true), "aal1");
+      configurarSesion(usuario("u", "operadora", true), "aal1", "u", [{ method: "recovery" }]);
       const recuperacion = await peticion("/cuenta/clave", "GET", sello).respuesta;
-      expect(recuperacion.status).toBe(200);
+      expect(recuperacion.headers.get("Location")).toBe("/login/mfa");
+      expect(mockNext).not.toHaveBeenCalled();
+
+      // Una vez elevada a aal2, la sesión de recuperación puede cambiar la clave pero sigue confinada.
+      configurarSesion(usuario("u", "operadora", true), "aal2", "u", [{ method: "recovery" }, { method: "totp" }]);
+      const cambio = await peticion("/cuenta/clave", "GET", sello).respuesta;
+      expect(cambio.status).toBe(200);
       expect(mockNext).toHaveBeenCalledTimes(1);
 
       mockNext = vi.fn(async () => new Response("OK", { status: 200 }));
-      configurarSesion(usuario("u", "operadora", true), "aal1");
+      configurarSesion(usuario("u", "operadora", true), "aal2", "u", [{ method: "recovery" }, { method: "totp" }]);
       const consola = await peticion("/consola", "GET", sello).respuesta;
-      expect(consola.headers.get("Location")).toBe("/login/mfa");
+      expect(consola.headers.get("Location")).toBe("/cuenta/clave?recuperacion=1");
       expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("confina la sesión de recuperación incluso sin MFA ni cookie de sello (claim amr=recovery)", async () => {
+      configurarSesion(usuario("u", "operadora", false), "aal1", "u", [{ method: "recovery" }]);
+      const consola = await peticion("/consola", "GET").respuesta;
+      expect(consola.headers.get("Location")).toBe("/cuenta/clave?recuperacion=1");
+      expect(mockNext).not.toHaveBeenCalled();
+
+      configurarSesion(usuario("u", "operadora", false), "aal1", "u", [{ method: "recovery" }]);
+      const token = await peticion("/api/auth/token", "GET").respuesta;
+      expect(token.status).toBe(403);
+      expect(await token.json()).toEqual({ error: "recuperacion_clave_pendiente" });
+      expect(mockNext).not.toHaveBeenCalled();
+
+      configurarSesion(usuario("u", "operadora", false), "aal1", "u", [{ method: "recovery" }]);
+      const cambio = await peticion("/cuenta/clave", "GET").respuesta;
+      expect(cambio.status).toBe(200);
+      expect(mockNext).toHaveBeenCalledTimes(1);
     });
 
     it("rechaza la API de administración con mfa_requerido antes que con rol_no_autorizado", async () => {
@@ -167,6 +202,19 @@ describe("onRequest: segundo factor (MFA, ASVS V4.3.1)", () => {
       const res = await peticion("/api/admin/usuarios", "POST").respuesta;
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: "mfa_requerido" });
+    });
+
+    it("bloquea también consola, PWA y endpoints de API al admin sin factor", async () => {
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      expect((await peticion("/consola").respuesta).headers.get("Location")).toBe("/cuenta/mfa?motivo=mfa_requerido");
+
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      expect((await peticion("/pwa").respuesta).headers.get("Location")).toBe("/cuenta/mfa?motivo=mfa_requerido");
+
+      configurarSesion(usuario("u", "admin", false), "aal1");
+      const token = await peticion("/api/auth/token").respuesta;
+      expect(token.status).toBe(403);
+      expect(await token.json()).toEqual({ error: "mfa_requerido" });
     });
 
     it("deja abierta la cuenta para dar de alta el factor", async () => {

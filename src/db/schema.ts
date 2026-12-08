@@ -312,6 +312,7 @@ export const solicitudTraslado = pgTable(
       "solicitud_traslado_servicio_sala_cama_destino_largo",
       sql`char_length(servicio_sala_cama_destino) <= 80`,
     ),
+    check("solicitud_traslado_dias_espera_no_negativos", sql`dias_espera IS NULL OR dias_espera >= 0`),
   ],
 );
 

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { esquemaNuevaClave } from "@/lib/clave/recuperacion";
 import { fijarMarcaCambioClave } from "@/lib/clave/exigencia";
+import { SIN_MFA, segundoFactorPendiente } from "@/lib/mfa/aal";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { leerFormularioAcotado } from "@/lib/cuerpo";
 import { direccionCliente, registrarAcceso } from "@/lib/supabase/auditoria";
@@ -25,6 +26,7 @@ export const POST: APIRoute = async (context) => {
   if (!validarOrigenPeticion(context.request, context.url)) return new Response(null, { status: 403 });
   const usuario = context.locals.user;
   if (!usuario) return new Response(null, { status: 401 });
+  if (segundoFactorPendiente(context.locals.mfa ?? SIN_MFA)) return new Response(null, { status: 403 });
 
   const sello = context.cookies.get(COOKIE_RECUPERACION)?.value;
   if (!validarSelloRecuperacion(sello, usuario.id)) return new Response(null, { status: 403 });
@@ -39,6 +41,9 @@ export const POST: APIRoute = async (context) => {
 
   const { error } = await context.locals.supabase.auth.updateUser({ password: validado.data.claveNueva });
   if (error) {
+    if (error.code === "insufficient_aal") {
+      return new Response(null, { status: 303, headers: { Location: "/login/mfa" } });
+    }
     const codigo = error.code === "weak_password" ? "clave_debil"
       : error.code === "same_password" ? "clave_igual_anterior"
       : "error_interno";

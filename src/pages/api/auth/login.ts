@@ -3,14 +3,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { obtenerRolDesdeUsuario } from "@/lib/auth";
 import { tieneFactorVerificado } from "@/lib/mfa/aal";
 import { validarOrigenPeticion } from "@/lib/origen";
-import { claveCuenta, esquemaLogin } from "@/lib/login";
+import { claveCuenta, esquemaLogin, MINUTOS_BLOQUEO } from "@/lib/login";
+import { claveIpHmac, esIpBucle, limiteTasaLoginIp } from "@/lib/limite-tasa";
 import { leerFormularioAcotado, leerJsonAcotado } from "@/lib/cuerpo";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
+import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
+import { esProduccion } from "@/lib/supabase/server";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
+const JSON_HEADERS = {
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
 const MAX_BYTES_LOGIN = 16 * 1024;
 
 interface Rechazo {
@@ -46,14 +52,24 @@ const RECHAZOS = {
   },
 } as const satisfies Record<string, Rechazo>;
 
-function rechazar(context: APIContext, esJson: boolean, rechazo: Rechazo): Response {
+function rechazar(
+  context: APIContext,
+  esJson: boolean,
+  rechazo: Rechazo,
+  opciones?: { reintentarEnSegundos?: number },
+): Response {
+  const reintentar = opciones?.reintentarEnSegundos
+    ?? (rechazo.status === 429 ? MINUTOS_BLOQUEO * 60 : undefined);
   if (esJson) {
     return new Response(JSON.stringify({ error: rechazo.mensaje }), {
       status: rechazo.status,
-      headers: JSON_HEADERS,
+      headers: reintentar ? { ...JSON_HEADERS, "Retry-After": String(reintentar) } : JSON_HEADERS,
     });
   }
-  return context.redirect(`/login?error=${rechazo.codigo}`);
+  const respuesta = context.redirect(`/login?error=${rechazo.codigo}`);
+  respuesta.headers.set("Cache-Control", "no-store");
+  if (reintentar) respuesta.headers.set("Retry-After", String(reintentar));
+  return respuesta;
 }
 
 type ResultadoEntrada =
@@ -111,9 +127,18 @@ export const POST: APIRoute = async (context) => {
   }
 
   const ahora = new Date();
+  const ip = direccionCliente(context);
+  if (ip && (esProduccion() || !esIpBucle(ip))) {
+    const limiteIp = limiteTasaLoginIp.consumir(claveIpHmac(ip, claveHmac), ahora.getTime());
+    if (!limiteIp.permitido) {
+      return rechazar(context, esJson, RECHAZOS.bloqueoTemporal, {
+        reintentarEnSegundos: limiteIp.reintentarEnSegundos,
+      });
+    }
+  }
   const contexto = {
     recurso: claveCuenta(email, claveHmac),
-    ip: direccionCliente(context),
+    ip,
     userAgent: context.request.headers.get("user-agent"),
     ocurridoEn: ahora,
   };
@@ -140,7 +165,7 @@ export const POST: APIRoute = async (context) => {
 
   if (!autenticado || !rol) {
     if (autenticado) {
-      await context.locals.supabase.auth.signOut();
+      await context.locals.supabase.auth.signOut({ scope: "local" });
     }
     const auditado = await auditar(admin, { ...contexto, usuarioId: null, accion: "login", resultado: "rechazo" });
     if (!auditado || authNoDisponible) {
@@ -156,7 +181,7 @@ export const POST: APIRoute = async (context) => {
     resultado: "exito",
   });
   if (!auditado) {
-    await context.locals.supabase.auth.signOut();
+    await context.locals.supabase.auth.signOut({ scope: "local" });
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }
 
@@ -164,14 +189,17 @@ export const POST: APIRoute = async (context) => {
     await confirmarExitoLogin(admin, contexto.recurso);
   } catch (error) {
     console.error("[auth/login] no se pudo confirmar el éxito del login", error);
-    await context.locals.supabase.auth.signOut();
+    await context.locals.supabase.auth.signOut({ scope: "local" });
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }
 
+  context.cookies?.delete(COOKIE_RECUPERACION, { path: "/" });
   // El middleware vuelve a exigir el código si la sesión queda aal1; aquí solo se evita el salto intermedio.
   const redirectUrl = tieneFactorVerificado(autenticado.factors) ? "/login/mfa" : obtenerRutaInicioPorRol(rol);
   if (esJson) {
     return new Response(JSON.stringify({ ok: true, redirectUrl }), { status: 200, headers: JSON_HEADERS });
   }
-  return context.redirect(redirectUrl);
+  const respuesta = context.redirect(redirectUrl);
+  respuesta.headers.set("Cache-Control", "no-store");
+  return respuesta;
 };

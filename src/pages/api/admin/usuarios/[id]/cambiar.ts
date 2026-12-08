@@ -6,9 +6,11 @@ import { esquemaCambioCuenta, type CambioCuenta } from "@/lib/admin/usuarios";
 import { cambiarCuenta } from "@/lib/admin/servicio-usuarios";
 import { leerFormulario, redirigirAdminUsuarios } from "@/lib/admin/respuesta";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { direccionCliente } from "@/lib/supabase/auditoria";
 import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
 
-export const POST: APIRoute = async ({ request, url, locals, params }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, url, locals, params } = context;
   if (!validarOrigenPeticion(request, url)) return new Response(null, { status: 403 });
   if (!locals.user) return new Response(null, { status: 303, headers: { Location: "/login" } });
 
@@ -35,7 +37,10 @@ export const POST: APIRoute = async ({ request, url, locals, params }) => {
 
   try {
     const resultado = await cambiarCuenta(
-      crearPuertoAdminUsuarios(crearClienteAdmin()),
+      crearPuertoAdminUsuarios(crearClienteAdmin(), {
+        ip: direccionCliente(context),
+        userAgent: request.headers.get("user-agent"),
+      }),
       locals.user.id,
       idValido.data,
       validado.data,

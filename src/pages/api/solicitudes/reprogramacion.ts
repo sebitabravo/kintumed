@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { esquemaReprogramacion, revisarPiiSuspension, traducirErrorSuspension } from "@/lib/solicitud/suspension";
+import { resumirHallazgosPii } from "@/lib/solicitud/pii";
 
 const json = (status: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
@@ -18,7 +19,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (!validado.success) return json(400, { error: "datos_invalidos" });
   const datos = validado.data;
   const hallazgos = revisarPiiSuspension(datos);
-  if (hallazgos.length) return json(422, { error: "posible_pii", hallazgos });
+  if (hallazgos.length) return json(422, { error: "posible_pii", hallazgos: resumirHallazgosPii(hallazgos) });
 
   const { data, error } = await locals.supabase.rpc("reprogramar_solicitud", {
     p_origen_id: datos.origenId,

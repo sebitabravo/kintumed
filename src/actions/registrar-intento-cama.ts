@@ -1,5 +1,5 @@
 import { revisarPiiIntento, traducirErrorCama, type IntentoCama } from "@/lib/cama/intento";
-import type { HallazgoPii } from "@/lib/solicitud/pii";
+import { resumirHallazgosPii, type HallazgoPiiPublico } from "@/lib/solicitud/pii";
 import type { PuertoRpc } from "./puerto-rpc";
 
 type RegistroIntentoCama = PuertoRpc<"registrar_intento_cama", {
@@ -12,7 +12,7 @@ type RegistroIntentoCama = PuertoRpc<"registrar_intento_cama", {
 
 type ResultadoRegistrarIntentoCama =
   | { ok: true; intentoId: string; estado: string }
-  | { ok: false; estado: number; codigo: string; hallazgos?: HallazgoPii[] };
+  | { ok: false; estado: number; codigo: string; hallazgos?: HallazgoPiiPublico[] };
 
 export async function registrarIntentoCama(
   datos: IntentoCama,
@@ -20,7 +20,7 @@ export async function registrarIntentoCama(
 ): Promise<ResultadoRegistrarIntentoCama> {
   const hallazgos = revisarPiiIntento(datos);
   if (hallazgos.length > 0) {
-    return { ok: false, estado: 422, codigo: "posible_pii", hallazgos };
+    return { ok: false, estado: 422, codigo: "posible_pii", hallazgos: resumirHallazgosPii(hallazgos) };
   }
 
   const { data, error } = await registro.rpc("registrar_intento_cama", {

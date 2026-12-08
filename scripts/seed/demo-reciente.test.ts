@@ -50,10 +50,13 @@ describe("generarLoteDemoReciente", () => {
     expect(porEstado.get("programada")).toBe(4);
     expect(porEstado.get("suspendida")).toBe(5);
     expect(porEstado.get("cerrada")).toBe(29);
-    // Todas las programadas traen fecha lista para despacho inmediato.
-    expect(lote.solicitudes.filter((s) => s.estado === "programada").every((s) => s.programadaPara !== null)).toBe(
-      true,
-    );
+    // Todas las programadas traen fecha futura vigente respecto de la fecha base.
+    const baseMs = Date.parse("2026-12-08T18:00:00.000Z");
+    expect(
+      lote.solicitudes
+        .filter((s) => s.estado === "programada")
+        .every((s) => s.programadaPara !== null && Date.parse(s.programadaPara) > baseMs),
+    ).toBe(true);
     // Todas las suspensiones llevan motivo legible y su ID de catálogo.
     const suspensiones = lote.eventos.filter((e) => e.tipo === "suspender");
     expect(suspensiones).toHaveLength(5);

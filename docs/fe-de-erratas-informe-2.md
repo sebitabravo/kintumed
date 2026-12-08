@@ -165,9 +165,15 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 22. **Revisión cruzada de PR.**
     - Ubicación: §5.1.6, regla de revisión por el otro integrante.
-    - Estado real: D-45 autoriza que el dueño integre sus propios PR como administrador. El #184 figura integrado
-      por su autor y GitHub no registra una revisión formal en ese PR.
-    - Evidencia: D-45 y [PR #184](https://github.com/sebitabravo/kintumed/pull/184).
+    - Estado real: D-45 exige aprobación de otra persona, aunque permite al dueño hacer el merge administrativo. GitHub
+      registra #109, #119 y #184 creados y mergeados por Sebastián sin revisión formal; #144 fue creado por Luis y
+      mergeado por Sebastián, también sin revisión formal. #110 y #118 sí tienen aprobación de Sebastián después de
+      solicitar cambios; #139 solo tiene un comentario, no una aprobación. La revisión cruzada se acredita en parte,
+      no en todos los PR mencionados en la sección.
+    - Evidencia: D-45; [PR #109](https://github.com/sebitabravo/kintumed/pull/109), [#110](https://github.com/sebitabravo/kintumed/pull/110),
+      [#118](https://github.com/sebitabravo/kintumed/pull/118), [#119](https://github.com/sebitabravo/kintumed/pull/119),
+      [#139](https://github.com/sebitabravo/kintumed/pull/139), [#144](https://github.com/sebitabravo/kintumed/pull/144) y
+      [#184](https://github.com/sebitabravo/kintumed/pull/184).
 
 23. **Ruta de exportación.**
     - Ubicación: §5.1.1 y Tablas 19 y 31.

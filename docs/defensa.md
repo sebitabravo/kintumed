@@ -193,9 +193,11 @@ es reflexionar sobre ellas.
 
 ### 5.2 Coordinación y acuerdos
 
-- Luis figura como autor del PR #144 y Sebastián como responsable de su merge. En el PR #184 Sebastián figura en ambos
-  roles. GitHub no registra una revisión formal en ninguno de esos dos PR. D-45 autoriza el merge administrativo
-  del dueño.
+- En los PR #110 y #118, Luis fue autor y Sebastián pidió cambios y luego aprobó formalmente. El #139 tiene un comentario
+  de Sebastián, pero no una aprobación; el #144 fue creado por Luis y mergeado por Sebastián sin revisión formal.
+- Los PR #109, #119 y #184 fueron creados y mergeados por Sebastián sin revisiones formales registradas. D-45 exige
+  aprobación de otra persona, aunque permite al dueño hacer el merge administrativo; estos registros no acreditan
+  revisión cruzada. La evidencia del Informe 2, §5.1.6, no se cumple de manera uniforme.
 - El historial de cambios acredita el reparto de entregables. Las minutas semanales, la rotación formal de jefatura
   y la retroalimentación recibida por cada integrante quedan pendientes de constancias del equipo.
 - La socialización de resultados con la unidad queda condicionada a G0 y a la coordinación con la contraparte.

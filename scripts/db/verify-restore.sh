@@ -77,7 +77,7 @@ restore_toc() {
     BEGIN { n = split(ENVIRON["KIN_RESTORE_COUNTS"], rows, "\n") }
     $1 !~ /^[0-9]+;$/ { next }
     $4 == "SCHEMA" && $5 == "-" && $6 != "public" {
-      printf "Error: El dump incluye el esquema %s; generá un nuevo respaldo limitado a public.\n", $6 > "/dev/stderr"
+      printf "Error: El dump incluye el esquema %s; genere un nuevo respaldo limitado a public.\n", $6 > "/dev/stderr"
       failed = 1
     }
     $4 == "TABLE" && $5 == "public" { tables[$6] = 1 }

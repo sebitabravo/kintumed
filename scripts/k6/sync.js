@@ -90,7 +90,11 @@ export function teardown({ eventos, ids }) {
 /** @param {unknown[]} eventos */
 function enviarLote(eventos) {
   return http.post(`${__ENV.K6_BASE_URL}/api/sync`, JSON.stringify({ eventos }), {
-    headers: { Cookie: __ENV.K6_COOKIE, "Content-Type": "application/json" },
+    headers: {
+      Cookie: __ENV.K6_COOKIE,
+      Origin: __ENV.K6_BASE_URL,
+      "Content-Type": "application/json",
+    },
     redirects: 0,
     tags: { name: "POST /api/sync" },
   });

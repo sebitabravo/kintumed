@@ -30,3 +30,27 @@ test("mide los chunks JS del cliente y su tamaño gzip sin contar otros activos"
     rmSync(directorio, { recursive: true, force: true });
   }
 });
+
+test("falla con código distinto de cero cuando --max-gzip se excede y pasa cuando está bajo presupuesto", () => {
+  const directorio = mkdtempSync(join(tmpdir(), "kintumed-bundle-cap-"));
+  try {
+    writeFileSync(join(directorio, "app.js"), "export const valor = 'sintetico';\n".repeat(10));
+
+    const ok = execFileSync(
+      process.execPath,
+      ["scripts/perf/bundle.mjs", directorio, "--max-gzip", "10000"],
+      { encoding: "utf8" },
+    );
+    expect(JSON.parse(ok).archivos).toBe(1);
+
+    expect(() =>
+      execFileSync(
+        process.execPath,
+        ["scripts/perf/bundle.mjs", directorio, "--max-gzip", "10"],
+        { encoding: "utf8", stdio: "pipe" },
+      ),
+    ).toThrow();
+  } finally {
+    rmSync(directorio, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,7 @@
 # Cooldown de cadena de suministro: no se adopta una versión publicada hace menos de 3 días (4320 min).
 minimumReleaseAge: 4320
+# Bloquea subdependencias transitivas por URL, git o tarball en lugar del registro oficial.
+blockExoticSubdeps: true
 # Parche de seguridad urgente: exime solo esa versión con `minimumReleaseAgeExclude` (lista, admite `paquete@x.y.z`),
 # y quita la entrada cuando pase el cooldown. Sin exenciones por defecto.
 
@@ -11,7 +13,7 @@ allowBuilds:
 # KIN-016: retirar esta excepción cuando @vite-pwa/astro publique una versión con peer de Astro 7.
 peerDependencyRules:
   allowedVersions:
-    "@vite-pwa/astro>astro": "7.3.5"
+    "@vite-pwa/astro>astro": "7.4.7"
 
 # Parche de seguridad: @vercel/routing-utils fija path-to-regexp 6.1.0, vulnerable a ReDoS.
 # Parche de seguridad: GHSA-mrhx-c7xc-m3w5 (zod >= 4.0.0 < 4.6.6) llega por @vercel/cli-config; fuerza 4.6.6.

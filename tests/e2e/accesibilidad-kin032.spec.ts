@@ -159,11 +159,14 @@ const RUTAS_AUDITADAS: readonly RutaAuditada[] = [
 // `/pwa` redirige a la vista inicial del rol (`tripulacion` -> `/pwa/atenciones`, `admin` -> `/admin`).
 // `/login/mfa` solo se muestra con el segundo factor pendiente (lo cubre mfa.spec.ts); `/admin/usuarios/nueva` y
 // `/admin/usuarios/{id}/restablecer-clave` solo responden a un POST y muestran la clave una vez (clave.spec.ts).
+// `/404` y `/500` devuelven estados de error HTTP (la 404 se audita más abajo; la 500 en pruebas de contenedor).
 const RUTAS_REDIRECCION = [
   "/pwa",
   "/login/mfa",
   "/admin/usuarios/nueva",
   "/admin/usuarios/{id}/restablecer-clave",
+  "/404",
+  "/500",
 ] as const;
 
 test.beforeAll(async ({ browser }, testInfo) => {
@@ -375,6 +378,15 @@ test("redirección de /pwa aterriza en página accesible", async ({ page }) => {
   await page.goto("/pwa");
   await expect(page).toHaveURL(/\/pwa\/atenciones$/);
   await auditarPagina(page, "/pwa -> /pwa/atenciones");
+});
+
+test("página 404 personalizada cumple WCAG 2.2 AA, targets y teclado", async ({ page }) => {
+  const cuenta = cuentas.operadora!;
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+  const respuesta = await page.goto("/consola/ruta-inexistente-kin032");
+  expect(respuesta?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
+  await auditarPagina(page, "/404");
 });
 
 test("teclado en /login: Tab, toggle de contraseña y alerta de error accesible", async ({ page }) => {

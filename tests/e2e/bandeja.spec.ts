@@ -332,7 +332,7 @@ test("KPI-S3: un INSERT SQL nuevo se anuncia en la bandeja en 5 s", async ({ pag
   );
   expect(tiempoInsercionMs).toBeLessThanOrEqual(5000);
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
-    "1 solicitudes nuevas o cambiadas",
+    "1 solicitud nueva o cambiada",
     { timeout: 5000 },
   );
   await expect(fila).toContainText("Registrada");
@@ -516,7 +516,9 @@ test("T6: movimiento reducido no ejecuta transforms activos en la bandeja", asyn
   expect(transformsActivos).toBe(0);
 });
 
-test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", async ({ page }) => {
+test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en ≤ 5 s", {
+  tag: "@critical",
+}, async ({ page }) => {
   const codigoPaciente = `PAC-9${randomInt(10_000, 99_999)}`;
   const pacienteId = await crearPaciente(codigoPaciente);
   const { id } = await crearSolicitud("registrada", pacienteId);
@@ -582,7 +584,7 @@ test("CP-01 / KPI-S3: alta clave 6 Registrada con folio visible en la bandeja en
   );
   expect(registro).toEqual({ clave_id: 6, estado: "registrada", folio, evento_registrar: true });
   await expect(page.getByTestId("bandeja-resumen-cambios")).toHaveText(
-    "1 solicitudes nuevas o cambiadas",
+    "1 solicitud nueva o cambiada",
     { timeout: 5000 },
   );
 

@@ -635,7 +635,7 @@ test("configura emulación móvil en el proyecto movil y escritorio en chromium"
   }
 });
 
-test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", async ({ page }) => {
+test("sin sesión redirige vistas privadas a /login y rechaza /api con 401", { tag: "@critical" }, async ({ page }) => {
   const eventosAntes = await snapshotEventosFixture();
 
   for (const ruta of ["/consola", "/consola/solicitudes", "/admin", "/admin/auditoria", "/pwa/atenciones"]) {

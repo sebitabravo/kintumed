@@ -1,9 +1,9 @@
 import pg from "pg";
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { expectSinViolacionesAxe } from "./_accesibilidad";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
 
-// KIN-014 (CU-07, Tabla 15): la operadora asigna móvil y tripulación desde la consola, sin llamar a la API a mano.
+// KIN-014 (CU-07, Tabla 15) + KIN-047: ciclo completo desde consola hasta FAT cerrada por la tripulación.
 let db: pg.Client;
 let operadora: UsuarioSintetico;
 let tango: UsuarioSintetico;
@@ -48,6 +48,8 @@ test.beforeAll(async () => {
     "SELECT id FROM public.clave_traslado WHERE vigente AND NOT requiere_cama ORDER BY id LIMIT 1",
   );
   claveId = clave.rows[0]!.id;
+  // El cierre libera el móvil. Retirar fixtures de corridas anteriores preserva la historia y aísla CU-07 2a.
+  await db.query("UPDATE public.movil SET vigente = false WHERE numero LIKE 'U14-%' AND vigente");
   const base = await db.query<{ id: number }>(
     `INSERT INTO public.base (id, codigo, nombre, vigente)
      SELECT n, 'B14-' || n, 'Base sintética KIN-014 UI ' || n, true FROM generate_series(32100, 32767) n
@@ -83,11 +85,19 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await db?.end();
+  try {
+    if (movilId) await db.query("UPDATE public.movil SET vigente = false WHERE id = $1", [movilId]);
+  } finally {
+    await db?.end();
+  }
 });
 
-test("CU-07: asigna móvil y tripulación desde la consola y la solicitud queda despachada", async ({ page }) => {
-  test.setTimeout(120_000);
+test("el traslado pasa de la consola a la FAT y termina cerrado", { tag: "@critical" }, async ({
+  baseURL,
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await iniciarSesion(page, operadora.correo, operadora.clave);
   const solicitudId = await programarSolicitud(page);
@@ -107,18 +117,76 @@ test("CU-07: asigna móvil y tripulación desde la consola y la solicitud queda 
   await confirmar.click();
   await expect(page.getByText("Estado: Despachada")).toBeVisible();
 
-  const { rows } = await db.query<{ tripulantes: number; movil: string; estado: string }>(
-    `SELECT (SELECT count(*)::int FROM public.tripulante_atencion t WHERE t.atencion_id = a.id) AS tripulantes,
-            m.estado AS movil, a.estado
+  const { rows } = await db.query<{
+    id: string; numero_fat: number; tripulantes: number; movil: string; estado: string;
+  }>(
+    `SELECT a.id, a.numero_fat, m.estado AS movil, a.estado,
+            (SELECT count(*)::int FROM public.tripulante_atencion t WHERE t.atencion_id = a.id) AS tripulantes
      FROM public.atencion_traslado a JOIN public.movil m ON m.id = a.movil_id
      WHERE a.solicitud_id = $1`,
     [solicitudId],
   );
-  expect(rows).toEqual([{ tripulantes: 2, movil: "despachado", estado: "despachada" }]);
+  expect(rows).toHaveLength(1);
+  const fat = rows[0]!;
+  expect(fat).toMatchObject({ tripulantes: 2, movil: "despachado", estado: "despachada" });
+
+  await test.step("La tripulación abre la FAT asignada y cierra el traslado", async () => {
+    const dispositivo = await browser.newContext({ ...devices["Pixel 5"], baseURL, reducedMotion: "reduce" });
+    try {
+      const pwa = await dispositivo.newPage();
+      await iniciarSesion(pwa, tango.correo, tango.clave);
+      await expect(pwa.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
+      await pwa.getByRole("link", { name: new RegExp(`FAT.*${fat.numero_fat}\\b`) }).click();
+      await expect(pwa.getByRole("heading", { name: new RegExp(`FAT.*${fat.numero_fat}\\b`) })).toBeVisible();
+
+      const hito = (nombre: string) => pwa.getByRole("button", { name: `Registrar ${nombre}`, exact: true });
+      for (const nombre of ["salida", "recepción", "transporte", "llegada"]) {
+        await expect(hito(nombre)).toBeEnabled();
+        await hito(nombre).click();
+      }
+
+      await pwa.locator("#control-glasgow").fill("15");
+      await pwa.getByRole("button", { name: "Registrar control" }).click();
+      await pwa.locator("#entrega-recintoId").selectOption({ index: 1 });
+      await pwa.locator("#entrega-receptorNombre").fill("Ana Sintética");
+      await pwa.locator("#entrega-receptorCargo").fill("Enfermera sintética");
+      await pwa.locator("#entrega-conforme").check();
+      await pwa.locator("#entrega-enviar").click();
+
+      for (const nombre of ["regreso", "en base", "disponible"]) {
+        await expect(hito(nombre)).toBeEnabled();
+        await hito(nombre).click();
+      }
+      await pwa.locator("#cierre-cerrar").click();
+      await pwa.locator("#cierre-confirmar-si").click();
+      await expect(pwa.getByTestId("cierre-atencion")).toContainText("La atención está cerrada.", { timeout: 60_000 });
+    } finally {
+      await dispositivo.close();
+    }
+  });
+
+  const cierre = await db.query(
+    `SELECT s.estado AS solicitud, a.estado AS atencion, m.estado AS movil, m.id AS movil_id,
+       (SELECT count(*)::int FROM public.hito_atencion h WHERE h.atencion_id = a.id) AS hitos,
+       EXISTS (SELECT FROM public.evento e WHERE e.agregado_id = s.id AND e.tipo = 'registrar'
+         AND e.actor_id = $2 AND e.ocurrido_en IS NOT NULL AND e.recibido_en IS NOT NULL) AS alta_auditada,
+       EXISTS (SELECT FROM public.evento e WHERE e.agregado_id = a.id AND e.tipo = 'hito_despacho'
+         AND e.actor_id = $2 AND e.ocurrido_en IS NOT NULL AND e.recibido_en IS NOT NULL) AS despacho_auditado,
+       EXISTS (SELECT FROM public.evento e WHERE e.agregado_id = a.id AND e.tipo = 'cerrar_atencion'
+         AND e.actor_id = $3 AND e.ocurrido_en IS NOT NULL AND e.recibido_en IS NOT NULL) AS cierre_auditado
+     FROM public.solicitud_traslado s JOIN public.atencion_traslado a ON a.solicitud_id = s.id
+     JOIN public.movil m ON m.id = a.movil_id WHERE a.id = $1`,
+    [fat.id, operadora.id, tango.id],
+  );
+  expect(cierre.rows).toEqual([{
+    solicitud: "cerrada", atencion: "cerrada", movil: "disponible", movil_id: movilId, hitos: 9,
+    alta_auditada: true, despacho_auditado: true, cierre_auditado: true,
+  }]);
 });
 
 test("CU-07 2a: sin móviles compatibles se informa y la solicitud sigue programada", async ({ page }) => {
   test.setTimeout(120_000);
+  await db.query("UPDATE public.movil SET vigente = false WHERE id = $1", [movilId]);
   await iniciarSesion(page, operadora.correo, operadora.clave);
   const id = await programarSolicitud(page);
   await expect(page.getByText("No hay móviles disponibles del tipo requerido")).toBeVisible();

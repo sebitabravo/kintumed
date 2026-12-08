@@ -116,6 +116,9 @@ La guía pide evaluar técnica, operativa, económica, legal y ambiental. Dónde
   encima del
   0 % nominal; el dueño adoptó un SLA de fallos ≤ 0,05 % por ráfagas EOF de la plataforma (decisión registrada en
   KIN-031).
+- Estrés local separado de `POST /api/sync`: rampa hasta 150 VUs, 5.577 peticiones, cero fallos y replay idempotente
+  completo. No observó saturación en el límite probado y no acredita capacidad de producción
+  (`docs/rendimiento.md`).
 - Lighthouse en producción: rendimiento 1,00; accesibilidad 1,00; buenas prácticas 0,92.
 - Seguridad: pruebas adversariales en `docs/seguridad.md` (sección «Pruebas adversariales»). Son 21 entradas en la tabla
   de pruebas adversariales, cada una con estado «corregido» o «defendido» y su prueba.

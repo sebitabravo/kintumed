@@ -195,14 +195,12 @@ erratas se adjunta al informe; no reemplaza su texto.
     - Ubicación: Tabla 9 (k6) y Tabla 32 (rampa hasta falla para `POST /api/sync`).
     - Estado real: el candidato agrega una rampa k6 a `/api/sync`, acepta solo hitos del catálogo sin texto libre,
       valida su orden con `K6_HITO_ORDEN` y exige replay completo del mismo lote; aborta ante respuestas inesperadas.
-      Es una rampa limitada a 150 VUs. El 7-dic se
-      levantó un Supabase temporal aislado con migraciones `00001`–`00075` y semilla sintética. No había cookie ni
-      fixture de tripulación. El primer intento se aplazó por una renderización local sobre 300 % de CPU; tras
-      terminar, `pnpm db:start` falló porque el SMTP temporal intentó enlazar `54324`, ocupado por el stack local
-      original. No se envió tráfico k6 ni se reintentó conforme a `AGENTS.md`. El stack original siguió sano, no
-      quedaron contenedores temporales activos y el volumen aislado se conserva. No se afirma medición ni saturación.
+      Es una rampa limitada a 150 VUs. La corrida local de `2026-12-08T02:32:26.716Z` hizo 5.577 peticiones con
+      un único hito sintético y replay idempotente: p95 1.965,35 ms, cero fallos o respuestas inesperadas, replay
+      final 100 % y saturación no observada hasta 150 VUs. La cuenta de prueba quedó inactiva y sin asignación; el
+      evento append-only permanece solo en la base local. Esto no acredita capacidad ni SLA de producción.
     - Evidencia: `scripts/k6/sync.js`, `scripts/k6/sync-fixture.mjs`, `scripts/k6/sync-contrato.mjs` y
-      `docs/rendimiento.md`.
+      `docs/rendimiento.md` (reporte y límites de la medición).
 
 27. **Registro diferido y respaldo nocturno.**
     - Ubicación: Tabla 40, RB-01 y RB-04.

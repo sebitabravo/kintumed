@@ -73,13 +73,26 @@ UUID y ejercitan la idempotencia. El preflight no consulta el estado de la atenc
 servidor valida el siguiente hito dentro de la transacción y rechaza el lote completo si no corresponde. Antes de
 medir, elija una secuencia que continúe los hitos ya registrados; un rechazo invalida la corrida y no mide carga.
 El runner no fija el orden del catálogo en código.
-Nunca ejecute con filas reales, con un origen compartido ni con datos del HHHA. La prueba no se ejecutó el 7-dic:
-se levantó un Supabase temporal aislado con migraciones `00001`–`00075` y semilla sintética, pero no se prepararon
-cookie y lote de una sesión de tripulación. El primer intento se aplazó mientras otra renderización local superaba
-300 % de CPU. Cuando terminó, el reinicio del proyecto temporal falló porque su SMTP intentó usar `54324`, ocupado
-por el Supabase local original. No se envió tráfico k6 ni se reintentó, según `AGENTS.md`. La base original siguió
-sana; los contenedores temporales no quedaron activos y el volumen aislado se conserva. Este error de arranque queda
-como bloqueo registrado; no se informa una medición ni saturación.
+Nunca ejecute con filas reales, con un origen compartido ni con datos del HHHA. El primer intento del 7-dic en un
+Supabase temporal aislado no envió tráfico: se aplazó mientras otra renderización local superaba 300 % de CPU y,
+después, el SMTP del proyecto temporal no pudo enlazar `54324`, ocupado por el stack local original. Más tarde se
+preparó una cuenta de tripulación sintética en la base local autorizada y se completó la corrida siguiente.
+
+### Corrida local · 2026-12-08T02:32:26.716Z
+
+- Ambiente: `local`; Astro de desarrollo en `http://127.0.0.1:4331`; Supabase local en `127.0.0.1:54322`.
+- Commit: `e8f91e2`. Durante la ejecución existió un runner Playwright temporal sin seguimiento, retirado al terminar.
+- Entorno generador: k6 `v2.4.0`, macOS `darwin/arm64`; sesión y datos solo sintéticos.
+- Fixture: un `hito_transporte` válido después del hito 3 de una atención sintética en curso; 5.577 peticiones
+  repitieron el mismo UUID para probar la idempotencia. La RPC aceptó el evento y el replay final recuperó el lote.
+- Verificación posterior en la base: un evento y un hito `transporte` para la cuenta de prueba; la asignación se
+  quitó y la cuenta quedó inactiva. El evento y la cuenta permanecen en la base local por la política append-only.
+- Resultado: p95 HTTP `1.965,35 ms`; rechazos controlados `0 %`; respuestas inesperadas `0 %`; lote final recuperado
+  `100 %`; fallos HTTP `0 %`.
+- Saturación: no observada hasta el límite de 150 VUs. Esta corrida de desarrollo local no acredita rendimiento,
+  capacidad ni SLA de producción; el escenario tampoco mide escrituras con UUID únicos.
+- Ejecución: `pnpm exec playwright test tests/e2e/k6-sync-local.temp.spec.ts --project chromium`; el spec temporal
+  automatizó el login y ejecutó `node scripts/k6/correr-sync.mjs`. No se guardaron cookies ni logs con credenciales.
 
 Con Astro y Supabase local listos, recupere del DevTools una petición **POST `/api/sync` de una corrida sintética** y
 copie únicamente su lote JSON de `eventos`; no exporte HAR. El validador rechazará controles, entregas u otros eventos
@@ -98,7 +111,7 @@ unset K6_COOKIE K6_HITO_ORDEN K6_SYNC_FIXTURE
 
 El runner usa loopback por defecto, no imprime la cookie ni el fixture y evita pasar credenciales ajenas al proceso
 de k6. `K6_ENV=staging` se rechaza de acuerdo con D-124. El modo producción conserva el opt-in explícito y solo se
-usa por decisión del dueño para una ventana acordada; no se midió ni se autoriza por esta documentación.
+usa por decisión del dueño para una ventana acordada; la corrida anterior fue exclusivamente local.
 
 ## Producción (solo con autorización del dueño)
 

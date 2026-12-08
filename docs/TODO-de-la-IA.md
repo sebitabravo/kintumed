@@ -27,8 +27,8 @@ Production y redesplegó.
 - El PR #184 está integrado en `develop`. La rama local `feat/defense-candidate` contiene cambios adicionales de
   cierre documentados en [defensa](defensa.md), [acta G6](operacion/acta-g6-2026-12-06.md) y
   [fe de erratas](fe-de-erratas-informe-2.md); aún no tiene PR.
-- La rama se basa en `origin/develop` (`2451c60`) y tiene 34 commits antes del commit final de sincronización
-  documental (35 después de este cierre). Se conserva como candidata local; no hay PR. Los snapshots
+- La rama se basa en `origin/develop` (`2451c60`). Al cierre documental previo acumulaba 35 commits; el registro de
+  la corrida local de estrés se agregó después. Se conserva como candidata local; no hay PR. Los snapshots
   `drizzle/meta/0025_snapshot.json` y `0026_snapshot.json` agregan 3.558 y 3.565 líneas; las migraciones Supabase
   `00073` y `00074` suman 460 y no se separan sin romper la transición. La cadena a `develop` requiere cortes pequeños
   y una excepción explícita `size:exception` para esas unidades.
@@ -75,11 +75,11 @@ Production y redesplegó.
   hitos sin texto libre, replay idempotente y abort ante respuestas inesperadas. `en_revision` invalida el lote; el
   runner mide repetición del mismo UUID y no caudal de escrituras con UUID únicos. El preflight valida el orden
   entregado por `tipo_hito` para cada agregado, pero no consulta la atención ni su último hito; la RPC valida el
-  siguiente hito contra la base en la transacción. Su regresión pasó en `pnpm test`; el 7-dic se levantó
-  un Supabase temporal aislado con semilla sintética. El primer intento se aplazó porque otra renderización
-  de `shorts-studio` superaba 300 % de CPU. Después, `pnpm db:start` falló al enlazar el SMTP temporal a `54324`,
-  ocupado por el stack local. No se envió tráfico k6 ni se reintentó el runner; la integración se verificó después
-  en el stack local reconstruido, pero no se midió estrés ni saturación.
+  siguiente hito contra la base en la transacción. Su regresión pasó en `pnpm test`. El primer intento de estrés
+  del 7-dic no envió tráfico: la renderización de `shorts-studio` superaba 300 % de CPU y el SMTP del proyecto
+  temporal no pudo enlazar `54324`. La corrida posterior en Supabase local terminó el 8-dic UTC: 5.577 peticiones,
+  p95 1.965,35 ms, cero fallos HTTP y replay final 100 %; no observó saturación hasta 150 VUs. Ver el reporte y sus
+  límites en `docs/rendimiento.md`.
   El humo local pasó en una corrida anterior; el humo de producción sigue sin ejecutarse. `K6_ENV=staging` se rechaza
   por D-124.
 - `scripts/perf/bundle.mjs` midió el build local de `7a9577b`: 46 archivos JavaScript, 580.836 bytes en bruto y

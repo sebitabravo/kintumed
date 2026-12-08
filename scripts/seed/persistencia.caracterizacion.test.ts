@@ -15,13 +15,13 @@ type TablaNormalizada = { tabla: string; inserciones: InsercionNormalizada[] };
 // migración `00020`, igual que el resto de los catálogos base.
 // Actualizada en KIN-014 (#20): `tipo_movil` gana la columna `nivel` (D-69, drizzle/0014). Verificado: solo esa
 // tabla cambia en el volcado normalizado, y sus filas ATS, BAS y AVA llevan nivel 1, 2 y 3.
-// D-120 activó la clave 11 y agregó 3, 5 y 8 inactivas. La historia sintética no cambió: las tablas no
-// catalogales conservan los mismos conteos y registros. Si el hash cambia sin un cambio de catálogo,
-// es una regresión del generador.
-// AEM solo suma una fila a `tipo_movil`; 00060 solo cambia dos textos en `clave_traslado`.
-const HASH_SIN_AEM = "c413134f4dcc1de120d47145597057d22aa1978411221e39046ef47fe26a595c";
-const HASH_ANTES_DE_00060 = "377ed24b0c577ed3f919cfbd7eff349717e57e0ca5841a74f57113f738f9f2e0";
-const HASH_BASELINE = "0b8a4450fabaff8afa172951b782f713ca1dd2dc8c2c229ac0caed787221367e";
+// D-120 activó la clave 11 y agregó 3, 5 y 8 inactivas. AEM suma una fila a `tipo_movil`; 00060 cambia dos textos.
+// D-135 y D-137 añaden datos sintéticos explícitos; el hash también fija esos nuevos campos. Todo cambio adicional
+// requiere revisar la salida determinista del generador.
+// D-135 añade edad/previsión sintéticas; D-137 añade registro_diferido=false a cada solicitud demo.
+const HASH_SIN_AEM = "54f37f5d7b4cb881271ee5d451f6226afd069c36d2fb96b73f9491e33414ef4e";
+const HASH_ANTES_DE_00060 = "e16f72e4c5162f4d7d772892e32166e252e26c9c8913bc8b1d4d113009454a11";
+const HASH_BASELINE = "13eb9ca73a7b637bb12939d017c03f9a31fcdff8518d0ffd0b9e5ef67b20c60b";
 const COUNTS_BASELINE = {
   rol: 6,
   tipo_movil: 4,

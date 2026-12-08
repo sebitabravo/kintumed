@@ -120,9 +120,9 @@ SQL
   fi
   printf 'Aplicando %s\n' "$base"
   if grep -q '^COMMIT;$' "$file"; then
-    psql_exec --file="$file"
+    psql_exec --file="$file" </dev/null
   else
-    psql_exec --single-transaction --file="$file"
+    psql_exec --single-transaction --file="$file" </dev/null
   fi
   psql_exec --set=mig_version="$version" --set=mig_name="$name" --file=- <<'SQL'
 INSERT INTO supabase_migrations.schema_migrations (version, name)
@@ -172,7 +172,7 @@ ORDER BY c.relname"
 }
 
 validate_and_adopt_migration_baseline() {
-  local baseline history base file_version file_name expected baseline_index=-1
+  local baseline history base file file_version file_name expected baseline_index=-1
   local first_index=-1 last_index=-1 applied_index applied_version applied_name index
   local marker_sql marker expected_count applied_count=0 expected
   local -a versions=() names=()
@@ -272,6 +272,8 @@ validate_and_adopt_migration_baseline() {
 }
 
 aplicar_esquema_main() {
+  local host status file
+  local -a sqls=() sorted_sqls=()
   if [[ ${1:-} == --help || ${1:-} == -h ]]; then
     printf 'Uso: DATABASE_URL exportada y KIN_ESQUEMA_CONFIRMAR=si; %s\n' "$0"
     printf 'Muestra solo el host. Rechaza destinos locales y un puerto distinto de 5432.\n'
@@ -316,6 +318,8 @@ aplicar_esquema_main() {
   if (( ${#sqls[@]} == 0 )); then
     fail "No hay archivos en supabase/migrations/."
   fi
+  while IFS= read -r file; do sorted_sqls+=("$file"); done \
+    < <(printf '%s\n' "${sqls[@]}" | LC_ALL=C sort)
 
   printf 'Comprobando conexión de solo lectura.\n'
   if ! psql_exec --quiet --tuples-only --no-align --command='SELECT 1' >/dev/null; then
@@ -334,11 +338,11 @@ aplicar_esquema_main() {
   ALTER TABLE supabase_migrations.schema_migrations ADD COLUMN IF NOT EXISTS statements text[];
   ALTER TABLE supabase_migrations.schema_migrations ADD COLUMN IF NOT EXISTS name text;"
 
-  validate_and_adopt_migration_baseline "${sqls[@]}"
+  validate_and_adopt_migration_baseline "${sorted_sqls[@]}"
 
-  while IFS= read -r file; do
+  for file in "${sorted_sqls[@]}"; do
     apply_supabase "$file"
-  done < <(printf '%s\n' "${sqls[@]}" | LC_ALL=C sort)
+  done
 
   if [[ ${KIN_SEMILLA_DEMO:-} == si ]]; then
     printf 'Cargando semilla sintética. La CLI llama «staging» a cualquier host remoto; el destino es %s.\n' "$host"

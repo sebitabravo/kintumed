@@ -36,6 +36,26 @@ La autenticación opera mediante Supabase Auth con `@supabase/ssr` y sesiones ba
   de KIN-044; la decisión final del dueño sigue pendiente.
 - **Middleware y RBAC:** `src/middleware.ts` intercepta las solicitudes SSR, verifica la validez del usuario contra `supabase.auth.getUser()`, e inyecta la sesión en `Astro.locals.user`. Rutas protegidas (`/consola`, `/pwa`, `/admin`) exigen autenticación previa y restringen accesos según matriz de roles; cualquier solicitud no autorizada es redirigida a `/login`.
 
+### Recuperación y avisos de seguridad por correo (D-136)
+
+La app ya implementa `/recuperar-clave`: respuesta genérica, enlace de recuperación de un solo uso con `token_hash`,
+cambio de contraseña, auditoría y cierre de las demás sesiones. La sesión temporal del flujo queda en una cookie
+`HttpOnly`, `SameSite=Strict`, firmada por 15 minutos. Auth local usa las plantillas de
+[`supabase/templates/`](../supabase/templates/): recuperación, contraseña cambiada y factor MFA agregado o quitado.
+
+**El proyecto remoto no queda listo solo con este código.** El dueño configura manualmente en Supabase `kintumed-prod`
+un SMTP propio y, en Auth, habilita `password_changed`, `mfa_factor_enrolled` y `mfa_factor_unenrolled`. Debe copiar
+las plantillas al editor del proyecto, permitir como redirección `https://kintumed.vercel.app/auth/recuperacion` y
+verificar el remitente y la entrega. Los datos del proveedor se ingresan directamente en el panel y nunca se guardan
+en Git, archivos `.env` versionados, issues ni conversaciones.
+
+La prueba de puesta en marcha usa una cuenta y correo sintéticos: solicitar el enlace, abrirlo y pulsar «Verificar
+enlace», comprobar que el primero funciona y que el mismo enlace no se puede reutilizar, cambiar la contraseña,
+confirmar el cierre de otras sesiones y revisar los avisos de cambio de contraseña y alta/baja de MFA. El primer GET
+no consume el OTP para que el prefetch del correo no invalide el enlace. Guardar fecha, commit y veredicto sin
+direcciones de correo ni tokens. Hasta realizar esa prueba, recuperación y notificaciones cuentan como implementadas
+en código, pero no verificadas en producción.
+
 ## Aplicar migraciones (drizzle/ y luego supabase/migrations/)
 
 Ruta única, en este orden:

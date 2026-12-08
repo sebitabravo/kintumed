@@ -143,6 +143,7 @@ export type SolicitudSeed = {
   motivoSuspensionId: number | null;
   solicitudOrigenId: string | null;
   observaciones: string | null;
+  registroDiferido: boolean;
   creadaEn: string;
 };
 export type AtencionSeed = {
@@ -421,6 +422,7 @@ function generarSolicitudes(rng: Rng, contexto: Contexto, pacientes: PacienteSee
       motivoSuspensionId: estado === "suspendida" ? elegir(rng, catalogos.motivoSuspension).id : null,
       solicitudOrigenId: null,
       observaciones: elegir(rng, OBSERVACIONES),
+      registroDiferido: false,
       creadaEn: minutosDesdeBase(minutos),
     };
   });

@@ -6,6 +6,7 @@ import {
   interpretarRespuestaAlta,
   puedeRegistrarSolicitud,
   revisarPiiAlta,
+  resumirHallazgosPii,
 } from "./alta";
 
 const ALTA_VALIDA = {
@@ -31,6 +32,14 @@ describe("esquemaAltaSolicitud", () => {
     expect(resultado.data.pacienteCodigo).toBe("PAC-0001");
     expect(resultado.data.salaCamaOrigen).toBe("Sala 4");
     expect(resultado.data.observaciones).toBeNull();
+    expect(resultado.data.registroDiferido).toBe(false);
+  });
+
+  it("permite marcar el origen en papel como registro diferido", () => {
+    const resultado = esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, registroDiferido: true });
+
+    expect(resultado.success).toBe(true);
+    if (resultado.success) expect(resultado.data.registroDiferido).toBe(true);
   });
 
   it("normaliza los campos opcionales ausentes o vacíos a nulo", () => {
@@ -40,6 +49,30 @@ describe("esquemaAltaSolicitud", () => {
     if (!resultado.success) return;
     expect(resultado.data.salaCamaOrigen).toBeNull();
     expect(resultado.data.observaciones).toBeNull();
+  });
+
+  it("acepta edad y previsión sintéticas opcionales y las normaliza", () => {
+    const resultado = esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, edad: 42, prevision: " Fonasa B " });
+
+    expect(resultado.success).toBe(true);
+    if (!resultado.success) return;
+    expect(resultado.data.edad).toBe(42);
+    expect(resultado.data.prevision).toBe("Fonasa B");
+
+    const vacios = esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, edad: null, prevision: "  " });
+    expect(vacios.success).toBe(true);
+    if (vacios.success) {
+      expect(vacios.data.edad).toBeNull();
+      expect(vacios.data.prevision).toBeNull();
+    }
+  });
+
+  it.each([-1, 32768, 1.5])("rechaza edades fuera de smallint no negativo: %s", (edad) => {
+    expect(esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, edad }).success).toBe(false);
+  });
+
+  it("rechaza previsiones que exceden el límite de la columna", () => {
+    expect(esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, prevision: "P".repeat(21) }).success).toBe(false);
   });
 
   it("rechaza códigos de paciente que no son sintéticos", () => {
@@ -82,6 +115,24 @@ describe("revisarPiiAlta", () => {
 
     expect(revisarPiiAlta({ observaciones: null, salaCamaOrigen: null })).toEqual([]);
   });
+
+  it("bloquea RUN y nombres ingresados en previsión", () => {
+    expect(revisarPiiAlta({ prevision: "00.000.000-0" })).toEqual([
+      { campo: "prevision", tipo: "run", fragmento: "00.000.000-0" },
+    ]);
+    expect(revisarPiiAlta({ prevision: "Nombre Sintético" })).toEqual([
+      { campo: "prevision", tipo: "nombre", fragmento: "Sintético" },
+    ]);
+    expect(revisarPiiAlta({ prevision: "Fonasa B" })).toEqual([]);
+  });
+});
+
+describe("resumirHallazgosPii", () => {
+  it("retiene el campo y el tipo, y descarta el texto detectado", () => {
+    expect(resumirHallazgosPii([
+      { campo: "observaciones", tipo: "nombre", fragmento: "Nombre Sintético" },
+    ])).toEqual([{ campo: "observaciones", tipo: "nombre" }]);
+  });
 });
 
 describe("interpretarRespuestaAlta", () => {
@@ -100,12 +151,12 @@ describe("interpretarRespuestaAlta", () => {
     });
   });
 
-  it("devuelve los hallazgos de PII del servidor", () => {
+  it("omite el fragmento detectado al preparar el aviso de PII", () => {
     const hallazgos = [{ campo: "observaciones", tipo: "run" as const, fragmento: "00.000.000-0" }];
 
     expect(interpretarRespuestaAlta({ estado: 422, cuerpo: { error: "posible_pii", hallazgos } })).toEqual({
       tipo: "pii",
-      hallazgos,
+      hallazgos: [{ campo: "observaciones", tipo: "run" }],
     });
   });
 

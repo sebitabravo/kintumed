@@ -98,6 +98,10 @@ describe("generarCasos", () => {
     for (const solicitud of CASOS.solicitudes) expect(esUuidValido(solicitud.id)).toBe(true);
   });
 
+  it("marca las solicitudes de demostración como registros digitales normales", () => {
+    expect(CASOS.solicitudes.every((solicitud) => solicitud.registroDiferido === false)).toBe(true);
+  });
+
   it("reparte los 200 casos en los 9 estados y la suma cuadra", () => {
     const cuenta = new Map<string, number>();
     for (const solicitud of CASOS.solicitudes) {

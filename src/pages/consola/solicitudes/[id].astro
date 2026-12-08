@@ -45,7 +45,7 @@ if (autorizado && !idValido) {
 if (autorizado && idValido) {
   const solicitudResp = await supabase
     .from("solicitud_traslado")
-    .select("id, folio, recibida_en, clave_id, destino_solicitado_id, estado, programada_para")
+    .select("id, folio, recibida_en, clave_id, destino_solicitado_id, estado, programada_para, registro_diferido")
     .eq("id", id)
     .maybeSingle();
 
@@ -228,6 +228,12 @@ const acciones = accionesDisponibles(
                 <time class="tabular-nums">{fechaHora(solicitud.recibida_en)}</time>
               </p>
             </div>
+            {solicitud.registro_diferido === true && (
+              <div class="min-w-0">
+                <p class="text-caption text-muted">Origen del registro</p>
+                <p class="mt-1 text-base font-medium text-ink">Registro diferido (origen en papel)</p>
+              </div>
+            )}
             {solicitud.programada_para && (
               <div class="min-w-0">
                 <p class="text-caption text-muted">Programada para:</p>

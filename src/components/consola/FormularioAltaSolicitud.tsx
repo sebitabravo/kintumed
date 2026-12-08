@@ -5,11 +5,13 @@ import BotonEnviando from "@/components/ui/BotonEnviando";
 import { ANILLO_FOCO, BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO, ETIQUETA_CAMPO } from "@/components/ui/clases";
 import {
   MAX_DIAS_ESPERA,
+  MAX_EDAD_PACIENTE,
   esquemaAltaSolicitud,
   interpretarRespuestaAlta,
   revisarPiiAlta,
+  resumirHallazgosPii,
+  type HallazgoPiiPublico,
 } from "@/lib/solicitud/alta";
-import type { HallazgoPii } from "@/lib/solicitud/pii";
 import { BORRADOR_VACIO, guardarBorrador, leerBorrador, type BorradorAlta } from "./borrador-alta";
 import {
   CAMPOS_ALTA,
@@ -42,18 +44,21 @@ const CAMPOS_CATALOGO: CampoAlta[] = [
   "tipoMovilReqId",
 ];
 
-const prepararDatos = (valores: ValoresFormulario, requerimientoIds: number[]) => ({
+const prepararDatos = (valores: ValoresFormulario, requerimientoIds: number[], registroDiferido: boolean) => ({
   claveId: Number(valores.claveId),
   viaIngresoId: Number(valores.viaIngresoId),
   servicioOrigenId: Number(valores.servicioOrigenId),
   destinoSolicitadoId: Number(valores.destinoSolicitadoId),
   tipoMovilReqId: Number(valores.tipoMovilReqId),
   pacienteCodigo: valores.pacienteCodigo,
+  edad: valores.edad === "" ? null : Number(valores.edad),
+  prevision: valores.prevision,
   salaCamaOrigen: valores.salaCamaOrigen,
   solicitanteCargo: valores.solicitanteCargo,
   diasEspera: valores.diasEspera === "" ? null : Number(valores.diasEspera),
   observaciones: valores.observaciones,
   requerimientoIds,
+  registroDiferido,
 });
 
 function mensajeValidacion(
@@ -68,6 +73,9 @@ function mensajeValidacion(
   }
   if (campo === "diasEspera") {
     return `Ingrese un número entero entre 0 y ${MAX_DIAS_ESPERA}.`;
+  }
+  if (campo === "edad") {
+    return `Ingrese un número entero entre 0 y ${MAX_EDAD_PACIENTE}.`;
   }
   if (issue.code === "too_big" && issue.maximum !== undefined) {
     return `Reduzca el texto a ${issue.maximum} caracteres como máximo.`;
@@ -105,7 +113,7 @@ export default function FormularioAltaSolicitud({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [folio, setFolio] = useState<{ id: string; folio: number } | null>(null);
-  const [hallazgos, setHallazgos] = useState<HallazgoPii[] | null>(null);
+  const [hallazgos, setHallazgos] = useState<HallazgoPiiPublico[] | null>(null);
   const envioEnCurso = useRef(false);
 
   useEffect(() => {
@@ -131,7 +139,7 @@ export default function FormularioAltaSolicitud({
     };
 
   const validarCampo = (campo: CampoAlta) => {
-    const resultado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion));
+    const resultado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion, borrador.registroDiferido));
     const issue = resultado.success
       ? undefined
       : resultado.error.issues.find((item) => item.path[0] === campo);
@@ -151,7 +159,7 @@ export default function FormularioAltaSolicitud({
     setError(null);
     setHallazgos(null);
 
-    const validado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion));
+    const validado = esquemaAltaSolicitud.safeParse(prepararDatos(valores, seleccion, borrador.registroDiferido));
     if (!validado.success) {
       const siguientes = obtenerErrores(validado.error.issues);
       const resumen = crearResumenErroresAlta(siguientes);
@@ -164,7 +172,7 @@ export default function FormularioAltaSolicitud({
     // Bloqueo estricto (D-42): un texto con apariencia de RUN/nombre no sale del navegador.
     const posibles = revisarPiiAlta(validado.data);
     if (posibles.length > 0) {
-      setHallazgos(posibles);
+      setHallazgos(resumirHallazgosPii(posibles));
       return;
     }
 
@@ -264,8 +272,9 @@ export default function FormularioAltaSolicitud({
           <ul class="list-disc space-y-1 pl-5">
             {hallazgos.map((hallazgo, indice) => (
               <li key={indice}>
-                Posible dato personal en {CAMPOS_ALTA.find((item) => item.campo === hallazgo.campo)?.etiqueta ?? "un campo"}:
-                «{hallazgo.fragmento}»
+                Posible dato personal en {CAMPOS_ALTA.find((item) => item.campo === hallazgo.campo)?.etiqueta ??
+                  "un campo"}.
+                Corrija ese campo con información sintética.
               </li>
             ))}
           </ul>
@@ -313,6 +322,48 @@ export default function FormularioAltaSolicitud({
               class={`${CAMPO} sm:max-w-xs`}
             />
             <p id="pacienteCodigo-error" class="text-base text-ink">{errores.pacienteCodigo}</p>
+          </div>
+
+          <div class="grid gap-1">
+            <label for="edad" class={ETIQUETA_CAMPO}>Edad sintética (opcional)</label>
+            <input
+              id="edad"
+              type="number"
+              inputmode="numeric"
+              min={0}
+              max={MAX_EDAD_PACIENTE}
+              step={1}
+              value={valores.edad}
+              onInput={actualizar("edad")}
+              onBlur={() => validarCampo("edad")}
+              aria-invalid={errores.edad ? "true" : undefined}
+              aria-describedby="edad-ayuda edad-error"
+              class={CAMPO}
+            />
+            <p id="edad-ayuda" class="text-base text-body">
+              Use solo valores sintéticos de prueba; no ingrese datos de pacientes reales.
+            </p>
+            <p id="edad-error" class="text-base text-ink">{errores.edad}</p>
+          </div>
+
+          <div class="grid gap-1">
+            <label for="prevision" class={ETIQUETA_CAMPO}>Previsión sintética (opcional)</label>
+            <input
+              id="prevision"
+              type="text"
+              maxlength={20}
+              autocomplete="off"
+              value={valores.prevision}
+              onInput={actualizar("prevision")}
+              onBlur={() => validarCampo("prevision")}
+              aria-invalid={errores.prevision ? "true" : undefined}
+              aria-describedby="prevision-ayuda prevision-error"
+              class={CAMPO}
+            />
+            <p id="prevision-ayuda" class="text-base text-body">
+              Use una categoría genérica de prueba; no escriba nombres ni identificadores reales.
+            </p>
+            <p id="prevision-error" class="text-base text-ink">{errores.prevision}</p>
           </div>
 
           <div class="grid gap-1">
@@ -428,6 +479,30 @@ export default function FormularioAltaSolicitud({
             />
             <p id="diasEspera-error" class="text-base text-ink">{errores.diasEspera}</p>
           </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-2 border-t border-hairline pt-5">
+        <legend class="text-heading-small font-semibold text-ink">Origen del registro</legend>
+        <div class="grid gap-1">
+          <label
+            for="registroDiferido"
+            class={`flex min-h-11 items-center gap-3 rounded-control text-base text-ink ${ANILLO_FOCO}`}
+          >
+            <input
+              id="registroDiferido"
+              type="checkbox"
+              checked={borrador.registroDiferido}
+              onChange={(evento) => conservar({ ...borrador, registroDiferido: evento.currentTarget.checked })}
+              aria-describedby="registroDiferido-ayuda"
+              class={`size-5 accent-brand ${ANILLO_FOCO}`}
+            />
+            <span>Registro diferido (origen en papel)</span>
+          </label>
+          <p id="registroDiferido-ayuda" class="text-base text-body">
+            Marque solo al digitalizar una solicitud recibida durante una contingencia. Se conserva la hora de
+            digitalización; no ingrese datos reales.
+          </p>
         </div>
       </fieldset>
 

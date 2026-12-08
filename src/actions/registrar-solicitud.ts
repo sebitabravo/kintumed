@@ -1,5 +1,4 @@
-import { revisarPiiAlta, type AltaSolicitud } from "@/lib/solicitud/alta";
-import type { HallazgoPii } from "@/lib/solicitud/pii";
+import { revisarPiiAlta, resumirHallazgosPii, type AltaSolicitud, type HallazgoPiiPublico } from "@/lib/solicitud/alta";
 import type { PuertoRpc } from "./puerto-rpc";
 
 type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
@@ -15,6 +14,9 @@ type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
   p_operacion_id: string;
   p_solicitante_cargo?: string | null;
   p_dias_espera?: number | null;
+  p_edad?: number | null;
+  p_prevision?: string | null;
+  p_registro_diferido?: boolean;
 }>;
 
 type ResultadoRegistrarSolicitud =
@@ -23,7 +25,7 @@ type ResultadoRegistrarSolicitud =
       ok: false;
       estado: number;
       codigo: "posible_pii" | "rol_no_autorizado" | "dato_invalido" | "operacion_en_conflicto" | "error_interno";
-      hallazgos?: HallazgoPii[];
+      hallazgos?: HallazgoPiiPublico[];
     };
 
 // P0001 y las violaciones de CHECK/FK son datos inválidos; la RPC vuelve a exigir el rol (D-44).
@@ -42,11 +44,16 @@ export async function registrarSolicitud(
   // Bloqueo estricto (D-42): un texto con apariencia de RUN/RUT o nombre no se guarda jamás.
   const hallazgos = revisarPiiAlta(datos);
   if (hallazgos.length > 0) {
-    return { ok: false, estado: 422, codigo: "posible_pii", hallazgos };
+    return { ok: false, estado: 422, codigo: "posible_pii", hallazgos: resumirHallazgosPii(hallazgos) };
   }
 
   const cargo = datos.solicitanteCargo ?? null;
   const dias = datos.diasEspera ?? null;
+  const edad = datos.edad ?? null;
+  const prevision = datos.prevision ?? null;
+  const incluirDatosSinteticos = edad !== null || prevision !== null;
+  const incluirDatosLogisticos = cargo !== null || dias !== null;
+  const registroDiferido = datos.registroDiferido;
   const { data, error } = await registro.rpc("registrar_solicitud", {
     p_clave_id: datos.claveId,
     p_via_ingreso_id: datos.viaIngresoId,
@@ -58,7 +65,22 @@ export async function registrarSolicitud(
     p_observaciones: datos.observaciones ?? null,
     p_requerimientos: datos.requerimientoIds,
     p_operacion_id: operacionId,
-    ...(cargo !== null || dias !== null ? { p_solicitante_cargo: cargo, p_dias_espera: dias } : {}),
+    ...(registroDiferido
+      ? {
+        p_solicitante_cargo: cargo,
+        p_dias_espera: dias,
+        p_edad: edad,
+        p_prevision: prevision,
+        p_registro_diferido: true,
+      }
+      : incluirDatosSinteticos
+      ? {
+        p_solicitante_cargo: cargo,
+        p_dias_espera: dias,
+        p_edad: edad,
+        p_prevision: prevision,
+      }
+      : incluirDatosLogisticos ? { p_solicitante_cargo: cargo, p_dias_espera: dias } : {}),
   });
 
   if (error) {

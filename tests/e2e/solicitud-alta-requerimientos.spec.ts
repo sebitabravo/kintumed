@@ -41,6 +41,9 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
   await page.getByLabel("Observaciones (opcional)").fill("traslado de prueba");
   await page.getByLabel("Cargo del solicitante (opcional)").fill("coordinación de turno");
   await page.getByLabel("Días de espera (opcional)").fill("0");
+  await page.getByLabel("Edad sintética (opcional)").fill("42");
+  await page.getByLabel("Previsión sintética (opcional)").fill("Fonasa B");
+  await page.getByLabel("Registro diferido (origen en papel)").check();
 
   const grupo = page.getByRole("group", { name: /Requerimientos y condiciones/ });
   await expect(grupo).toBeVisible();
@@ -76,6 +79,9 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
   await expect(page.getByLabel("Observaciones (opcional)")).toHaveValue("traslado de prueba");
   await expect(page.getByLabel("Cargo del solicitante (opcional)")).toHaveValue("coordinación de turno");
   await expect(page.getByLabel("Días de espera (opcional)")).toHaveValue("0");
+  await expect(page.getByLabel("Edad sintética (opcional)")).toHaveValue("42");
+  await expect(page.getByLabel("Previsión sintética (opcional)")).toHaveValue("Fonasa B");
+  await expect(page.getByLabel("Registro diferido (origen en papel)")).toBeChecked();
   await expect(casillas.nth(0)).toBeChecked();
   await expect(casillas.nth(1)).toBeChecked();
 
@@ -95,6 +101,13 @@ test("CU-02: recupera el borrador y el mismo folio al perder la respuesta del al
     [solicitudId],
   );
   expect(rows[0]!.total).toBe(2);
+  const sintesis = await db.query(
+    `SELECT p.edad, p.prevision, p.es_sintetico, s.registro_diferido
+     FROM public.solicitud_traslado s JOIN public.paciente p ON p.id = s.paciente_id
+     WHERE s.id = $1`,
+    [solicitudId],
+  );
+  expect(sintesis.rows).toEqual([{ edad: 42, prevision: "Fonasa B", es_sintetico: true, registro_diferido: true }]);
   const logistica = await db.query(
     "SELECT solicitante_cargo, dias_espera FROM public.solicitud_traslado WHERE id = $1",
     [solicitudId],

@@ -58,6 +58,9 @@ describe("nueva.astro (alta de solicitud, KIN-007)", () => {
     expect(html).toContain("<form");
     for (const etiqueta of [
       "Código sintético del paciente",
+      "Edad sintética (opcional)",
+      "Previsión sintética (opcional)",
+      "Registro diferido (origen en papel)",
       "Clave de traslado",
       "Vía de ingreso",
       "Servicio de origen",
@@ -116,6 +119,9 @@ describe("nueva.astro (alta de solicitud, KIN-007)", () => {
     expect(html).toContain("focus-visible:ring-2");
     expect(html).toContain("focus-visible:ring-focus");
     expect(html).toContain('aria-describedby="pacienteCodigo-error"');
+    expect(html).toContain('aria-describedby="edad-ayuda edad-error"');
     expect(html).toContain('aria-describedby="claveId-error"');
+    expect(html).toContain('aria-describedby="registroDiferido-ayuda"');
+    expect(html).toContain("Se conserva la hora de");
   });
 });

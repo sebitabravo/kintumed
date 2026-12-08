@@ -1,5 +1,7 @@
 export const CAMPOS_ALTA = [
   { campo: "pacienteCodigo", etiqueta: "Código sintético del paciente" },
+  { campo: "edad", etiqueta: "Edad sintética" },
+  { campo: "prevision", etiqueta: "Previsión sintética" },
   { campo: "claveId", etiqueta: "Clave de traslado" },
   { campo: "viaIngresoId", etiqueta: "Vía de ingreso" },
   { campo: "servicioOrigenId", etiqueta: "Servicio de origen" },

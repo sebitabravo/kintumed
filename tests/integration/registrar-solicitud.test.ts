@@ -40,6 +40,9 @@ type ParametrosAlta = Omit<ParametrosRpc, "p_operacion_id"> & {
   p_operacion_id?: string;
   p_solicitante_cargo?: string | null;
   p_dias_espera?: number | null;
+  p_edad?: number | null;
+  p_prevision?: string | null;
+  p_registro_diferido?: boolean;
 };
 
 const ALTA_VALIDA: ParametrosAlta = {
@@ -93,7 +96,25 @@ async function intentarAlta(
   try {
     const valores = ordenado(parametros);
     const ampliada = "p_solicitante_cargo" in parametros || "p_dias_espera" in parametros;
-    const resultado = ampliada
+    const demografica = "p_edad" in parametros || "p_prevision" in parametros;
+    const diferida = "p_registro_diferido" in parametros;
+    const resultado = demografica || diferida
+      ? await client.query(
+        LLAMADA.replace(
+          /\)$/,
+          `, p_solicitante_cargo => $11, p_dias_espera => $12, p_edad => $13, p_prevision => $14` +
+            `${diferida ? ", p_registro_diferido => $15" : ""})`,
+        ),
+        [
+          ...valores,
+          parametros.p_solicitante_cargo ?? null,
+          parametros.p_dias_espera ?? null,
+          parametros.p_edad ?? null,
+          parametros.p_prevision ?? null,
+          ...(diferida ? [parametros.p_registro_diferido] : []),
+        ],
+      )
+      : ampliada
       ? await client.query(
         LLAMADA.replace(/\)$/, ", p_solicitante_cargo => $11, p_dias_espera => $12)"),
         [...valores, parametros.p_solicitante_cargo ?? null, parametros.p_dias_espera ?? null],
@@ -224,6 +245,40 @@ test("los datos logísticos se guardan con el alta y distinguen reintentos diver
   }
 });
 
+test("marca el registro diferido en la solicitud y el evento sin backdating", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const datos = {
+      ...ALTA_VALIDA,
+      p_operacion_id: nuevaOperacion(),
+      p_registro_diferido: true,
+    };
+    const alta = await intentarAlta(client, datos);
+    expect(alta.id).toBeTruthy();
+    expect(await intentarAlta(client, datos)).toEqual(alta);
+    expect(await intentarAlta(client, { ...datos, p_registro_diferido: false })).toMatchObject({
+      error: { code: "23505", message: "operacion_en_conflicto" },
+    });
+
+    await client.query("RESET ROLE");
+    const solicitud = await client.query(
+      `SELECT registro_diferido, recibida_en = transaction_timestamp() AS hora_digitalizacion
+       FROM public.solicitud_traslado WHERE id = $1`,
+      [alta.id],
+    );
+    expect(solicitud.rows).toEqual([{ registro_diferido: true, hora_digitalizacion: true }]);
+
+    const evento = await client.query(
+      "SELECT datos->>'registro_diferido' AS registro_diferido FROM public.evento WHERE agregado_id = $1",
+      [alta.id],
+    );
+    expect(evento.rows).toEqual([{ registro_diferido: "true" }]);
+  } finally {
+    await cerrar(client);
+  }
+});
+
 test("la RPC ampliada recupera un alta sin datos logísticos y rechaza cargo con PII o espera negativa", async () => {
   assertSetupReady(setupError);
   const client = await iniciarTransaccion();
@@ -238,6 +293,46 @@ test("la RPC ampliada recupera un alta sin datos logísticos y rechaza cargo con
     const dias = await intentarAlta(client, { ...ALTA_VALIDA, p_dias_espera: -1 });
     expect(dias.error).toMatchObject({ code: "P0001", message: "dias_espera_invalidos" });
     expect(await contarEscriturasAlRolear(client)).toEqual(antes);
+  } finally {
+    await cerrar(client);
+  }
+});
+
+test("guarda edad y previsión sintéticas y rechaza reintentos divergentes o valores con PII", async () => {
+  assertSetupReady(setupError);
+  const client = await iniciarTransaccion();
+  try {
+    const codigo = await primerCodigoLibre(client);
+    const datos = {
+      ...ALTA_VALIDA,
+      p_paciente_codigo: codigo,
+      p_operacion_id: nuevaOperacion(),
+      p_edad: 42,
+      p_prevision: "Fonasa B",
+    };
+    const alta = await intentarAlta(client, datos);
+
+    expect(alta.error).toBeUndefined();
+    expect(await intentarAlta(client, datos)).toEqual(alta);
+    for (const cambio of [{ p_edad: 43 }, { p_prevision: "Isapre" }]) {
+      expect(await intentarAlta(client, { ...datos, ...cambio })).toMatchObject({
+        error: { code: "23505", message: "operacion_en_conflicto" },
+      });
+    }
+    await client.query("RESET ROLE");
+    const paciente = await client.query(
+      "SELECT edad, prevision, es_sintetico FROM public.paciente WHERE codigo_sintetico = $1",
+      [codigo],
+    );
+    expect(paciente.rows).toEqual([{ edad: 42, prevision: "Fonasa B", es_sintetico: true }]);
+    await client.query("SET LOCAL ROLE authenticated");
+
+    const edadNegativa = await intentarAlta(client, { ...ALTA_VALIDA, p_edad: -1 });
+    expect(edadNegativa.error).toMatchObject({ code: "P0001", message: "edad_invalida" });
+    const previsionLarga = await intentarAlta(client, { ...ALTA_VALIDA, p_prevision: "P".repeat(21) });
+    expect(previsionLarga.error).toMatchObject({ code: "P0001", message: "prevision_invalida" });
+    const previsionConPii = await intentarAlta(client, { ...ALTA_VALIDA, p_prevision: "Nombre Sintético" });
+    expect(previsionConPii.error).toMatchObject({ code: "P0001", message: "texto_con_pii" });
   } finally {
     await cerrar(client);
   }

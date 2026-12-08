@@ -35,6 +35,7 @@
     "test:k6:sync": "node scripts/k6/correr-sync.mjs",
     "test:bundle": "node scripts/perf/bundle.mjs .vercel/output/static/_astro --max-gzip 220000",
     "test:backup": "bash scripts/db/backup.test.sh",
+    "test:db-scripts": "bash scripts/db/aplicar-esquema.test.sh",
     "test:coverage": "vitest run --project unit --coverage",
     "test:pwa-icons": "vitest run --project pwa-icons",
     "db:generate": "drizzle-kit generate",

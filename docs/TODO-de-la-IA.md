@@ -1,6 +1,6 @@
 # TODO de la IA
 
-Estado al 7-dic-2026. La lista de pendientes y bloqueos distingue los que requieren operación o decisión humana.
+Estado al 8-dic-2026. La lista de pendientes y bloqueos distingue los que requieren operación o decisión humana.
 El historial de decisiones está en
 [decisiones](decisiones.md); el de cada issue, en sus comentarios y PR.
 
@@ -21,6 +21,14 @@ se usa `supabase migration up` contra producción porque reintentaría las anter
 El 5-dic-2026 producción estaba caída: Supabase había pausado el proyecto por 7 días sin actividad. El cron
 `/api/cron/keep-alive` respondía 401 porque Vercel no tenía `CRON_SECRET`. El dueño agregó la variable en
 Production y redesplegó.
+
+## Registro sin issue asociado (8-dic-2026)
+
+No había issue abierto para el fallo del aplicador de esquema; no se creó uno. `psql --command` enviaba
+`:'mig_version'` y `:'mig_name'` literalmente, por lo que la primera consulta de historial fallaba antes de ejecutar
+migraciones Supabase. Se corrigió el uso de variables psql por entrada `--file=-` y se añadió una regresión al
+verificador local. En el intento de despliegue de esquema, Drizzle `0025`–`0027` sí se aplicó; ningún archivo de
+`supabase/migrations/` se ejecutó antes de la detención.
 
 ## Revisión de defensa (6–7-dic-2026)
 

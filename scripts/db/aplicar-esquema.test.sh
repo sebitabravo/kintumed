@@ -28,6 +28,7 @@ if [[ $command_sql == *":'mig_version'"* || $command_sql == *":'mig_name'"* ]]; 
   exit 1
 fi
 if [[ -n $file_arg && $file_arg != - ]]; then
+  cat >/dev/null
   exit 0
 fi
 if [[ $file_arg == - ]]; then
@@ -115,7 +116,7 @@ cp "$fixture/bin/psql" "$baseline_fixture/bin/psql"
 cp "$fixture/bin/pnpm" "$baseline_fixture/bin/pnpm"
 history_file="$baseline_fixture/history.log"
 printf '00061|fixture_61\n' > "$history_file"
-for ((numero = 1; numero <= 62; numero++)); do
+for ((numero = 1; numero <= 63; numero++)); do
   version=$(printf '%02d' "$numero")
   printf 'SELECT 1;\n' > "$baseline_fixture/repo/supabase/migrations/000${version}_fixture_${version}.sql"
 done
@@ -176,5 +177,9 @@ grep -F 'Aplicando 00062_fixture_62.sql' "$baseline_fixture/output.log" || {
   cat "$baseline_fixture/output.log" >&2
   exit 1
 }
-[[ $(wc -l < "$history_file" | tr -d ' ') == 62 ]]
+grep -F 'Aplicando 00063_fixture_63.sql' "$baseline_fixture/output.log" || {
+  cat "$baseline_fixture/output.log" >&2
+  exit 1
+}
+[[ $(wc -l < "$history_file" | tr -d ' ') == 63 ]]
 printf '%s\n' 'Prueba de adopción de línea base aprobada.'

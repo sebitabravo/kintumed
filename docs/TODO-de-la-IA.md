@@ -34,8 +34,10 @@ Al reanudar el despliegue, el historial remoto comenzaba en `00061`, aunque el c
 funciones y RLS de la línea base anterior. Reejecutar `00001` chocaría con políticas existentes. El aplicador ahora
 falla si detecta ese prefijo incompleto y solo permite adoptar `00001`–`00060` como historial aplicado cuando la
 secuencia `00061` en adelante es continua, los nombres coinciden con los archivos y se verifican las señales del
-esquema. Esa adopción registra metadatos y no vuelve a ejecutar el SQL histórico. La aplicación de `00072`–`00076`
-y el despliegue de Vercel siguen pendientes.
+esquema. Esa adopción registra metadatos y no vuelve a ejecutar el SQL histórico. En la primera reanudación,
+`00072` quedó aplicada, pero el cliente PostgreSQL consumió la entrada del bucle y dejó `00073`–`00076` pendientes.
+El aplicador ahora aísla stdin y recorre una lista ordenada en memoria para que una migración no interrumpa las
+siguientes. Falta reanudar el esquema y desplegar Vercel.
 
 ## Revisión de defensa (6–7-dic-2026)
 

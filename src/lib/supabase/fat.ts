@@ -155,11 +155,11 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
   if (!atencionResp.data) return { ok: false, motivo: "no_encontrada" };
 
   const atencion = comoRegistro(atencionResp.data);
-  const datos = await cargarDatosBase(supabase, [atencion]);
-  if (!datos) return { ok: false, motivo: "error" };
   const solicitudId = String(atencion.solicitud_id ?? "");
   if (!solicitudId) return { ok: false, motivo: "error" };
+  // Ejecuta los datos base y los catálogos/hitos de la atención en paralelo para ahorrar dos saltos SSR.
   const [
+    datos,
     hitosResp,
     tiposHitoResp,
     documentosResp,
@@ -168,24 +168,35 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
     preparacionesTipoResp,
     requerimientosAtencionResp,
   ] = await Promise.all([
-      supabase.from("hito_atencion").select("id, tipo_hito_id, ocurrido_en").eq("atencion_id", id),
-      supabase.from("tipo_hito").select("id, codigo, orden").order("orden"),
-      supabase.from("documento_atencion").select("documento_tipo_id").eq("atencion_id", id),
-      supabase.from("documento_tipo").select("id, nombre").order("id"),
-      supabase.from("preparacion_atencion").select("preparacion_tipo_id").eq("atencion_id", id),
-      supabase.from("preparacion_tipo").select("id, codigo, nombre, vigente").order("id"),
-      supabase.from("solicitud_requerimiento").select("requerimiento_id").eq("solicitud_id", solicitudId),
-    ]);
-  if (hitosResp.error || tiposHitoResp.error || documentosResp.error || documentosTipoResp.error ||
+    cargarDatosBase(supabase, [atencion]),
+    supabase.from("hito_atencion").select("id, tipo_hito_id, ocurrido_en").eq("atencion_id", id),
+    supabase.from("tipo_hito").select("id, codigo, orden").order("orden"),
+    supabase.from("documento_atencion").select("documento_tipo_id").eq("atencion_id", id),
+    supabase.from("documento_tipo").select("id, nombre").order("id"),
+    supabase.from("preparacion_atencion").select("preparacion_tipo_id").eq("atencion_id", id),
+    supabase.from("preparacion_tipo").select("id, codigo, nombre, vigente").order("id"),
+    supabase.from("solicitud_requerimiento").select("requerimiento_id").eq("solicitud_id", solicitudId),
+  ]);
+  if (!datos || hitosResp.error || tiposHitoResp.error || documentosResp.error || documentosTipoResp.error ||
       preparacionesResp.error || preparacionesTipoResp.error || requerimientosAtencionResp.error) {
     return { ok: false, motivo: "error" };
   }
 
+  const base = datos.base[0];
+  const solicitud = datos.solicitudesPorId.get(solicitudId);
+  if (!base || !solicitud) return { ok: false, motivo: "error" };
+  const solicitudEstado = texto(solicitud.estado, "");
   const requerimientoIds = comoIds(comoFilas(requerimientosAtencionResp.data), "requerimiento_id");
-  const requerimientosResp = requerimientoIds.length
-    ? await supabase.from("requerimiento").select("id, nombre").in("id", requerimientoIds)
-    : { data: [], error: null };
-  if (requerimientosResp.error) return { ok: false, motivo: "error" };
+  const [requerimientosResp, motivoResp] = await Promise.all([
+    requerimientoIds.length
+      ? supabase.from("requerimiento").select("id, nombre").in("id", requerimientoIds)
+      : Promise.resolve({ data: [], error: null }),
+    solicitudEstado === "suspendida" && solicitud.motivo_suspension_id != null
+      ? supabase.from("motivo_suspension").select("nombre").eq("id", solicitud.motivo_suspension_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (requerimientosResp.error || motivoResp.error) return { ok: false, motivo: "error" };
+  const motivoSuspension = motivoResp.data ? texto(comoRegistro(motivoResp.data).nombre, "") || null : null;
 
   const hitosRegistrados = new Map(
     comoFilas(hitosResp.data).map((fila) => [Number(fila.tipo_hito_id), {
@@ -220,17 +231,6 @@ export async function cargarFat(supabase: SupabaseClient, id: string): Promise<R
   const requerimientos = comoFilas(requerimientosResp.data)
     .map((fila) => texto(fila.nombre, ""))
     .filter(Boolean);
-  const base = datos.base[0];
-  const solicitud = datos.solicitudesPorId.get(solicitudId);
-  if (!base || !solicitud) return { ok: false, motivo: "error" };
-  const solicitudEstado = texto(solicitud.estado, "");
-  let motivoSuspension: string | null = null;
-  if (solicitudEstado === "suspendida" && solicitud.motivo_suspension_id != null) {
-    const motivoResp = await supabase.from("motivo_suspension").select("nombre")
-      .eq("id", solicitud.motivo_suspension_id).maybeSingle();
-    if (motivoResp.error) return { ok: false, motivo: "error" };
-    motivoSuspension = texto(comoRegistro(motivoResp.data).nombre, "") || null;
-  }
   return {
     ok: true, fat: { ...base, solicitudEstado, motivoSuspension, hitos, documentos, preparaciones, requerimientos },
   };

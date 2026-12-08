@@ -92,6 +92,7 @@ interface PlanCaso {
   claveId: 4 | 6 | 15;
   tipoMovil: "ATS" | "BAS" | "AVA";
   diasAtras: number;
+  programadaHorasAdelante?: number;
 }
 
 function construirPlanCasos(): PlanCaso[] {
@@ -111,11 +112,17 @@ function construirPlanCasos(): PlanCaso[] {
       diasAtras: 1.0 + i * 0.6,
     });
   }
-  // 4 programadas recientes con fecha (listas para despachar en vivo con móviles DEMO disponibles).
+  // 4 programadas recientes con fecha futura (mañana siguiente) listas para despachar en vivo.
   const progTipos: readonly ("ATS" | "BAS" | "AVA")[] = ["ATS", "BAS", "AVA", "BAS"];
   const progClaves: readonly (4 | 6)[] = [4, 6, 4, 6];
   for (let i = 0; i < 4; i++) {
-    plan.push({ estado: "programada", claveId: progClaves[i]!, tipoMovil: progTipos[i]!, diasAtras: 1.2 + i * 0.5 });
+    plan.push({
+      estado: "programada",
+      claveId: progClaves[i]!,
+      tipoMovil: progTipos[i]!,
+      diasAtras: 0.15 + i * 0.1,
+      programadaHorasAdelante: 18 + i,
+    });
   }
   // 17 cerradas dentro de los últimos 14 días (6 clave 4, 6 clave 6, 5 clave 15: todas superan umbral RNF-12 = 5).
   const cerradasRecientes: readonly (4 | 6 | 15)[] = [
@@ -202,9 +209,11 @@ export function generarLoteDemoReciente(opciones: {
     const destinoId = caso.claveId === 6 ? RECINTO_DOMICILIO_ID : RECINTO_DESTINO_ID;
     const latenciaDespachoMin = 16 + (indice % 5) * 6;
     const programadaMs =
-      caso.estado === "programada" || caso.estado === "cerrada"
-        ? recibidaMs + latenciaDespachoMin * MINUTO_MS
-        : null;
+      caso.estado === "programada"
+        ? baseMs + (caso.programadaHorasAdelante ?? 18) * 60 * MINUTO_MS
+        : caso.estado === "cerrada"
+          ? recibidaMs + latenciaDespachoMin * MINUTO_MS
+          : null;
 
     solicitudes.push({
       id: solicitudId,

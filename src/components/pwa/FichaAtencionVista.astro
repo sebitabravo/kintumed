@@ -28,20 +28,21 @@ const { id, rutaBase = "/pwa/atenciones" } = Astro.props;
 const usuario = Astro.locals.user;
 const autorizado = usuario?.rol === "tripulacion";
 const idValido = z.uuid().safeParse(id).success;
-const resultado = autorizado && idValido ? await cargarFat(Astro.locals.supabase, id) : null;
+// Ejecuta la FAT y sus catálogos/resumen en un único bloque paralelo: evita un salto SSR extra en frío.
+const [resultado, catalogoIncidentes, catalogoRecintos, destinoRecintoId, resumenCierre] =
+  autorizado && idValido
+    ? await Promise.all([
+        cargarFat(Astro.locals.supabase, id),
+        cargarTiposIncidente(Astro.locals.supabase),
+        cargarRecintosVigentes(Astro.locals.supabase),
+        cargarDestinoRecinto(Astro.locals.supabase, id),
+        cargarResumenCierre(Astro.locals.supabase, id),
+      ])
+    : [null, null, null, null, null];
 const noEncontrada =
   autorizado && (!idValido || (resultado?.ok === false && resultado.motivo === "no_encontrada"));
 const errorCarga = resultado?.ok === false && resultado.motivo === "error";
 const fat = resultado?.ok ? resultado.fat : null;
-// Consultas independientes en paralelo tras validar la FAT: reduce 3 viajes secuenciales en SSR.
-const [catalogoIncidentes, catalogoRecintos, destinoRecintoId, resumenCierre] = fat
-  ? await Promise.all([
-      cargarTiposIncidente(Astro.locals.supabase),
-      cargarRecintosVigentes(Astro.locals.supabase),
-      cargarDestinoRecinto(Astro.locals.supabase, fat.id),
-      cargarResumenCierre(Astro.locals.supabase, fat.id),
-    ])
-  : [null, null, null, null];
 const tiposIncidente = catalogoIncidentes?.ok ? catalogoIncidentes.tipos : null;
 const recintosEntrega = catalogoRecintos?.ok ? catalogoRecintos.recintos : null;
 const faltantesCierre = resumenCierre?.ok ? resumenCierre.resumen.faltantes : null;

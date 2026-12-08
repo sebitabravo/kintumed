@@ -127,21 +127,29 @@ export async function cargarHistorialSolicitud(
       .map((evento) => evento.datos?.recinto_id)
       .filter((id): id is number => typeof id === "number" && Number.isInteger(id)),
   )];
-  const [claveResp, destinoResp, motivosResp, recintosResp] = await Promise.all([
+  const [claveResp, destinoResp, motivosResp, motivosSuspensionResp, recintosResp] = await Promise.all([
     supabase.from("clave_traslado").select("id, descripcion").eq("id", filaSolicitud.clave_id).maybeSingle(),
     supabase.from("recinto").select("id, nombre").eq("id", filaSolicitud.destino_solicitado_id).maybeSingle(),
     supabase.from("motivo_rechazo").select("id, nombre"),
+    supabase.from("motivo_suspension").select("id, nombre"),
     recintoIds.length > 0
       ? supabase.from("recinto").select("id, nombre").in("id", recintoIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  if (claveResp.error || destinoResp.error || motivosResp.error || recintosResp.error) {
+  if (
+    claveResp.error ||
+    destinoResp.error ||
+    motivosResp.error ||
+    motivosSuspensionResp.error ||
+    recintosResp.error
+  ) {
     return { ok: false, motivo: "error" };
   }
 
   const catalogos: CatalogosHistorial = {
     recintos: comoMapaNumerico(comoFilas(recintosResp.data)),
     motivosRechazo: comoMapaNumerico(comoFilas(motivosResp.data)),
+    motivosSuspension: comoMapaNumerico(comoFilas(motivosSuspensionResp.data)),
   };
   const clave = comoRegistro(claveResp.data);
   const destino = comoRegistro(destinoResp.data);

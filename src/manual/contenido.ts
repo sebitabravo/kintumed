@@ -109,9 +109,11 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       {
         situacion: "Olvidé mi contraseña",
         salida:
-          "Esta pantalla no ofrece recuperar la contraseña. Contacte a la persona administradora de su unidad: " +
-          "puede generarle una contraseña temporal. " +
-          "La pantalla indica: «Si no puede acceder, contacte al administrador de su unidad.»",
+          "Presione «¿Olvidó su contraseña?» en la pantalla de inicio de sesión (dirección /recuperar-clave), " +
+          "escriba su correo electrónico institucional y presione «Solicitar enlace de recuperación». " +
+          "Al abrir el enlace recibido en su correo, presione «Verificar enlace» y defina una nueva clave de acceso. " +
+          "Si no tiene acceso a su casilla o no puede acceder, contacte a la persona administradora de su unidad " +
+          "para que le genere una contraseña temporal.",
       },
       {
         situacion: "Aparece «Credenciales inválidas. Verifique su correo electrónico y contraseña.»",

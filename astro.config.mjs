@@ -186,14 +186,15 @@ export default defineConfig({
             handler: "NetworkFirst",
             options: {
               cacheName: nombreCachePaginasPwa,
-              networkTimeoutSeconds: 3,
+              // 8 s absorbe cold starts de SSR + BD en producción; sin red fetch falla al instante y sirve caché/fallback.
+              networkTimeoutSeconds: 8,
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 30, maxAgeSeconds: 3600 },
               precacheFallback: { fallbackURL: "/pwa/sin-conexion" },
               plugins: [
                 {
                   requestWillFetch: async ({ request }) =>
-                    new Request(request, { signal: AbortSignal.timeout(3000) }),
+                    new Request(request, { signal: AbortSignal.timeout(8000) }),
                   cacheWillUpdate: async ({ response }) =>
                     (response.redirected ? null : response),
                   cacheKeyWillBeUsed: async ({ request }) => {

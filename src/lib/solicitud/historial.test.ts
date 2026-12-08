@@ -25,6 +25,7 @@ const evento = (extra: Partial<EventoHistorial> = {}): EventoHistorial => ({
 const CATALOGOS = {
   recintos: new Map([[30002, "Recinto demo"]]),
   motivosRechazo: new Map([[2, "Falta de móvil"]]),
+  motivosSuspension: new Map([[9002, "Motivo sintético alfa"]]),
 };
 
 describe("puedeVerHistorial", () => {
@@ -126,6 +127,45 @@ describe("reconstruirHistorial", () => {
 
     expect(entrada.detalle).toBe("Motivo: Falta de móvil");
     expect(entrada.detalle).not.toContain("texto libre");
+  });
+
+  it("resuelve el motivo de suspensión desde el catálogo cuando el evento guarda un ID numérico", () => {
+    const entradas = reconstruirHistorial(
+      [
+        evento({
+          id: "00000000-0000-4000-8000-000000000010",
+          tipo: "suspender",
+          estadoNuevo: "suspendida",
+          datos: { motivo: "9002" },
+        }),
+        evento({
+          id: "00000000-0000-4000-8000-000000000011",
+          tipo: "suspender",
+          estadoNuevo: "suspendida",
+          datos: { motivo_suspension_id: 9002 },
+        }),
+        evento({
+          id: "00000000-0000-4000-8000-000000000012",
+          tipo: "suspender",
+          estadoNuevo: "suspendida",
+          datos: { motivo: "9999" },
+        }),
+        evento({
+          id: "00000000-0000-4000-8000-000000000013",
+          tipo: "suspender",
+          estadoNuevo: "suspendida",
+          datos: { motivo: "Motivo sintético beta" },
+        }),
+      ],
+      CATALOGOS,
+    );
+
+    expect(entradas.map((item) => item.detalle)).toEqual([
+      "Motivo: Motivo sintético alfa",
+      "Motivo: Motivo sintético alfa",
+      "Motivo: Motivo no disponible",
+      "Motivo: Motivo sintético beta",
+    ]);
   });
 
   it("muestra el id persistido del actor aunque el usuario ya no exista", () => {

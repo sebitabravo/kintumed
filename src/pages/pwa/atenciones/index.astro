@@ -4,7 +4,7 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { cargarAtencionesAsignadas } from "@/lib/supabase/fat";
 
@@ -13,6 +13,9 @@ const autorizado = usuario?.rol === "tripulacion";
 const resultado = autorizado ? await cargarAtencionesAsignadas(Astro.locals.supabase) : null;
 const errorCarga = resultado?.ok === false;
 const atenciones = resultado?.ok ? resultado.atenciones : [];
+const conteoActivas = atenciones.filter((item) => item.estado !== "cerrada").length;
+const conteoCerradas = atenciones.length - conteoActivas;
+const grupoInicial = conteoActivas > 0 ? "activas" : "todas";
 if (errorCarga) Astro.response.status = 503;
 const fechaHora = (valor: string | null): string => {
   if (!valor) return "Sin programación";
@@ -54,49 +57,177 @@ const fechaHora = (valor: string | null): string => {
     )}
 
     {autorizado && atenciones.length > 0 && (
-      <ul class="bloque bloque-2 grid min-w-0 gap-4 sm:grid-cols-2">
-        {atenciones.map((atencion) => (
-          <li>
-            <a
-              href={`/pwa/atenciones/${encodeURIComponent(atencion.id)}`}
-              class={`${TARJETA_INTERACTIVA} flex min-h-11 min-w-0 flex-col gap-3 p-4 sm:p-5`}
-            >
-              <div class="min-w-0">
-                <p class="text-label font-medium text-muted">FAT</p>
-                <h2 class="text-heading-small font-semibold text-ink">N.º {atencion.numero}</h2>
-              </div>
-              <dl class="grid min-w-0 gap-3 text-base">
-                <div class="min-w-0">
-                  <dt class="text-label font-medium text-muted">Código sintético</dt>
-                  <dd class="break-words font-medium text-ink">{atencion.pacienteCodigo}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="text-label font-medium text-muted">Origen</dt>
-                  <dd class="break-words text-body">{atencion.origen}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="text-label font-medium text-muted">Destino</dt>
-                  <dd class="break-words text-body">{atencion.destino}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="text-label font-medium text-muted">Móvil</dt>
-                  <dd class="break-words text-body">{atencion.tipoMovil}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="text-label font-medium text-muted">Programada</dt>
-                  <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
-                </div>
-              </dl>
-              <div
-                class="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3"
-              >
-                <EtiquetaEstado estado={atencion.estado} prefijo="Estado: " />
-                <span class={ENLACE}>Abrir FAT</span>
-              </div>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <section aria-label="Listado de atenciones" class="space-y-4" data-panel-atenciones data-grupo-inicial={grupoInicial}>
+        <div class={`${TARJETA} grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end`}>
+          <div class="min-w-0 space-y-1">
+            <label for="buscar-atenciones" class={`block ${ETIQUETA_CAMPO}`}>
+              Buscar atención
+            </label>
+            <input
+              id="buscar-atenciones"
+              type="search"
+              data-buscar-atenciones
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="FAT, folio, PAC-0000 o recinto"
+              class={CAMPO}
+            />
+          </div>
+          <div role="group" aria-label="Filtrar atenciones por estado" class="flex flex-wrap gap-2">
+            {[
+              { id: "activas", etiqueta: `Activas (${conteoActivas})` },
+              { id: "cerradas", etiqueta: `Cerradas (${conteoCerradas})` },
+              { id: "todas", etiqueta: `Todas (${atenciones.length})` },
+            ].map((tab) => {
+              const activo = tab.id === grupoInicial;
+              return (
+                <button
+                  type="button"
+                  data-filtro-grupo={tab.id}
+                  aria-pressed={activo ? "true" : "false"}
+                  class:list={[
+                    "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+                    ANILLO_FOCO,
+                    activo
+                      ? "border-brand bg-brand text-canvas"
+                      : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
+                  ]}
+                >
+                  {tab.etiqueta}
+                </button>
+              );
+            })}
+          </div>
+          <p aria-live="polite" class="text-caption text-body sm:col-span-2" data-resumen-atenciones>
+            Mostrando {atenciones.length} {atenciones.length === 1 ? "atención" : "atenciones"}.
+          </p>
+        </div>
+
+        <ul class="bloque bloque-2 grid min-w-0 gap-4 sm:grid-cols-2" data-lista-atenciones>
+          {atenciones.map((atencion) => {
+            const grupo = atencion.estado === "cerrada" ? "cerradas" : "activas";
+            const indiceBusqueda = [
+              String(atencion.numero),
+              atencion.solicitudFolio != null ? String(atencion.solicitudFolio) : "",
+              atencion.pacienteCodigo,
+              atencion.origen,
+              atencion.destino,
+              atencion.tipoMovil,
+            ]
+              .join(" ")
+              .toLowerCase();
+            return (
+              <li data-atencion-item data-estado-grupo={grupo} data-busqueda={indiceBusqueda}>
+                <a
+                  href={`/pwa/atenciones/${encodeURIComponent(atencion.id)}`}
+                  class={`${TARJETA_INTERACTIVA} flex min-h-11 min-w-0 flex-col gap-3 p-4 sm:p-5`}
+                >
+                  <div class="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
+                    <div>
+                      <p class="text-label font-medium text-muted">FAT</p>
+                      <h2 class="text-heading-small font-semibold tabular-nums text-ink">N.º {atencion.numero}</h2>
+                    </div>
+                    {atencion.solicitudFolio != null && (
+                      <p class="text-label font-semibold tabular-nums text-brand-strong">
+                        Folio N.º {atencion.solicitudFolio}
+                      </p>
+                    )}
+                  </div>
+                  <dl class="grid min-w-0 gap-3 text-base">
+                    <div class="min-w-0">
+                      <dt class="text-label font-medium text-muted">Código sintético</dt>
+                      <dd class="break-words font-medium text-ink">{atencion.pacienteCodigo}</dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="text-label font-medium text-muted">Origen</dt>
+                      <dd class="break-words text-body">{atencion.origen}</dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="text-label font-medium text-muted">Destino</dt>
+                      <dd class="break-words text-body">{atencion.destino}</dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="text-label font-medium text-muted">Móvil</dt>
+                      <dd class="break-words text-body">{atencion.tipoMovil}</dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="text-label font-medium text-muted">Programada</dt>
+                      <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
+                    </div>
+                  </dl>
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3"
+                  >
+                    <EtiquetaEstado estado={atencion.estado} prefijo="Estado: " />
+                    <span class={ENLACE}>Abrir FAT</span>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+        <p hidden data-sin-resultados-atenciones class={`${TARJETA} p-5 text-base text-body`}>
+          Ninguna atención coincide con el filtro actual. Cambie a «Todas» o limpie la búsqueda.
+        </p>
+      </section>
     )}
   </div>
 </ConsolaLayout>
+
+<script>
+  const iniciarFiltroAtenciones = () => {
+    const panel = document.querySelector<HTMLElement>("[data-panel-atenciones]");
+    if (!panel || panel.dataset.filtroIniciado === "1") return;
+    panel.dataset.filtroIniciado = "1";
+
+    const buscador = panel.querySelector<HTMLInputElement>("[data-buscar-atenciones]");
+    const botones = [...panel.querySelectorAll<HTMLButtonElement>("[data-filtro-grupo]")];
+    const items = [...panel.querySelectorAll<HTMLElement>("[data-atencion-item]")];
+    const resumen = panel.querySelector<HTMLElement>("[data-resumen-atenciones]");
+    const vacio = panel.querySelector<HTMLElement>("[data-sin-resultados-atenciones]");
+    let grupoActivo = panel.dataset.grupoInicial || "todas";
+
+    const CLASE_ACTIVA = ["border-brand", "bg-brand", "text-canvas"];
+    const CLASE_INACTIVA = [
+      "border-input-border",
+      "bg-canvas",
+      "text-ink",
+      "hover:border-brand",
+      "hover:bg-brand-soft",
+    ];
+
+    const aplicar = () => {
+      const consulta = (buscador?.value ?? "").trim().toLowerCase();
+      let visibles = 0;
+      for (const item of items) {
+        const coincideGrupo = grupoActivo === "todas" || item.dataset.estadoGrupo === grupoActivo;
+        const coincideTexto = !consulta || (item.dataset.busqueda ?? "").includes(consulta);
+        const mostrar = coincideGrupo && coincideTexto;
+        item.hidden = !mostrar;
+        if (mostrar) visibles += 1;
+      }
+      if (vacio) vacio.hidden = visibles > 0;
+      if (resumen) {
+        resumen.textContent = `Mostrando ${visibles} de ${items.length} ${items.length === 1 ? "atención" : "atenciones"}.`;
+      }
+      for (const boton of botones) {
+        const activo = boton.dataset.filtroGrupo === grupoActivo;
+        boton.setAttribute("aria-pressed", activo ? "true" : "false");
+        boton.classList.remove(...(activo ? CLASE_INACTIVA : CLASE_ACTIVA));
+        boton.classList.add(...(activo ? CLASE_ACTIVA : CLASE_INACTIVA));
+      }
+    };
+
+    for (const boton of botones) {
+      boton.addEventListener("click", () => {
+        grupoActivo = boton.dataset.filtroGrupo || "todas";
+        aplicar();
+      });
+    }
+    buscador?.addEventListener("input", aplicar);
+    aplicar();
+  };
+
+  document.addEventListener("astro:page-load", iniciarFiltroAtenciones);
+  iniciarFiltroAtenciones();
+</script>

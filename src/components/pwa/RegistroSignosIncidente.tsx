@@ -156,6 +156,21 @@ export default function RegistroSignosIncidente({
     if (primero) document.getElementById(`incidente-${primero}`)?.focus();
   }, [erroresIncidente]);
 
+  const limpiarErrorControl = (campo: string): void => {
+    if (!erroresControl[campo] && !erroresControl.general) return;
+    const resto = { ...erroresControl };
+    delete resto[campo];
+    delete resto.general;
+    setErroresControl(resto);
+  };
+
+  const limpiarErrorIncidente = (campo: string): void => {
+    if (!erroresIncidente[campo]) return;
+    const resto = { ...erroresIncidente };
+    delete resto[campo];
+    setErroresIncidente(resto);
+  };
+
   async function encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
     if (!store) throw new Error("cola_no_disponible");
     const { evento } = await store.encolar({ agregado: "atencion", agregadoId: atencionId, tipo, datos });
@@ -298,9 +313,10 @@ export default function RegistroSignosIncidente({
                 class={CAMPO}
                 disabled={!puedeEnviarControl || enviandoControl}
                 value={valoresControl[campo] ?? ""}
-                onInput={(e) =>
-                  setValoresControl({ ...valoresControl, [campo]: e.currentTarget.value })
-                }
+                onInput={(e) => {
+                  setValoresControl({ ...valoresControl, [campo]: e.currentTarget.value });
+                  limpiarErrorControl(campo);
+                }}
                 aria-invalid={erroresControl[campo] ? "true" : undefined}
                 aria-describedby={erroresControl[campo] ? `error-control-${campo}` : undefined}
               />
@@ -369,7 +385,10 @@ export default function RegistroSignosIncidente({
               class={CAMPO}
               disabled={!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo}
               value={tipoIncidente}
-              onChange={(e) => setTipoIncidente(e.currentTarget.value)}
+              onChange={(e) => {
+                setTipoIncidente(e.currentTarget.value);
+                limpiarErrorIncidente("tipoIncidenteId");
+              }}
               aria-invalid={erroresIncidente.tipoIncidenteId ? "true" : undefined}
               aria-describedby={
                 erroresIncidente.tipoIncidenteId ? "error-incidente-tipoIncidenteId" : undefined
@@ -401,15 +420,18 @@ export default function RegistroSignosIncidente({
               class={`${CAMPO} py-2`}
               disabled={!puedeEnviar || enviandoIncidente || tipos === null || sinCatalogo}
               value={descripcionIncidente}
-              onInput={(e) => setDescripcionIncidente(e.currentTarget.value)}
+              onInput={(e) => {
+                setDescripcionIncidente(e.currentTarget.value);
+                limpiarErrorIncidente("descripcion");
+              }}
               aria-invalid={erroresIncidente.descripcion ? "true" : undefined}
               aria-describedby={
                 erroresIncidente.descripcion ? "error-incidente-descripcion" : "ayuda-incidente-descripcion"
               }
             />
             <p id="ayuda-incidente-descripcion" class="text-label text-body">
-              Máximo 200 caracteres, sin contar espacios al inicio y al final.
-              Use solo datos sintéticos: sin RUN ni nombres de personas.
+              <span class="tabular-nums font-medium text-ink">{descripcionIncidente.trim().length} / 200</span> caracteres
+              (sin contar espacios al inicio y al final). Use solo datos sintéticos: sin RUN ni nombres de personas.
             </p>
             {erroresIncidente.descripcion && (
               <p id="error-incidente-descripcion" role="alert" class="text-base font-medium text-ink">

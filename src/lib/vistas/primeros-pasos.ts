@@ -39,7 +39,7 @@ export const PRIMEROS_PASOS: Record<UserRole, readonly PasoPrimerosPasos[]> = {
     },
     {
       titulo: "Consultar la bandeja",
-      descripcion: "Busque una solicitud por folio o estado cuando necesite su contexto completo.",
+      descripcion: "En la bandeja general de solicitudes, busque por folio o estado cuando necesite su contexto completo.",
       seccionManual: "bandeja-solicitudes",
     },
     {

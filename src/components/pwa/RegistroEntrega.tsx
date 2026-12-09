@@ -128,6 +128,15 @@ export default function RegistroEntrega({
     if (primero) document.getElementById(`entrega-${primero}`)?.focus();
   }, [errores]);
 
+  const actualizarValor = <K extends keyof Valores>(campo: K, valor: Valores[K]): void => {
+    setValores({ ...valores, [campo]: valor });
+    if (errores[campo]) {
+      const resto = { ...errores };
+      delete resto[campo];
+      setErrores(resto);
+    }
+  };
+
   async function registrarEntrega(evento: Event) {
     evento.preventDefault();
     if (bloqueado || guardando.current || !store) return;
@@ -228,7 +237,7 @@ export default function RegistroEntrega({
             class={CAMPO}
             disabled={bloqueado}
             value={valores.recintoId}
-            onChange={(e) => setValores({ ...valores, recintoId: e.currentTarget.value })}
+            onChange={(e) => actualizarValor("recintoId", e.currentTarget.value)}
             aria-invalid={errores.recintoId ? "true" : undefined}
             aria-describedby={errores.recintoId ? "error-entrega-recintoId" : undefined}
           >
@@ -259,7 +268,7 @@ export default function RegistroEntrega({
             class={CAMPO}
             disabled={bloqueado}
             value={valores.receptorNombre}
-            onInput={(e) => setValores({ ...valores, receptorNombre: e.currentTarget.value })}
+            onInput={(e) => actualizarValor("receptorNombre", e.currentTarget.value)}
             aria-invalid={errores.receptorNombre ? "true" : undefined}
             aria-describedby={errores.receptorNombre ? "error-entrega-receptorNombre" : undefined}
           />
@@ -283,7 +292,7 @@ export default function RegistroEntrega({
             class={CAMPO}
             disabled={bloqueado}
             value={valores.receptorCargo}
-            onInput={(e) => setValores({ ...valores, receptorCargo: e.currentTarget.value })}
+            onInput={(e) => actualizarValor("receptorCargo", e.currentTarget.value)}
             aria-invalid={errores.receptorCargo ? "true" : undefined}
             aria-describedby={errores.receptorCargo ? "error-entrega-receptorCargo" : undefined}
           />
@@ -302,7 +311,15 @@ export default function RegistroEntrega({
             class={`h-5 w-5 ${ANILLO_FOCO}`}
             disabled={bloqueado}
             checked={valores.conforme}
-            onChange={(e) => setValores({ ...valores, conforme: e.currentTarget.checked })}
+            onChange={(e) => {
+              const conforme = e.currentTarget.checked;
+              setValores({ ...valores, conforme });
+              if (conforme && errores.observacion) {
+                const resto = { ...errores };
+                delete resto.observacion;
+                setErrores(resto);
+              }
+            }}
           />
           El receptor conforma la entrega
         </label>
@@ -321,7 +338,7 @@ export default function RegistroEntrega({
               class={`${CAMPO} py-2`}
               disabled={bloqueado}
               value={valores.observacion}
-              onInput={(e) => setValores({ ...valores, observacion: e.currentTarget.value })}
+              onInput={(e) => actualizarValor("observacion", e.currentTarget.value)}
               aria-invalid={errores.observacion ? "true" : undefined}
               aria-describedby={errores.observacion ? "error-entrega-observacion" : undefined}
             />

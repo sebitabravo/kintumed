@@ -5,6 +5,7 @@ type Registro = Record<string, unknown>;
 type BaseAtencion = {
   id: string;
   numero: number;
+  solicitudFolio?: number | null;
   estado: string;
   pacienteCodigo: string;
   origen: string;
@@ -61,7 +62,9 @@ async function cargarDatosBase(supabase: SupabaseClient, atenciones: Registro[])
 
   const solicitudesResp = await supabase
     .from("solicitud_traslado")
-    .select("id, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para, estado, motivo_suspension_id")
+    .select(
+      "id, folio, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para, estado, motivo_suspension_id",
+    )
     .in("id", solicitudIds);
   if (solicitudesResp.error) return null;
   const solicitudes = comoFilas(solicitudesResp.data);
@@ -114,9 +117,11 @@ async function cargarDatosBase(supabase: SupabaseClient, atenciones: Registro[])
     const servicioOrigen = serviciosPorId.get(Number(solicitud.servicio_origen_id));
     if (!servicioOrigen) return null;
     const tipoMovilId = tipoPorMovilId.get(Number(atencion.movil_id));
+    const folioNumero = Number(solicitud.folio);
     base.push({
       id: String(atencion.id),
       numero: Number(atencion.numero_fat),
+      solicitudFolio: Number.isInteger(folioNumero) && folioNumero > 0 ? folioNumero : null,
       estado: String(atencion.estado),
       pacienteCodigo: pacientes.get(String(solicitud.paciente_id)) ?? "Código no disponible",
       origen: `${recintos.get(Number(servicioOrigen.recinto_id)) ?? "Origen no disponible"} · ` +
@@ -142,7 +147,14 @@ export async function cargarAtencionesAsignadas(
   const atenciones = comoFilas(atencionesResp.data);
   if (atenciones.length === 0) return { ok: true, atenciones: [] };
   const datos = await cargarDatosBase(supabase, atenciones);
-  return datos ? { ok: true, atenciones: datos.base } : { ok: false, motivo: "error" };
+  if (!datos) return { ok: false, motivo: "error" };
+  // Las atenciones abiertas aparecen primero (por número FAT descendente), seguidas por las cerradas.
+  const ordenadas = [...datos.base].sort((a, b) => {
+    const aCerrada = a.estado === "cerrada" ? 1 : 0;
+    const bCerrada = b.estado === "cerrada" ? 1 : 0;
+    return aCerrada - bCerrada || b.numero - a.numero;
+  });
+  return { ok: true, atenciones: ordenadas };
 }
 
 export async function cargarFat(supabase: SupabaseClient, id: string): Promise<ResultadoFat> {

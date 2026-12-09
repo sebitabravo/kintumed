@@ -7,7 +7,15 @@ import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
 import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
 import VistaAdaptable from "@/components/ui/VistaAdaptable.astro";
-import { CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import {
+  CAMPO,
+  CIFRAS_TABULARES,
+  ENLACE,
+  ETIQUETA_CAMPO,
+  FILA_TABLA,
+  TARJETA,
+  TARJETA_INTERACTIVA,
+} from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 
 const { supabase, user } = Astro.locals;
@@ -86,13 +94,30 @@ const fechaHora = (valor: unknown): string => {
       <section
         aria-label="Solicitudes en gestión de cama"
         class="bloque bloque-4 space-y-3"
+        data-panel-cama
       >
-        <p class="text-label font-medium text-body">
-          <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}>
-            <Contador valor={solicitudes.length} />
-          </span>{" "}
-          {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
-        </p>
+        <div class={`${TARJETA} grid gap-2 p-4 sm:flex sm:items-end sm:justify-between sm:gap-4`}>
+          <div class="min-w-0 flex-1 space-y-1">
+            <label for="buscar-cama" class={`block ${ETIQUETA_CAMPO}`}>
+              Filtrar solicitudes en espera
+            </label>
+            <input
+              id="buscar-cama"
+              type="search"
+              data-buscar-cama
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Folio, clave o recinto solicitado"
+              class={CAMPO}
+            />
+          </div>
+          <p class="shrink-0 text-label font-medium text-body" aria-live="polite" data-resumen-cama>
+            <span class={`font-semibold text-ink ${CIFRAS_TABULARES}`}>
+              <Contador valor={solicitudes.length} />
+            </span>{" "}
+            {solicitudes.length === 1 ? "solicitud en espera" : "solicitudes en espera"}
+          </p>
+        </div>
 
         <VistaAdaptable
           escritorioDesde="lg"
@@ -115,18 +140,21 @@ const fechaHora = (valor: unknown): string => {
               {solicitudes.map((solicitud) => {
                 const id = String(solicitud.id);
                 const folio = String(solicitud.folio ?? "No disponible");
+                const claveTexto = claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible";
+                const recintoTexto = recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible";
+                const indice = `${folio} ${claveTexto} ${recintoTexto}`.toLowerCase();
                 return (
-                  <tr class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}>
+                  <tr
+                    data-cama-fila
+                    data-busqueda={indice}
+                    class={`${FILA_TABLA} transition-colors hover:bg-brand-soft`}
+                  >
                     <td class="whitespace-nowrap px-4 py-3 text-base font-semibold text-ink">N.º {folio}</td>
                     <td class="px-4 py-3 text-base text-body">
                       <time class="tabular-nums whitespace-nowrap">{fechaHora(solicitud.recibida_en)}</time>
                     </td>
-                    <td class="px-4 py-3 text-base text-body">
-                      {claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible"}
-                    </td>
-                    <td class="px-4 py-3 text-base text-body">
-                      {recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible"}
-                    </td>
+                    <td class="px-4 py-3 text-base text-body">{claveTexto}</td>
+                    <td class="px-4 py-3 text-base text-body">{recintoTexto}</td>
                     <td class="px-4 py-3"><EtiquetaEstado estado="en_gestion_cama" /></td>
                     <td class="px-4 py-3 text-right">
                       <a
@@ -146,8 +174,12 @@ const fechaHora = (valor: unknown): string => {
           <ul slot="movil" class="grid gap-3">
           {solicitudes.map((solicitud) => {
             const id = String(solicitud.id);
+            const folio = String(solicitud.folio ?? "No disponible");
+            const claveTexto = claves.get(Number(solicitud.clave_id)) ?? "Clave no disponible";
+            const recintoTexto = recintos.get(Number(solicitud.destino_solicitado_id)) ?? "Recinto no disponible";
+            const indice = `${folio} ${claveTexto} ${recintoTexto}`.toLowerCase();
             return (
-              <li>
+              <li data-cama-tarjeta data-busqueda={indice}>
                 <a href={`/consola/cama/${encodeURIComponent(id)}`} class={`${TARJETA_INTERACTIVA} flex flex-col gap-3
                     p-4`}>
                   <span class="flex flex-wrap items-center justify-between gap-2">
@@ -191,7 +223,45 @@ const fechaHora = (valor: unknown): string => {
           })}
           </ul>
         </VistaAdaptable>
+        <p hidden data-sin-resultados-cama class={`${TARJETA} p-5 text-base text-body`}>
+          Ninguna solicitud en espera coincide con la búsqueda.
+        </p>
       </section>
     )}
   </div>
 </ConsolaLayout>
+
+<script>
+  const iniciarFiltroCama = () => {
+    const panel = document.querySelector<HTMLElement>("[data-panel-cama]");
+    if (!panel || panel.dataset.filtroIniciado === "1") return;
+    panel.dataset.filtroIniciado = "1";
+    const buscador = panel.querySelector<HTMLInputElement>("[data-buscar-cama]");
+    const filas = [...panel.querySelectorAll<HTMLElement>("[data-cama-fila]")];
+    const tarjetas = [...panel.querySelectorAll<HTMLElement>("[data-cama-tarjeta]")];
+    const resumen = panel.querySelector<HTMLElement>("[data-resumen-cama]");
+    const vacio = panel.querySelector<HTMLElement>("[data-sin-resultados-cama]");
+
+    const aplicar = () => {
+      const consulta = (buscador?.value ?? "").trim().toLowerCase();
+      let visibles = 0;
+      for (const fila of filas) {
+        const mostrar = !consulta || (fila.dataset.busqueda ?? "").includes(consulta);
+        fila.hidden = !mostrar;
+        if (mostrar) visibles += 1;
+      }
+      for (const tarjeta of tarjetas) {
+        const mostrar = !consulta || (tarjeta.dataset.busqueda ?? "").includes(consulta);
+        tarjeta.hidden = !mostrar;
+      }
+      if (vacio) vacio.hidden = visibles > 0;
+      if (resumen) {
+        resumen.textContent = `${visibles} de ${filas.length} ${filas.length === 1 ? "solicitud" : "solicitudes"} en espera`;
+      }
+    };
+
+    buscador?.addEventListener("input", aplicar);
+  };
+  document.addEventListener("astro:page-load", iniciarFiltroCama);
+  iniciarFiltroCama();
+</script>

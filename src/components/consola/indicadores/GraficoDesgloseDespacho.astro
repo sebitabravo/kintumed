@@ -38,9 +38,11 @@ const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
 const etiquetaCorta = (etiqueta: string): string =>
   etiqueta.length > 22 ? `${etiqueta.slice(0, 21)}…` : etiqueta;
 
+const FORMATO_MINUTOS = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+
 const resumenLatencia = (fila: DesgloseDespachoClave): string =>
   fila.estado === "visible" && fila.p50Min !== null && fila.p90Min !== null
-    ? `P50 ${fila.p50Min} min · P90 ${fila.p90Min} min`
+    ? `P50 ${FORMATO_MINUTOS.format(fila.p50Min)} min · P90 ${FORMATO_MINUTOS.format(fila.p90Min)} min`
     : "";
 ---
 
@@ -177,6 +179,9 @@ const resumenLatencia = (fila: DesgloseDespachoClave): string =>
           );
         })}
       </ul>
+      <p class="mt-1 text-caption text-muted">
+        Los percentiles P50 y P90 se calculan sobre cada clave por separado y pueden diferir del total global.
+      </p>
     </figcaption>
   </figure>
 )}

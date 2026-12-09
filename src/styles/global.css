@@ -482,20 +482,15 @@ dialog::backdrop {
   transition: transform var(--motion-base) var(--ease-standard);
 }
 
+/* Riel horizontal continuo entre los nodos circulares del stepper compacto (ProgresoEstado). */
 .conector-paso {
-  display: block;
-  width: 1rem;
+  position: absolute;
+  top: 1rem;
+  left: calc(50% + 1.125rem);
+  width: calc(100% - 2.25rem);
   height: 2px;
-  flex: none;
   overflow: hidden;
   background: var(--color-hairline);
-}
-
-@media (min-width: 1280px) {
-  .conector-paso {
-    min-width: 4px;
-    flex: 1;
-  }
 }
 
 .conector-paso__relleno {

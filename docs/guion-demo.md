@@ -192,9 +192,12 @@ aislado autorizado y una carga sintética aprobada.
 
 ## Plan B
 
-Desde el inicio, tener el MP4 local [KIN-024 v3](media/kin-024-v3-final.mp4), de 80 segundos, y el
-[póster](media/kin-024-v3-poster.jpg). Es evidencia histórica de alta, despacho por API, PWA, sincronización y
-cierre; no acredita el flujo actual de cama, pantalla de despacho, KPI ni XLSX. Los MP4 v1 y v2 son versiones previas.
+Desde el inicio, tener el MP4 actualizado [KIN-024 v4](media/kin-024-v4-final.mp4) (115 s, con narración, subtítulos
+[SRT](media/kin-024-v4.srt) y [póster](media/kin-024-v4-poster.jpg)), que cubre el flujo actual P1–P3 completo con datos
+sintéticos (anti-PII, recepción, gestión de cama, despacho en consola, PWA sin red, sincronización, historial, KPIs
+RNF-12, exportación XLSX y auditoría MFA). Como evidencia histórica se conserva [KIN-024 v3](media/kin-024-v3-final.mp4),
+de 80 segundos, y su [póster](media/kin-024-v3-poster.jpg) (alta, despacho por API, PWA, sincronización y cierre; no
+acredita el flujo actual de cama, pantalla de despacho, KPI ni XLSX). Los MP4 v1 y v2 son versiones previas.
 Para los tramos no cubiertos, preparar en el ensayo capturas o clips sintéticos por bloque y el XLSX de prueba
 fuera del repo. Etiquetar siempre «respaldo grabado»; si falta respaldo, explicar el paso y marcar «no demostrado».
 No sumar los 80 s al guion: reproducir solo el tramo que quepa en el bloque y seguir el reloj.

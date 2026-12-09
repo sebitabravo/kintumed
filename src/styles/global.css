@@ -283,13 +283,62 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
+/* Toast flotante tipo TCO con tonos accesibles AA y ciclo suave entrada→pausa→salida. */
+.toast-flotante {
+  background: var(--color-finished-accent);
+  color: var(--color-canvas);
+}
+
+.toast-flotante[data-tono="info"] {
+  background: var(--color-navy);
+  color: var(--color-navy-text);
+}
+
+.toast-flotante[data-tono="alerta"] {
+  background: var(--color-alert-accent);
+  color: var(--color-canvas);
+}
+
+.progreso-hitos-relleno {
+  transition: transform var(--motion-base) var(--ease-standard), background-color var(--motion-fast) ease;
+}
+
+@keyframes toast-ciclo {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  12%,
+  84% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@keyframes pulso-hito-confirmado {
+  0% {
+    background-color: var(--color-finished-background);
+  }
+  100% {
+    background-color: var(--color-surface-soft);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
     animation: entrar-bloque var(--motion-base) var(--ease-standard) both;
   }
 
   .toast-flotante[data-visible="true"] {
-    animation: entrar-bloque var(--motion-base) var(--ease-standard) both;
+    animation: toast-ciclo 2.6s var(--ease-standard) forwards;
+  }
+
+  .hito-confirmado {
+    animation: pulso-hito-confirmado 900ms var(--ease-standard) both;
   }
 }
 
@@ -1119,6 +1168,8 @@ dialog::backdrop {
   .barra-movil-fija,
   .barra-hito-fija,
   dialog[open],
+  .progreso-hitos-relleno,
+  .hito-confirmado,
   .toast-flotante[data-visible="true"] {
     animation: none !important;
     transition: none !important;

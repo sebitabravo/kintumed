@@ -91,8 +91,12 @@ describe("RegistroSignosIncidente en cerrada (issue 156)", () => {
     expect(incidente).toBeDefined();
   });
 
-  it("muestra contador de caracteres vivo en la descripción del incidente", () => {
+  it("muestra contador de caracteres vivo y dispara actualización al editar la descripción del incidente", () => {
+    fijar.mockClear();
     const arbol = RegistroSignosIncidente({ ...propsCerrada, estadoAtencion: "en_curso" });
     expect(texto(arbol)).toContain("0 / 200");
+    const textarea = buscarTextarea(arbol) as { props?: { onInput?: (e: { currentTarget: { value: string } }) => void } };
+    textarea.props?.onInput?.({ currentTarget: { value: "Descripción válida sintética" } });
+    expect(fijar).toHaveBeenCalledWith("Descripción válida sintética");
   });
 });

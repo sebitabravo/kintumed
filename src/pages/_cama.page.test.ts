@@ -92,13 +92,15 @@ describe("páginas de gestión de cama (KIN-009)", () => {
     expect(html).not.toContain("6001");
   });
 
-  it("lista solicitudes con folio, datos de catálogo y enlace al detalle", async () => {
+  it("lista solicitudes con folio, datos de catálogo, buscador y enlace al detalle", async () => {
     const html = await renderIndex(GESTOR);
 
     expect(html).toContain("Gestión de cama");
     expect(html).toContain("6001");
     expect(html).toContain("Clave demo alfa");
     expect(html).toContain("Recinto demo solicitado");
+    expect(html).toContain("Filtrar solicitudes en espera");
+    expect(html).toContain("data-cama-fila");
     expect(html).toContain(`/consola/cama/${SOLICITUD_ID}`);
   });
 

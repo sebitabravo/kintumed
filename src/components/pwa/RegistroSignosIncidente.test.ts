@@ -90,4 +90,9 @@ describe("RegistroSignosIncidente en cerrada (issue 156)", () => {
     expect(control).toBeDefined();
     expect(incidente).toBeDefined();
   });
+
+  it("muestra contador de caracteres vivo en la descripción del incidente", () => {
+    const arbol = RegistroSignosIncidente({ ...propsCerrada, estadoAtencion: "en_curso" });
+    expect(texto(arbol)).toContain("0 / 200");
+  });
 });

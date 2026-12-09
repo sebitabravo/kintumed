@@ -128,19 +128,29 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                 </div>
               </fieldset>
               <div class="sm:col-span-2 space-y-1.5">
-                <button type="submit" class={BOTON_PRIMARIO}>
+                <button type="submit" data-boton-exportacion class={BOTON_PRIMARIO}>
                   <Icono nombre="descargar" clase="size-5" />
-                  Descargar exportación
+                  <span>Descargar exportación</span>
                 </button>
                 <p class="text-label text-body">
-                  La descarga inicia al confirmar; el archivo queda registrado en la lista de abajo.
+                  La descarga inicia al confirmar y el registro de abajo se actualiza automáticamente.
                 </p>
               </div>
+              <p
+                hidden
+                role="alert"
+                data-error-exportacion
+                class="sm:col-span-2 rounded-control bg-alert-background p-3 text-base text-ink"
+              />
             </form>
           </section>
         )}
 
-        <section class={`bloque bloque-5 ${TARJETA} space-y-4 p-6`} aria-labelledby="registro">
+        <section
+          class={`bloque bloque-5 ${TARJETA} space-y-4 p-6`}
+          aria-labelledby="registro"
+          data-registro-exportaciones
+        >
           <h2 id="registro" class="text-heading-medium font-semibold text-ink">Registro de exportaciones</h2>
           {registros && registros.length === 0 ? (
             <p class="text-base text-body">Aún no hay exportaciones registradas en el piloto.</p>
@@ -229,19 +239,86 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
 </ConsolaLayout>
 
 <script>
-  const iniciarAtajosExportacion = () => {
+  import { emitirToast } from "@/components/ui/toast";
+
+  const extraerNombreArchivo = (cabecera: string | null, formato: string): string => {
+    const coincidencia = cabecera?.match(/filename="([^"]+)"/i);
+    return coincidencia?.[1] ?? `exportacion.${formato === "xlsx" ? "xlsx" : "csv"}`;
+  };
+
+  const actualizarRegistroExportaciones = async (): Promise<void> => {
+    const actual = document.querySelector<HTMLElement>("[data-registro-exportaciones]");
+    if (!actual) return;
+    try {
+      const resp = await fetch("/consola/exportacion", { cache: "no-store" });
+      if (!resp.ok) return;
+      const doc = new DOMParser().parseFromString(await resp.text(), "text/html");
+      const nuevo = doc.querySelector<HTMLElement>("[data-registro-exportaciones]");
+      if (nuevo) actual.replaceWith(nuevo);
+    } catch {
+      // Si el refresco parcial falla, la descarga ya se completó correctamente.
+    }
+  };
+
+  const iniciarExportacion = () => {
     const form = document.querySelector<HTMLFormElement>("[data-form-exportacion]");
     if (!form || form.dataset.atajosIniciados === "1") return;
     form.dataset.atajosIniciados = "1";
     const campoDesde = form.querySelector<HTMLInputElement>('input[name="desde"]');
     const campoHasta = form.querySelector<HTMLInputElement>('input[name="hasta"]');
-    form.querySelectorAll<HTMLButtonElement>("[data-export-preset]").forEach((boton) => {
-      boton.addEventListener("click", () => {
-        if (campoDesde && boton.dataset.desde) campoDesde.value = boton.dataset.desde;
-        if (campoHasta && boton.dataset.hasta) campoHasta.value = boton.dataset.hasta;
+    const boton = form.querySelector<HTMLButtonElement>("[data-boton-exportacion]");
+    const avisoError = form.querySelector<HTMLElement>("[data-error-exportacion]");
+
+    form.querySelectorAll<HTMLButtonElement>("[data-export-preset]").forEach((preset) => {
+      preset.addEventListener("click", () => {
+        if (campoDesde && preset.dataset.desde) campoDesde.value = preset.dataset.desde;
+        if (campoHasta && preset.dataset.hasta) campoHasta.value = preset.dataset.hasta;
       });
     });
+
+    form.addEventListener("submit", async (evento) => {
+      if (!form.checkValidity()) return;
+      evento.preventDefault();
+      if (boton?.disabled) return;
+      if (avisoError) {
+        avisoError.hidden = true;
+        avisoError.textContent = "";
+      }
+      if (boton) boton.disabled = true;
+      try {
+        const datos = new FormData(form);
+        const formato = String(datos.get("formato") ?? "csv");
+        const respuesta = await fetch(form.action, { method: "POST", body: datos });
+        if (!respuesta.ok) {
+          const cuerpo = (await respuesta.json().catch(() => null)) as { mensaje?: string; error?: string } | null;
+          if (avisoError) {
+            avisoError.textContent =
+              cuerpo?.mensaje ?? "No fue posible generar la exportación. Revise el período e intente nuevamente.";
+            avisoError.hidden = false;
+          }
+          return;
+        }
+        const blob = await respuesta.blob();
+        const urlBlob = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        enlace.href = urlBlob;
+        enlace.download = extraerNombreArchivo(respuesta.headers.get("Content-Disposition"), formato);
+        document.body.append(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(urlBlob), 1000);
+        emitirToast("Exportación descargada y registrada", "exito");
+        await actualizarRegistroExportaciones();
+      } catch {
+        if (avisoError) {
+          avisoError.textContent = "No fue posible descargar la exportación. Verifique la conexión e intente nuevamente.";
+          avisoError.hidden = false;
+        }
+      } finally {
+        if (boton) boton.disabled = false;
+      }
+    });
   };
-  document.addEventListener("astro:page-load", iniciarAtajosExportacion);
-  iniciarAtajosExportacion();
+  document.addEventListener("astro:page-load", iniciarExportacion);
+  iniciarExportacion();
 </script>

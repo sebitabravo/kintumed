@@ -71,6 +71,7 @@ describe("adaptador de lectura FAT", () => {
       fat: {
         id: ATENCION_ID,
         numero: 4001,
+        solicitudFolio: 4001,
         estado: "despachada",
         solicitudEstado: "despachada",
         motivoSuspension: null,

@@ -48,14 +48,13 @@ describe("ProgresoEstado", () => {
     }
   });
 
-  it("usa fila flexible desde escritorio y composición vertical bajo lg", async () => {
+  it("presenta una barra horizontal compacta en todos los anchos sin apilarse en vertical", async () => {
     const html = await container.renderToString(ProgresoEstado, { props: { estado: "registrada" } });
     const lista = html.match(/<ol[^>]*class="([^"]*)"[^>]*>/)?.[1] ?? "";
 
-    expect(lista).toContain("flex-col");
-    expect(lista).toContain("xl:flex-row");
-    expect(lista).toContain("xl:flex-nowrap");
-    expect(lista).not.toContain("lg:flex-row");
+    expect(lista).toContain("flex-row");
+    expect(lista).toContain("sm:grid-cols-7");
+    expect(lista).not.toContain("flex-col");
     expect(lista).not.toContain("flex-wrap");
   });
 
@@ -88,10 +87,10 @@ describe("ProgresoEstado", () => {
     expect(html.match(/border-hairline bg-canvas text-body/g)).toHaveLength(2);
   });
 
-  it("forma los hitos como píldoras Hanami (T10a/S2)", async () => {
+  it("forma los hitos como nodos circulares compactos conectados horizontalmente", async () => {
     const html = await container.renderToString(ProgresoEstado, { props: { estado: "registrada" } });
 
     expect(html.match(/rounded-pill/g)).toHaveLength(7);
-    expect(html.match(/min-h-11 min-w-0/g)).toHaveLength(7);
+    expect(html.match(/size-8/g)).toHaveLength(7);
   });
 });

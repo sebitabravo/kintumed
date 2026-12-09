@@ -15,12 +15,15 @@ Proyecto de Título (TIHI84), INACAP Temuco. Equipo: Sebastián Bravo (@sebitabr
 
 ## Demo
 
-[![Demo de Kintumed con datos sintéticos][poster]][video]
+[![Demo completa de Kintumed con narración, subtítulos y datos sintéticos][poster]][video]
 
-Video de 80 s con la app real y datos sintéticos (KIN-024, [#30](https://github.com/sebitabravo/kintumed/issues/30)).
-La operadora crea y despacha un traslado; la tripulación registra hitos y controles sin conexión, y la base
-sincroniza al volver la red. Esa grabación usó la API de despacho; hoy también se puede despachar desde la consola.
-Clic en la imagen para abrir el MP4.
+Video de 115 s (1080p, con audio narrado y subtítulos) usando la app real y datos 100 % sintéticos
+(KIN-024, [#30](https://github.com/sebitabravo/kintumed/issues/30), ES3 y ES4). Recorre la guarda anti-PII en vivo,
+el flujo completo P1–P3 (recepción, gestión de cama y despacho atómico en consola), la PWA de la tripulación sin
+señal con sincronización idempotente (`POST /api/sync`), el historial inmutable, los 12 indicadores con supresión
+RNF-12, la exportación XLSX con SHA-256, las cinco factibilidades y la evidencia medida.
+
+- [Ver o descargar el MP4 (1080p, con audio y subtítulos)][video] · [Subtítulos externos (SRT)][subtitulos] · [Video histórico v3 (80 s)][video-v3]
 
 ## Restricciones del proyecto
 
@@ -201,8 +204,10 @@ Ejecute `pnpm verify` (espejo local *fail-closed* de CI: typecheck, lint, cobert
 Apache License 2.0: ver [LICENSE](LICENSE) y [NOTICE](NOTICE). La decisión, sus fuentes y su
 cierre están en [docs/decisiones.md](docs/decisiones.md) (D-16, KIN-000).
 
-[poster]: docs/media/kin-024-v3-poster.jpg
-[video]: docs/media/kin-024-v3-final.mp4
+[poster]: docs/media/kin-024-v4-poster.jpg
+[video]: docs/media/kin-024-v4-final.mp4
+[subtitulos]: docs/media/kin-024-v4.srt
+[video-v3]: docs/media/kin-024-v3-final.mp4
 [supabase]: docs/configuracion-supabase.md#desarrollo-local-supabase-cli-en-docker
 [auth]: docs/configuracion-supabase.md#configuración-de-auth-kin-003
 [cuenta-e2e]: docs/configuracion-supabase.md#cuenta-e2e-de-tripulación-local

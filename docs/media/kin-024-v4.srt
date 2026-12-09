@@ -1,0 +1,271 @@
+1
+00:00:00,100 --> 00:00:01,340
+¿Qué pasa si se cae el
+
+2
+00:00:01,500 --> 00:00:03,340
+internet dentro de una ambulancia?
+
+3
+00:00:03,460 --> 00:00:05,580
+Para nuestro proyecto de título construimos
+
+4
+00:00:05,620 --> 00:00:06,390
+Kintumed:
+
+5
+00:00:06,420 --> 00:00:08,430
+bloquea al instante cualquier dato real
+
+6
+00:00:08,460 --> 00:00:09,350
+de pacientes,
+
+7
+00:00:09,380 --> 00:00:11,190
+reemplaza el papel entre seis roles
+
+8
+00:00:11,220 --> 00:00:13,180
+y sigue funcionando sin señal.
+
+9
+00:00:13,645 --> 00:00:15,765
+Ordenamos todo en tres procesos:
+
+10
+00:00:15,765 --> 00:00:16,735
+recepción y cama,
+
+11
+00:00:16,765 --> 00:00:19,005
+despacho en ruta y cierre auditable.
+
+12
+00:00:19,005 --> 00:00:20,055
+Corre en Astro,
+
+13
+00:00:20,085 --> 00:00:22,495
+una aplicación móvil instalable y Supabase,
+
+14
+00:00:22,525 --> 00:00:24,175
+con doble barrera de seguridad en
+
+15
+00:00:24,205 --> 00:00:25,925
+servidor y base de datos.
+
+16
+00:00:26,195 --> 00:00:27,515
+Arranquemos en la consola.
+
+17
+00:00:27,555 --> 00:00:29,525
+La operadora ingresa la solicitud solo
+
+18
+00:00:29,555 --> 00:00:30,915
+con un código sintético.
+
+19
+00:00:30,915 --> 00:00:32,125
+Si el caso exige cupo,
+
+20
+00:00:32,155 --> 00:00:33,595
+el gestor de cama confirma el
+
+21
+00:00:33,595 --> 00:00:35,795
+destino y el traslado queda programado.
+
+22
+00:00:36,605 --> 00:00:37,695
+En la bandeja en vivo se
+
+23
+00:00:37,725 --> 00:00:40,095
+asignan móvil compatible y tripulación en
+
+24
+00:00:40,125 --> 00:00:41,455
+una sola transacción.
+
+25
+00:00:41,485 --> 00:00:43,175
+Así evitamos la doble reserva y
+
+26
+00:00:43,205 --> 00:00:44,645
+la ficha llega al celular al
+
+27
+00:00:44,765 --> 00:00:45,615
+instante.
+
+28
+00:00:46,270 --> 00:00:46,880
+Ya en ruta,
+
+29
+00:00:46,910 --> 00:00:48,560
+la tripulación abre la ficha lista
+
+30
+00:00:48,590 --> 00:00:49,550
+en su teléfono.
+
+31
+00:00:49,550 --> 00:00:50,670
+Valida el checklist,
+
+32
+00:00:50,670 --> 00:00:52,200
+marca los nueve hitos horarios y
+
+33
+00:00:52,230 --> 00:00:54,280
+registra signos vitales o incidentes con
+
+34
+00:00:54,310 --> 00:00:55,470
+botones amplios.
+
+35
+00:00:56,065 --> 00:00:57,595
+Aquí viene la prueba difícil:
+
+36
+00:00:57,625 --> 00:01:00,075
+cortamos el internet en pleno traslado.
+
+37
+00:01:00,105 --> 00:01:00,995
+No te preocupes,
+
+38
+00:01:01,025 --> 00:01:02,115
+nada se detiene.
+
+39
+00:01:02,145 --> 00:01:02,955
+Cada hito,
+
+40
+00:01:02,985 --> 00:01:04,302
+signo y entrega se guarda en
+
+41
+00:01:04,332 --> 00:01:06,025
+la memoria local del teléfono.
+
+42
+00:01:06,220 --> 00:01:07,500
+Apenas vuelve la señal,
+
+43
+00:01:07,500 --> 00:01:09,630
+todo se sincroniza con identificador único.
+
+44
+00:01:09,660 --> 00:01:11,180
+Aunque se reenvíe un paquete,
+
+45
+00:01:11,180 --> 00:01:12,460
+hay cero duplicados,
+
+46
+00:01:12,460 --> 00:01:14,860
+entrega confirmada y móvil disponible.
+
+47
+00:01:14,920 --> 00:01:16,450
+Lo bueno es que ningún evento
+
+48
+00:01:16,480 --> 00:01:17,090
+se borra:
+
+49
+00:01:17,120 --> 00:01:18,610
+cualquier intento fuera de rol o
+
+50
+00:01:18,640 --> 00:01:20,370
+de estado se rechaza con reversión
+
+51
+00:01:20,400 --> 00:01:21,063
+segura.
+
+52
+00:01:21,093 --> 00:01:23,370
+Jefatura revisa doce indicadores que ocultan
+
+53
+00:01:23,400 --> 00:01:24,370
+grupos pequeños,
+
+54
+00:01:24,400 --> 00:01:26,760
+descarga planillas verificadas y audita cada
+
+55
+00:01:26,760 --> 00:01:28,360
+acceso con doble factor.
+
+56
+00:01:29,170 --> 00:01:31,180
+Evaluamos las cinco factibilidades,
+
+57
+00:01:31,210 --> 00:01:33,180
+con infraestructura piloto a cero pesos,
+
+58
+00:01:33,210 --> 00:01:35,140
+marco legal vigente y cero papel
+
+59
+00:01:35,170 --> 00:01:35,980
+en el flujo.
+
+60
+00:01:36,010 --> 00:01:38,020
+Las pruebas confirman cien en Lighthouse,
+
+61
+00:01:38,050 --> 00:01:40,260
+novecientos veinte milisegundos bajo carga y
+
+62
+00:01:40,290 --> 00:01:42,610
+veintisiete pruebas de seguridad superadas.
+
+63
+00:01:43,250 --> 00:01:44,260
+Coordinación real,
+
+64
+00:01:44,290 --> 00:01:46,740
+trazabilidad completa y cero datos reales
+
+65
+00:01:46,770 --> 00:01:47,620
+expuestos.
+
+66
+00:01:47,650 --> 00:01:49,100
+El siguiente paso es validar el
+
+67
+00:01:49,130 --> 00:01:50,380
+piloto con el hospital;
+
+68
+00:01:50,410 --> 00:01:52,410
+hoy ya puedes probar Kintumed.

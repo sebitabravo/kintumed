@@ -231,4 +231,30 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
 
     expect(await respuesta.text()).not.toContain("KIN-017");
   });
+
+  it("muestra folio de solicitud, buscador y pestañas Activas/Cerradas/Todas en /pwa/atenciones", async () => {
+    adaptadorFat.cargarAtencionesAsignadas.mockResolvedValueOnce({
+      ok: true,
+      atenciones: [
+        { ...FAT_SINTETICA, numero: 10002, solicitudFolio: 10003, estado: "despachada" },
+        { ...FAT_SINTETICA, id: "550e8400-e29b-41d4-a716-446655440099", numero: 10001, solicitudFolio: 10002, estado: "cerrada" },
+      ],
+    });
+    const respuesta = await container.renderToResponse(AtencionesPage, {
+      request: new Request("http://localhost:4321/pwa/atenciones"),
+      locals: {
+        supabase: {},
+        user: { id: ACTOR_ID, rol: "tripulacion", email: "tripulacion@kintumed.local" },
+      } as unknown as App.Locals,
+    });
+    const html = await respuesta.text();
+
+    expect(html).toContain("N.º 10002");
+    expect(html).toContain("Folio N.º 10003");
+    expect(html).toContain("Buscar atención");
+    expect(html).toContain("Activas (1)");
+    expect(html).toContain("Cerradas (1)");
+    expect(html).toContain("Todas (2)");
+    expect(html).toContain('data-grupo-inicial="activas"');
+  });
 });

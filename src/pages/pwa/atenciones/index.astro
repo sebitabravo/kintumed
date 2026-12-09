@@ -58,47 +58,49 @@ const fechaHora = (valor: string | null): string => {
 
     {autorizado && atenciones.length > 0 && (
       <section aria-label="Listado de atenciones" class="space-y-4" data-panel-atenciones data-grupo-inicial={grupoInicial}>
-        <div class={`${TARJETA} grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end`}>
-          <div class="min-w-0 space-y-1">
-            <label for="buscar-atenciones" class={`block ${ETIQUETA_CAMPO}`}>
-              Buscar atención
-            </label>
-            <input
-              id="buscar-atenciones"
-              type="search"
-              data-buscar-atenciones
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="FAT, folio, PAC-0000 o recinto"
-              class={CAMPO}
-            />
+        <div class={`${TARJETA} space-y-3 p-4`}>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="min-w-0 flex-1 space-y-1">
+              <label for="buscar-atenciones" class={`block ${ETIQUETA_CAMPO}`}>
+                Buscar atención
+              </label>
+              <input
+                id="buscar-atenciones"
+                type="search"
+                data-buscar-atenciones
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="FAT, folio, PAC-0000 o recinto"
+                class={CAMPO}
+              />
+            </div>
+            <div role="group" aria-label="Filtrar atenciones por estado" class="flex shrink-0 flex-wrap gap-2">
+              {[
+                { id: "activas", etiqueta: `Activas (${conteoActivas})` },
+                { id: "cerradas", etiqueta: `Cerradas (${conteoCerradas})` },
+                { id: "todas", etiqueta: `Todas (${atenciones.length})` },
+              ].map((tab) => {
+                const activo = tab.id === grupoInicial;
+                return (
+                  <button
+                    type="button"
+                    data-filtro-grupo={tab.id}
+                    aria-pressed={activo ? "true" : "false"}
+                    class:list={[
+                      "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
+                      ANILLO_FOCO,
+                      activo
+                        ? "border-brand bg-brand text-canvas"
+                        : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
+                    ]}
+                  >
+                    {tab.etiqueta}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div role="group" aria-label="Filtrar atenciones por estado" class="flex flex-wrap gap-2">
-            {[
-              { id: "activas", etiqueta: `Activas (${conteoActivas})` },
-              { id: "cerradas", etiqueta: `Cerradas (${conteoCerradas})` },
-              { id: "todas", etiqueta: `Todas (${atenciones.length})` },
-            ].map((tab) => {
-              const activo = tab.id === grupoInicial;
-              return (
-                <button
-                  type="button"
-                  data-filtro-grupo={tab.id}
-                  aria-pressed={activo ? "true" : "false"}
-                  class:list={[
-                    "inline-flex min-h-11 items-center rounded-pill border px-4 text-label font-medium boton-presion",
-                    ANILLO_FOCO,
-                    activo
-                      ? "border-brand bg-brand text-canvas"
-                      : "border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft",
-                  ]}
-                >
-                  {tab.etiqueta}
-                </button>
-              );
-            })}
-          </div>
-          <p aria-live="polite" class="text-caption text-body sm:col-span-2" data-resumen-atenciones>
+          <p aria-live="polite" class="text-caption text-body" data-resumen-atenciones>
             Mostrando {atenciones.length} {atenciones.length === 1 ? "atención" : "atenciones"}.
           </p>
         </div>

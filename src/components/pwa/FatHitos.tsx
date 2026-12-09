@@ -3,7 +3,6 @@ import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
-import Celebracion, { type FaseCelebracion } from "@/components/ui/Celebracion";
 import { emitirToast } from "@/components/ui/toast";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
@@ -109,52 +108,8 @@ export function claseEstadoEnvio(tipo: "error" | "exito"): string {
   return `${AVISO_BASE} ${tipo === "error" ? "bg-alert-background" : "bg-finished-background"}`;
 }
 
-// Pausa antes de cerrarse sola: deja leer la confirmación sin bloquear la ficha (T10b/S4).
-export const DURACION_CELEBRACION_MS = 5000;
-
-/* Gesto de celebración según el hito real (design/hanami/20-celebracion.html): despacho sale por la ruta,
-   entrega y llegada la recorren completa; el resto entra con el gesto de alta. */
-const FASES_CELEBRACION: Record<MilestoneType, FaseCelebracion> = {
-  despacho: "despacho",
-  salida: "alta",
-  recepcion: "alta",
-  transporte: "alta",
-  llegada: "llegada",
-  entrega: "llegada",
-  regreso: "alta",
-  en_base: "alta",
-  disponible: "alta",
-};
-
-export type CelebracionHito = {
-  /** Id del hito confirmado: clave de montaje para que cada envío dispare su propia apertura. */
-  id: string;
-  titulo: string;
-  detalle: string;
-  fase: FaseCelebracion;
-};
-
-/* Celebra el momento en que el usuario completó la acción: el envío queda guardado (pendiente de
-   sincronizar) o confirmado por el servidor. El texto dice la verdad de cada caso. Esta función por
-   sí sola no distingue el origen del envío: la garantía de que reenvíos, replays y remontajes no
-   celebran vive en los llamadores, que la invocan solo desde registrar(), tras la acción del usuario. */
-export function celebracionDeHito(codigo: MilestoneType, respuesta: RespuestaHito): CelebracionHito {
-  const hora = formatearHora(respuesta.ocurridoEn).replace(/\.$/, "");
-  if (respuesta.pendiente) {
-    return {
-      id: respuesta.id,
-      titulo: `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo.`,
-      detalle: `Registrado el ${hora}. Pendiente de sincronizar.`,
-      fase: FASES_CELEBRACION[codigo],
-    };
-  }
-  return {
-    id: respuesta.id,
-    titulo: `Hito ${ETIQUETAS_HITO[codigo]} confirmado.`,
-    detalle: `Registrado el ${hora}.`,
-    fase: FASES_CELEBRACION[codigo],
-  };
-}
+// Duración del resaltado sutil sobre la fila del hito recién registrado (retroalimentación en sitio).
+export const DURACION_RESALTADO_HITO_MS = 900;
 
 type ControlChecklistProps = {
   tipo: TipoChecklist;
@@ -217,7 +172,10 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
   );
 }
 
-type Mensaje = { tipo: "error" | "exito"; texto: string } | null;
+type Mensaje =
+  | { tipo: "error"; texto: string }
+  | { tipo: "exito"; texto: string; hitoPendiente?: MilestoneType }
+  | null;
 
 export type EstadoColaHitos = "abriendo" | "lista" | "fallida" | "sin_lectura";
 
@@ -238,13 +196,12 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
   const [preparaciones, setPreparaciones] = useState(fat.preparaciones);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
-  const [celebracion, setCelebracion] = useState<CelebracionHito | null>(null);
-  // La escena se cierra sola tras la pausa; el temporizador se limpia si la isla se desmonta antes.
+  const [hitoRecienGuardado, setHitoRecienGuardado] = useState<MilestoneType | null>(null);
   useEffect(() => {
-    if (!celebracion) return;
-    const temporizador = setTimeout(() => setCelebracion(null), DURACION_CELEBRACION_MS);
+    if (!hitoRecienGuardado) return;
+    const temporizador = setTimeout(() => setHitoRecienGuardado(null), DURACION_RESALTADO_HITO_MS);
     return () => clearTimeout(temporizador);
-  }, [celebracion]);
+  }, [hitoRecienGuardado]);
   const solicitudSuspendida = fat.solicitudEstado === "suspendida";
   const hitosVisibles = hitos.filter((hito) => Object.hasOwn(ETIQUETAS_HITO, hito.codigo));
   const codigosHito = new Set(hitosVisibles.map((hito) => hito.codigo));
@@ -319,9 +276,15 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         texto: respuesta.pendiente
           ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en este dispositivo: pendiente de sincronizar.`
           : `Hito ${ETIQUETAS_HITO[codigo]} registrado.`,
+        ...(respuesta.pendiente ? { hitoPendiente: codigo } : {}),
       });
-      const festejo = celebracionDeHito(codigo, respuesta);
-      if (festejo) setCelebracion(festejo);
+      setHitoRecienGuardado(codigo);
+      emitirToast(
+        respuesta.pendiente
+          ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en cola local`
+          : `Hito ${ETIQUETAS_HITO[codigo]} registrado`,
+        respuesta.pendiente ? "info" : "exito",
+      );
     } catch {
       setMensaje({ tipo: "error", texto: errorHito });
     } finally {
@@ -334,11 +297,47 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
     .filter((hito) => hito.registrado)
     .map((hito) => ({ codigo: hito.codigo, orden: hito.orden }));
   const ultimoOrden = hitosRegistrados.reduce((mayor, hito) => Math.max(mayor, hito.orden), 0);
+  const totalHitos = hitosVisibles.length || 9;
+  const proporcionHitos = Math.min(1, hitosRegistrados.length / totalHitos);
+  const todosHitosRegistrados = catalogoValido && hitosRegistrados.length >= totalHitos;
+  // Si el hito encolado ya se sincronizó (o se revirtió), el aviso deja de decir «pendiente de sincronizar».
+  const textoMensaje = (() => {
+    if (!mensaje) return null;
+    if (mensaje.tipo === "exito" && mensaje.hitoPendiente) {
+      const hito = hitosVisibles.find((item) => item.codigo === mensaje.hitoPendiente);
+      if (!hito?.registrado) return null;
+      if (!hito.registrado.pendiente) {
+        return `Hito ${ETIQUETAS_HITO[mensaje.hitoPendiente]} sincronizado y registrado.`;
+      }
+    }
+    return mensaje.texto;
+  })();
 
   return (
     <div class="space-y-6" data-testid="fat-hitos">
       <section aria-labelledby="hitos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
-        <h2 id="hitos-titulo" class="text-heading-small font-semibold text-ink">Hitos</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="hitos-titulo" class="text-heading-small font-semibold text-ink">Hitos</h2>
+          {catalogoValido && (
+            <p class="text-label font-medium tabular-nums text-body" data-progreso-hitos-texto>
+              {hitosRegistrados.length} de {totalHitos} hitos
+            </p>
+          )}
+        </div>
+        {catalogoValido && (
+          <div
+            aria-hidden="true"
+            class="mt-3 h-2 w-full overflow-hidden rounded-pill bg-surface-soft"
+          >
+            <div
+              data-progreso-hitos-barra
+              class={`progreso-hitos-relleno h-full w-full origin-left rounded-pill ${
+                todosHitosRegistrados ? "bg-finished-accent" : "bg-brand"
+              }`}
+              style={{ transform: `scaleX(${proporcionHitos})` }}
+            />
+          </div>
+        )}
         {solicitudSuspendida && (
           <p id="hitos-suspension-aviso" class="mt-1 text-label text-body">
             Traslado suspendido: solo se permite la secuencia de regreso, en base y disponible.
@@ -390,20 +389,44 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                           : "No se puede registrar este hito.";
               const razonId = `hito-${hito.orden}-estado`;
               const descripcionId = siguienteHito && registroBloqueado ? "hitos-cola-estado" : razonId;
+              const recienGuardado = hitoRecienGuardado === codigo;
               return (
                 <li
                   key={hito.codigo}
-                  class={`grid min-w-0 gap-2 rounded-control border p-4 sm:grid-cols-[minmax(0,1fr)_auto]
+                  data-recien-guardado={recienGuardado ? "true" : undefined}
+                  class={`grid min-w-0 gap-2 rounded-control border p-4 transition-colors sm:grid-cols-[minmax(0,1fr)_auto]
                       sm:items-center sm:gap-4 ${
-                    puedeRegistrar
-                      ? "border-brand bg-brand-soft"
-                      : hito.registrado
-                        ? "border-hairline bg-surface-soft"
-                        : "border-input-border bg-canvas"
+                    recienGuardado
+                      ? "hito-confirmado border-finished-accent bg-finished-background"
+                      : puedeRegistrar
+                        ? "border-brand bg-brand-soft"
+                        : hito.registrado
+                          ? "border-hairline bg-surface-soft"
+                          : "border-input-border bg-canvas"
                   }`}
                 >
                   <div class="min-w-0">
-                    <h3 class="text-base font-semibold text-ink">{etiqueta}</h3>
+                    <h3 class="flex items-center gap-2 text-base font-semibold text-ink">
+                      {hito.registrado && (
+                        <svg
+                          class="size-5 shrink-0 text-finished-accent"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <circle cx="10" cy="10" r="8.5" stroke="currentColor" stroke-width="1.5" />
+                          <path
+                            d="M6.5 10.3l2.3 2.4 4.7-4.8"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      )}
+                      <span>{etiqueta}</span>
+                    </h3>
                     <p id={razonId} class="mt-1 text-label text-body">{razon}</p>
                   </div>
                   {!hito.registrado && codigo !== "entrega" && (
@@ -432,21 +455,11 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         )}
       </section>
 
-      {mensaje && (
+      {mensaje && textoMensaje && (
         <p class={claseEstadoEnvio(mensaje.tipo)}
           role={mensaje.tipo === "error" ? "alert" : "status"}>
-          {mensaje.texto}
+          {textoMensaje}
         </p>
-      )}
-      {celebracion && (
-        <Celebracion
-          key={celebracion.id}
-          visible
-          titulo={celebracion.titulo}
-          detalle={celebracion.detalle}
-          fase={celebracion.fase}
-          onCerrar={() => setCelebracion(null)}
-        />
       )}
       {ocupado?.startsWith("hito-") && <p role="status" aria-live="polite">Registrando el hito.</p>}
       {ocupado?.startsWith("checklist-") && (

@@ -430,8 +430,19 @@ export default function RegistroSignosIncidente({
               }
             />
             <p id="ayuda-incidente-descripcion" class="text-label text-body">
-              <span class="tabular-nums font-medium text-ink">{descripcionIncidente.trim().length} / 200</span> caracteres
-              (sin contar espacios al inicio y al final). Use solo datos sintéticos: sin RUN ni nombres de personas.
+              <span
+                class={`tabular-nums ${
+                  descripcionIncidente.trim().length > 200
+                    ? "font-semibold text-alert-accent"
+                    : "font-medium text-ink"
+                }`}
+              >
+                {descripcionIncidente.trim().length} / 200
+              </span>{" "}
+              caracteres
+              {descripcionIncidente.trim().length > 200
+                ? " — excede el máximo de 200 caracteres."
+                : " (sin contar espacios al inicio y al final). Use solo datos sintéticos: sin RUN ni nombres de personas."}
             </p>
             {erroresIncidente.descripcion && (
               <p id="error-incidente-descripcion" role="alert" class="text-base font-medium text-ink">

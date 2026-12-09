@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fat } from "@/lib/supabase/fat";
 import FatHitos, {
-  celebracionDeHito,
   cambiarChecklist,
   claseEstadoEnvio,
-  DURACION_CELEBRACION_MS,
+  DURACION_RESALTADO_HITO_MS,
   registrarHito,
   type RegistradorHito,
 } from "./FatHitos";
@@ -135,34 +134,32 @@ const textoNodo = (nodo: unknown): string => {
   return textoNodo((nodo as Nodo).props?.children);
 };
 
-const escenasDeCelebracion = (nodo: unknown): Nodo[] =>
-  buscarNodos(nodo, ({ props }) =>
-    typeof props?.class === "string" && String(props.class).includes("celebracion-escena"));
+const filasRecienGuardadas = (nodo: unknown): Nodo[] =>
+  buscarNodos(nodo, ({ props }) => props?.["data-recien-guardado"] === "true");
 
-const avisosDeCelebracion = (nodo: unknown, titulo: string): Nodo[] =>
-  buscarNodos(nodo, ({ props }) => props?.role === "status")
-    .filter((aviso) => textoNodo(aviso).includes(titulo));
+const barraProgresoHitos = (nodo: unknown): Nodo | undefined =>
+  buscarNodos(nodo, ({ props }) => props?.["data-progreso-hitos-barra"] !== undefined)[0];
 
-/* El disparo vive en el efecto de la isla (T9): recorre para registrarlo, ejecútalo y vuelve a recorrer.
-   Requiere fake timers porque al ejecutar el efecto de FatHitos se agenda el cierre automático. */
-const dispararEscena = (nodo: unknown): Nodo[] => {
-  escenasDeCelebracion(nodo);
-  hooksSimulados.ejecutarEfectos();
-  return escenasDeCelebracion(nodo);
-};
-
-const renderFatHitos = (fat: Fat, registrar?: RegistradorHito): ReturnType<typeof FatHitos> => {
+const renderFatHitos = (
+  fat: Fat,
+  registrar?: RegistradorHito,
+  alRegistrar?: (actualizar: (actual: Fat) => Fat) => void,
+): ReturnType<typeof FatHitos> => {
   hooksSimulados.reiniciar();
-  const elemento = FatHitos({ fat, registrar });
+  const elemento = FatHitos({ fat, registrar, alRegistrar });
   hooksSimulados.fijarBase(hooksSimulados.marca());
   return elemento;
 };
 
 // Monta la isla con estado fresco; re-renderizar con renderFatHitos conserva el estado, como la isla real.
-const montar = (fat: Fat, registrar?: RegistradorHito): ReturnType<typeof FatHitos> => {
+const montar = (
+  fat: Fat,
+  registrar?: RegistradorHito,
+  alRegistrar?: (actualizar: (actual: Fat) => Fat) => void,
+): ReturnType<typeof FatHitos> => {
   hooksSimulados.celdas.clear();
   hooksSimulados.efectos.clear();
-  return renderFatHitos(fat, registrar);
+  return renderFatHitos(fat, registrar, alRegistrar);
 };
 
 const fatSinHitos: Fat = {
@@ -436,219 +433,108 @@ describe("acciones de la FAT", () => {
   });
 });
 
-describe("celebración del envío de hitos (T10b/S4, D-112)", () => {
-  it.each([
-    ["despacho", "despacho"],
-    ["salida", "alta"],
-    ["recepcion", "alta"],
-    ["transporte", "alta"],
-    ["llegada", "llegada"],
-    ["entrega", "llegada"],
-    ["regreso", "alta"],
-    ["en_base", "alta"],
-    ["disponible", "alta"],
-  ] as const)("mapea el hito %s al gesto de celebración %s", (codigo, fase) => {
-    const celebracion = celebracionDeHito(codigo, respuestaServidor(codigo).hito);
-    expect(celebracion?.fase).toBe(fase);
+describe("progreso funcional y confirmación en sitio al registrar hitos", () => {
+  it("inicia en 0 de 9 hitos con barra en cero cuando aún no hay registros", () => {
+    const elemento = montar(fatSinHitos);
+    expect(textoNodo(elemento)).toContain("0 de 9 hitos");
+    expect(barraProgresoHitos(elemento)?.props?.style).toEqual({ transform: "scaleX(0)" });
+    expect(filasRecienGuardadas(elemento)).toHaveLength(0);
   });
 
-  it("deriva los textos en español de datos ya presentes: etiqueta del catálogo y hora local", () => {
-    const celebracion = celebracionDeHito("entrega", respuestaServidor("entrega").hito);
-    expect(celebracion?.titulo).toBe("Hito Entrega confirmado.");
-    expect(celebracion?.detalle).toMatch(/^Registrado el .+\.$/);
-    expect(celebracion?.detalle).not.toMatch(/\.\.$/);
-  });
-
-  it("dice la verdad de un envío guardado en el dispositivo: pendiente, nunca «confirmado»", () => {
-    const celebracion = celebracionDeHito("salida", {
-      id: respuestaServidor("salida").hito.id,
-      tipoHito: "salida",
-      ocurridoEn: respuestaServidor("salida").hito.ocurridoEn,
-      pendiente: true,
-    });
-    expect(celebracion?.titulo).toBe("Hito Salida guardado en este dispositivo.");
-    expect(celebracion?.detalle).toMatch(/^Registrado el .+\. Pendiente de sincronizar\.$/);
-    expect(celebracion?.titulo).not.toContain("confirmado");
-    expect(celebracion?.detalle).not.toContain("confirmado");
-  });
-
-  it("celebra una sola vez un envío exitoso, con la fase del hito real y rol de estado", async () => {
+  it("muestra el progreso vivo de 9 hitos y avanza la barra sin renderizar bloques decorativos", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
       new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
     ));
     try {
       const elemento = montar(fatConHitoRegistrado);
-      expect(escenasDeCelebracion(elemento)).toHaveLength(0);
-      await pulsar(elemento, "Registrar salida");
+      expect(textoNodo(elemento)).toContain("1 de 9 hitos");
+      expect(filasRecienGuardadas(elemento)).toHaveLength(0);
+      expect(barraProgresoHitos(elemento)).toBeDefined();
 
+      await pulsar(elemento, "Registrar salida");
       const trasEnvio = renderFatHitos(fatConHitoRegistrado);
-      const escenas = dispararEscena(trasEnvio);
-      expect(escenas).toHaveLength(1);
-      expect(escenas[0].props?.["data-fase"]).toBe("alta");
-      expect(avisosDeCelebracion(trasEnvio, "Hito Salida confirmado.")).toHaveLength(1);
+      expect(textoNodo(trasEnvio)).toContain("2 de 9 hitos");
+      expect(textoNodo(trasEnvio)).toContain("Hito Salida registrado.");
+      expect(filasRecienGuardadas(trasEnvio)).toHaveLength(1);
+      // Sin caja decorativa que empuje el layout.
+      expect(
+        buscarNodos(trasEnvio, ({ props }) =>
+          typeof props?.class === "string" && String(props.class).includes("celebracion-escena")),
+      ).toHaveLength(0);
+
+      hooksSimulados.ejecutarEfectos();
+      vi.advanceTimersByTime(DURACION_RESALTADO_HITO_MS);
+      expect(filasRecienGuardadas(renderFatHitos(fatConHitoRegistrado))).toHaveLength(0);
     } finally {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });
 
-  it("celebra el despacho con su gesto propio al confirmar el servidor", async () => {
+  it("dice la verdad cuando el hito queda guardado en cola local pendiente de sincronizar", async () => {
     vi.useFakeTimers();
     const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
-      ...respuestaServidor("despacho").hito,
+      ...respuestaServidor("salida").hito,
+      pendiente: true,
     });
     try {
-      const elemento = montar(fatSinHitos, registrarEnCola);
-      await pulsar(elemento, "Registrar despacho");
+      const elemento = montar(fatConHitoRegistrado, registrarEnCola);
+      await pulsar(elemento, "Registrar salida");
 
-      const trasEnvio = renderFatHitos(fatSinHitos, registrarEnCola);
-      const escenas = dispararEscena(trasEnvio);
-      expect(escenas).toHaveLength(1);
-      expect(escenas[0].props?.["data-fase"]).toBe("despacho");
+      const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
+      expect(textoNodo(trasEnvio)).toContain("Hito Salida guardado en este dispositivo: pendiente de sincronizar.");
+      expect(filasRecienGuardadas(trasEnvio)).toHaveLength(1);
+      // Al remontar la isla sin acción nueva (replay), no vuelve a resaltar la fila.
+      expect(filasRecienGuardadas(montar(fatConHitoRegistrado, registrarEnCola))).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("no celebra cuando el envío termina en error y conserva la franja literal", async () => {
+  it("actualiza el aviso al instante cuando el hito encolado se sincroniza en el servidor", async () => {
+    let fatControlada = fatConHitoRegistrado;
+    const alRegistrar = (actualizar: (actual: Fat) => Fat): void => {
+      fatControlada = actualizar(fatControlada);
+    };
+    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
+      ...respuestaServidor("salida").hito,
+      pendiente: true,
+    });
+
+    const elemento = montar(fatControlada, registrarEnCola, alRegistrar);
+    await pulsar(elemento, "Registrar salida");
+
+    const mientrasPendiente = renderFatHitos(fatControlada, registrarEnCola, alRegistrar);
+    expect(textoNodo(mientrasPendiente)).toContain(
+      "Hito Salida guardado en este dispositivo: pendiente de sincronizar.",
+    );
+
+    // La cola vacía reconcilia la FAT y quita `pendiente`: el aviso deja de decir «pendiente de sincronizar».
+    fatControlada = {
+      ...fatControlada,
+      hitos: fatControlada.hitos.map((hito) =>
+        hito.codigo === "salida" && hito.registrado
+          ? { ...hito, registrado: { id: hito.registrado.id, ocurridoEn: hito.registrado.ocurridoEn } }
+          : hito,
+      ),
+    };
+    const trasSincronizar = renderFatHitos(fatControlada, registrarEnCola, alRegistrar);
+    expect(textoNodo(trasSincronizar)).toContain("Hito Salida sincronizado y registrado.");
+    expect(textoNodo(trasSincronizar)).not.toContain("pendiente de sincronizar");
+  });
+
+  it("no resalta ninguna fila cuando el envío falla y conserva el aviso de error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("No se pudo registrar el hito.")));
     try {
       const elemento = montar(fatConHitoRegistrado);
       await pulsar(elemento, "Registrar salida");
 
       const trasError = renderFatHitos(fatConHitoRegistrado);
-      expect(escenasDeCelebracion(trasError)).toHaveLength(0);
+      expect(filasRecienGuardadas(trasError)).toHaveLength(0);
       expect(textoNodo(trasError)).toContain(
         "No se pudo registrar el hito. Recargue la ficha para intentarlo nuevamente.",
       );
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("celebra el envío guardado en el dispositivo con la verdad de su estado (S4)", async () => {
-    vi.useFakeTimers();
-    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
-      ...respuestaServidor("salida").hito,
-      pendiente: true,
-    });
-    try {
-      const elemento = montar(fatConHitoRegistrado, registrarEnCola);
-      expect(escenasDeCelebracion(elemento)).toHaveLength(0);
-      await pulsar(elemento, "Registrar salida");
-
-      const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
-      const escenas = dispararEscena(trasEnvio);
-      expect(escenas).toHaveLength(1);
-      expect(escenas[0].props?.["data-fase"]).toBe("alta");
-      expect(avisosDeCelebracion(trasEnvio, "Hito Salida guardado en este dispositivo.")).toHaveLength(1);
-      expect(textoNodo(trasEnvio)).toContain("pendiente de sincronizar.");
-      expect(textoNodo(trasEnvio)).not.toContain("Hito Salida confirmado.");
-      expect(registrarEnCola).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("la escena del envío en vivo no se duplica al re-renderizar ni reaparece al remontar (replay)", async () => {
-    vi.useFakeTimers();
-    const registrarEnCola: RegistradorHito = vi.fn().mockResolvedValue({
-      ...respuestaServidor("salida").hito,
-      pendiente: true,
-    });
-    try {
-      const elemento = montar(fatConHitoRegistrado, registrarEnCola);
-      await pulsar(elemento, "Registrar salida");
-
-      const trasEnvio = renderFatHitos(fatConHitoRegistrado, registrarEnCola);
-      expect(dispararEscena(trasEnvio)).toHaveLength(1);
-      // Un re-render o efecto posterior sin acción nueva no añade una segunda escena.
-      expect(dispararEscena(trasEnvio)).toHaveLength(1);
-      // La reconciliación de la cola remonta la isla (replay): sin acción del usuario no hay escena.
-      expect(escenasDeCelebracion(montar(fatConHitoRegistrado, registrarEnCola))).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("reemplaza la escena anterior sin duplicarla cuando otro envío celebra", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(respuestaServidor("despacho")), { status: 201 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 })));
-    try {
-      const elemento = montar(fatSinHitos);
-      await pulsar(elemento, "Registrar despacho");
-      const trasDespacho = renderFatHitos(fatSinHitos);
-      expect(dispararEscena(trasDespacho)).toHaveLength(1);
-
-      await pulsar(trasDespacho, "Registrar salida");
-      const trasSalida = renderFatHitos(fatSinHitos);
-      const escenas = dispararEscena(trasSalida);
-      expect(escenas).toHaveLength(1);
-      expect(escenas[0].props?.["data-fase"]).toBe("alta");
-      expect(avisosDeCelebracion(trasSalida, "Hito Salida confirmado.")).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("se cierra sola tras la pausa de la escena y con su control de al menos 44 px", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
-    ));
-    try {
-      const elemento = montar(fatConHitoRegistrado);
-      await pulsar(elemento, "Registrar salida");
-
-      const conCelebracion = renderFatHitos(fatConHitoRegistrado);
-      const cerrar = botones(conCelebracion).find(({ props }) => textoNodo(props?.children) === "Cerrar");
-      expect(cerrar).toBeDefined();
-      expect(String(cerrar!.props!.class).split(/\s+/)).toContain("min-h-11");
-
-      hooksSimulados.ejecutarEfectos();
-      vi.advanceTimersByTime(DURACION_CELEBRACION_MS);
-      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("se cierra con su control sin esperar la pausa", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
-    ));
-    try {
-      const elemento = montar(fatConHitoRegistrado);
-      await pulsar(elemento, "Registrar salida");
-
-      const conCelebracion = renderFatHitos(fatConHitoRegistrado);
-      const cerrar = botones(conCelebracion).find(({ props }) => textoNodo(props?.children) === "Cerrar");
-      await (cerrar!.props!.onClick as () => void)();
-      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(0);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("no celebra al reordenar o remontar la lista: la escena es solo del envío en vivo", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(respuestaServidor("salida")), { status: 201 }),
-    ));
-    try {
-      const elemento = montar(fatConHitoRegistrado);
-      await pulsar(elemento, "Registrar salida");
-      expect(escenasDeCelebracion(renderFatHitos(fatConHitoRegistrado))).toHaveLength(1);
-
-      const reordenada: Fat = {
-        ...fatConHitoRegistrado,
-        hitos: [...fatConHitoRegistrado.hitos].reverse(),
-      };
-      expect(escenasDeCelebracion(montar(reordenada))).toHaveLength(0);
     } finally {
       vi.unstubAllGlobals();
     }

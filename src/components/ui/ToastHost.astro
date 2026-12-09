@@ -1,6 +1,7 @@
 ---
-// Host flotante de confirmaciones breves (sin desplazar el layout). En móvil vive sobre la Bottom Tab Bar;
-// en escritorio en la esquina inferior derecha. Respeta prefers-reduced-motion.
+// Host flotante de confirmaciones breves estilo TCO (sin desplazar el layout).
+// En móvil vive sobre la Bottom Tab Bar; en escritorio en la esquina inferior derecha.
+// Usa tokens de DESIGN.md con contraste AA y respeta prefers-reduced-motion.
 ---
 
 <div
@@ -15,15 +16,34 @@
     hidden
     role="status"
     data-toast-mensaje
-    class="toast-flotante pointer-events-auto max-w-sm rounded-pill border border-hairline bg-navy px-4 py-2.5
-        text-label font-medium text-navy-text sombra-suave"
-  ></p>
+    data-tono="exito"
+    class="toast-flotante pointer-events-auto inline-flex max-w-sm items-center gap-2 rounded-pill px-4 py-2.5
+        text-label font-medium sombra-suave"
+  >
+    <svg
+      data-toast-icono
+      class="size-4 shrink-0"
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M4.5 10.5l3.5 3.5 7.5-8"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    <span data-toast-texto></span>
+  </p>
 </div>
 
 <script>
   import { EVENTO_TOAST, type DetalleToast } from "@/components/ui/toast";
 
-  const DURACION_TOAST_MS = 3200;
+  const DURACION_TOAST_MS = 2600;
 
   if (document.documentElement.dataset.toastInstalado !== "1") {
     document.documentElement.dataset.toastInstalado = "1";
@@ -33,12 +53,16 @@
       const detalle = (evento as CustomEvent<DetalleToast>).detail;
       const mensaje = detalle?.mensaje?.trim();
       const nodo = document.querySelector<HTMLElement>("[data-toast-mensaje]");
-      if (!mensaje || !nodo) return;
+      const texto = nodo?.querySelector<HTMLElement>("[data-toast-texto]");
+      if (!mensaje || !nodo || !texto) return;
 
       if (temporizador) clearTimeout(temporizador);
+      nodo.dataset.visible = "false";
       nodo.dataset.tono = detalle.tono ?? "exito";
-      nodo.textContent = mensaje;
+      texto.textContent = mensaje;
       nodo.hidden = false;
+      // Reinicia el keyframe de entrada/salida si llega un nuevo aviso mientras el anterior sigue visible.
+      void nodo.offsetWidth;
       nodo.dataset.visible = "true";
 
       temporizador = setTimeout(() => {

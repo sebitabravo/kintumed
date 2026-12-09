@@ -655,32 +655,31 @@ dialog::backdrop {
    en JavaScript; la isla solo pasa data-fase de "reposo" a la fase confirmada. La ruta se recorre con
    offset-path, la única forma de seguir una curva; el resto de las fases anima opacity y transform. */
 .celebracion-escena {
-  width: 585px;
-  height: 370px;
+  width: 520px;
+  height: 128px;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-surface);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--radius-control);
+  background: linear-gradient(180deg, var(--color-canvas) 0%, var(--color-washi) 100%);
 }
 
-/* Escalado proporcional por tramos: preserva la geometría 585×370 para que offset-path coincida con svg.ruta. */
-@media (max-width: 640px) {
+/* Escalado proporcional por tramos: preserva la geometría 520×128 para que offset-path coincida con svg.ruta. */
+@media (max-width: 600px) {
   .celebracion-escena {
-    zoom: 0.56;
+    zoom: 0.68;
   }
 }
 
 @media (max-width: 420px) {
   .celebracion-escena {
-    zoom: 0.48;
+    zoom: 0.56;
   }
 }
 
 @media (max-width: 350px) {
   .celebracion-escena {
-    zoom: 0.42;
+    zoom: 0.48;
   }
 }
 
@@ -691,12 +690,26 @@ dialog::backdrop {
   height: 100%;
 }
 
+.celebracion-escena .ruta-banda {
+  fill: none;
+  stroke: var(--color-surface-soft);
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+
 .celebracion-escena .ruta-linea {
   fill: none;
-  stroke: var(--color-input-border);
-  stroke-width: 6;
+  stroke: var(--color-brand);
+  stroke-opacity: 0.35;
+  stroke-width: 2.5;
   stroke-linecap: round;
-  stroke-dasharray: 1 16;
+  stroke-dasharray: 2 10;
+}
+
+.celebracion-escena .nodo-origen-aro {
+  fill: var(--color-brand-soft);
+  stroke: var(--color-brand);
+  stroke-width: 2;
 }
 
 .celebracion-escena .nodo-origen {
@@ -707,6 +720,13 @@ dialog::backdrop {
   fill: var(--color-brand);
 }
 
+.celebracion-escena .nodo-destino-marca {
+  fill: none;
+  stroke: var(--color-canvas);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
 .celebracion-escena .halo-destino {
   fill: var(--color-finished-background);
   stroke: var(--color-finished-accent);
@@ -714,9 +734,9 @@ dialog::backdrop {
   opacity: 0;
 }
 
-/* El halo de llegada se enciende al final del recorrido: retraso CSS tras 1,4 s + ma, solo opacity. */
+/* El halo de llegada se enciende al final del recorrido: retraso CSS tras 1,5 s + ma, solo opacity. */
 .celebracion-escena[data-fase="llegada"] .halo-destino {
-  animation: aparecer-halo var(--motion-base) var(--ease-standard) calc(1.4s + var(--motion-ma)) both;
+  animation: aparecer-halo var(--motion-base) var(--ease-standard) calc(1.5s + var(--motion-ma)) both;
 }
 
 @keyframes aparecer-halo {
@@ -769,13 +789,13 @@ dialog::backdrop {
   position: absolute;
   left: 0;
   top: 0;
-  width: 76px;
-  height: 42px;
+  width: 68px;
+  height: 38px;
   color: var(--color-ink);
   opacity: 0;
-  offset-path: path("M63.848 303.798H169.103C283.713 303.798 241.611 84.798 367.916 84.798H447.848");
-  offset-rotate: 0deg;
-  offset-anchor: 50% 100%;
+  offset-path: path("M 52 92 C 165 92, 205 46, 315 46 C 385 46, 415 72, 468 72");
+  offset-rotate: auto;
+  offset-anchor: 50% 92%;
   offset-distance: 0%;
 }
 
@@ -824,40 +844,59 @@ dialog::backdrop {
   fill: var(--color-brand);
 }
 
-/* Fases del disparo: alta entra, despacho sale por la ruta y llegada la recorre completa. Duraciones de la
-   maqueta (1,1 s y 1,4 s) sin token: moverlas a tokens de movimiento queda pendiente para T11. */
+/* Todas las fases animan la ambulancia sobre la curva real para confirmar visualmente el avance. */
 .celebracion-escena[data-fase="alta"] .ambulancia {
-  animation: ambulancia-alta 1.1s var(--ease-standard) var(--motion-ma) both;
+  animation: ambulancia-alta 1.6s var(--ease-standard) var(--motion-ma) both;
 }
 
 .celebracion-escena[data-fase="despacho"] .ambulancia {
-  animation: ambulancia-despacho 1.4s cubic-bezier(0.5, 0, 0.75, 0) var(--motion-ma) both;
+  animation: ambulancia-despacho 1.5s cubic-bezier(0.35, 0, 0.25, 1) var(--motion-ma) both;
 }
 
 .celebracion-escena[data-fase="llegada"] .ambulancia {
-  animation: ambulancia-llegada 1.4s var(--ease-standard) var(--motion-ma) both;
+  animation: ambulancia-llegada 1.6s var(--ease-standard) var(--motion-ma) both;
 }
 
-@keyframes ambulancia-alta {
+.celebracion-escena[data-fase]:not([data-fase="reposo"]) .ambulancia .luz-a {
+  animation: baliza-pulso 420ms ease-in-out 4 alternate;
+}
+
+.celebracion-escena[data-fase]:not([data-fase="reposo"]) .ambulancia .luz-b {
+  animation: baliza-pulso 420ms ease-in-out 210ms 4 alternate;
+}
+
+@keyframes baliza-pulso {
   from {
-    opacity: 0;
-    transform: translateX(-180px);
-  }
-  30% {
-    opacity: 1;
+    opacity: 0.35;
   }
   to {
     opacity: 1;
-    transform: none;
+  }
+}
+
+@keyframes ambulancia-alta {
+  0% {
+    opacity: 0;
+    offset-distance: 0%;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    offset-distance: 66%;
   }
 }
 
 @keyframes ambulancia-despacho {
   0% {
-    opacity: 1;
+    opacity: 0;
     offset-distance: 0%;
   }
-  80% {
+  12% {
+    opacity: 1;
+  }
+  82% {
     opacity: 1;
   }
   100% {
@@ -1106,5 +1145,10 @@ dialog::backdrop {
   .celebracion-escena[data-fase="llegada"] .halo-destino {
     animation: none;
     opacity: 1;
+  }
+
+  .celebracion-escena .ambulancia .luz-a,
+  .celebracion-escena .ambulancia .luz-b {
+    animation: none;
   }
 }

@@ -52,50 +52,60 @@ export default function Celebracion({ visible, titulo, detalle, fase, onCerrar }
       role="status"
     >
       <div class="flex max-w-full justify-center overflow-hidden">
-      <div class="celebracion-escena" data-fase={disparada ?? "reposo"}>
-        <svg class="ruta" viewBox="55 155 585 370" aria-hidden="true" focusable="false">
-          <path
-            class="ruta-linea"
-            d="M118.848 458.798H224.103C338.713 458.798 296.611 239.798 422.916 239.798H532.848"
-          />
-          <circle class="nodo-origen" cx="119.348" cy="459.298" r="26" />
-          <circle class="halo-destino" cx="560" cy="240" r="62" />
-          <path class="nodo-destino" d="M517.211 173.289L633.4 239.135L518.281 306.835L517.211 173.289Z" />
-        </svg>
-        <svg class="ambulancia" viewBox="0 0 76 42" aria-hidden="true" focusable="false">
-          <rect class="luz-a" x="12" y="2" width="9" height="5" rx="2" />
-          <rect class="luz-b" x="24" y="2" width="9" height="5" rx="2" />
-          <path class="carroceria" d="M7 8h39v24H4V11a3 3 0 0 1 3-3z" />
-          <path class="carroceria" d="M46 14h12.5l9.5 9v9H46z" />
-          <path class="ventana" d="M50 18h7l6 6H50z" />
-          <path class="simbolo" d="M11 27c6 0 4-10 11-10h10" />
-          <circle class="simbolo-nodo" cx="11" cy="27" r="2.5" />
-          <path class="simbolo-nodo" d="M33 14l5 3-5 3z" />
-          <circle class="rueda" cx="17" cy="33" r="6" />
-          <circle class="cubo" cx="17" cy="33" r="2" />
-          <circle class="rueda" cx="56" cy="33" r="6" />
-          <circle class="cubo" cx="56" cy="33" r="2" />
-        </svg>
+        <div class="celebracion-escena" data-fase={disparada ?? "reposo"}>
+          <svg class="ruta" viewBox="0 0 520 128" aria-hidden="true" focusable="false">
+            <path
+              class="ruta-banda"
+              d="M 52 92 C 165 92, 205 46, 315 46 C 385 46, 415 72, 468 72"
+            />
+            <path
+              class="ruta-linea"
+              d="M 52 92 C 165 92, 205 46, 315 46 C 385 46, 415 72, 468 72"
+            />
+            <circle class="nodo-origen-aro" cx="52" cy="92" r="10" />
+            <circle class="nodo-origen" cx="52" cy="92" r="4" />
+            <circle class="halo-destino" cx="468" cy="72" r="24" />
+            <circle class="nodo-destino" cx="468" cy="72" r="12" />
+            <path class="nodo-destino-marca" d="M 468 66 V 78 M 462 72 H 474" />
+          </svg>
+          <svg class="ambulancia" viewBox="0 0 76 42" aria-hidden="true" focusable="false">
+            <rect class="luz-a" x="12" y="2" width="9" height="5" rx="2" />
+            <rect class="luz-b" x="24" y="2" width="9" height="5" rx="2" />
+            <path class="carroceria" d="M7 8h39v24H4V11a3 3 0 0 1 3-3z" />
+            <path class="carroceria" d="M46 14h12.5l9.5 9v9H46z" />
+            <path class="ventana" d="M50 18h7l6 6H50z" />
+            <path class="simbolo" d="M11 27c6 0 4-10 11-10h10" />
+            <circle class="simbolo-nodo" cx="11" cy="27" r="2.5" />
+            <path class="simbolo-nodo" d="M33 14l5 3-5 3z" />
+            <circle class="rueda" cx="17" cy="33" r="6" />
+            <circle class="cubo" cx="17" cy="33" r="2" />
+            <circle class="rueda" cx="56" cy="33" r="6" />
+            <circle class="cubo" cx="56" cy="33" r="2" />
+          </svg>
+        </div>
       </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 space-y-0.5">
+          <p class="flex items-center gap-2 text-base font-semibold text-ink">
+            <svg
+              class={`check-sutil${disparada ? " activo" : ""}`}
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="10" cy="10" r="8.5" />
+              <path d="M6 10.5l2.8 2.8L14.2 7.6" />
+            </svg>
+            <span>{titulo}</span>
+          </p>
+          {detalle && <p class="pl-7 text-label text-body">{detalle}</p>}
+        </div>
+        {onCerrar && (
+          <button type="button" class={`${BOTON_SECUNDARIO} shrink-0`} onClick={onCerrar}>
+            Cerrar
+          </button>
+        )}
       </div>
-      <p class="flex min-h-11 items-center gap-2 text-base font-semibold text-ink">
-        <svg
-          class={`check-sutil${disparada ? " activo" : ""}`}
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="10" cy="10" r="8.5" />
-          <path d="M6 10.5l2.8 2.8L14.2 7.6" />
-        </svg>
-        <span>{titulo}</span>
-      </p>
-      {detalle && <p class="text-base text-body">{detalle}</p>}
-      {onCerrar && (
-        <button type="button" class={BOTON_SECUNDARIO} onClick={onCerrar}>
-          Cerrar
-        </button>
-      )}
     </div>
   );
 }

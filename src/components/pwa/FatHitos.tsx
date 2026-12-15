@@ -2,7 +2,7 @@ import { TIEMPO_MAXIMO_SYNC_MS } from "@/lib/sync/constantes";
 import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
-import { AVISO_BASE, BOTON_PRIMARIO, BOTON_SECUNDARIO, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, TARJETA } from "@/components/ui/clases";
 import { emitirToast } from "@/components/ui/toast";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
@@ -98,9 +98,19 @@ function textoHitoRegistrado(ocurridoEn: string, pendiente = false): string {
     : `Hito registrado el ${hora}.`;
 }
 
+const CHECKLIST_BASE =
+  `inline-flex min-h-12 w-full select-none touch-manipulation items-center justify-center gap-3 rounded-pill px-5
+    py-2 text-center text-base font-semibold boton-presion active:scale-[0.97] ${ANILLO_FOCO}`;
+
+const CHECKLIST_SIN_MARCAR =
+  `${CHECKLIST_BASE} border border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft`;
+
+const CHECKLIST_MARCADO =
+  `${CHECKLIST_BASE} border-2 border-brand bg-brand-soft text-brand-strong hover:border-brand-strong`;
+
 const CHECKLIST_DISABLED =
-  `inline-flex min-h-11 items-center justify-center rounded-control border border-input-border bg-surface-soft
-    px-4 text-base font-medium text-body cursor-not-allowed`;
+  `inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-pill border-input-border bg-surface-soft
+    px-5 py-2 text-center text-base font-medium text-body cursor-not-allowed ${ANILLO_FOCO}`;
 
 // Franja del resultado del envío (aviso base con su tono): éxito usa el fondo de finalizado y el error
 // el de alerta; el texto ya lleva el estado literal, así que el color no es el único portador.
@@ -147,18 +157,37 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
         aria-busy={ocupado}
         disabled={deshabilitado}
         onClick={cambiar}
-        class={`${deshabilitado ? CHECKLIST_DISABLED : BOTON_SECUNDARIO} rounded-control w-full justify-between gap-3 p-3 text-left ${
-          !deshabilitado && item.marcado ? "border-brand bg-brand-soft" : ""
-        }`}
+        class={
+          deshabilitado
+            ? `${CHECKLIST_DISABLED} ${item.marcado ? "border-2" : "border"}`
+            : item.marcado
+              ? CHECKLIST_MARCADO
+              : CHECKLIST_SIN_MARCAR
+        }
       >
         <span class="min-w-0 break-words">{item.nombre}</span>
-        <span class="shrink-0 text-label font-medium text-body">
+        <span
+          class={`shrink-0 text-label ${
+            deshabilitado
+              ? "font-medium text-body"
+              : item.marcado
+                ? "font-semibold text-brand-strong"
+                : "font-medium text-muted"
+          }`}
+        >
           {estadoTexto}
         </span>
       </button>
       <span class="solo-imprimir text-label text-ink">{`${item.nombre}: ${estadoTexto}`}</span>
       {estado !== "cerrada" && (
-        <p id={razonId} class="mt-1 text-label text-body no-imprimir">
+        <p
+          id={razonId}
+          class={
+            error || (!vigente && !item.marcado)
+              ? "mt-1 text-label text-body no-imprimir"
+              : "sr-only no-imprimir"
+          }
+        >
           {error
             ? errorChecklist
             : !vigente && !item.marcado

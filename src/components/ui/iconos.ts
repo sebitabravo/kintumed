@@ -7,6 +7,7 @@ export type NombreIcono =
   | "salir"
   | "menu"
   | "cerrar"
+  | "flecha-izquierda"
   | "flecha-derecha"
   | "reloj"
   | "edificio"

@@ -9,7 +9,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
-import { obtenerRutaInicioPorRol } from "@/middleware";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json",
@@ -186,7 +186,7 @@ export const POST: APIRoute = async (context) => {
 
   context.cookies?.delete(COOKIE_RECUPERACION, { path: "/" });
   // El middleware vuelve a exigir el código si la sesión queda aal1; aquí solo se evita el salto intermedio.
-  const redirectUrl = tieneFactorVerificado(autenticado.factors) ? "/login/mfa" : obtenerRutaInicioPorRol(rol);
+  const redirectUrl = tieneFactorVerificado(autenticado.factors) ? "/login/mfa" : rutaVistaInicial(rol);
   if (esJson) {
     return new Response(JSON.stringify({ ok: true, redirectUrl }), { status: 200, headers: JSON_HEADERS });
   }

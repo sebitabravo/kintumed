@@ -8,7 +8,7 @@ import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloque
 import { direccionCliente } from "@/lib/supabase/auditoria";
 import { auditarSegundoFactor, authNoDisponible, leerClaveHmacAuditoria } from "@/lib/supabase/mfa";
 import { COOKIE_RECUPERACION, validarSelloRecuperacion } from "@/lib/supabase/sello-recuperacion";
-import { obtenerRutaInicioPorRol } from "@/middleware";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
 
 const MAX_BYTES_CODIGO = 4 * 1024;
 
@@ -31,7 +31,7 @@ export const POST: APIRoute = async (context) => {
 
   const enRecuperacion = Boolean(locals.sesionRecuperacion) ||
     validarSelloRecuperacion(context.cookies?.get(COOKIE_RECUPERACION)?.value, usuario.id);
-  const destinoFinal = enRecuperacion ? "/cuenta/clave?recuperacion=1" : obtenerRutaInicioPorRol(usuario.rol);
+  const destinoFinal = enRecuperacion ? "/cuenta/clave?recuperacion=1" : rutaVistaInicial(usuario.rol);
 
   if (!segundoFactorPendiente(locals.mfa ?? SIN_MFA)) return context.redirect(destinoFinal);
 

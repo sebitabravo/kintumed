@@ -393,6 +393,17 @@ describe("acciones de la FAT", () => {
     expect(clasesMarcado).not.toContain("border-input-border");
   });
 
+  it("mantiene la altura mínima del checklist al deshabilitarse para que la lista no salte al guardar", () => {
+    const alturasMinimas = (fat: Fat): string[][] => botones(montar(fat))
+      .filter(({ props }) => props?.role === "checkbox")
+      .map(({ props }) => String(props?.class).split(/\s+/).filter((clase) => clase.startsWith("min-h-")));
+
+    const habilitados = alturasMinimas(fatConChecklists);
+
+    expect(habilitados).toHaveLength(4);
+    expect(alturasMinimas({ ...fatConChecklists, estado: "cerrada" })).toEqual(habilitados);
+  });
+
   it("envía el hito siguiente al endpoint de la atención con hora e id del dispositivo", async () => {
     const solicitar = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ok: true,

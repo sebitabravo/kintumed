@@ -99,7 +99,7 @@ function textoHitoRegistrado(ocurridoEn: string, pendiente = false): string {
 }
 
 const CHECKLIST_BASE =
-  `inline-flex min-h-12 w-full select-none touch-manipulation items-center justify-center gap-3 rounded-pill px-5
+  `inline-flex min-h-11 w-full select-none touch-manipulation items-center justify-center gap-3 rounded-pill px-5
     py-2 text-center text-base font-semibold boton-presion active:scale-[0.97] ${ANILLO_FOCO}`;
 
 const CHECKLIST_SIN_MARCAR =

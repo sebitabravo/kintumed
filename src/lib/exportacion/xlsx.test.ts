@@ -144,6 +144,19 @@ describe("serializarXlsx", () => {
     expect(resumen).toMatch(/<c r="B4"[^>]*><f>SUM\(B2:B3\)<\/f><v>2<\/v><\/c>/);
   });
 
+  it("queda lista para imprimir: horizontal, una hoja de ancho y encabezado repetido", () => {
+    for (const [nombre, xml] of zip) {
+      if (!nombre.startsWith("xl/worksheets/")) continue;
+      expect(xml, nombre).toContain('<pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/>');
+      // El orden de los elementos es parte del esquema: fuera de lugar, Excel ofrece reparar el archivo.
+      const orden = ["<sheetPr>", "<sheetViews>", "<cols>", "<sheetData>", "<pageMargins", "<pageSetup", "<headerFooter>"];
+      const posiciones = orden.map((etiqueta) => xml.indexOf(etiqueta));
+      expect(posiciones.every((posicion) => posicion >= 0)).toBe(true);
+      expect(posiciones).toEqual([...posiciones].sort((a, b) => a - b));
+    }
+    expect(zip.get("xl/workbook.xml")).toContain(`<definedName name="_xlnm.Print_Titles" localSheetId="0">`);
+  });
+
   it("es reproducible byte a byte", () => {
     expect(Buffer.from(serializarXlsx(hojas)).equals(Buffer.from(bytes))).toBe(true);
   });

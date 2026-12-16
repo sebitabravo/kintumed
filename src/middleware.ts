@@ -232,7 +232,8 @@ async function resolverAcceso(context: APIContext, next: MiddlewareNext): Promis
     return context.redirect(segundoFactorPendiente(mfa) ? "/login/mfa" : destinoTrasMfa(usuario.rol));
   }
 
-  if (esRutaPublica(context.url.pathname)) {
+  // Vercel fija el estado 404 de una dirección inexistente: una redirección desde aquí llega como página en blanco.
+  if (esRutaPublica(context.url.pathname) || (context.routePattern === "/404" && !esApi)) {
     return next();
   }
 

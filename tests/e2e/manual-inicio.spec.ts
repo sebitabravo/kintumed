@@ -74,3 +74,37 @@ test("la pestaña tocada se marca antes de que responda el servidor", async ({ p
   liberar();
   await expect(page).toHaveURL(/\/cuenta$/);
 });
+
+test("la pantalla cambia al tocar, con su título, y el contenido llega visible", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+  let liberar = (): void => undefined;
+  const espera = new Promise<void>((resolver) => { liberar = resolver; });
+  await page.route("**/cuenta", async (ruta) => {
+    await espera;
+    await ruta.continue();
+  });
+  // Se mide dentro del intercambio: es el primer cuadro que ve la persona.
+  await page.evaluate(() => {
+    document.addEventListener("astro:after-swap", () => {
+      const bloques = Array.from(document.querySelectorAll("main .bloque, main [data-entrar]"));
+      document.body.dataset.opacidades = bloques.map((bloque) => getComputedStyle(bloque).opacity).join();
+    });
+  });
+
+  await page.locator("[data-barra-movil]").getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page.locator("[data-esqueleto]")).toBeVisible();
+  await expect(page.locator("[data-esqueleto-titulo]")).toHaveText("Mi cuenta");
+  await expect(page.locator("#contenido")).toHaveAttribute("aria-busy", "true");
+  liberar();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
+  await expect(page.locator("[data-esqueleto]")).toBeHidden();
+  await expect(page.locator("#contenido")).not.toHaveAttribute("aria-busy");
+  expect(await page.evaluate(() => document.body.dataset.opacidades)).toMatch(/^1(,1)*$/);
+});
+
+test("una dirección inexistente muestra la página 404 también sin sesión", async ({ page }) => {
+  const respuesta = await page.goto("/no-existe");
+  expect(respuesta?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
+});

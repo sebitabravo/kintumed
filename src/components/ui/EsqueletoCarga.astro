@@ -1,0 +1,28 @@
+---
+// Silueta de la próxima pantalla: aparece al tocar un enlace, con el título si ya se conoce, para que la app no
+// parezca detenida en la anterior. ConsolaLayout la muestra y el intercambio de página la elimina.
+---
+
+<div
+  hidden
+  data-esqueleto
+  class="no-imprimir fixed inset-y-0 right-0 left-0 z-20 overflow-hidden bg-washi"
+>
+  <p role="status" class="sr-only" data-esqueleto-aviso></p>
+  <div aria-hidden="true" class="mx-auto w-full max-w-6xl space-y-6 px-4 pt-6 sm:px-6 lg:px-10 lg:py-8">
+    <div hidden data-esqueleto-cola class="esqueleto-barra h-9 w-56 rounded-pill"></div>
+    <div class="space-y-3">
+      <p hidden data-esqueleto-titulo class="text-heading-large font-semibold text-ink"></p>
+      <div data-esqueleto-sin-titulo class="esqueleto-barra h-7 w-3/5 max-w-sm rounded-control"></div>
+      <div class="esqueleto-barra h-4 w-4/5 max-w-lg rounded-control"></div>
+    </div>
+    {[0, 1, 2].map(() => (
+      <div class="space-y-4 rounded-surface border border-hairline bg-canvas p-5">
+        <div class="esqueleto-barra h-5 w-2/5 rounded-control"></div>
+        <div class="esqueleto-barra h-4 w-full rounded-control"></div>
+        <div class="esqueleto-barra h-4 w-3/4 rounded-control"></div>
+        <div class="esqueleto-barra h-11 w-36 rounded-pill"></div>
+      </div>
+    ))}
+  </div>
+</div>

@@ -7,6 +7,7 @@
 3. [Alcance y fuera de alcance](#alcance-y-fuera-de-alcance)
 4. [Dependencias y responsable de decisión](#dependencias-y-responsable-de-decisión)
 5. [Criterios de aceptación](#criterios-de-aceptación)
+   - [Antecedentes revisados](#antecedentes-revisados)
    - [Comparación con las alternativas](#comparación-con-las-alternativas)
    - [Innovación demostrada en el prototipo](#innovación-demostrada-en-el-prototipo)
    - [Potencial declarado sin evidencia](#potencial-declarado-sin-evidencia)
@@ -45,6 +46,26 @@ que la descripción del flujo la representa. El docente debe validar el alcance 
 revisar el argumento para EA5 y dejar constancia del resultado y la fecha. Ninguna de esas revisiones se da por hecha.
 
 ## Criterios de aceptación
+
+### Antecedentes revisados
+
+Búsqueda en internet del 16-dic-2026. Solo se citan textos que se pudieron leer en su fuente. Es una revisión acotada,
+no sistemática: no permite afirmar que no exista otro sistema igual.
+
+| Antecedente | Qué informa la fuente | Relación con Kintumed |
+|---|---|---|
+| Plataforma de la UGCC, Minsal ([BioBioChile, 18-ene-2026][bbcl]) | Coordina traslados de pacientes estabilizados con un software en uso desde 2010. Los traslados efectivos promedian 11 % en la última década. La Contraloría observó en 2022 que un módulo funciona solo como bitácora. El reemplazo iniciado en 2020 se detuvo en 2022. | Cada acción es un evento con actor y hora que no se puede editar. Kintumed no ve camas reales ni está conectado a la UGCC. |
+| Gestión de camas SIGICAM, Chile ([Medwave, 2022][medwave]) | Implementado en tres hospitales, con solicitud, asignación, traslado y egreso. La adopción se reportó como positiva. No presenta cifras de impacto. | Alcance distinto: camas dentro del hospital. Kintumed sigue el viaje. Comparten la brecha de medir el impacto. |
+| Fichas electrónicas en ambulancias, EE. UU. y Canadá ([Landman y otros, 2012][landman]) | Entrevistas a 23 líderes de 20 agencias. Problemas: costo, mala interfaz, cobertura móvil e integración con hospitales. La mayoría imprimía copias para el traspaso. | Cola sin conexión para hitos, signos, entrega e incidentes; FAT autocompletada e imprimible (D-134). La integración queda fuera de alcance (ADR-06). |
+| Traslados entre hospitales, EE. UU. ([Henry y otros, 2024][henry]) | Encuesta a 141 médicos y 17 entrevistas. Coordinar exige muchas llamadas y no hay información previa de camas. Los centros de traslado redujeron el trabajo administrativo. | Registra cada intento de cupo en el historial de la solicitud. La consulta del cupo ocurre fuera del sistema. |
+
+Límites de estas fuentes: el 11 % proviene de la Subsecretaría de Redes Asistenciales según el reportaje, que no define
+cómo se calcula. Los estudios extranjeros describen otros sistemas de salud. Ninguno evaluó a Kintumed.
+
+[bbcl]: https://www.biobiochile.cl/especial/bbcl-investiga/noticias/articulos/2026/01/18/el-prevenible-costo-de-la-ley-de-urgencia-las-fallas-por-las-que-fonasa-paga-millones-a-privados.shtml
+[medwave]: https://www.medwave.cl/enfoques/comunicacionesbreves/2618.html
+[landman]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3293855/
+[henry]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11418862/
 
 ### Comparación con las alternativas
 

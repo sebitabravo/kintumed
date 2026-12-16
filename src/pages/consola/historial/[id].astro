@@ -61,6 +61,9 @@ const estadoDistinto = Boolean(
 
 <ConsolaLayout title="Historial de la solicitud">
   <div data-entrar class="mx-auto max-w-4xl space-y-6">
+    {historial && (
+      <EncabezadoImpresion titulo="Historial de la solicitud" folio={`N.º ${historial.solicitud.folio}`} />
+    )}
     <EncabezadoPagina
       titulo="Historial de la solicitud"
       descripcion={DESCRIPCION}
@@ -86,10 +89,6 @@ const estadoDistinto = Boolean(
       </Aviso>
     ) : historial ? (
       <>
-        <EncabezadoImpresion
-          titulo="Historial de la solicitud"
-          folio={`N.º ${historial.solicitud.folio}`}
-        />
         <div class="no-imprimir flex justify-end">
           <BotonImprimir />
         </div>

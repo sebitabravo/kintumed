@@ -14,7 +14,7 @@ const { titulo, descripcion } = Astro.props;
     <h1 class="titulo-revela text-heading-large font-semibold text-ink">
       <span data-revelar class="inline-block">{titulo}</span>
     </h1>
-    {descripcion && <p class="max-w-2xl text-base text-body">{descripcion}</p>}
+    {descripcion && <p class="no-imprimir max-w-2xl text-base text-body">{descripcion}</p>}
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <slot />

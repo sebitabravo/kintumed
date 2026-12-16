@@ -15,10 +15,17 @@ const estiloDeEncabezado = (columna: EncabezadoHoja): number => 1 + RELLENOS.ind
 /** Estilo de la fila TOTAL: va justo después de los estilos de encabezado. */
 const ESTILO_TOTAL = RELLENOS.length + 1;
 const COLUMNA_CANTIDAD = columnaLetra(ENCABEZADOS_HOJA_EXPORTACION.indexOf("CANTIDAD") + 1);
+const COLUMNA_BASE = columnaLetra(ENCABEZADOS_HOJA_EXPORTACION.indexOf("BASE QUE EJECUTA TRASLADO") + 1);
 const NOMBRE_HOJA_RESUMEN = "RESUMEN";
 
 const NS_HOJA = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+// Impresión: carta horizontal, todo el ancho en una hoja y encabezado repetido en cada página.
+const AJUSTE_PAGINA = "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>";
+const PIE_PAGINA =
+  '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/>' +
+  '<pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+  "<headerFooter><oddFooter>&amp;LKintumed - &amp;A&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter>";
 const TIPO_HOJA = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 
 // eslint-disable-next-line no-control-regex
@@ -68,7 +75,7 @@ function filaEncabezadoXml(): string {
   const celdas = ENCABEZADOS_HOJA_EXPORTACION.map((columna, i) =>
     celdaXml(`${columnaLetra(i + 1)}1`, columna, { estilo: estiloDeEncabezado(columna) }),
   ).join("");
-  return `<row r="1" ht="45" customHeight="1">${celdas}</row>`;
+  return `<row r="1" ht="76" customHeight="1">${celdas}</row>`;
 }
 
 function filaDatosXml(indiceFila: number, hoja: HojaConteoExportacion["filas"][number]): string {
@@ -86,22 +93,29 @@ function hojaXml(hoja: HojaConteoExportacion): string {
   const filas = [filaEncabezadoXml(), ...hoja.filas.map((fila, i) => filaDatosXml(i + 2, fila))];
   const ultimaFila = hoja.filas.length + 1;
   let filtro = "";
+  let avisos = "";
   if (hoja.filas.length > 0) {
     const total = hoja.filas.reduce((suma, fila) => suma + Number(fila["CANTIDAD"]), 0);
     const ref = `${COLUMNA_CANTIDAD}${ultimaFila + 1}`;
+    // Las celdas intermedias existen solo para que el borde del total cruce toda la fila.
+    const vacias = ENCABEZADOS_HOJA_EXPORTACION.slice(1, -1).map((_, i) => columnaLetra(i + 2));
     const formula = `SUM(${COLUMNA_CANTIDAD}2:${COLUMNA_CANTIDAD}${ultimaFila})`;
     filas.push(
       `<row r="${ultimaFila + 1}">${celdaXml(`A${ultimaFila + 1}`, "TOTAL", { estilo: ESTILO_TOTAL })}` +
+        vacias.map((letra) => celdaXml(`${letra}${ultimaFila + 1}`, "", { estilo: ESTILO_TOTAL })).join("") +
         `${celdaXml(ref, String(total), { estilo: ESTILO_TOTAL, formula })}</row>`,
     );
+    // La base es un código: sin esto Excel la marca en verde como «número guardado como texto».
+    avisos = `<ignoredErrors><ignoredError sqref="${COLUMNA_BASE}2:${COLUMNA_BASE}${ultimaFila}" ` +
+      `numberStoredAsText="1"/></ignoredErrors>`;
     filtro = `<autoFilter ref="A1:${columnaLetra(ENCABEZADOS_HOJA_EXPORTACION.length)}${ultimaFila}"/>`;
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${NS_HOJA}">
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>
+${AJUSTE_PAGINA}<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="15"/>
 <cols>${columnas}</cols>
-<sheetData>${filas.join("")}</sheetData>${filtro}
+<sheetData>${filas.join("")}</sheetData>${filtro}${PIE_PAGINA}${avisos}
 </worksheet>`;
 }
 
@@ -136,12 +150,17 @@ function hojaResumenXml(resumen: ResumenExportacion): string {
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${NS_HOJA}">
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>
+${AJUSTE_PAGINA}<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="15"/>
 <cols>${columnas}</cols>
-<sheetData>${filaEncabezado}${filasMes.join("")}<row r="${filaTotal}">${celdaXml(`A${filaTotal}`, "TOTAL", { estilo: ESTILO_TOTAL })}${celdasTotal.join("")}</row></sheetData>
+<sheetData>${filaEncabezado}${filasMes.join("")}<row r="${filaTotal}">${celdaXml(`A${filaTotal}`, "TOTAL", { estilo: ESTILO_TOTAL })}${celdasTotal.join("")}</row></sheetData>${PIE_PAGINA}
 </worksheet>`;
 }
+
+const lado = (nombre: string, estilo: string): string =>
+  `<${nombre} style="${estilo}"><color rgb="FFB4B7C9"/></${nombre}>`;
+const BORDE_CELDA = `<border>${["left", "right", "top", "bottom"].map((n) => lado(n, "thin")).join("")}<diagonal/></border>`;
+const BORDE_TOTAL = `<border><left/><right/><top style="medium"><color rgb="FF000000"/></top><bottom/><diagonal/></border>`;
 
 function estilosXml(): string {
   const rellenos = RELLENOS.map(
@@ -149,15 +168,15 @@ function estilosXml(): string {
   ).join("");
   const formatos = RELLENOS.map(
     (_, i) =>
-      `<xf numFmtId="0" fontId="1" fillId="${i + 2}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`,
+      `<xf numFmtId="0" fontId="1" fillId="${i + 2}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`,
   ).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="${NS_HOJA}">
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="${RELLENOS.length + 2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${rellenos}</fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${BORDE_CELDA}${BORDE_TOTAL}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="${RELLENOS.length + 2}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${formatos}<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellXfs count="${RELLENOS.length + 2}"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>${formatos}<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"/></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 }
@@ -269,9 +288,14 @@ ${relsHojas}
   const sheets = hojas
     .map((hoja, i) => `<sheet name="${escaparXml(hoja.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
     .join("");
+  const titulosImpresion = hojas
+    .map((hoja, i) =>
+      `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${escaparXml(hoja.nombre)}'!$1:$1</definedName>`)
+    .join("");
   const libro = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="${NS_HOJA}" xmlns:r="${NS_REL}">
 <sheets>${sheets}</sheets>
+<definedNames>${titulosImpresion}</definedNames>
 </workbook>`;
 
   const texto = (contenido: string): Uint8Array => Buffer.from(contenido, "utf8");

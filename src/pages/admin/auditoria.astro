@@ -77,7 +77,7 @@ const enlaceCsv = `/api/admin/auditoria?${paramsCsv.toString()}`;
 ---
 
 <ConsolaLayout title="Auditoría de accesos">
-  <div data-entrar class="space-y-6">
+  <div data-entrar class="impresion-apaisada space-y-6">
     <EncabezadoImpresion
       titulo="Auditoría de accesos"
       folio={filtros?.desde || filtros?.hasta ? `Rango: ${filtros.desde ?? "inicio"} a ${filtros.hasta ?? "hoy"}` : "Sin rango fijo"}

@@ -14,7 +14,7 @@ const enlace = (destino: number): string => {
 };
 ---
 
-<nav aria-label="Paginación" class="flex flex-wrap items-center justify-between gap-3">
+<nav aria-label="Paginación" class="no-imprimir flex flex-wrap items-center justify-between gap-3">
   <p class="text-label tabular-nums text-body">Página {pagina} de {totalPaginas}</p>
   <div class="flex flex-wrap gap-2">
     {totalPaginas > 2 && pagina > 2 && (

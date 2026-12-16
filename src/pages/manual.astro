@@ -50,11 +50,11 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
   <div data-entrar class="space-y-6 py-6">
     <EncabezadoPagina titulo={TITULO_MANUAL} descripcion={PROPOSITO_MANUAL} />
     <p class="text-base text-body">{CONVENCIONES_MANUAL}</p>
-    <p>
+    <p class="no-imprimir">
       <a class={BOTON_SECUNDARIO} href="/" data-volver-inicio>Volver al inicio</a>
     </p>
 
-    <details class={`${TARJETA} p-4 lg:hidden`}>
+    <details class={`no-imprimir ${TARJETA} p-4 lg:hidden`}>
       <summary
         class={`resumen-plegable flex min-h-11 cursor-pointer items-center justify-between gap-3 text-base
           font-semibold text-ink ${ANILLO_FOCO}`}
@@ -128,7 +128,7 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
       </nav>
 
       <div class="space-y-6">
-        <section class={`${TARJETA} space-y-2 p-4 sm:p-5`} aria-labelledby="titulo-busqueda-manual">
+        <section class={`no-imprimir ${TARJETA} space-y-2 p-4 sm:p-5`} aria-labelledby="titulo-busqueda-manual">
           <h2 id="titulo-busqueda-manual" class="text-label font-semibold text-body">Búsqueda rápida</h2>
           <label class={ETIQUETA_CAMPO} for="busqueda-manual">Buscar en el manual</label>
           <input

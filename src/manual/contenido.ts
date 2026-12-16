@@ -5,7 +5,6 @@
 // Idioma: español neutro y formal, con trato de usted («presione», «seleccione»).
 
 import { USER_ROLES, type UserRole } from "../db/enums.ts";
-import { AVISO_NO_CLINICO } from "../lib/aviso.ts";
 
 export interface ErrorComunManual {
   situacion: string;
@@ -1013,7 +1012,7 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
     id: "limites-piloto",
     titulo: "Límites del piloto y datos",
     roles: TODOS_LOS_ROLES,
-    parrafo: AVISO_NO_CLINICO,
+    parrafo: "Conozca qué datos puede registrar y para qué no debe usar Kintumed durante el piloto.",
     pasos: [
       "Use solo códigos sintéticos para el paciente, por ejemplo «PAC-0001». Nunca escriba nombre ni RUT.",
       "No use Kintumed para decidir atenciones clínicas. El piloto no reemplaza los sistemas del hospital.",

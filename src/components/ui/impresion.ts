@@ -1,4 +1,4 @@
-// Impresión de registros (RF-21, D-122). El aviso no clínico viaja en BaseLayout y no se oculta aquí.
+// Impresión de registros.
 const SELECTOR_BOTON = "[data-imprimir]";
 const SELECTOR_FECHA = "[data-fecha-impresion]";
 // Un documento recibe los oyentes una sola vez, aunque el módulo se evalúe de nuevo.

@@ -778,7 +778,7 @@ Roles: Operadora, Gestor de cama, Tripulación, Jefatura, Administrador, Auditor
 
 ### Para qué sirve
 
-Piloto académico con datos sintéticos: no reemplaza los sistemas del hospital ni toma decisiones clínicas.
+Conozca qué datos puede registrar y para qué no debe usar Kintumed durante el piloto.
 
 ### Paso a paso
 

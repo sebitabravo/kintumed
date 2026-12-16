@@ -45,7 +45,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RF-18 · Indicadores agregados | Parcial | `indicadores-kin026.spec.ts`; `kpi.test.ts` (integración). Brecha: KPI-P2, P3, S1, S2, S3 y S6 con fuente externa (D-108) |
 | RF-19 · Exportación estadística | Cumple | `exportacion-kin027.spec.ts` |
 | RF-20 · Escenarios de prueba reproducibles | Cumple | `scripts/seed/generar-casos.test.ts`; `seed.test.ts` (integración) |
-| RF-21 · Aviso no clínico | Cumple (D-122) | `aviso.test.ts` y `AvisoNoClinico.test.ts`. Restituido por D-122, que revierte D-26: el aviso se muestra en todas las vistas |
+| RF-21 · Aviso no clínico | Obsoleto (D-138) | Franja retirada por indicación de la comisión. Los límites de uso siguen en `/manual` |
 | RF-22 · Usuarios sintéticos, roles y revocación | Parcial | `admin-usuarios.test.ts` (integración); `admin-kin028.spec.ts`. Brecha: un token ya emitido sigue válido hasta 1 h (D-61) |
 | RF-23 · Destino externo a la red local | Cumple | `gestion-cama.test.ts` (integración, recinto tipo «clinica» como destino) |
 | RF-24 · Quién recibe la entrega | Cumple | `entrega.spec.ts`; `entrega-sync.test.ts` (integración). Receptor sintético (D-14) |
@@ -89,7 +89,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RNF-15 · Idempotencia: reenvío sin filas nuevas | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
 | RNF-16 · Uso táctil (objetivos ≥ 44 px) | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
 
-**Revisión RF y RNF (5-dic-2026):** RF: 37 Cumple · 4 Parcial · 1 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
+**Revisión RF y RNF (16-dic-2026):** RF: 36 Cumple · 4 Parcial · 2 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
 verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
 
 ### Alcance de la evidencia atribuida

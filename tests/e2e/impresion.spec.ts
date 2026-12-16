@@ -1,8 +1,7 @@
-// Impresión del historial y de la FAT (RF-21, D-122). El papel conserva el encabezado de impresión y el aviso
-// no clínico; la navegación, los controles y los estados de red no se imprimen. Datos sintéticos (PAC-900033).
+// Impresión del historial y de la FAT. El papel conserva el encabezado de impresión; la navegación, los controles
+// y los estados de red no se imprimen. Datos sintéticos (PAC-900033).
 import pg from "pg";
 import { expect, test, type Page } from "@playwright/test";
-import { AVISO_NO_CLINICO } from "../../src/lib/aviso";
 import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
 
 const PACIENTE_CODIGO = "PAC-900033";
@@ -96,7 +95,7 @@ test.afterAll(async () => {
 
 test.describe("impresión del historial de la solicitud", () => {
   for (const ancho of ANCHOS_PANTALLA) {
-    test(`imprime sin navegación y conserva encabezado y aviso a ${ancho} px`, async ({ page }) => {
+    test(`imprime sin navegación y conserva el encabezado a ${ancho} px`, async ({ page }) => {
       await abrirEnImpresion(page, ancho);
       await iniciarSesion(page, operadora.correo, operadora.clave);
       await page.goto(`/consola/historial/${solicitudId}`);
@@ -114,8 +113,7 @@ test.describe("impresión del historial de la solicitud", () => {
       await expect(page.locator(".solo-imprimir").first()).toBeVisible();
       await expect(page.locator(".solo-imprimir").getByText("Kintumed", { exact: true })).toBeVisible();
       await expect(page.locator("[data-fecha-impresion]")).toHaveText(FORMATO_FECHA_IMPRESION);
-      await expect(page.getByRole("note")).toBeVisible();
-      await expect(page.getByRole("note")).toContainText(AVISO_NO_CLINICO);
+      await expect(page.getByText("Piloto académico")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Historial de la solicitud" })).toBeVisible();
     });
   }
@@ -139,7 +137,7 @@ test.describe("impresión del historial de la solicitud", () => {
 });
 
 test.describe("impresión de la ficha de atención", () => {
-  test("la FAT impresa conserva encabezado, aviso e hitos y oculta formularios y navegación", async ({ page }) => {
+  test("la FAT impresa conserva encabezado e hitos y oculta formularios y navegación", async ({ page }) => {
     await iniciarSesion(page, tripulacion.correo, tripulacion.clave);
     await page.goto(`/pwa/atenciones/${atencion.id}`);
     await expect(page.getByRole("heading", { name: `FAT N.º ${atencion.numero_fat}` })).toBeVisible();
@@ -155,7 +153,7 @@ test.describe("impresión de la ficha de atención", () => {
     }
     await expect(page.locator(".solo-imprimir").getByText(`FAT N.º ${atencion.numero_fat}`)).toBeVisible();
     await expect(page.locator("[data-fecha-impresion]")).toHaveText(FORMATO_FECHA_IMPRESION);
-    await expect(page.getByRole("note")).toContainText(AVISO_NO_CLINICO);
+    await expect(page.getByText("Piloto académico")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Hitos" })).toBeVisible();
 
     for (const lista of ["Documentos de salida", "Aseo y seguridad"]) {

@@ -134,7 +134,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-119 | `lighthouse` + `chrome-launcher` (dev). | RNF-08 e Informe 2. | [Dueño, 2026-11-24](#d-119) |
 | D-120 | Clave 11 vigente; 3, 5 y 8 inactivas. | Ajuste parcial de D-31. | [Digitación de la unidad](#d-120) |
 | D-121 | Cuatro escrituras y lecturas directas por PostgREST pasan solo por RPC o quedan fuera del rol. | Pruebas adversariales previas a la defensa. | [Dueño, 2026-12-04](#d-121) |
-| D-122 | Vuelve el aviso no clínico (RF-21) en toda vista; revierte D-26. | RF-21 es Must y sostiene el argumento ético. | [Dueño, 2026-12-05](#d-122) |
+| D-122 | **Revertida por D-138 (16-dic-2026).** Vuelve el aviso no clínico (RF-21) en toda vista; revierte D-26. | RF-21 es Must y sostiene el argumento ético. | [Dueño, 2026-12-05](#d-122) |
 | D-123 | CP-14 se informa como no cumplido frente al 0 % nominal; el SLA operativo es ≤ 0,05 %. | Ráfagas `EOF` de la plataforma, sin errores de aplicación. | [Dueño, 2026-12-05](#d-123) |
 | D-124 | El piloto opera solo con producción; no hay staging. | Una sola base gratuita; staging duplicaba el mantenimiento. | [Dueño, 2026-12-05](#d-124) |
 | D-125 | «Primeros pasos» por rol en la vista inicial, solo presentacional. | Incorporar usuarios nuevos sin un entorno demo aparte. | [Dueño, 2026-12-05](#d-125) |
@@ -150,6 +150,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-135 | Alta opcional de edad y previsión sintéticas. | Anexo E; sin datos reales. | [Dueño, 2026-12-06](#d-135) |
 | D-136 | Recuperación por correo. | SMTP prod lo configura el dueño. | [Dueño, 2026-12-06](#d-136) |
 | D-137 | Marca origen papel; conserva hora de digitalización. | Informe 2, RB-01/04. | [Dueño, 2026-12-06](#d-137) |
+| D-138 | Se retira la franja del aviso no clínico (RF-21) de toda vista y de la impresión; revierte D-122. | La comisión pidió quitarla para que la aplicación se vea lo más real posible. | [Dueño, 2026-12-16](#d-138) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -556,7 +557,7 @@ uso real de la unidad con el riesgo, y es fácil de ajustar en `src/lib/sesion/i
 
 El historial de una solicitud y la FAT tienen «Imprimir registro» (`window.print()`) y estilos `@media print`: se
 ocultan el menú, los formularios y los botones, y el papel muestra el folio o el número de FAT, la fecha de impresión
-y el aviso no clínico (RF-21, D-122). No hay ruta nueva: el historial ya muestra solo lo que cada rol puede leer
+y, hasta D-138, el aviso no clínico. No hay ruta nueva: el historial ya muestra solo lo que cada rol puede leer
 según la Tabla 20.
 
 ### D-135
@@ -590,6 +591,17 @@ la conserva para auditoría e idempotencia. `recibida_en` y `creada_en` siguen u
 digitalizar: no se pide ni se inventa una hora de papel, no se reconstruyen eventos previos y no se reutiliza
 `via_ingreso` como indicador. El flujo sigue limitado a casos sintéticos y no habilita uso clínico ni datos reales
 (G0 pendiente).
+
+### D-138
+
+La comisión pidió quitar la franja «Piloto académico con datos sintéticos: no reemplaza los sistemas del hospital ni
+toma decisiones clínicas.», para que la aplicación se vea lo más real posible. El dueño lo comunicó en el chat el
+16-dic-2026. Se elimina de la consola, la PWA, el login, el manual y los registros impresos.
+
+RF-21 es Must en el Informe 1 y el Informe 2 (§5.1.6) afirma que el aviso es permanente: queda obsoleto por esta
+decisión y anotado en la fe de erratas. Cambia la presentación, no el alcance: siguen vigentes los datos solo
+sintéticos, la prohibición de uso clínico y la falta de conexión al hospital (G0 pendiente). Los límites de uso se
+mantienen en `/manual`, y los formularios conservan su ayuda de no ingresar datos reales.
 
 ## Aclaraciones por resolver
 

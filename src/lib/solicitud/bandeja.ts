@@ -416,12 +416,27 @@ function desfaseMinutos(instante: Date): number {
   return (comoUtc - instante.getTime()) / 60_000;
 }
 
+function fechaChileDeMs(ms: number): string {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Santiago",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(ms));
+  const valor = (tipo: string): string => partes.find((parte) => parte.type === tipo)?.value ?? "";
+  return `${valor("year")}-${valor("month")}-${valor("day")}`;
+}
+
 // El filtro de fechas se interpreta en el día calendario de Chile, no en UTC.
 export function inicioDiaChile(fecha: string): string {
   const [ano, mes, dia] = fecha.split("-").map(Number) as [number, number, number];
   const medianocheUtc = Date.UTC(ano, mes - 1, dia);
   let instante = medianocheUtc - desfaseMinutos(new Date(medianocheUtc)) * 60_000;
   instante = medianocheUtc - desfaseMinutos(new Date(instante)) * 60_000;
+  // En la transición a horario de verano (00:00 → 01:00 CLST), la segunda pasada retrocede a 23:00 del día previo.
+  for (let paso = 0; paso < 3 && fechaChileDeMs(instante) < fecha; paso += 1) {
+    instante += 3_600_000;
+  }
   return new Date(instante).toISOString();
 }
 

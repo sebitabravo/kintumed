@@ -39,6 +39,7 @@ export const esquemaEntregaSync = z
           ctx.addIssue({ code: "custom", message: "La observación no debe incluir nombres de personas ni RUN." });
         }
       })
+      .transform((valor) => (valor === "" ? undefined : valor))
       .optional(),
   })
   .strict()

@@ -21,8 +21,12 @@ const NS_HOJA = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const TIPO_HOJA = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_XML_PROHIBIDO = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
 function escaparXml(texto: string): string {
   return texto
+    .replace(CONTROL_XML_PROHIBIDO, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

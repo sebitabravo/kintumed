@@ -210,10 +210,18 @@ export function evaluarEntradaSync(
     if (!payload.ok) {
       return { ok: false, status: 422, codigo: payload.codigo };
     }
-    // El RPC debe recibir la descripción recortada por el esquema, no el texto bruto.
-    eventosValidados.push(
-      payload.operacion.clase === "incidente" ? { ...evento, datos: payload.operacion.datos } : evento,
-    );
+    // La RPC recibe los datos normalizados del esquema (sin espacios sobrantes ni claves opcionales vacías).
+    if (payload.operacion.clase === "incidente") {
+      eventosValidados.push({ ...evento, datos: payload.operacion.datos });
+    } else if (payload.operacion.clase === "entrega") {
+      const { observacion, ...resto } = payload.operacion.datos;
+      eventosValidados.push({
+        ...evento,
+        datos: observacion ? { ...resto, observacion } : resto,
+      });
+    } else {
+      eventosValidados.push(evento);
+    }
   }
 
   return { ok: true, eventos: eventosValidados };
@@ -251,10 +259,11 @@ export function traducirErrorSync(error: {
 }): { status: number; codigo: string } {
   const mensaje = error.message ?? "";
   if (error.code === "42501") {
-    return {
-      status: 403,
-      codigo: mensaje === "usuario_no_coincide" ? "usuario_no_coincide" : "rol_no_autorizado",
-    };
+    const codigo =
+      mensaje === "usuario_no_coincide" || mensaje === "dispositivo_ajeno"
+        ? mensaje
+        : "rol_no_autorizado";
+    return { status: 403, codigo };
   }
   if (error.code === "22P02") return { status: 422, codigo: "dato_invalido" };
   if (error.code === "P0002" && ERRORES_NO_ENCONTRADO.has(mensaje)) {

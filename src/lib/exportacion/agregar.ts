@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { contarDiasHabiles } from "../kpi/filtros.js";
 import {
   ENCABEZADOS_CSV_EXPORTACION,
   ENCABEZADOS_HOJA_EXPORTACION,
@@ -153,30 +154,12 @@ export function contarFilasDatos(hojas: readonly HojaConteoExportacion[]): numbe
   return hojas.reduce((total, hoja) => total + hoja.filas.length, 0);
 }
 
-/** Días hábiles entre el día siguiente a `hasta` y `generadoEn` (zona Chile, lun–vie). */
+/** Días hábiles entre el día siguiente a `hasta` y `generadoEn` (zona Chile, incluye feriados fijos). */
 export function diasHabilesDesdeCierrePeriodo(
   hasta: string,
   generadoEn: Date,
 ): number {
-  const [ano, mes, dia] = hasta.split("-").map(Number) as [number, number, number];
-  let cursor = new Date(Date.UTC(ano, mes - 1, dia + 1));
-  const finPartes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Santiago",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(generadoEn);
-  const finY = Number(finPartes.find((p) => p.type === "year")?.value);
-  const finM = Number(finPartes.find((p) => p.type === "month")?.value);
-  const finD = Number(finPartes.find((p) => p.type === "day")?.value);
-  const finUtc = Date.UTC(finY, finM - 1, finD);
-  let dias = 0;
-  while (cursor.getTime() <= finUtc) {
-    const dw = cursor.getUTCDay();
-    if (dw >= 1 && dw <= 5) dias += 1;
-    cursor = new Date(cursor.getTime() + 86_400_000);
-  }
-  return dias;
+  return contarDiasHabiles(hasta, generadoEn.toISOString());
 }
 
 export type ResumenMensual = { mes: string; total: number; porClave: Record<number, number> };

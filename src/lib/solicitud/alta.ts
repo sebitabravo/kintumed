@@ -46,7 +46,7 @@ export const esquemaAltaSolicitud = z.object({
     .max(18)
     .refine((ids) => new Set(ids).size === ids.length, "Requerimientos repetidos")
     .default([]),
-});
+}).strict();
 
 export type AltaSolicitud = z.infer<typeof esquemaAltaSolicitud>;
 

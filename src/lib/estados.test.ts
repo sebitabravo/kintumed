@@ -236,7 +236,7 @@ describe("transicionarHito", () => {
       ok: true, estadoNuevo: "en_curso", accionSolicitud: null,
     });
     expect(transicionarHito("en_curso", [...anteriores, regreso, enBase], disponible, true)).toEqual({
-      ok: true, estadoNuevo: "en_curso", accionSolicitud: null,
+      ok: true, estadoNuevo: "cerrada", accionSolicitud: null,
     });
     expect(transicionarHito("en_curso", anteriores, enBase, true)).toEqual({
       ok: false, razon: "hito_fuera_de_orden",

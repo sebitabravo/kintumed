@@ -117,9 +117,11 @@ describe("validarRangoExportacion", () => {
 });
 
 describe("diasHabilesDesdeCierrePeriodo", () => {
-  it("cuenta solo días hábiles desde el día siguiente al cierre", () => {
+  it("cuenta solo días hábiles desde el día siguiente al cierre y excluye feriados chilenos", () => {
     const hasta = "2026-11-30";
     const viernes = new Date("2026-12-04T12:00:00.000Z");
     expect(diasHabilesDesdeCierrePeriodo(hasta, viernes)).toBe(4);
+    // 2027-01-01 es feriado (Año Nuevo) y 2027-01-02/03 son fin de semana: solo lunes 2027-01-04 es hábil.
+    expect(diasHabilesDesdeCierrePeriodo("2026-12-31", new Date("2027-01-04T12:00:00.000Z"))).toBe(1);
   });
 });

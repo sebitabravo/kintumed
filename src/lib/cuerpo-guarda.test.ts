@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ_API = path.resolve(process.cwd(), "src/pages/api");
 
-// sync.ts tiene su propio lector por bloques con tope de 128 KiB; no usa request.json() y no entra aquí.
-const EXENTOS = new Set([path.join(RAIZ_API, "sync.ts")]);
+const EXENTOS = new Set<string>();
 
 const LECTURA_DIRECTA = /\brequest\.(json|formData|text|arrayBuffer|blob)\s*\(/;
 

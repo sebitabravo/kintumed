@@ -370,6 +370,40 @@ describe("acciones de la FAT", () => {
     expect(buscarPorId(elemento, "checklist-preparacion-cerrada")).toBeUndefined();
   });
 
+  it("diferencia visualmente el checklist marcado del sin marcar sin conflicto de clases en Tailwind", () => {
+    const elemento = montar(fatConChecklists);
+    const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");
+    const sinMarcar = controles.find(({ props }) => props?.["aria-checked"] === false);
+    const marcado = controles.find(({ props }) => props?.["aria-checked"] === true);
+
+    const clasesSinMarcar = String(sinMarcar?.props?.class).split(/\s+/);
+    const clasesMarcado = String(marcado?.props?.class).split(/\s+/);
+
+    expect(clasesSinMarcar).toEqual(expect.arrayContaining([
+      "rounded-pill", "justify-center", "border", "border-input-border", "bg-canvas", "text-ink",
+    ]));
+    expect(clasesSinMarcar).not.toContain("bg-brand-soft");
+    expect(clasesSinMarcar).not.toContain("border-brand");
+
+    expect(clasesMarcado).toEqual(expect.arrayContaining([
+      "rounded-pill", "justify-center", "border-2", "border-brand", "bg-brand-soft", "text-brand-strong",
+    ]));
+    // Evita que la cascada de Tailwind v4 pise bg-brand-soft/border-brand con las clases de reposo.
+    expect(clasesMarcado).not.toContain("bg-canvas");
+    expect(clasesMarcado).not.toContain("border-input-border");
+  });
+
+  it("mantiene la altura mínima del checklist al deshabilitarse para que la lista no salte al guardar", () => {
+    const alturasMinimas = (fat: Fat): string[][] => botones(montar(fat))
+      .filter(({ props }) => props?.role === "checkbox")
+      .map(({ props }) => String(props?.class).split(/\s+/).filter((clase) => clase.startsWith("min-h-")));
+
+    const habilitados = alturasMinimas(fatConChecklists);
+
+    expect(habilitados).toHaveLength(4);
+    expect(alturasMinimas({ ...fatConChecklists, estado: "cerrada" })).toEqual(habilitados);
+  });
+
   it("envía el hito siguiente al endpoint de la atención con hora e id del dispositivo", async () => {
     const solicitar = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ok: true,

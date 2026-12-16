@@ -133,6 +133,18 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
     expect(htmlFicha).toContain("bg-fuji-background");
   });
 
+  it("destaca el enlace Volver a las atenciones con flecha izquierda y subrayado visible", async () => {
+    const ficha = await renderDetalle(AtencionesDetallePage, "/pwa/atenciones", "tripulacion");
+    const html = await ficha.text();
+    const enlace = html.match(/<a[^>]*href="\/pwa\/atenciones"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    const clasesEnlace = (enlace.match(/class="([^"]*)"/)?.[1] ?? "").split(/\s+/);
+
+    expect(enlace).toContain("<svg");
+    expect(enlace).toContain('aria-hidden="true"');
+    expect(clasesEnlace).toContain("text-brand");
+    expect(enlace).toMatch(/<span[^>]*class="[^"]*\bunderline\b[^"]*"[^>]*>Volver a las atenciones<\/span>/);
+  });
+
   it("la entrada /pwa devuelve al auditor a su inicio de consola", async () => {
     const respuesta = await container.renderToResponse(PwaIndexPage, {
       request: new Request("http://localhost:4321/pwa"),

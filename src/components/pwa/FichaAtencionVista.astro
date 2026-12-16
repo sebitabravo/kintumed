@@ -8,8 +8,9 @@ import RegistroSignosIncidente from "@/components/pwa/RegistroSignosIncidente";
 import EncabezadoImpresion from "@/components/ui/EncabezadoImpresion.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { BOTON_PRIMARIO, ENLACE, PILDORA, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_PRIMARIO, ENLACE, PILDORA, TARJETA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { VERSION_MANIFIESTO_PWA } from "@/lib/sync/constantes";
 import { cargarFat } from "@/lib/supabase/fat";
@@ -69,7 +70,19 @@ else if (noEncontrada) Astro.response.status = 404;
   <div data-entrar class="mx-auto max-w-4xl space-y-6">
     {fat && <EncabezadoImpresion titulo="Ficha de atención" folio={`FAT N.º ${fat.numero}`} />}
     <div class="bloque bloque-1">
-      <a class={`${ENLACE} no-imprimir`} href="/pwa/atenciones">Volver a las atenciones</a>
+      <a
+        class={`group -ml-2 inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-pill px-2 text-base
+          font-semibold text-brand transition-colors hover:bg-brand-soft hover:text-brand-strong ${ANILLO_FOCO}
+          no-imprimir`}
+        href="/pwa/atenciones"
+      >
+        <Icono
+          nombre="flecha-izquierda"
+          clase={"size-5 shrink-0 transition-transform group-hover:-translate-x-0.5 " +
+            "motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"}
+        />
+        <span class="underline underline-offset-4">Volver a las atenciones</span>
+      </a>
       <EncabezadoPagina
         titulo={fat ? `FAT N.º ${fat.numero}` : "Ficha de atención"}
         descripcion="Revise los datos operativos de esta atención."

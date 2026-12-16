@@ -213,6 +213,8 @@ Intelectual de INACAP](https://digital.inacap.cl/documentos/politica-de-propieda
 
 ## 6. Preguntas probables del examinador (y respuesta con evidencia)
 
+Versión breve, para decir en voz alta: [preguntas de la comisión](preguntas-comision.md).
+
 1. **¿Por qué PWA y no app nativa?** Tabla 2: 4,65 frente a 3,05. Límite: soporte de iOS más restringido. El piloto está
    pensado
    para Android con Chrome.

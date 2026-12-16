@@ -68,4 +68,13 @@ describe("POST /api/auth/mfa/confirmar-alta", () => {
     );
     expect(respuesta.headers.get("Location")).toBe("/cuenta/mfa?estado=activada");
   });
+
+  it("redirige con servicio_no_disponible si Auth lanza una excepción de red", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    clienteAuth.auth.mfa.challengeAndVerify.mockRejectedValueOnce(new Error("timeout"));
+    const respuesta = await confirmarPost(contexto({ factorId: NUEVO, codigo: "123456" }).context);
+
+    expect(respuesta.headers.get("Location")).toBe("/cuenta/mfa?error=servicio_no_disponible");
+    consola.mockRestore();
+  });
 });

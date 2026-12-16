@@ -200,9 +200,13 @@ export async function crearAlmacenIdb(opciones: OpcionesAlmacenIdb): Promise<Alm
     encolarLote,
 
     async leerAcuses(ids) {
-      const bd = await abrirBase(versionManifiesto);
-      const guardados = new Set(parsearAcuses(await bd.get(ALMACEN_META, claveAcuses)));
-      return new Set(ids.filter((id) => guardados.has(id)));
+      try {
+        const bd = await abrirBase(versionManifiesto);
+        const guardados = new Set(parsearAcuses(await bd.get(ALMACEN_META, claveAcuses)));
+        return new Set(ids.filter((id) => guardados.has(id)));
+      } catch (error) {
+        throw new ErrorAlmacen("operacion_fallida", error);
+      }
     },
 
     async liquidar(

@@ -299,6 +299,11 @@ describe("fechas de Chile", () => {
     expect(inicioDiaChile("2026-07-15")).toBe("2026-07-15T04:00:00.000Z");
     expect(finDiaChile("2026-07-15")).toBe("2026-07-16T04:00:00.000Z");
     expect(finDiaChile("2026-12-31")).toBe("2027-01-01T03:00:00.000Z");
+    // Transiciones DST en Chile (otoño 2026-04-05 y primavera 2026-09-06):
+    expect(inicioDiaChile("2026-04-05")).toBe("2026-04-05T04:00:00.000Z");
+    expect(finDiaChile("2026-04-04")).toBe("2026-04-05T04:00:00.000Z");
+    expect(inicioDiaChile("2026-09-06")).toBe("2026-09-06T04:00:00.000Z");
+    expect(finDiaChile("2026-09-05")).toBe("2026-09-06T04:00:00.000Z");
   });
 });
 

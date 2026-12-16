@@ -20,22 +20,27 @@ export const POST: APIRoute = async (context) => {
   const valor = cuerpo.ok ? cuerpo.formulario.get("factorId") : null;
   const factorId = typeof valor === "string" ? valor : null;
 
-  const { data: factores, error: errorFactores } = await locals.supabase.auth.mfa.listFactors();
-  if (errorFactores || !factores) return volver("servicio_no_disponible");
-  const verificados = factores.totp.filter((factor) => factor.status === "verified");
-  if (!factorId || !verificados.some((factor) => factor.id === factorId)) return volver("factor_no_encontrado");
-  if (esUltimoFactorAdmin(usuario.rol, verificados.length)) return volver("ultimo_factor_admin");
+  try {
+    const { data: factores, error: errorFactores } = await locals.supabase.auth.mfa.listFactors();
+    if (errorFactores || !factores) return volver("servicio_no_disponible");
+    const verificados = factores.totp.filter((factor) => factor.status === "verified");
+    if (!factorId || !verificados.some((factor) => factor.id === factorId)) return volver("factor_no_encontrado");
+    if (esUltimoFactorAdmin(usuario.rol, verificados.length)) return volver("ultimo_factor_admin");
 
-  const contexto = { ip: direccionCliente(context), userAgent: request.headers.get("user-agent") };
-  const admin = crearClienteAdmin();
-  const { error } = await locals.supabase.auth.mfa.unenroll({ factorId });
-  if (error) {
-    await auditarSegundoFactor(admin, { usuario, accion: "mfa_baja", resultado: "rechazo", contexto });
+    const contexto = { ip: direccionCliente(context), userAgent: request.headers.get("user-agent") };
+    const admin = crearClienteAdmin();
+    const { error } = await locals.supabase.auth.mfa.unenroll({ factorId });
+    if (error) {
+      await auditarSegundoFactor(admin, { usuario, accion: "mfa_baja", resultado: "rechazo", contexto });
+      return volver("servicio_no_disponible");
+    }
+
+    // Sin refresco, la sesión conserva el claim aal2 hasta su próxima renovación.
+    await locals.supabase.auth.refreshSession().catch(() => undefined);
+    const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_baja", resultado: "exito", contexto });
+    return context.redirect(auditado ? "/cuenta/mfa?estado=quitada" : "/cuenta/mfa?error=servicio_no_disponible");
+  } catch (error) {
+    console.error("[auth/mfa/baja] error de infraestructura", error instanceof Error ? error.name : "desconocido");
     return volver("servicio_no_disponible");
   }
-
-  // Sin refresco, la sesión conserva el claim aal2 hasta su próxima renovación.
-  await locals.supabase.auth.refreshSession();
-  const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_baja", resultado: "exito", contexto });
-  return context.redirect(auditado ? "/cuenta/mfa?estado=quitada" : "/cuenta/mfa?error=servicio_no_disponible");
 };

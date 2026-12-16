@@ -22,7 +22,7 @@ const contexto = (
   url: string,
   campos: Record<string, string>,
   parametros: Record<string, string> = {},
-  opciones: { usuario?: unknown; origen?: string } = {},
+  opciones: { usuario?: unknown; origen?: string; mfa?: { aal: string | null; factorVerificado: boolean } } = {},
 ): APIContext => {
   const direccion = new URL(url, ORIGEN);
   return {
@@ -33,7 +33,10 @@ const contexto = (
       headers: { Origin: opciones.origen ?? ORIGEN },
       body: new URLSearchParams(campos),
     }),
-    locals: { user: opciones.usuario === undefined ? ADMIN : opciones.usuario },
+    locals: {
+      user: opciones.usuario === undefined ? ADMIN : opciones.usuario,
+      mfa: opciones.mfa ?? { aal: "aal2", factorVerificado: true },
+    },
     redirect: vi.fn(),
   } as unknown as APIContext;
 };
@@ -84,6 +87,18 @@ describe("administración de catálogos por formulario", () => {
       const res = await agregarPost(contexto("/api/admin/catalogos", RECINTO));
 
       expect(parametrosDe(res).get("aviso")).toBe("elemento_duplicado");
+    });
+
+    it("rechaza con 403 en el handler si el actor no es admin o falta aal2", async () => {
+      const sinMfa = await agregarPost(
+        contexto("/api/admin/catalogos", RECINTO, {}, { mfa: { aal: "aal1", factorVerificado: true } }),
+      );
+      expect(sinMfa.status).toBe(403);
+      const otroRol = await agregarPost(
+        contexto("/api/admin/catalogos", RECINTO, {}, { usuario: { ...ADMIN, rol: "operadora" } }),
+      );
+      expect(otroRol.status).toBe(403);
+      expect(puertoMock.agregarElemento).not.toHaveBeenCalled();
     });
   });
 

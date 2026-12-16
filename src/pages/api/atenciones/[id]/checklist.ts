@@ -25,18 +25,19 @@ const cambiarChecklist = (marcado: boolean): APIRoute => async ({ request, url, 
   const datos = validado.data;
   const supabase = locals.supabase;
 
-  const atencion = await supabase.from("atencion_traslado").select("id").eq("id", atencionId.data).maybeSingle();
+  const preparacion = datos.tipo === "preparacion";
+  const catalogo = preparacion ? "preparacion_tipo" : "documento_tipo";
+  const tabla = preparacion ? "preparacion_atencion" : "documento_atencion";
+  const columna = preparacion ? "preparacion_tipo_id" : "documento_tipo_id";
+  const [atencion, item] = await Promise.all([
+    supabase.from("atencion_traslado").select("id").eq("id", atencionId.data).maybeSingle(),
+    supabase.from(catalogo).select("id").eq("id", datos.itemId).maybeSingle(),
+  ]);
   if (atencion.error) {
     const error = traducirErrorFat(atencion.error, "checklist");
     return json(error.status, { error: error.codigo });
   }
   if (!atencion.data) return json(404, { error: "atencion_no_encontrada" });
-
-  const preparacion = datos.tipo === "preparacion";
-  const catalogo = preparacion ? "preparacion_tipo" : "documento_tipo";
-  const tabla = preparacion ? "preparacion_atencion" : "documento_atencion";
-  const columna = preparacion ? "preparacion_tipo_id" : "documento_tipo_id";
-  const item = await supabase.from(catalogo).select("id").eq("id", datos.itemId).maybeSingle();
   if (item.error) {
     const error = traducirErrorFat(item.error, "checklist");
     return json(error.status, { error: error.codigo });

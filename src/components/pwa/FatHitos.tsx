@@ -100,7 +100,7 @@ function textoHitoRegistrado(ocurridoEn: string, pendiente = false): string {
 
 const CHECKLIST_BASE =
   `inline-flex min-h-11 w-full select-none touch-manipulation items-center justify-center gap-3 rounded-pill px-5
-    py-2 text-center text-base font-semibold boton-presion active:scale-[0.97] ${ANILLO_FOCO}`;
+    py-2 text-center text-base font-semibold boton-presion ${ANILLO_FOCO}`;
 
 const CHECKLIST_SIN_MARCAR =
   `${CHECKLIST_BASE} border border-input-border bg-canvas text-ink hover:border-brand hover:bg-brand-soft`;
@@ -112,10 +112,14 @@ const CHECKLIST_DISABLED =
   `inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-pill border-input-border bg-surface-soft
     px-5 py-2 text-center text-base font-medium text-body cursor-not-allowed ${ANILLO_FOCO}`;
 
-// Franja del resultado del envío (aviso base con su tono): éxito usa el fondo de finalizado y el error
-// el de alerta; el texto ya lleva el estado literal, así que el color no es el único portador.
+// Franja del resultado del envío (aviso base con su tono): éxito usa el fondo y borde de finalizado y el error
+// los de alerta; el texto ya lleva el estado literal, así que el color no es el único portador.
 export function claseEstadoEnvio(tipo: "error" | "exito"): string {
-  return `${AVISO_BASE} ${tipo === "error" ? "bg-alert-background" : "bg-finished-background"}`;
+  return `${AVISO_BASE} ${
+    tipo === "error"
+      ? "border-alert-accent bg-alert-background"
+      : "border-finished-accent bg-finished-background"
+  }`;
 }
 
 // Duración del resaltado sutil sobre la fila del hito recién registrado (retroalimentación en sitio).

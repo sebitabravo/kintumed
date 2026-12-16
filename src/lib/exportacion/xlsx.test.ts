@@ -166,4 +166,12 @@ describe("serializarXlsx", () => {
       expect(contenido).not.toMatch(/\/Users\/|C:\\\\Users|docProps\/core\.xml/i);
     }
   });
+
+  it("elimina caracteres de control inválidos en XML 1.0 antes de escribir celdas", () => {
+    const hojaBase = agregarConteosPorMes([ORIGEN[0]], "2026-11-01", "2026-11-30");
+    hojaBase[0]!.filas[0]!["DESTINO SOLICITADO (SERVICIO /UNIDAD)"] = "H.\u0000\u0008\u000b\u001f TEMUCO";
+    const salida = leerZip(serializarXlsx(hojaBase)).get("xl/worksheets/sheet1.xml") ?? "";
+    expect(salida).toContain("H. TEMUCO");
+    expect([...salida].some((c) => c.charCodeAt(0) < 0x20 && !"\t\n\r".includes(c))).toBe(false);
+  });
 });

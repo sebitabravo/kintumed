@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validarOrigenPeticion } from "./origen";
+import { leerParametrosUnicos, validarOrigenPeticion } from "./origen";
 
 describe("validarOrigenPeticion", () => {
   it("accepts same-origin requests and rejects cross-origin or malformed origins", () => {
@@ -29,5 +29,19 @@ describe("validarOrigenPeticion", () => {
       headers: { Origin: "not-a-valid-url" },
     });
     expect(validarOrigenPeticion(malformedReq, targetUrl)).toBe(false);
+  });
+});
+
+describe("leerParametrosUnicos", () => {
+  it("acepta parámetros únicos no vacíos y rechaza claves repetidas", () => {
+    const ok = leerParametrosUnicos(new URLSearchParams("estado=cerrada&q=%20&formato=csv"), {
+      omitir: ["formato"],
+    });
+    expect(ok).toEqual({ estado: "cerrada" });
+
+    expect(leerParametrosUnicos(new URLSearchParams("estado=cerrada&estado=registrada"))).toBeNull();
+    expect(
+      leerParametrosUnicos(new URLSearchParams("formato=json&formato=csv"), { omitir: ["formato"] }),
+    ).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
-import { BOTON_SECUNDARIO, ENLACE, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_SECUNDARIO, claseAviso, ENLACE, TARJETA } from "@/components/ui/clases";
 import { ErrorAlmacen, type ErrorAlmacenCodigo } from "@/lib/sync/almacen";
 import { solicitarPersistencia } from "@/lib/sync/adaptadores/persistencia";
 import type { EstadoIndicadorCola } from "@/lib/sync/cola";
@@ -75,7 +75,7 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
 
   if (vista?.error === "sin_almacen") {
     return (
-      <section data-indicador-cola class={`${TARJETA} mb-6 p-4`}>
+      <section data-indicador-cola class={`${TARJETA} border-alert-accent bg-alert-background mb-6 p-4`}>
         <p role="alert" aria-atomic="true" class="text-base text-ink">
           {textoEstado(vista, falloAlmacen ?? undefined)}
         </p>
@@ -136,7 +136,10 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
             <button
               type="button"
               data-descartar-revision
-              onClick={() => setConfirmandoDescarte(true)}
+              onClick={() => {
+                setConfirmandoDescarte(true);
+                queueMicrotask(() => document.querySelector<HTMLElement>("[data-confirmar-descarte]")?.focus());
+              }}
               class={BOTON_SECUNDARIO}
             >
               Descartar eventos en revisión
@@ -147,17 +150,31 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
                 Se eliminarán de este dispositivo los eventos que el servidor no aceptó. No se pueden recuperar.
               </p>
               <div class="flex flex-wrap gap-3">
-                <button type="button" data-confirmar-descarte onClick={() => void descartar()} class={BOTON_SECUNDARIO}>
+                <button
+                  type="button"
+                  data-confirmar-descarte
+                  onClick={() => void descartar()}
+                  class={`inline-flex min-h-11 select-none touch-manipulation items-center justify-center gap-2
+                    rounded-pill border border-alert-accent bg-alert-background px-5 text-base font-semibold
+                    text-ink boton-presion hover:border-brand ${ANILLO_FOCO}`}
+                >
                   Confirmar descarte
                 </button>
-                <button type="button" onClick={() => setConfirmandoDescarte(false)} class={BOTON_SECUNDARIO}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmandoDescarte(false);
+                    queueMicrotask(() => document.querySelector<HTMLElement>("[data-descartar-revision]")?.focus());
+                  }}
+                  class={BOTON_SECUNDARIO}
+                >
                   Volver
                 </button>
               </div>
             </div>
           )}
           {errorDescarte && (
-            <p role="alert" class="text-base font-medium text-ink">
+            <p role="alert" class={claseAviso("error")}>
               No se pudo descartar. Intente nuevamente.
             </p>
           )}

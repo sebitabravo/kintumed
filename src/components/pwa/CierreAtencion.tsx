@@ -4,9 +4,9 @@ import { z } from "zod";
 import BotonEnviando from "@/components/ui/BotonEnviando";
 import { emitirToast } from "@/components/ui/toast";
 import {
-  AVISO_BASE,
   BOTON_PRIMARIO,
   BOTON_SECUNDARIO,
+  claseAviso,
   TARJETA,
 } from "@/components/ui/clases";
 import {
@@ -57,11 +57,6 @@ export function estadoPrimerResultado(cuerpo: unknown): string | undefined {
   const parseo = esquemaRespuestaSync.safeParse(cuerpo);
   return parseo.success ? parseo.data.resultados?.[0]?.estado : undefined;
 }
-
-const claseAviso = (tono: Tono): string =>
-  `${AVISO_BASE} ${
-    tono === "exito" ? "bg-finished-background" : tono === "error" ? "bg-alert-background" : "bg-surface-soft"
-  }`;
 
 type Estado = "registrado" | "pendiente" | "falta" | "sin_datos";
 

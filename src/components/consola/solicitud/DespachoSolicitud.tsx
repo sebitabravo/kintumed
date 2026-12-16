@@ -104,7 +104,7 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
 
   if (errorCarga) {
     return (
-      <p role="alert" class="text-base text-ink">
+      <p role="alert" class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink">
         {errorCarga}
       </p>
     );
@@ -119,7 +119,7 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
   // CU-07 2a: sin móviles compatibles se informa y la solicitud permanece Programada.
   if (moviles.length === 0) {
     return (
-      <p role="status" class="text-base text-ink">
+      <p role="status" class="rounded-control border border-pending-accent bg-pending-background p-4 text-base text-ink">
         No hay móviles disponibles del tipo requerido. La solicitud permanece programada. Administración debe
         verificar que haya un móvil disponible asignado a una base vigente.
       </p>
@@ -127,7 +127,7 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
   }
 
   return (
-    <form onSubmit={confirmar} noValidate class="space-y-5" aria-label="Asignar móvil y tripulación">
+    <form onSubmit={confirmar} noValidate aria-busy={enviando || undefined} class="space-y-5" aria-label="Asignar móvil y tripulación">
       <div class="grid gap-1">
         <label for="despacho-movil" class={ETIQUETA_CAMPO}>
           Móvil disponible
@@ -218,7 +218,7 @@ export default function DespachoSolicitud({ solicitudId }: Props) {
       </fieldset>
 
       {error && (
-        <p role="alert" class="text-base font-medium text-ink">
+        <p role="alert" class="rounded-control border border-alert-accent bg-alert-background p-4 text-base font-medium text-ink">
           {error}
         </p>
       )}

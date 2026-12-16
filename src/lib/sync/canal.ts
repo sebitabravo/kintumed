@@ -1,7 +1,6 @@
-export interface MensajeCanalCola {
-  tipo: "encolado";
-  id: string;
-}
+export type MensajeCanalCola =
+  | { tipo: "encolado"; id: string }
+  | { tipo: "actualizado" };
 
 export interface CanalCola {
   publicar(mensaje: MensajeCanalCola): void;

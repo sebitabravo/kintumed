@@ -21,8 +21,9 @@ export async function copiarAlPortapapeles(texto: string): Promise<boolean> {
   campo.style.pointerEvents = "none";
   document.body.appendChild(campo);
   campo.select();
+  const docHeredado: { execCommand?: (comando: string) => boolean } = document;
   try {
-    return typeof document.execCommand === "function" && document.execCommand("copy");
+    return typeof docHeredado.execCommand === "function" && docHeredado.execCommand("copy");
   } catch {
     return false;
   } finally {

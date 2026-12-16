@@ -7,7 +7,10 @@ export function json(status: number, body: unknown): Response {
 }
 
 export function authorize(request: Request): Response | null {
-  const secret = process.env.CRON_SECRET;
+  const secret =
+    (typeof import.meta !== "undefined" && import.meta.env?.CRON_SECRET) ||
+    (typeof process !== "undefined" && process.env?.CRON_SECRET) ||
+    "";
   const authorization = request.headers.get("authorization");
   if (secret && authorization && timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`))) {
     return null;

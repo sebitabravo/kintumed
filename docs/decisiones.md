@@ -535,7 +535,8 @@ marcan la cuenta con `debe_cambiar_clave` en `app_metadata`. Con la marca, toda 
 `/api/sync`. El sync queda exento para no dejar «en revisión» lo que la tripulación ya registró sin conexión. El
 cambio propio pide la contraseña actual y se audita (`usuario_clave_cambiada`). Ese paso usa el mismo contador por
 cuenta que el inicio de sesión (CU-01): tras 5 claves actuales incorrectas se bloquea por 15 minutos, así una sesión
-robada no puede probar contraseñas sin límite. Los tokens ya emitidos siguen válidos hasta expirar (D-61).
+robada no puede probar contraseñas sin límite. Tras el cambio se cierran todas las sesiones de la cuenta; si ese
+cierre falla, se cierra la local y el login lo avisa. Los tokens ya emitidos siguen válidos hasta expirar (D-61).
 
 ### D-132
 

@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { sincronizarEventos } from "@/actions/sincronizar-eventos";
+import { leerJsonAcotado, respuestaRechazoCuerpo } from "@/lib/cuerpo";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { horaDispositivoAdmisible } from "@/lib/sync/hora-dispositivo";
 import { evaluarEntradaSync, type ResultadoEntradaSync } from "@/lib/sync/protocolo";
@@ -18,33 +19,9 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   const usuario = locals.user;
   if (!usuario) return json(401, { error: "sesion_requerida" });
 
-  let entrada: unknown;
-  const lector = request.body?.getReader();
-  if (!lector) return json(400, { error: "datos_invalidos" });
-
-  try {
-    const decodificador = new TextDecoder("utf-8", { fatal: true });
-    let texto = "";
-    let bytes = 0;
-    for (;;) {
-      const fragmento = await lector.read();
-      if (fragmento.done) break;
-      bytes += fragmento.value.byteLength;
-      if (bytes > MAX_BYTES_SYNC) {
-        void lector.cancel().catch(() => {});
-        return json(413, { error: "cuerpo_demasiado_grande" });
-      }
-      texto += decodificador.decode(fragmento.value, { stream: true });
-    }
-    entrada = JSON.parse(texto + decodificador.decode());
-  } catch (error) {
-    // Sin mensaje crudo: SyntaxError puede citar fragmentos del cuerpo pedido (PII potencial).
-    const causa = error instanceof SyntaxError ? "sintaxis_json" : error instanceof Error ? error.name : "desconocida";
-    console.error("cuerpo_json_ilegible", { causa });
-    return json(400, { error: "datos_invalidos" });
-  } finally {
-    lector.releaseLock();
-  }
+  const lectura = await leerJsonAcotado(request, { maximoBytes: MAX_BYTES_SYNC });
+  if (!lectura.ok) return respuestaRechazoCuerpo(lectura);
+  const entrada = lectura.entrada;
 
   let evaluado: ResultadoEntradaSync;
   try {

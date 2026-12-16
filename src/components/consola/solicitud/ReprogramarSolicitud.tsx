@@ -39,7 +39,7 @@ export default function ReprogramarSolicitud({ origenId }: { origenId: string })
   };
 
   return (
-    <form onSubmit={enviar} noValidate class="space-y-4">
+    <form onSubmit={enviar} noValidate aria-busy={enviando || undefined} class="space-y-4">
       <div class="grid gap-1">
         <label for="reprogramacion-observacion" class={ETIQUETA_CAMPO}>
           Observación de la nueva solicitud (opcional)
@@ -55,7 +55,7 @@ export default function ReprogramarSolicitud({ origenId }: { origenId: string })
         </p>
       </div>
       {error && (
-        <p id="reprogramacion-error" role="alert" class="rounded-control bg-alert-background p-4 text-base text-ink">
+        <p id="reprogramacion-error" role="alert" class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

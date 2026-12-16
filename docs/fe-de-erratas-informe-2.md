@@ -288,7 +288,7 @@ erratas se adjunta al informe; no reemplaza su texto.
         cambiar el tipo de móvil ya requerido en el alta; `solicitud_requerimiento.detalle` existe en esquema pero no se
         expone como texto libre en el alta para reducir la superficie de PII.
       - **Respaldo, retención y cron (Figs. 24 y 25):** el cifrado de respaldos usa `age` en lugar de GPG
-        (`scripts/db/backup.sh`), la retención de artefactos de respaldo en workflow es de 30 días (vs. 90 días en el
+        (`scripts/db/backup.sh`), la retención de artefactos de respaldo en workflow es de 90 días (igual que en el
         texto), y el keep-alive / cierre mensual corren en `/api/cron/keep-alive` y `/api/cron/cierre-mes` además del
         health check público `/api/health`.
     - Evidencia: `docs/diagramas/componentes.svg`, `src/lib/estados.ts`, `src/components/consola/bandeja/BandejaSolicitudes.tsx`,

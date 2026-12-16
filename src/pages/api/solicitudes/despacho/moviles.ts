@@ -2,9 +2,13 @@
 // atención abierta (D-68), vigencia de móvil y de base (D-31) y compatibilidad de tipo (D-69).
 import type { APIRoute } from "astro";
 import { esquemaListadoMoviles, puedeDespachar, traducirErrorDespacho } from "@/lib/despacho/despacho";
+import { validarOrigenPeticion } from "@/lib/origen";
 
 const json = (estado: number, cuerpo: unknown): Response =>
-  new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(cuerpo), {
+    status: estado,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 type FilaMovil = {
   movil_id: number;
@@ -14,7 +18,10 @@ type FilaMovil = {
   base_nombre: string;
 };
 
-export const GET: APIRoute = async ({ url, locals }) => {
+export const GET: APIRoute = async ({ request, url, locals }) => {
+  if (!validarOrigenPeticion(request, url)) {
+    return json(403, { error: "origen_invalido" });
+  }
   const usuario = locals.user;
   if (!usuario) {
     return json(401, { error: "sesion_requerida" });

@@ -3,7 +3,7 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import PanelClaveTemporal from "@/components/consola/admin/PanelClaveTemporal.astro";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { procesarAltaCuenta } from "@/lib/admin/clave-http";
-import { redirigirAdminUsuarios } from "@/lib/admin/respuesta";
+import { exigirAdminConMfa, redirigirAdminUsuarios } from "@/lib/admin/respuesta";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { direccionCliente } from "@/lib/supabase/auditoria";
@@ -12,8 +12,9 @@ import { crearPuertoAdminUsuarios } from "@/lib/supabase/admin-usuarios";
 // La clave temporal viaja solo en la respuesta de este POST: no se guarda, no va en la URL y no se registra.
 if (Astro.request.method !== "POST") return Astro.redirect("/admin/usuarios");
 if (!validarOrigenPeticion(Astro.request, Astro.url)) return new Response(null, { status: 403 });
-const usuario = Astro.locals.user;
-if (!usuario) return Astro.redirect("/login", 303);
+const autorizado = exigirAdminConMfa(Astro.locals);
+if (!autorizado.ok) return autorizado.respuesta;
+const usuario = autorizado.usuario;
 
 const resultado = await procesarAltaCuenta({
   request: Astro.request,

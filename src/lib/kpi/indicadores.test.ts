@@ -595,7 +595,7 @@ describe("kpi/indicadores (KIN-026)", () => {
       const base = construirFixtureBase();
       sinHitoSalida(base, [7, 8, 9]);
       const p1 = calcularKpis(base, {}).kpis.find((k) => k.codigo === "KPI-P1");
-      expect(p1).toMatchObject({ estado: "medido", muestra: 10 });
+      expect(p1).toMatchObject({ estado: "medido", muestra: 10, desgloseParSuprimido: true });
       expect(p1?.detalle).toMatch(/^10 atenciones cerradas/);
       expect(p1?.detalle).not.toMatch(/\d+ de 10/);
     });
@@ -641,7 +641,7 @@ describe("kpi/indicadores (KIN-026)", () => {
       const complemento = construirFixtureBase();
       agregarExcepciones(complemento, { conMotivo: 6, sinMotivo: 3 });
       const p4 = calcularKpis(complemento, {}).kpis.find((k) => k.codigo === "KPI-P4");
-      expect(p4).toMatchObject({ estado: "medido", muestra: 9, cumpleMeta: false });
+      expect(p4).toMatchObject({ estado: "medido", muestra: 9, cumpleMeta: false, desgloseParSuprimido: true });
       expect(p4?.detalle).toMatch(/^9 rechazos o suspensiones/);
       expect(p4?.detalle).not.toMatch(/\d+ de 9/);
     });

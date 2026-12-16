@@ -155,6 +155,33 @@ describe("protocolo de sincronización (KIN-018)", () => {
     expect(
       evaluarEntradaSync({ eventos: [evento] }, { id: USUARIO_ID, rol: "tripulacion" }),
     ).toEqual({ ok: true, eventos: [evento] });
+
+    const entregaConBlancos = crearEvento(1, {
+      tipo: "entrega",
+      datos: {
+        recintoId: 3,
+        receptorNombre: "  Ana Sintética  ",
+        receptorCargo: " Enfermera sintética ",
+        conforme: true,
+        observacion: "   ",
+      },
+    });
+    expect(
+      evaluarEntradaSync({ eventos: [entregaConBlancos] }, { id: USUARIO_ID, rol: "tripulacion" }),
+    ).toEqual({
+      ok: true,
+      eventos: [
+        {
+          ...entregaConBlancos,
+          datos: {
+            recintoId: 3,
+            receptorNombre: "Ana Sintética",
+            receptorCargo: "Enfermera sintética",
+            conforme: true,
+          },
+        },
+      ],
+    });
   });
 
   it("traduce errores de base de datos a códigos HTTP del contrato de sync", () => {
@@ -165,6 +192,10 @@ describe("protocolo de sincronización (KIN-018)", () => {
     expect(traducirErrorSync({ code: "42501", message: "usuario_no_coincide" })).toEqual({
       status: 403,
       codigo: "usuario_no_coincide",
+    });
+    expect(traducirErrorSync({ code: "42501", message: "dispositivo_ajeno" })).toEqual({
+      status: 403,
+      codigo: "dispositivo_ajeno",
     });
     expect(traducirErrorSync({ code: "P0002", message: "atencion_no_encontrada" })).toEqual({
       status: 404,

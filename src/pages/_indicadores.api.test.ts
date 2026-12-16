@@ -58,6 +58,12 @@ describe("GET /api/indicadores (KIN-026)", () => {
       crearContexto({ ruta: "/api/indicadores?desde=2026-11-10&hasta=2026-10-01" }),
     );
     expect(filtroMalo.status).toBe(400);
+
+    const hpp = await indicadoresGet(
+      crearContexto({ ruta: "/api/indicadores?desde=2026-10-01&desde=2026-11-01" }),
+    );
+    expect(hpp.status).toBe(400);
+    expect(await hpp.json()).toEqual({ error: "filtros_invalidos" });
     expect(adaptador.cargarDatosKpi).not.toHaveBeenCalled();
   });
 

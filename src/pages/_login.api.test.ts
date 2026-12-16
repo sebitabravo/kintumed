@@ -658,5 +658,18 @@ describe("POST /api/auth/login", () => {
       expect(mockSignOut).toHaveBeenCalledTimes(1);
       expect(mockRedirect).toHaveBeenCalledWith("/login?error=servicio_no_disponible");
     });
+
+    it("no bloquea por IP compartida (NAT del HHHA, D-53) cuando distintas cuentas inician sesión seguidas", async () => {
+      for (let i = 0; i < 35; i += 1) {
+        const emailUsuario = `operadora${i}@kintumed.local`;
+        const user = crearUsuario(`usr-op-${i}`, "operadora");
+        mockSignInWithPassword.mockResolvedValueOnce({ data: { user, session: {} }, error: null });
+        const ctx = crearContextoJson({ email: emailUsuario, password: "valid-password" });
+        Object.assign(ctx, { clientAddress: "198.51.100.10" });
+
+        const res = await loginPost(ctx);
+        expect(res.status).toBe(200);
+      }
+    });
   });
 });

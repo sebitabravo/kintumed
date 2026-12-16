@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { contarColaUsuario } from "@/lib/sync/adaptadores/almacen-idb";
-import { textoAvisoCierreSesion } from "./textos";
+import { TEXTO_ERROR_ALMACEN, textoAvisoCierreSesion } from "./textos";
 
 interface Props {
   usuarioId?: string;
@@ -25,9 +25,7 @@ export default function AvisoCierreSesion({ usuarioId = "", avisoGenerico }: Pro
       .catch(() => {
         if (!activo) return;
         setTotal(null);
-        setTexto(
-          "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.",
-        );
+        setTexto(TEXTO_ERROR_ALMACEN);
       });
 
     return () => {
@@ -42,8 +40,8 @@ export default function AvisoCierreSesion({ usuarioId = "", avisoGenerico }: Pro
       role={esAlerta ? "alert" : "status"}
       aria-atomic="true"
       data-entrar
-      class={`flex items-start gap-3 rounded-control border border-hairline px-4 py-3.5 text-base text-ink ${
-        esAlerta ? "bg-alert-background" : "bg-surface-soft"
+      class={`flex items-start gap-3 rounded-control border px-4 py-3.5 text-base text-ink ${
+        esAlerta ? "border-alert-accent bg-alert-background" : "border-finished-accent bg-surface-soft"
       }`}
       data-testid="logout-aviso"
     >

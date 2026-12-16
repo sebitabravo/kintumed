@@ -274,5 +274,10 @@ const transicionContenido: TransitionDirectionalAnimations = {
   };
 
   marcarNavegacion();
-  document.addEventListener("astro:after-swap", marcarNavegacion);
+  document.addEventListener("astro:after-swap", () => {
+    marcarNavegacion();
+    if (!window.location.hash) {
+      document.getElementById("contenido")?.focus({ preventScroll: true });
+    }
+  });
 </script>

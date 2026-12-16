@@ -37,6 +37,7 @@ describe("registro estructurado y correlación por petición", () => {
             password: "no-debe-salir",
             accessToken: "jwt-secreto",
             email: "persona@example.invalid",
+            anidado: { token: "secreto-anidado", detalle: "visible" },
             causa: new TypeError("detalle interno"),
           },
           fecha,
@@ -56,6 +57,7 @@ describe("registro estructurado y correlación por petición", () => {
       password: "[REDACTADO]",
       accessToken: "[REDACTADO]",
       email: "[REDACTADO]",
+      anidado: { token: "[REDACTADO]", detalle: "visible" },
       causa: "TypeError",
     });
   });

@@ -189,7 +189,7 @@ presencia de esas defensas solo por el código o por el reporte de aplicación.
 | JWT vigente hasta 3.600 s tras revocar (DB-08) | Plataforma Supabase | Revocación de sesiones y usuario inactivo bloqueado por RLS |
 | `X-Forwarded-For` falsificable en la bitácora | Depende del proxy de la plataforma | La IP es solo dato de auditoría, no control de acceso |
 | Sin límite de tasa global | Requiere un almacén externo (dependencia nueva) | Bloqueo por cuenta en el login; tope de lote y de cuerpo |
-| Cola IndexedDB de la PWA en claro (S-10) | KIN-044 | Datos sintéticos; borrado al cerrar sesión |
+| Cola IndexedDB de la PWA en claro (S-10) | KIN-044 | Datos sintéticos; la cola se conserva al cerrar sesión para no perder eventos pendientes |
 | `script-src 'unsafe-inline'` (S-13) | Lo exigen las islas de Astro | Ver [Advertencias aceptadas](#advertencias-aceptadas) |
 | Cierre por inactividad solo en el cliente (consola, 30 min) | El temporizador vive en el navegador y el JWT sigue vigente hasta 3.600 s; OWASP pide aplicarlo también en el servidor | Cierre por `POST /api/auth/logout` con aviso de 60 s; la pestaña dormida se reevalúa al volver; `docs/buenas-practicas.md` §3 |
 

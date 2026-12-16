@@ -250,5 +250,6 @@ estándares (D-107): rangos de medición de monitores multiparamétricos y gluc�
   misma ronda (24-nov-2026) hacia la franja móvil del rediseño, con la verificación y el umbral de 44 px intactos).
 - **Regla de imports del dominio.** El guard local no emite diagnóstico propio para `import x = require(...)` hacia un
   adaptador; el ESLint predeterminado ya rechaza `require`, así que no es un escape real.
-- **KPI-P6 / SLA-03 (KIN-027).** El cálculo de días hábiles para la entrega del registro estadístico usa solo
-  lunes–viernes en zona `America/Santiago`; no incluye feriados chilenos.
+- **KPI-P6 / SLA-03 (KIN-027).** El cálculo de días hábiles para la entrega del registro estadístico usa
+  lunes–viernes en zona `America/Santiago` y descuenta los feriados nacionales de fecha fija
+  (`FERIADOS_FIJOS_CHILE`); no incluye los de fecha variable, como Viernes Santo.

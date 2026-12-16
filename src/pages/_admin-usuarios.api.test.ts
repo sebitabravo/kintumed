@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/admin-usuarios", () => ({ crearPuertoAdminUsuarios: vi.f
 const contexto = (
   url: string,
   campos: Record<string, string>,
-  opciones: { usuario?: unknown; origen?: string } = {},
+  opciones: { usuario?: unknown; origen?: string; mfa?: { aal: string | null; factorVerificado: boolean } } = {},
 ): APIContext => {
   const direccion = new URL(url, ORIGEN);
   return {
@@ -35,7 +35,10 @@ const contexto = (
       headers: { Origin: opciones.origen ?? ORIGEN },
       body: new URLSearchParams(campos),
     }),
-    locals: { user: opciones.usuario === undefined ? ADMIN : opciones.usuario },
+    locals: {
+      user: opciones.usuario === undefined ? ADMIN : opciones.usuario,
+      mfa: opciones.mfa ?? { aal: "aal2", factorVerificado: true },
+    },
     redirect: vi.fn(),
   } as unknown as APIContext;
 };
@@ -98,6 +101,14 @@ describe("administración de cuentas por formulario", () => {
 
       expect(avisoDe(res)).toBe("sesiones_revocadas");
       expect(puertoMock.revocarSesiones).toHaveBeenCalledWith(ADMIN.id, OPERADORA_ID);
+    });
+
+    it("rechaza con 403 si el handler recibe rol distinto de admin o sin aal2", async () => {
+      const sinMfa = await revocarPost(
+        contexto(`/api/admin/usuarios/${OPERADORA_ID}/revocar`, {}, { mfa: { aal: "aal1", factorVerificado: true } }),
+      );
+      expect(sinMfa.status).toBe(403);
+      expect(puertoMock.revocarSesiones).not.toHaveBeenCalled();
     });
   });
 });

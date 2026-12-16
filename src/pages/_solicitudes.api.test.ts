@@ -93,6 +93,13 @@ describe("POST /api/solicitudes", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it("responde 500 error_interno si la RPC devuelve un registro sin id", async () => {
+    mockRpc.mockResolvedValueOnce({ data: [{ folio: 10001 }], error: null });
+    const res = await solicitudesPost(crearContexto());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "error_interno" });
+  });
+
   it("registra el alta con los parámetros exactos y devuelve 201 con id y folio", async () => {
     const res = await solicitudesPost(crearContexto());
 

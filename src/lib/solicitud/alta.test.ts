@@ -91,6 +91,10 @@ describe("esquemaAltaSolicitud", () => {
     expect(sala.success).toBe(false);
     expect(observaciones.success).toBe(false);
   });
+
+  it("rechaza claves desconocidas en la entrada", () => {
+    expect(esquemaAltaSolicitud.safeParse({ ...ALTA_VALIDA, extraInesperado: true }).success).toBe(false);
+  });
 });
 
 describe("puedeRegistrarSolicitud", () => {

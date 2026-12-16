@@ -31,6 +31,11 @@ const ADMIN = {
   rol: "admin",
   user: { id: ADMIN_ID, app_metadata: { role: "admin" } },
 } as unknown as SesionUsuario;
+
+const LOCALS_ADMIN_AAL2 = {
+  user: ADMIN,
+  mfa: { aal: "aal2", factorVerificado: true },
+} as unknown as App.Locals;
 const OBJETIVO = "00000000-0000-4000-8000-00000000000b";
 
 const post = (ruta: string, campos: Record<string, string>, origen = ORIGEN) =>
@@ -61,10 +66,46 @@ describe("páginas de clave temporal del administrador", () => {
   describe("/admin/usuarios/nueva", () => {
     const ALTA = { correo: "nueva.sintetica@kintumed.test", rol: "operadora", nombreVisible: "Nueva sintética" };
 
+    it("rechaza POST sin MFA AAL2 con 403 en alta y restablecimiento", async () => {
+      const resAltaSinMfa = await container.renderToResponse(NuevaCuenta, {
+        request: new Request(`${ORIGEN}/admin/usuarios/nueva`, {
+          method: "POST",
+          headers: { origin: ORIGEN },
+        }),
+        locals: { user: ADMIN } as unknown as App.Locals,
+      });
+      expect(resAltaSinMfa.status).toBe(403);
+
+      const resAltaAal1 = await container.renderToResponse(NuevaCuenta, {
+        request: new Request(`${ORIGEN}/admin/usuarios/nueva`, {
+          method: "POST",
+          headers: { origin: ORIGEN },
+        }),
+        locals: {
+          user: ADMIN,
+          mfa: { aal: "aal1", factorVerificado: false },
+        } as unknown as App.Locals,
+      });
+      expect(resAltaAal1.status).toBe(403);
+
+      const resResetAal1 = await container.renderToResponse(RestablecerClave, {
+        request: new Request(`${ORIGEN}/admin/usuarios/00000000-0000-4000-8000-000000000099/restablecer-clave`, {
+          method: "POST",
+          headers: { origin: ORIGEN },
+        }),
+        params: { id: "00000000-0000-4000-8000-000000000099" },
+        locals: {
+          user: ADMIN,
+          mfa: { aal: "aal1", factorVerificado: false },
+        } as unknown as App.Locals,
+      });
+      expect(resResetAal1.status).toBe(403);
+    });
+
     it("un GET vuelve al listado sin tocar Auth", async () => {
       const res = await container.renderToResponse(NuevaCuenta, {
         request: new Request(`${ORIGEN}/admin/usuarios/nueva`),
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
 
       expect(res.status).toBe(302);
@@ -75,7 +116,7 @@ describe("páginas de clave temporal del administrador", () => {
     it("el POST muestra la clave temporal en la respuesta, una vez, sin URL ni aviso con la clave", async () => {
       const res = await container.renderToResponse(NuevaCuenta, {
         request: post("/admin/usuarios/nueva", ALTA),
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
       const html = await res.text();
 
@@ -89,7 +130,7 @@ describe("páginas de clave temporal del administrador", () => {
     it("redirige con aviso, sin clave, si el formulario trae una contraseña elegida por el administrador", async () => {
       const res = await container.renderToResponse(NuevaCuenta, {
         request: post("/admin/usuarios/nueva", { ...ALTA, contrasenaInicial: "clave-elegida-admin" }),
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
 
       expect(res.status).toBe(303);
@@ -100,7 +141,7 @@ describe("páginas de clave temporal del administrador", () => {
     it("responde 403 ante un origen ajeno", async () => {
       const res = await container.renderToResponse(NuevaCuenta, {
         request: post("/admin/usuarios/nueva", ALTA, "https://sitio-ajeno.test"),
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
 
       expect(res.status).toBe(403);
@@ -113,7 +154,7 @@ describe("páginas de clave temporal del administrador", () => {
       const res = await container.renderToResponse(RestablecerClave, {
         request: new Request(`${ORIGEN}/admin/usuarios/${OBJETIVO}/restablecer-clave`),
         params: { id: OBJETIVO },
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
 
       expect(res.status).toBe(302);
@@ -124,7 +165,7 @@ describe("páginas de clave temporal del administrador", () => {
       const res = await container.renderToResponse(RestablecerClave, {
         request: post(`/admin/usuarios/${OBJETIVO}/restablecer-clave`, { confirmar: "restablecer" }),
         params: { id: OBJETIVO },
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
       const html = await res.text();
 
@@ -137,7 +178,7 @@ describe("páginas de clave temporal del administrador", () => {
       const res = await container.renderToResponse(RestablecerClave, {
         request: post(`/admin/usuarios/${OBJETIVO}/restablecer-clave`, {}),
         params: { id: OBJETIVO },
-        locals: { user: ADMIN } as unknown as App.Locals,
+        locals: LOCALS_ADMIN_AAL2,
       });
 
       expect(res.headers.get("Location")).toBe("/admin/usuarios?aviso=confirmacion_requerida");

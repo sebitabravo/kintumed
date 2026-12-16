@@ -20,7 +20,7 @@ type RegistroSolicitud = PuertoRpc<"registrar_solicitud", {
 }>;
 
 type ResultadoRegistrarSolicitud =
-  | { ok: true; id: unknown; folio: number }
+  | { ok: true; id: string; folio: number }
   | {
       ok: false;
       estado: number;
@@ -94,7 +94,7 @@ export async function registrarSolicitud(
 
   // La función devuelve TABLE (id, folio); PostgREST lo serializa como arreglo de una fila.
   const fila = (Array.isArray(data) ? data[0] : data) as { id?: unknown; folio?: unknown } | null;
-  if (!fila || typeof fila.folio !== "number") {
+  if (!fila || typeof fila.id !== "string" || typeof fila.folio !== "number") {
     return { ok: false, estado: 500, codigo: "error_interno" };
   }
 

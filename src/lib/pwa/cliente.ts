@@ -11,7 +11,7 @@ export const NOMBRE_CACHE_PAGINAS_PWA = crearNombreCachePaginasPwa(
 export { crearNombreCachePaginasPwa };
 
 interface OpcionesPurga {
-  cacheStorage?: Pick<CacheStorage, "delete">;
+  cacheStorage?: Pick<CacheStorage, "delete"> & Partial<Pick<CacheStorage, "keys">>;
   nombreCache?: string;
 }
 
@@ -31,10 +31,13 @@ export async function purgarPaginasPwa(opciones: OpcionesPurga = {}): Promise<bo
 
 // Borra cada versión del caché de páginas, no solo la del build actual: el caché de un build anterior también es FAT.
 export async function purgarTodasLasPaginasPwa(
-  opciones: { cacheStorage?: Pick<CacheStorage, "keys" | "delete"> } = {},
+  opciones: OpcionesPurga = {},
 ): Promise<boolean> {
   try {
     const cacheStorage = opciones.cacheStorage ?? globalThis.caches;
+    if (typeof cacheStorage.keys !== "function") {
+      return await purgarPaginasPwa(opciones);
+    }
     const nombres = await cacheStorage.keys();
     await Promise.all(
       nombres.filter((n) => n.startsWith(PREFIJO_CACHE_PAGINAS_PWA)).map((n) => cacheStorage.delete(n)),
@@ -60,9 +63,9 @@ export async function sincronizarUsuarioPwa(
     const cambioUsuario = usuarioAnterior !== null && usuarioAnterior !== usuarioActual;
     storage.setItem(CLAVE_USUARIO_PWA, usuarioActual);
     if (cambioUsuario) {
-      await purgarPaginasPwa(opcionesPurga);
+      await purgarTodasLasPaginasPwa(opcionesPurga);
     }
   } catch {
-    await purgarPaginasPwa(opcionesPurga);
+    await purgarTodasLasPaginasPwa(opcionesPurga);
   }
 }

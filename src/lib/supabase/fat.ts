@@ -56,57 +56,91 @@ const texto = (valor: unknown, alternativo: string): string =>
 const codigoPaciente = (valor: unknown): string =>
   typeof valor === "string" && /^PAC-[0-9]+$/.test(valor) ? valor : "Código no disponible";
 
+const TAMANO_LOTE_IN = 150;
+
+async function consultarPorLotes<T extends string | number>(
+  ids: readonly T[],
+  construir: (lote: T[]) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<Registro[] | null> {
+  if (ids.length === 0) return [];
+  const acumulado: Registro[] = [];
+  for (let i = 0; i < ids.length; i += TAMANO_LOTE_IN) {
+    const { data, error } = await construir(ids.slice(i, i + TAMANO_LOTE_IN));
+    if (error) return null;
+    acumulado.push(...comoFilas(data));
+  }
+  return acumulado;
+}
+
 async function cargarDatosBase(supabase: SupabaseClient, atenciones: Registro[]) {
   const solicitudIds = atenciones.map((fila) => String(fila.solicitud_id ?? "")).filter(Boolean);
   if (solicitudIds.length !== atenciones.length) return null;
 
-  const solicitudesResp = await supabase
-    .from("solicitud_traslado")
-    .select(
-      "id, folio, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para, estado, motivo_suspension_id",
-    )
-    .in("id", solicitudIds);
-  if (solicitudesResp.error) return null;
-  const solicitudes = comoFilas(solicitudesResp.data);
-  if (solicitudes.length !== atenciones.length) return null;
+  const solicitudes = await consultarPorLotes([...new Set(solicitudIds)], (lote) =>
+    supabase
+      .from("solicitud_traslado")
+      .select(
+        "id, folio, paciente_id, servicio_origen_id, destino_solicitado_id, programada_para, estado, motivo_suspension_id",
+      )
+      .in("id", lote),
+  );
+  if (!solicitudes || solicitudes.length !== solicitudIds.length) return null;
 
   const servicioIds = comoIds(solicitudes, "servicio_origen_id");
   const recintoIds = comoIds(solicitudes, "destino_solicitado_id");
   const pacienteIds = [...new Set(solicitudes.map((fila) => String(fila.paciente_id ?? "")).filter(Boolean))];
   const movilIds = comoIds(atenciones, "movil_id");
-  const [serviciosResp, recintosResp, pacientesResp, movilesResp] = await Promise.all([
-    servicioIds.length ? supabase.from("servicio").select("id, recinto_id, nombre").in("id", servicioIds) : null,
-    recintoIds.length ? supabase.from("recinto").select("id, nombre").in("id", recintoIds) : null,
-    pacienteIds.length ? supabase.from("paciente").select("id, codigo_sintetico").in("id", pacienteIds) : null,
-    movilIds.length ? supabase.from("movil").select("id, tipo_movil_id").in("id", movilIds) : null,
+  const [servicios, pacientesData, movilesData] = await Promise.all([
+    servicioIds.length
+      ? consultarPorLotes(servicioIds, (lote) =>
+          supabase.from("servicio").select("id, recinto_id, nombre").in("id", lote),
+        )
+      : Promise.resolve(null),
+    pacienteIds.length
+      ? consultarPorLotes(pacienteIds, (lote) =>
+          supabase.from("paciente").select("id, codigo_sintetico").in("id", lote),
+        )
+      : Promise.resolve(null),
+    movilIds.length
+      ? consultarPorLotes(movilIds, (lote) =>
+          supabase.from("movil").select("id, tipo_movil_id").in("id", lote),
+        )
+      : Promise.resolve(null),
   ]);
-  if (!serviciosResp || !recintosResp || !pacientesResp || !movilesResp ||
-      serviciosResp.error || recintosResp.error || pacientesResp.error || movilesResp.error) return null;
+  if (!servicios || !pacientesData || !movilesData) return null;
 
-  const servicios = comoFilas(serviciosResp.data);
   const origenIds = comoIds(servicios, "recinto_id");
   const todosRecintoIds = [...new Set([...recintoIds, ...origenIds])];
-  const tiposMovilIds = comoIds(comoFilas(movilesResp.data), "tipo_movil_id");
-  const [origenesResp, tiposMovilResp] = await Promise.all([
-    origenIds.length ? supabase.from("recinto").select("id, nombre").in("id", origenIds) : null,
-    tiposMovilIds.length ? supabase.from("tipo_movil").select("id, nombre").in("id", tiposMovilIds) : null,
+  const tiposMovilIds = comoIds(movilesData, "tipo_movil_id");
+  const [recintosData, tiposMovilData] = await Promise.all([
+    todosRecintoIds.length
+      ? consultarPorLotes(todosRecintoIds, (lote) =>
+          supabase.from("recinto").select("id, nombre").in("id", lote),
+        )
+      : Promise.resolve([]),
+    tiposMovilIds.length
+      ? consultarPorLotes(tiposMovilIds, (lote) =>
+          supabase.from("tipo_movil").select("id, nombre").in("id", lote),
+        )
+      : Promise.resolve(null),
   ]);
-  if (!origenesResp || !tiposMovilResp || origenesResp.error || tiposMovilResp.error) return null;
+  if (!recintosData || !tiposMovilData) return null;
 
   const recintos = new Map<number, string>(
-    [...comoFilas(recintosResp.data), ...comoFilas(origenesResp.data)].map((fila) => [
-      Number(fila.id), texto(fila.nombre, "Recinto no disponible"),
+    recintosData.map((fila) => [
+      Number(fila.id),
+      texto(fila.nombre, "Recinto no disponible"),
     ]),
   );
   const serviciosPorId = new Map(servicios.map((fila) => [Number(fila.id), fila]));
   const pacientes = new Map(
-    comoFilas(pacientesResp.data).map((fila) => [String(fila.id), codigoPaciente(fila.codigo_sintetico)]),
+    pacientesData.map((fila) => [String(fila.id), codigoPaciente(fila.codigo_sintetico)]),
   );
   const tipoPorMovilId = new Map(
-    comoFilas(movilesResp.data).map((fila) => [Number(fila.id), Number(fila.tipo_movil_id)]),
+    movilesData.map((fila) => [Number(fila.id), Number(fila.tipo_movil_id)]),
   );
   const tiposMovil = new Map<number, string>(
-    comoFilas(tiposMovilResp.data).map((fila) => [Number(fila.id), texto(fila.nombre, "Tipo de móvil no disponible")]),
+    tiposMovilData.map((fila) => [Number(fila.id), texto(fila.nombre, "Tipo de móvil no disponible")]),
   );
   const solicitudesPorId = new Map(solicitudes.map((fila) => [String(fila.id), fila]));
 

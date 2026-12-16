@@ -19,9 +19,9 @@ function previousPeriod(now: Date) {
 function aggregate({ kpis, desgloseDespachoPorClave, umbralRnf12 }: ResumenIndicadores) {
   return {
     umbralRnf12,
-    kpis: kpis.map(({ codigo, estado, valorTexto, detalle, muestra, cumpleMeta }) => {
+    kpis: kpis.map(({ codigo, estado, valorTexto, muestra, cumpleMeta, desgloseParSuprimido }) => {
       // P1/P4 omiten el par parte/total si una celda es baja; su porcentaje también delataría la celda.
-      if (detalle.includes("se omite por RNF-12")) {
+      if (desgloseParSuprimido) {
         return { codigo, estado: "suprimido_rnf12", valorTexto: "Suprimido (RNF-12)", muestra: null, cumpleMeta: null };
       }
       return { codigo, estado, valorTexto, muestra, cumpleMeta };

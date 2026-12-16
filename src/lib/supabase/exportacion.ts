@@ -42,7 +42,7 @@ async function leerFilasOrigen(
     if (pagina >= MAX_PAGINAS) return null;
     const { data, error, count } = await supabase
       .from("solicitud_traslado")
-      .select(SELECCION_ORIGEN, { count: "exact" })
+      .select(SELECCION_ORIGEN, pagina === 0 ? { count: "exact" } : undefined)
       .gte("recibida_en", inicioDiaChile(desde))
       .lt("recibida_en", finDiaChile(hasta))
       .order("recibida_en", { ascending: true })

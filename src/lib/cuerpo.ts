@@ -24,7 +24,7 @@ export function respuestaRechazoCuerpo(rechazo: RechazoCuerpo): Response {
   if (rechazo.codigo === "datos_invalidos") console.error("cuerpo_json_ilegible", { causa: rechazo.causa });
   return new Response(JSON.stringify({ error: rechazo.codigo }), {
     status: ESTADO_RECHAZO_CUERPO[rechazo.codigo],
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 

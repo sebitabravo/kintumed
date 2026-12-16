@@ -6,16 +6,16 @@ const FOCO = "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-o
 export const BOTON_PRIMARIO =
   `inline-flex min-h-11 select-none touch-manipulation items-center justify-center gap-2 rounded-pill bg-primary px-5
     text-base font-semibold text-canvas boton-presion boton-eleva hover:bg-primary-strong
-    active:scale-[0.97] active:bg-primary-strong disabled:cursor-not-allowed disabled:bg-muted ${FOCO}`;
+    active:bg-primary-strong disabled:cursor-not-allowed disabled:bg-muted ${FOCO}`;
 
 export const BOTON_SECUNDARIO =
   `inline-flex min-h-11 select-none touch-manipulation items-center justify-center gap-2 rounded-pill border
     border-input-border bg-canvas px-5 text-base font-semibold text-ink boton-presion hover:border-brand
-    hover:bg-brand-soft active:scale-[0.97] disabled:cursor-not-allowed disabled:text-muted ${FOCO}`;
+    hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-muted ${FOCO}`;
 
 export const BOTON_TERCIARIO =
   `inline-flex min-h-11 select-none touch-manipulation items-center justify-center gap-2 rounded-pill px-4 text-base
-    font-semibold text-brand boton-presion hover:bg-brand-soft hover:text-brand-strong active:scale-[0.97] ${FOCO}`;
+    font-semibold text-brand boton-presion hover:bg-brand-soft hover:text-brand-strong ${FOCO}`;
 
 export const ENLACE =
   `inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-pill text-brand-strong underline-offset-4
@@ -38,6 +38,19 @@ export const ANILLO_FOCO = FOCO;
 
 export const AVISO_BASE =
   `flex items-start gap-3 rounded-surface border p-4 text-base text-ink`;
+
+export function claseAviso(tono: "exito" | "error" | "alerta" | "neutro"): string {
+  switch (tono) {
+    case "exito":
+      return `${AVISO_BASE} border-finished-accent bg-finished-background`;
+    case "error":
+      return `${AVISO_BASE} border-alert-accent bg-alert-background`;
+    case "alerta":
+      return `${AVISO_BASE} border-pending-accent bg-pending-background`;
+    case "neutro":
+      return `${AVISO_BASE} border-hairline bg-surface-soft`;
+  }
+}
 
 // Píldora informativa (chips de vacíos, etiquetas no interactivas): nunca control pulsable; para
 // controles usar los BOTON_*. El grupo neutro vive en fuji (DESIGN.md, Colors).

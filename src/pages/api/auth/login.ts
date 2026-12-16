@@ -4,13 +4,11 @@ import { obtenerRolDesdeUsuario } from "@/lib/auth";
 import { tieneFactorVerificado } from "@/lib/mfa/aal";
 import { validarOrigenPeticion } from "@/lib/origen";
 import { claveCuenta, esquemaLogin, MINUTOS_BLOQUEO } from "@/lib/login";
-import { claveIpHmac, esIpBucle, limiteTasaLoginIp } from "@/lib/limite-tasa";
 import { leerFormularioAcotado, leerJsonAcotado } from "@/lib/cuerpo";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { confirmarExitoLogin, reservarIntentoLogin } from "@/lib/supabase/bloqueo";
 import { direccionCliente, registrarAcceso, type EntradaAuditoria } from "@/lib/supabase/auditoria";
 import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
-import { esProduccion } from "@/lib/supabase/server";
 import { obtenerRutaInicioPorRol } from "@/middleware";
 
 const JSON_HEADERS = {
@@ -126,16 +124,9 @@ export const POST: APIRoute = async (context) => {
     return rechazar(context, esJson, RECHAZOS.servicioNoDisponible);
   }
 
+  // D-53 / D-38: el bloqueo en login es solo por cuenta (no por IP, debido al NAT compartido del HHHA).
   const ahora = new Date();
   const ip = direccionCliente(context);
-  if (ip && (esProduccion() || !esIpBucle(ip))) {
-    const limiteIp = limiteTasaLoginIp.consumir(claveIpHmac(ip, claveHmac), ahora.getTime());
-    if (!limiteIp.permitido) {
-      return rechazar(context, esJson, RECHAZOS.bloqueoTemporal, {
-        reintentarEnSegundos: limiteIp.reintentarEnSegundos,
-      });
-    }
-  }
   const contexto = {
     recurso: claveCuenta(email, claveHmac),
     ip,

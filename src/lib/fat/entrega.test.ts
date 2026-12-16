@@ -46,4 +46,10 @@ describe("esquemaEntregaSync (KIN-020, CU-20, D-14)", () => {
   it("rechaza claves desconocidas", () => {
     expect(esquemaEntregaSync.safeParse({ ...ENTREGA_VALIDA, notas: "x" }).success).toBe(false);
   });
+
+  it("normaliza observación vacía o en blanco a undefined cuando hay conformidad", () => {
+    const resultado = esquemaEntregaSync.safeParse({ ...ENTREGA_VALIDA, observacion: "   " });
+    expect(resultado.success).toBe(true);
+    if (resultado.success) expect(resultado.data.observacion).toBeUndefined();
+  });
 });

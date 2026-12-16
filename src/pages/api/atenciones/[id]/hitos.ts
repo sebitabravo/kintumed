@@ -23,14 +23,15 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
   if (!horaDispositivoAdmisible(datos.ocurridoEn, Date.now())) return json(422, { error: "hora_fuera_de_rango" });
   const supabase = locals.supabase;
 
-  const atencion = await supabase.from("atencion_traslado").select("id").eq("id", atencionId.data).maybeSingle();
+  const [atencion, tipo] = await Promise.all([
+    supabase.from("atencion_traslado").select("id").eq("id", atencionId.data).maybeSingle(),
+    supabase.from("tipo_hito").select("id").eq("codigo", datos.tipoHito).maybeSingle(),
+  ]);
   if (atencion.error) {
     const error = traducirErrorFat(atencion.error, "hito");
     return json(error.status, { error: error.codigo });
   }
   if (!atencion.data) return json(404, { error: "atencion_no_encontrada" });
-
-  const tipo = await supabase.from("tipo_hito").select("id").eq("codigo", datos.tipoHito).maybeSingle();
   if (tipo.error) {
     const error = traducirErrorFat(tipo.error, "hito");
     return json(error.status, { error: error.codigo });

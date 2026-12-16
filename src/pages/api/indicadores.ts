@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { validarOrigenPeticion } from "@/lib/origen";
+import { leerParametrosUnicos, validarOrigenPeticion } from "@/lib/origen";
 import { puedeVerIndicadores, validarConsultaIndicadores } from "@/lib/kpi/filtros";
 import { calcularKpis } from "@/lib/kpi/indicadores";
 import { cargarDatosKpi } from "@/lib/supabase/kpi";
@@ -27,9 +27,10 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
-  const parametros = Object.fromEntries(
-    [...url.searchParams].filter(([, valor]) => valor.trim() !== ""),
-  );
+  const parametros = leerParametrosUnicos(url.searchParams);
+  if (!parametros) {
+    return json(400, { error: "filtros_invalidos" });
+  }
   const validacion = validarConsultaIndicadores(parametros);
   if (!validacion.ok) {
     return json(400, { error: "filtros_invalidos", campos: validacion.errores });

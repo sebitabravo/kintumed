@@ -63,6 +63,26 @@ describe("cache de páginas PWA", () => {
     expect(storage.setItem).toHaveBeenCalledWith("kintumed_pwa_uid", "usuario-actual");
   });
 
+  it("purga todas las versiones del caché al cambiar de usuario cuando CacheStorage expone keys()", async () => {
+    const versionAnterior = crearNombreCachePaginasPwa("build-1");
+    const versionActual = crearNombreCachePaginasPwa("build-2");
+    const valores = new Map([["kintumed_pwa_uid", "usuario-anterior"]]);
+    const storage = {
+      getItem: vi.fn((clave: string) => valores.get(clave) ?? null),
+      setItem: vi.fn((clave: string, valor: string) => valores.set(clave, valor)),
+    } as unknown as Storage;
+    const cacheStorage = {
+      keys: vi.fn().mockResolvedValue([versionAnterior, versionActual, "workbox-precache"]),
+      delete: vi.fn().mockResolvedValue(true),
+    } as unknown as CacheStorage;
+
+    await sincronizarUsuarioPwa("usuario-actual", { storage, cacheStorage });
+
+    expect(cacheStorage.delete).toHaveBeenCalledWith(versionAnterior);
+    expect(cacheStorage.delete).toHaveBeenCalledWith(versionActual);
+    expect(cacheStorage.delete).toHaveBeenCalledTimes(2);
+  });
+
   it("purga las páginas si localStorage bloquea la lectura de usuario", async () => {
     const storage = {
       getItem: vi.fn(() => {

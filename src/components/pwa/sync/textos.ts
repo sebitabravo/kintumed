@@ -25,6 +25,9 @@ export function textoContador({
   return partes.length ? `${partes.join(" y ")}.` : "Sin eventos pendientes de sincronizar.";
 }
 
+export const TEXTO_ERROR_ALMACEN =
+  "No se pudo acceder a la cola local. Los eventos pendientes permanecen en este dispositivo y se enviarán cuando vuelva a responder; los eventos en revisión se conservan, pero no se envían automáticamente.";
+
 export function textoEstado(
   estado: EstadoIndicadorCola,
   codigoErrorAlmacen?: ErrorAlmacenCodigo,
@@ -36,7 +39,7 @@ export function textoEstado(
     return "No se pudo abrir la cola local; los eventos no se pueden guardar en este dispositivo.";
   }
   if (estado.error === "error_almacen") {
-    return "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.";
+    return TEXTO_ERROR_ALMACEN;
   }
   if (estado.error === "sesion_vencida") {
     return "La sesión venció. Vuelva a ingresar para sincronizar.";

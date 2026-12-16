@@ -22,7 +22,7 @@ const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpir
 ---
 
 <BaseLayout title="Cambiar contraseña" sesionExpiraEn={Astro.locals.sesionExpiraEn}>
-  <div data-entrar class="mx-auto grid max-w-xl min-w-0 gap-6 px-4 py-8">
+  <main id="contenido" tabindex="-1" data-entrar class="mx-auto grid max-w-xl min-w-0 gap-6 px-4 py-8 focus-visible:outline-none">
     <section class="bloque bloque-1">
       <EncabezadoPagina
         titulo={recuperacionVerificada || recuperacionExpirada ? "Restablecer contraseña" : "Cambiar contraseña"}
@@ -94,6 +94,7 @@ const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpir
             minlength={LARGO_MINIMO_CLAVE}
             maxlength={LARGO_MAXIMO_CLAVE}
             autocomplete="new-password"
+            aria-describedby="claveNueva-fuerza"
             class={`${CAMPO} pr-12`}
           />
           <button
@@ -107,6 +108,17 @@ const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpir
             <span data-icono-mostrar><Icono nombre="ojo" clase="size-5" /></span>
             <span hidden data-icono-ocultar><Icono nombre="ojo-cerrado" clase="size-5" /></span>
           </button>
+        </div>
+        <div class="mt-1 space-y-1.5">
+          <div class="grid grid-cols-4 gap-1.5" aria-hidden="true">
+            <span data-fuerza-tramo="0" class="h-1.5 rounded-pill bg-hairline transition-colors"></span>
+            <span data-fuerza-tramo="1" class="h-1.5 rounded-pill bg-hairline transition-colors"></span>
+            <span data-fuerza-tramo="2" class="h-1.5 rounded-pill bg-hairline transition-colors"></span>
+            <span data-fuerza-tramo="3" class="h-1.5 rounded-pill bg-hairline transition-colors"></span>
+          </div>
+          <p id="claveNueva-fuerza" aria-live="polite" class="text-label text-body">
+            Use al menos {LARGO_MINIMO_CLAVE} caracteres (puede combinar palabras, espacios o símbolos).
+          </p>
         </div>
       </div>
       <div class="flex flex-col gap-1">
@@ -148,7 +160,7 @@ const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpir
       )}
       <a href="/logout" class={ENLACE}>Cerrar sesión</a>
     </div>
-  </div>
+  </main>
 </BaseLayout>
 
 <script>
@@ -168,4 +180,49 @@ const voluntario = !obligatorio && !recuperacionVerificada && !recuperacionExpir
       if (iconoOcultar) iconoOcultar.hidden = !visible;
     });
   });
+
+  // Medidor orientativo por longitud y variedad (ASVS V2.1.8) sin imponer reglas de composición.
+  const campoNueva = document.getElementById("claveNueva");
+  const salidaFuerza = document.getElementById("claveNueva-fuerza");
+  const tramos = Array.from(document.querySelectorAll<HTMLElement>("[data-fuerza-tramo]"));
+  if (campoNueva instanceof HTMLInputElement && salidaFuerza) {
+    const actualizarFuerza = () => {
+      const valor = campoNueva.value;
+      const longitud = valor.length;
+      if (longitud === 0) {
+        salidaFuerza.textContent = "Use al menos 12 caracteres (puede combinar palabras, espacios o símbolos).";
+        tramos.forEach((tramo) => {
+          tramo.className = "h-1.5 rounded-pill bg-hairline transition-colors";
+        });
+        return;
+      }
+      const clases =
+        (/[a-z]/.test(valor) ? 1 : 0) +
+        (/[A-Z]/.test(valor) ? 1 : 0) +
+        (/[0-9]/.test(valor) ? 1 : 0) +
+        (/[^a-zA-Z0-9]/.test(valor) ? 1 : 0);
+      let nivel = 1;
+      let etiqueta = `Demasiado corta (${longitud}/12 caracteres mínimos).`;
+      let color = "bg-alert-accent";
+      if (longitud >= 20 || (longitud >= 15 && clases >= 3)) {
+        nivel = 4;
+        etiqueta = "Fortaleza estimada: muy fuerte.";
+        color = "bg-finished-accent";
+      } else if (longitud >= 16 || (longitud >= 12 && clases >= 3)) {
+        nivel = 3;
+        etiqueta = "Fortaleza estimada: buena.";
+        color = "bg-active-accent";
+      } else if (longitud >= 12) {
+        nivel = 2;
+        etiqueta = "Fortaleza estimada: aceptable (puede alargarla para mayor resguardo).";
+        color = "bg-pending-accent";
+      }
+      salidaFuerza.textContent = etiqueta;
+      tramos.forEach((tramo, indice) => {
+        tramo.className = `h-1.5 rounded-pill transition-colors ${indice < nivel ? color : "bg-hairline"}`;
+      });
+    };
+    campoNueva.addEventListener("input", actualizarFuerza);
+    actualizarFuerza();
+  }
 </script>

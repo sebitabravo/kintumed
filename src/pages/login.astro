@@ -32,9 +32,13 @@ const mensajeError = errorParam
     ? MENSAJES_ERROR[errorParam]
     : "Ha ocurrido un error al iniciar sesión. Inténtelo nuevamente.")
   : null;
-const mensajeAviso = Astro.url.searchParams.get("aviso") === "clave_restablecida"
-  ? "La contraseña se actualizó. Inicie sesión con su nueva contraseña."
-  : null;
+const AVISOS_LOGIN: Readonly<Record<string, string>> = {
+  clave_restablecida: "La contraseña se actualizó. Inicie sesión con su nueva contraseña.",
+  sesiones_no_revocadas:
+    "La contraseña se actualizó, pero no se confirmó el cierre de las demás sesiones. Inicie sesión nuevamente.",
+};
+const avisoParam = Astro.url.searchParams.get("aviso");
+const mensajeAviso = avisoParam && Object.hasOwn(AVISOS_LOGIN, avisoParam) ? AVISOS_LOGIN[avisoParam] : null;
 
 // Asanoha Hanami: SVG propio, decorativo, solo en esta página (T2/S2). En currentColor con tokens;
 // trazo 0.09 sobre el lavado washi (tinta) y 0.16 sobre el panel navy (claro), como la maqueta.

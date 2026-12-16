@@ -90,6 +90,7 @@ export type IndicadorKpi = {
   cumpleMeta: boolean | null;
   metricasTendencia?: readonly MetricaTendenciaKpi[];
   tendenciaSuprimida?: boolean;
+  desgloseParSuprimido?: boolean;
 };
 
 export type DesgloseDespachoClave = {
@@ -223,19 +224,21 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
   if (celda.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_P1);
 
   const porcentajeRedondeado = Math.round(porcentaje * 10) / 10;
+  const desgloseParSuprimido = !puedeMostrarPar(completas, total);
   return {
     ...META_P1,
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentajeRedondeado),
-    detalle: puedeMostrarPar(completas, total)
-      ? `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`
-      : `${total} atenciones cerradas; el desglose con 9 hitos y receptor se omite por RNF-12.`,
+    detalle: desgloseParSuprimido
+      ? `${total} atenciones cerradas; el desglose con 9 hitos y receptor se omite por RNF-12.`
+      : `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`,
     muestra: total,
     cumpleMeta: porcentajeRedondeado >= 95,
-    tendenciaSuprimida: !puedeMostrarPar(completas, total),
-    metricasTendencia: puedeMostrarPar(completas, total)
-      ? [{ clave: "Valor", valor: porcentajeRedondeado, unidad: "pp", direccion: "mayor", decimales: 1 }]
-      : [],
+    desgloseParSuprimido,
+    tendenciaSuprimida: desgloseParSuprimido,
+    metricasTendencia: desgloseParSuprimido
+      ? []
+      : [{ clave: "Valor", valor: porcentajeRedondeado, unidad: "pp", direccion: "mayor", decimales: 1 }],
   };
 }
 
@@ -258,19 +261,21 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
   const celda = suprimirCeldaBaja(total, porcentaje);
   if (celda.estado === "suprimido_rnf12") return kpiSuprimidoRnf12(META_P4);
 
+  const desgloseParSuprimido = !puedeMostrarPar(conMotivo, total);
   return {
     ...META_P4,
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentaje),
-    detalle: puedeMostrarPar(conMotivo, total)
-      ? `${conMotivo} de ${total} eventos con motivo registrado.`
-      : `${total} rechazos o suspensiones; el desglose por motivo se omite por RNF-12.`,
+    detalle: desgloseParSuprimido
+      ? `${total} rechazos o suspensiones; el desglose por motivo se omite por RNF-12.`
+      : `${conMotivo} de ${total} eventos con motivo registrado.`,
     muestra: total,
     cumpleMeta: porcentaje === 100,
-    tendenciaSuprimida: !puedeMostrarPar(conMotivo, total),
-    metricasTendencia: puedeMostrarPar(conMotivo, total)
-      ? [{ clave: "Valor", valor: porcentaje, unidad: "pp", direccion: "mayor", decimales: 1 }]
-      : [],
+    desgloseParSuprimido,
+    tendenciaSuprimida: desgloseParSuprimido,
+    metricasTendencia: desgloseParSuprimido
+      ? []
+      : [{ clave: "Valor", valor: porcentaje, unidad: "pp", direccion: "mayor", decimales: 1 }],
   };
 }
 

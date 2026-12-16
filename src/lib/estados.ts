@@ -191,7 +191,11 @@ export function transicionarHito(
       .filter(({ codigo }) => ["regreso", "en_base", "disponible"].includes(codigo))
       .reduce((max, { orden }) => Math.max(max, orden), 6);
     if (hito.orden !== ultimoOrdenRegreso + 1) return { ok: false, razon: "hito_fuera_de_orden" };
-    return { ok: true, estadoNuevo: estadoAtencion, accionSolicitud: null };
+    return {
+      ok: true,
+      estadoNuevo: hito.codigo === "disponible" ? "cerrada" : estadoAtencion,
+      accionSolicitud: null,
+    };
   }
 
   const ultimoOrden = hitosRegistrados.reduce((max, { orden }) => Math.max(max, orden), 0);

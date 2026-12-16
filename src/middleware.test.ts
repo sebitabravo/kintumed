@@ -380,6 +380,22 @@ describe("onRequest middleware", () => {
     expect(mockGetSession).not.toHaveBeenCalled();
   });
 
+  it("deja ver la página 404 sin sesión en vez de redirigir", async () => {
+    const context = Object.assign(crearContexto("/no-existe"), { routePattern: "/404" });
+    await onRequest(context, mockNext);
+
+    expect(mockNext).toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("una API inexistente sin sesión sigue respondiendo 401", async () => {
+    const context = Object.assign(crearContexto("/api/no-existe"), { routePattern: "/404" });
+    const respuesta = (await onRequest(context, mockNext)) as Response;
+
+    expect(respuesta.status).toBe(401);
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+
   it("permite acceso a ruta pública sin autenticación e inyecta supabase y user: null", async () => {
     const context = crearContexto("/");
     const res = await onRequest(context, mockNext);

@@ -102,7 +102,7 @@ entrada por defecto. Detén Astro con `Ctrl+C` y luego usa `pnpm db:stop` para p
 ### Producción y entornos
 
 Por decisión D-124 se descartó un entorno de staging separado. El despliegue remoto del piloto opera en
-<https://kintumed.vercel.app> (plan Hobby de Vercel y Supabase gestionado, solo datos sintéticos). Los cambios en la
+<https://kintumed.sbravo.app> (plan Hobby de Vercel y Supabase gestionado, solo datos sintéticos). Los cambios en la
 rama candidata deben integrarse vía PR a `develop` y desplegarse aplicando primero `drizzle/` y luego
 `supabase/migrations/` (ver [Despliegue][despliegue]).
 

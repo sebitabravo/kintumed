@@ -40,7 +40,7 @@ Para usar la aplicación sin desplegar, consulta el [entorno local del README](.
    Para la implementación institucional corresponde Vercel Pro.
 2. Preset: Astro. El adaptador `@astrojs/vercel` y `output: "server"` ya están en `astro.config.mjs`.
 3. Región de las funciones: `gru1` (São Paulo), fijada en `vercel.json` para quedar junto a la base (`sa-east-1`).
-4. Dominio público del piloto: `kintumed.vercel.app`.
+4. Dominio público del piloto: `kintumed.sbravo.app`. El alias `kintumed.vercel.app` sigue activo como respaldo.
 
 ## Variables de entorno en la plataforma
 

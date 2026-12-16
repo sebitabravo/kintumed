@@ -1,5 +1,8 @@
+const ORIGENES_PRODUCCION = ["https://kintumed.sbravo.app", "https://kintumed.vercel.app"];
+
 export function origenSmoke(valor = "http://127.0.0.1:4331"): string {
-  if (/^https:\/\/kintumed\.vercel\.app\/?$/.test(valor)) return "https://kintumed.vercel.app";
+  const produccion = ORIGENES_PRODUCCION.find((origen) => valor === origen || valor === `${origen}/`);
+  if (produccion) return produccion;
 
   const local = valor.match(/^http:\/\/127\.0\.0\.1:(\d{1,5})\/?$/);
   if (local) {

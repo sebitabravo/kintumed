@@ -1107,8 +1107,24 @@ html[data-tras-silueta] {
 }
 
 @media print {
+  /* Carta es el tamaño de uso en Chile. El pie numera las hojas para detectar si falta una. */
   @page {
-    margin: 14mm;
+    size: letter;
+    margin: 14mm 14mm 18mm;
+
+    @bottom-left {
+      content: "Kintumed";
+      font: 9px "Source Sans 3 Variable", sans-serif;
+    }
+
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font: 9px "Source Sans 3 Variable", sans-serif;
+    }
+  }
+
+  @page apaisada {
+    size: letter landscape;
   }
 
   .solo-imprimir {
@@ -1278,5 +1294,192 @@ html[data-tras-silueta] {
   .celebracion-escena .ambulancia .luz-a,
   .celebracion-escena .ambulancia .luz-b {
     animation: none;
+  }
+}
+
+/* Documento impreso: membrete, secciones sin recuadro (un marco queda abierto al cortar la hoja) y tablas completas. */
+@media print {
+  :root {
+    --spacing: 0.19rem;
+    --text-base: 12.5px;
+    --text-label: 11.5px;
+    --text-caption: 10.5px;
+    --text-heading-large: 20px;
+    --text-heading-medium: 15px;
+    --text-heading-small: 13.5px;
+  }
+
+  /* En el body, para que nada posterior al contenido abra una hoja vertical vacía. */
+  body:has(.impresion-apaisada) {
+    page: apaisada;
+  }
+
+  body {
+    min-height: 0 !important;
+  }
+
+  .consola-shell,
+  .consola-shell > div {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    font-size: var(--text-base);
+  }
+
+  .membrete {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--color-ink);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .membrete-marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .membrete-marca .font-semibold {
+    font-size: 16px;
+  }
+
+  .membrete-datos {
+    text-align: right;
+  }
+
+  main .rounded-surface {
+    overflow: visible !important;
+    padding: 8px 0 0 !important;
+    border: 0 !important;
+    border-top: 1px solid var(--color-ink) !important;
+    border-radius: 0 !important;
+  }
+
+  main .rounded-surface .rounded-surface:not([data-tile] *) {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  main .rounded-surface > :is(header, dl, h2, div) {
+    padding-inline: 0 !important;
+  }
+
+  main .rounded-surface > header {
+    padding-top: 0 !important;
+  }
+
+  main :last-child {
+    margin-bottom: 0 !important;
+  }
+
+  main [data-tile] .rounded-surface,
+  main [data-tile].rounded-surface {
+    padding: 6px 8px !important;
+    border: 1px solid var(--color-input-border) !important;
+    border-radius: 4px !important;
+  }
+
+  main :is(dt, .text-muted) {
+    color: var(--color-muted) !important;
+  }
+
+  /* En pantalla la tabla reserva alto para que no salte al paginar; en papel eso abre una hoja vacía. */
+  [data-vista-adaptable="escritorio"] {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  [data-vista-adaptable="movil"] {
+    display: none !important;
+  }
+
+  main .overflow-x-auto,
+  main [role="region"] {
+    overflow: visible !important;
+  }
+
+  main table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse;
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+
+  main table :is(th, td) {
+    height: auto !important;
+    padding: 3px 6px !important;
+    border: 0.75px solid var(--color-hairline) !important;
+    font-size: 10.5px !important;
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: normal;
+  }
+
+  main table tr {
+    height: auto !important;
+  }
+
+  main table thead,
+  main table thead th {
+    background: var(--color-surface-soft) !important;
+    print-color-adjust: exact;
+  }
+
+  /* Una etiqueta de color dentro de una celda estrecha se parte: en papel basta el texto. */
+  main table :is(td, th) :is(.rounded-pill, .rounded-control) {
+    display: inline !important;
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: inherit !important;
+    white-space: normal;
+  }
+
+  /* Los nueve hitos caben en una sola hoja como filas: nombre a la izquierda y hora a la derecha. */
+  [aria-labelledby="hitos-titulo"] ol {
+    display: block !important;
+    margin-top: 4px !important;
+  }
+
+  [aria-labelledby="hitos-titulo"] h3 {
+    break-after: auto;
+  }
+
+  [aria-labelledby="hitos-titulo"] li {
+    display: block !important;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    border-bottom: 0.75px solid var(--color-hairline) !important;
+    border-radius: 0 !important;
+  }
+
+  [aria-labelledby="hitos-titulo"] li > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  [aria-labelledby="hitos-titulo"] li p {
+    margin: 0 !important;
+  }
+
+  :is([aria-labelledby="documentos-titulo"], [aria-labelledby="preparacion-titulo"]) ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px 16px !important;
+    margin-top: 6px !important;
+  }
+
+  :is([aria-labelledby="documentos-titulo"], [aria-labelledby="preparacion-titulo"]) {
+    break-inside: avoid;
   }
 }

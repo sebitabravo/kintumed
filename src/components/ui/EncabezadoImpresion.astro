@@ -1,4 +1,6 @@
 ---
+import SimboloRuta from "@/components/ui/SimboloRuta.astro";
+
 interface Props {
   titulo: string;
   folio: string;
@@ -7,9 +9,17 @@ interface Props {
 const { titulo, folio } = Astro.props;
 ---
 
-<div class="solo-imprimir mb-4 border-b border-ink pb-2 text-ink">
-  <p class="text-base font-semibold">Kintumed</p>
-  <p class="text-heading-small font-semibold">{titulo}</p>
-  <p class="text-base tabular-nums">{folio}</p>
-  <p class="text-base">Impreso el <time data-fecha-impresion></time></p>
+<div class="solo-imprimir membrete">
+  <div class="membrete-marca">
+    <SimboloRuta variante="marca-clara" clase="h-6 w-auto" />
+    <div>
+      <p class="font-semibold">Kintumed</p>
+      <p>Coordinación y trazabilidad de traslados</p>
+    </div>
+  </div>
+  <div class="membrete-datos">
+    <p class="font-semibold">{titulo}</p>
+    <p class="tabular-nums">{folio}</p>
+    <p>Impreso el <time data-fecha-impresion></time></p>
+  </div>
 </div>

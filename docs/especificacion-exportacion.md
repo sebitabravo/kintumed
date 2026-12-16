@@ -46,6 +46,9 @@ Se usa la forma que tienen las otras 11 hojas.
 Solo en el XLSX; el CSV conserva las filas de conteo sin totales.
 
 - **Fila `TOTAL`** al final de cada hoja mensual con datos: suma de `CANTIDAD` con fórmula `SUM`, en negrita.
+- **Presentación:** bordes finos en cada celda, borde superior grueso en el total y encabezado más alto, para que el
+  título completo se lea sobre el filtro.
+- **Impresión:** carta horizontal, ajustada a una hoja de ancho, con el encabezado repetido y el pie «Página N de M».
 - **Filtros** automáticos en el encabezado de cada hoja mensual con datos (el rango del filtro excluye el total).
 - **Hoja `RESUMEN`**: una fila por mes del rango con `MES`, `TOTAL SOLICITUDES` y una columna `CLAVE n` por cada clave
   presente en los datos (orden numérico; meses sin solicitudes en cero), y una fila `TOTAL` con fórmulas `SUM`.

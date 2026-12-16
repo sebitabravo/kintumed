@@ -172,3 +172,45 @@ test.describe("impresión de la ficha de atención", () => {
     }
   });
 });
+
+test.describe("informes en papel", () => {
+  let jefatura: UsuarioSintetico;
+
+  test.beforeAll(async () => {
+    jefatura = await asegurarUsuarioSintetico(db, {
+      correo: "jefatura.impresion.e2e@kintumed.local",
+      rol: "jefatura",
+      nombre: "Jefatura sintética impresión",
+      cargo: "Prueba sintética impresión",
+    });
+  });
+
+  for (const ruta of ["/consola/indicadores?desde=2026-01-31&hasta=2026-03-02", "/admin/auditoria"]) {
+    test(`${ruta.split("?")[0]} imprime tablas completas, sin controles ni hojas vacías`, async ({ page }) => {
+      await iniciarSesion(page, jefatura.correo, jefatura.clave);
+      await page.goto(ruta);
+      await expect(page.locator("main table").first()).toBeVisible();
+      // Ancho útil de una carta horizontal: 279 mm menos los márgenes de 14 mm.
+      await page.setViewportSize({ width: 950, height: 700 });
+      await page.emulateMedia({ media: "print" });
+
+      const medidas = await page.evaluate(() => {
+        const visible = (elemento: Element) => elemento.checkVisibility();
+        const tablas = Array.from(document.querySelectorAll("main table")).filter(visible);
+        const celdas = tablas.flatMap((tabla) => Array.from(tabla.querySelectorAll("th, td")));
+        const fondo = Math.max(...Array.from(document.querySelectorAll("main :is(p, tr, svg, li)"))
+          .filter(visible).map((elemento) => elemento.getBoundingClientRect().bottom + scrollY));
+        return {
+          tablas: tablas.length,
+          fueraDeHoja: celdas.filter((celda) => celda.getBoundingClientRect().right > innerWidth + 1).length,
+          cortadas: celdas.filter((celda) => celda.scrollWidth > celda.clientWidth + 1).length,
+          sobrante: Math.round(document.querySelector("main")!.getBoundingClientRect().bottom + scrollY - fondo),
+        };
+      });
+      expect(medidas.tablas).toBeGreaterThan(0);
+      expect(medidas).toMatchObject({ fueraDeHoja: 0, cortadas: 0 });
+      expect(medidas.sobrante).toBeLessThan(40);
+      await expect(page.getByRole("navigation", { name: "Paginación" })).toHaveCount(0);
+    });
+  }
+});

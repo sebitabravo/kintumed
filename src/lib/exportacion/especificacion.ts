@@ -45,7 +45,7 @@ export const ESTILO_ENCABEZADO: Record<EncabezadoHoja, { ancho: number; relleno:
   "HORA ACTIVACION  MÓVIL": { ancho: 13, relleno: "FF5C84D7" },
   "HORA QUE SE EJECUTA EL TRASLADO": { ancho: 13, relleno: "FF5C84D7" },
   "Nº DE MOVIL QUE EJECUTA TRASLADO": { ancho: 14, relleno: "FF5C84D7" },
-  "TIPO MOVIL": { ancho: 14, relleno: "FF5C84D7" },
+  "TIPO MOVIL": { ancho: 17, relleno: "FF5C84D7" },
   "BASE QUE EJECUTA TRASLADO": { ancho: 13, relleno: "FF5C84D7" },
   "HORA RECEPCION PACIENTE DESTINO": { ancho: 13, relleno: "FF84E291" },
   CANTIDAD: { ancho: 11, relleno: "FFD9D9D9" },

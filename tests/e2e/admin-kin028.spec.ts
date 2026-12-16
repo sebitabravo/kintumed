@@ -305,7 +305,7 @@ test("la franja móvil muestra completo el acceso activo al abrir una ruta direc
   })).toBe(true);
 });
 
-test("la navegación persistente actualiza el enlace activo y anima una sola entrada de contenido", async ({
+test("la navegación persistente actualiza el enlace activo y muestra el contenido sin repetir su entrada", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -319,19 +319,30 @@ test("la navegación persistente actualiza el enlace activo y anima una sola ent
         elemento.getAnimations().some((animacion) => animacion.playState === "running"),
       ).length === 0,
   );
-  const entradaAnimada = page.waitForFunction(() => {
-    const entradas = Array.from(document.querySelectorAll<HTMLElement>("#contenido [data-entrar]"));
-    const cantidad = entradas.filter((elemento) =>
-      elemento.getAnimations().some((animacion) => animacion.playState === "running"),
-    ).length;
-    return cantidad || false;
+  // Se observa cada cuadro desde el intercambio: la transición de página ya anima y una segunda entrada lo ocultaría.
+  await page.evaluate(() => {
+    const registro = { cuadros: 0, animadas: 0, ocultas: 0 };
+    Object.assign(window, { registroEntradas: registro });
+    document.addEventListener("astro:after-swap", () => {
+      const observar = () => {
+        const entradas = Array.from(document.querySelectorAll<HTMLElement>("#contenido [data-entrar], #contenido .bloque"));
+        registro.cuadros += 1;
+        registro.animadas += entradas.filter((elemento) =>
+          elemento.getAnimations().some((animacion) => animacion.playState === "running")).length;
+        registro.ocultas += entradas.filter((elemento) => getComputedStyle(elemento).opacity !== "1").length;
+        if (registro.cuadros < 40) requestAnimationFrame(observar);
+      };
+      observar();
+    }, { once: true });
   });
   await page.locator('aside [data-nav-href="/admin/usuarios"]').click();
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(page.locator('aside [data-nav-href="/admin/usuarios"]')).toHaveAttribute("aria-current", "page");
   await expect(page.locator('aside [data-nav-href="/admin"]')).not.toHaveAttribute("aria-current", "page");
-  const cantidadEntradasAnimadas = await entradaAnimada;
-  expect(await cantidadEntradasAnimadas.jsonValue()).toBe(1);
+  const registro = () => page.evaluate(() =>
+    (window as unknown as { registroEntradas: { cuadros: number; animadas: number; ocultas: number } }).registroEntradas);
+  await expect.poll(async () => (await registro()).cuadros).toBe(40);
+  expect(await registro()).toEqual({ cuadros: 40, animadas: 0, ocultas: 0 });
 });
 
 test("axe: vista de jefatura sin violaciones WCAG 2.2 AA", async ({ page }) => {

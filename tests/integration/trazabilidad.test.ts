@@ -128,8 +128,10 @@ function detalleEsperado(evento: EventoSeed, recintos: ReadonlyMap<number, strin
     case "evaluar":
       return "Derivada a gestión de cama";
     case "suspender": {
-      const motivo = evento.datos.motivo;
-      return typeof motivo === "string" && motivo.trim() !== "" ? `Motivo: ${motivo}` : null;
+      // La semilla guarda el id del catálogo como texto; el historial muestra su nombre.
+      const motivo = CASOS.catalogos.motivoSuspension.find(({ id }) => String(id) === evento.datos.motivo);
+      if (!motivo) throw new Error(`La semilla suspende con un motivo fuera del catálogo: ${evento.id}`);
+      return `Motivo: ${motivo.nombre}`;
     }
     default:
       return null;

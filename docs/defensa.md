@@ -23,9 +23,9 @@ Las cifras de costo, energía y papel son estimaciones.
 - **Versión de ASVS.** Este brief usa ASVS 4.0.3 nivel 1 (`docs/asvs-l1.md`), reproducido desde el CSV de esa versión.
   El Informe 2 cita ASVS 5.0 como referencia; sus resultados no se trasladan a la lista 4.0.3 porque cambian los IDs.
   OWASP publica un mapeo entre versiones, aún no aplicado a esta auditoría. Ver pregunta 4 de la sección 6.
-- **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. La prueba de RNF-16 se hizo en el
-  simulador
-  de Safari iOS (`docs/requisitos.md`, «Prueba móvil en producción»). Decir ambas cosas tal cual.
+- **Piloto en Android o iOS.** El Informe 2 define el piloto sobre Android con Chrome. RNF-16 se probó en el
+  simulador de Safari iOS y, el 16-dic-2026, en un Samsung Galaxy A73 5G con Android 16 y Chrome (`docs/requisitos.md`,
+  «Prueba en Android físico»). Es un solo teléfono: decirlo tal cual.
 
 ## 1. ES3 · Criterio 3.1.1 · Plataformas (3.1.1.1 y argumento de negocio)
 
@@ -136,7 +136,7 @@ novedad de mercado». No afirmar superioridad frente a la operación actual ni f
 |---|---|---|
 | ISO/IEC 25010:2023 | Atributos de calidad y tácticas (Informe 2, Tabla 24). | Marco de referencia. No hay una medición por cada atributo. |
 | ASVS 4.0.3 L1 | `docs/asvs-l1.md` | Revisión interna; sin certificación. |
-| WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS). | No certifica WCAG integral. No se probó hardware físico. |
+| WCAG 2.2 AA | RNF-07 (Parcial, axe en Chromium) y RNF-16 (simulador de iOS y un Android físico). | No certifica WCAG integral. |
 | ISO/IEC 27001:2022, Anexo A | Referencia del Informe 2: control de acceso, registro, respaldo y gestión de cambios. | Sin certificación ni mapeo completo en el repositorio. |
 | ISO/IEC/IEEE 29148 | Formato de RF, RNF y casos de uso (Informe 2, Anexo C; `docs/requisitos.md`). | Formato adoptado. Sin auditoría. |
 | ISO/IEC/IEEE 29119-3 | Estructura del plan (Informe 2, §5.1). | Incompleto: CP-15 y F6; D-124 descartó staging. |
@@ -280,5 +280,5 @@ haya datos reales, el acuerdo del HHHA (G0).
 - Revisar y firmar el acta G6; la revisión de repositorio está fechada y las verificaciones externas quedan
   pendientes.
 - Si el docente aprueba el Escenario B, ejecutar las sesiones y registrar resultados solo fuera del repositorio.
-- Completar la prueba en Android físico y Edge escritorio.
+- Completar la prueba en Edge escritorio. La de Android físico se hizo el 16-dic-2026.
 - Confirmar la aplicación en producción de `00071`–`00075`, configuración de TOTP y humo posdespliegue.

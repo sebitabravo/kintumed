@@ -24,7 +24,8 @@ pnpm test:sw-build
 ```
 
 Cerrar una pestaña y simular dos horas en Chromium cubre la reapertura con almacenamiento del mismo
-dispositivo. Para acreditar la operación en terreno, repetir en un teléfono Android el cierre forzado
-de la aplicación, la vuelta de señal real y un turno completo. Medir bytes de transferencia y tiempo de
-apertura con red lenta en el entorno autorizado. La política de expiración de la ficha sigue siendo
-la del piloto. Su uso clínico requiere autorización institucional y almacenamiento gestionado.
+dispositivo. El 16-dic-2026 se probó en un Android físico el registro sin red, la recarga y la sincronización
+([evidencia](../requisitos.md#prueba-en-android-físico)). Para acreditar la operación en terreno, repetir en un
+teléfono Android el cierre forzado de la aplicación, la vuelta de señal real y un turno completo. Medir bytes de
+transferencia y tiempo de apertura con red lenta en el entorno autorizado. La política de expiración de la ficha sigue
+siendo la del piloto. Su uso clínico requiere autorización institucional y almacenamiento gestionado.

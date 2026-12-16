@@ -38,7 +38,7 @@ tests/e2e/<archivo>` para `*.spec.ts`, y `pnpm test <ruta>` para las unitarias.
 | CP | 17 | 14 | 1 | 1 | 1 |
 
 Pendientes que condicionan «Cumple»: RF-18 y CU-11 (fuentes externas ausentes por D-108; las tendencias de KPIs
-locales ya se comparan por período), RF-22 y CU-13 (D-61), RF-34 (Android físico y Edge), RF-39 (fuente externa para
+locales ya se comparan por período), RF-22 y CU-13 (D-61), RF-34 (Edge de escritorio), RF-39 (fuente externa para
 KPI-P3; D-108), RNF-05 y RNF-06 (sesiones F6, G0), RNF-07 (sin WCAG integral), RNF-10 (Won't; no verificable),
 CP-14 (D-123) y CP-15 (staging descartado).
 
@@ -79,7 +79,7 @@ CP-14 (D-123) y CP-15 (staging descartado).
 | RF-31 | RF-31 (CU-03) | Registrar los requerimientos del traslado | Requerimientos del traslado | Cumple | `src/lib/solicitud/alta.ts`; `supabase/migrations/00053_alta_requerimientos.sql` | `tests/integration/alta-requerimientos.test.ts`; `tests/e2e/solicitud-alta-requerimientos.spec.ts` |
 | RF-32 | RF-32 | Registrar el documento de salud que acompaña al paciente | Documento de salud que acompaña al paciente | Cumple | `src/pages/api/atenciones/[id]/checklist.ts`; `supabase/migrations/00039_fat_hitos_checklists.sql` | `tests/integration/fat-checklist.test.ts`; `tests/integration/fat-catalogos.test.ts` |
 | RF-33 | RF-33 (CU-17; actualizado a nueve hitos) | Registrar los hitos horarios del traslado | Hitos horarios (nueve) | Cumple | `src/lib/fat/fat.ts`; `src/pages/api/atenciones/[id]/hitos.ts`; `supabase/migrations/00041_hitos_regreso_suspendida.sql` | `tests/integration/fat-hitos.test.ts`; `tests/integration/fat-paridad.test.ts`; `src/components/pwa/FatHitos.test.ts` |
-| — | RF-34 | Operar la atención desde un dispositivo Android | PWA móvil | Parcial | `src/lib/pwa/`; `src/pages/pwa/` | E2E Chromium | Falta Android físico y Edge de escritorio |
+| — | RF-34 | Operar la atención desde un dispositivo Android | PWA móvil | Parcial | `src/lib/pwa/`; `src/pages/pwa/` | E2E Chromium; [Android físico](requisitos.md#prueba-en-android-físico) | Falta Edge de escritorio |
 | — | RF-35 (CU-22) | Registrar sin conexión y sincronizar después | Cola de la PWA sin conexión | Cumple | `src/lib/sync/cola.ts`; `src/lib/sync/sincronizador.ts`; `src/pages/api/sync.ts`; `supabase/migrations/00043_sincronizar_eventos.sql` | `tests/e2e/pwa-kin017.spec.ts`; `tests/e2e/sync-kin023.spec.ts` (CP-08) |
 | — | RF-36 (CU-18) | Registrar controles de signos vitales en ruta | Control de signos con rangos | Cumple | `src/lib/fat/signos.ts`; `supabase/migrations/00044_control_signos_sync.sql` | `src/lib/fat/signos.test.ts` (CP-07, Glasgow); `tests/integration/control-signos-sync.test.ts`; `tests/e2e/registro-signos-incidente.spec.ts` |
 | — | RF-37 (CU-19) | Registrar incidentes en ruta | Incidentes en ruta | Cumple (D-129) | `src/lib/fat/incidente.ts`; `supabase/migrations/00045_incidente_sync.sql`; `supabase/migrations/00071_suspension_solicitada.sql` | `tests/integration/incidente-sync.test.ts`; `src/lib/fat/incidente.test.ts`; `tests/integration/suspension-solicitada.test.ts` («impide continuar» pide la suspensión a la operadora) |

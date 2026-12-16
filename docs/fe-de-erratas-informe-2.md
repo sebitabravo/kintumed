@@ -242,9 +242,9 @@ erratas se adjunta al informe; no reemplaza su texto.
 
 31. **Compatibilidad física del piloto.**
     - Ubicación: Tabla 32 y RF-34.
-    - Estado real: la prueba documentada de RNF-16 usó un simulador Safari iOS. No hay evidencia de PWA instalada
-      en Android físico con Chrome ni de prueba de consola en Edge de escritorio.
-    - Evidencia: `docs/requisitos.md`, sección «Prueba móvil en producción».
+    - Estado real: RNF-16 se probó en un simulador Safari iOS y, el 16-dic-2026, con la PWA instalada en un Android
+      físico con Chrome. No hay evidencia de prueba de consola en Edge de escritorio.
+    - Evidencia: `docs/requisitos.md`, secciones «Prueba móvil en producción» y «Prueba en Android físico».
 
 32. **Campos del Anexo E en el alta.**
     - Ubicación: Anexo E, Tabla 28; Informe 2, Tablas 47–48.

@@ -16,11 +16,11 @@ ni grabado. D-124 descartó staging; la duración de abajo es el presupuesto, no
 ## Guion cronometrado
 
 El equipo confirma quién presenta y en qué dispositivo. Reparto propuesto: operadora, gestor de cama y jefatura
-usan perfiles de navegador separados en el equipo de proyección; la tripulación debe probarse en Chrome de Android
-físico, requisito aún no acreditado (ADR-01). Para la práctica local se puede usar un perfil Chrome separado con
-modo sin conexión.
-Una persona controla el reloj y comparte la ventana activa. Gestor, tripulación y jefatura entran antes de empezar;
-la operadora deja abierto el login. Cortar cada bloque en su marca, incluso si se activa el plan B.
+usan perfiles de navegador separados en el equipo de proyección; la tripulación usa Chrome en un Android
+físico, probado el 16-dic-2026 ([evidencia](requisitos.md#prueba-en-android-físico)). Para la práctica local se puede
+usar un perfil Chrome separado con modo sin conexión. Una persona controla el reloj y comparte la ventana activa.
+Gestor, tripulación y jefatura entran antes de empezar; la operadora deja abierto el login. Cortar cada bloque en su
+marca, incluso si se activa el plan B.
 
 ### 00:00–01:00 · Login, bandeja y alta
 

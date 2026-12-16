@@ -122,7 +122,7 @@ test("fecha de recibida en una línea", async ({ page }) => {
   expect(Math.abs(geometria.alto - geometria.altoLineaReferencia), JSON.stringify(geometria)).toBeLessThan(1);
 });
 
-test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil", async ({ page }) => {
+test("los siete pasos comparten fila y en móvil se deslizan sin desbordar la página", async ({ page }) => {
   const solicitud = await crearSolicitudEnCama({
     codigoPaciente: "PAC-990002",
     fechaRecibida: "2001-01-02T03:00:00.000Z",
@@ -133,54 +133,36 @@ test("los siete pasos comparten fila en escritorio y fluyen verticales en móvil
   const pasos = lista.locator(":scope > li");
   await expect(pasos).toHaveCount(7);
 
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const filasEscritorio = await pasos.evaluateAll((elementos) =>
-    elementos.map((elemento) => elemento.getBoundingClientRect().y),
-  );
-  expect(Math.max(...filasEscritorio) - Math.min(...filasEscritorio), JSON.stringify(filasEscritorio))
-    .toBeLessThan(1);
-  const etiquetaPaso2 = pasos.nth(1).getByText("En gestión de cama", { exact: true });
-  expect(await etiquetaPaso2.evaluate((elemento) => elemento.getClientRects().length)).toBe(1);
-  const etiquetasDentroDeCaja = await pasos.evaluateAll((elementos) =>
+  const medirPasos = () => pasos.evaluateAll((elementos) =>
     elementos.map((paso) => {
-      const caja = paso.querySelector<HTMLElement>(":scope > span");
-      const etiqueta = caja?.querySelector<HTMLElement>(":scope > span:last-child");
-      if (!caja || !etiqueta) return false;
-      const c = caja.getBoundingClientRect();
-      const e = etiqueta.getBoundingClientRect();
-      return e.left >= c.left - 1 && e.right <= c.right + 1;
+      const caja = paso.getBoundingClientRect();
+      const etiqueta = paso.querySelector(":scope > span:last-child")?.getBoundingClientRect();
+      return {
+        y: caja.y,
+        etiquetaCabe: etiqueta !== undefined && etiqueta.left >= caja.left - 1 && etiqueta.right <= caja.right + 1,
+      };
     }),
   );
-  expect(etiquetasDentroDeCaja, "cada etiqueta cabe en su caja a 1280 px").toEqual(Array(7).fill(true));
+  const desbordePagina = () => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-  await page.setViewportSize({ width: 1024, height: 800 });
-  const filasIntermedias = await pasos.evaluateAll((elementos) =>
-    elementos.map((elemento) => elemento.getBoundingClientRect().y),
-  );
-  expect(Math.min(...filasIntermedias.slice(1).map((y, i) => y - filasIntermedias[i])),
-    `1024 px apilados: ${JSON.stringify(filasIntermedias)}`).toBeGreaterThan(20);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const geometriaMovil = await page.evaluate(() => {
-    const lista = document.querySelector<HTMLOListElement>('ol[aria-label="Progreso del traslado"]');
-    const pasos = Array.from(lista?.querySelectorAll<HTMLElement>(":scope > li") ?? []);
-    return {
-      direction: lista ? getComputedStyle(lista).flexDirection : "missing",
-      viewport: document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      bounds: pasos.map((paso) => {
-        const rect = paso.getBoundingClientRect();
-        return { left: rect.left, right: rect.right, top: rect.top };
-      }),
-    };
-  });
-  expect(geometriaMovil.direction).toBe("column");
-  expect(geometriaMovil.scrollWidth).toBeLessThanOrEqual(geometriaMovil.viewport);
-  expect(geometriaMovil.bounds).toHaveLength(7);
-  for (const paso of geometriaMovil.bounds) {
-    expect(paso.left).toBeGreaterThanOrEqual(0);
-    expect(paso.right).toBeLessThanOrEqual(geometriaMovil.viewport);
+  for (const ancho of [1280, 1024, 390]) {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const medidas = await medirPasos();
+    const filas = medidas.map(({ y }) => y);
+    expect(Math.max(...filas) - Math.min(...filas), `${ancho} px: ${JSON.stringify(filas)}`).toBeLessThan(1);
+    expect(medidas.map(({ etiquetaCabe }) => etiquetaCabe), `cada etiqueta cabe en su paso a ${ancho} px`)
+      .toEqual(Array(7).fill(true));
+    expect(await desbordePagina(), `${ancho} px sin desborde`).toBeLessThanOrEqual(0);
   }
+
+  // En móvil no caben los siete: el paso actual se ve de entrada y el último se alcanza deslizando la lista.
+  await page.reload();
+  await expect(lista.locator('[aria-current="step"]')).toBeInViewport({ ratio: 1 });
+  await expect(pasos.last()).not.toBeInViewport();
+  await lista.evaluate((elemento) => { elemento.scrollLeft = elemento.scrollWidth; });
+  // scrollLeft se redondea a píxeles: se tolera menos de 1 px recortado.
+  await expect(pasos.last()).toBeInViewport({ ratio: 0.99 });
 });
 
 test("CP-03: dos intentos sin cama y uno aceptado programan la solicitud en el recinto aceptante", async ({ page }) => {

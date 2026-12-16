@@ -49,6 +49,7 @@ describe("generador PWA (KIN-016)", () => {
     expect(manifiesto.start_url).toBe("/pwa/atenciones");
     expect(manifiesto.scope).toBe("/");
     expect(manifiesto.display).toBe("standalone");
+    expect(manifiesto.shortcuts.map(({ url }) => url)).toEqual(["/pwa/atenciones", "/manual"]);
     expect(manifiesto.icons.map(({ sizes, purpose }) => [sizes, purpose])).toEqual([
       ["192x192", "any"],
       ["512x512", "any"],

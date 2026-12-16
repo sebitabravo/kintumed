@@ -4,6 +4,7 @@ import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, TARJETA } from "@/components/ui/clases";
 import { emitirToast } from "@/components/ui/toast";
+import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -122,6 +123,9 @@ export function claseEstadoEnvio(tipo: "error" | "exito"): string {
   }`;
 }
 
+// Un hito futuro no se ofrece en el teléfono: solo ocupa pantalla y se confunde con uno disponible.
+const BLOQUEADO = "boton-bloqueado max-sm:hidden";
+
 // Duración del resaltado sutil sobre la fila del hito recién registrado (retroalimentación en sitio).
 export const DURACION_RESALTADO_HITO_MS = 900;
 
@@ -169,7 +173,23 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
               : CHECKLIST_SIN_MARCAR
         }
       >
-        <span class="min-w-0 break-words">{item.nombre}</span>
+        <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <rect
+            x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.75"
+            fill={item.marcado ? "currentColor" : "none"}
+          />
+          {item.marcado && (
+            <path
+              class="text-canvas"
+              d="M7.5 12.4l3 3 6-6.4"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          )}
+        </svg>
+        <span class="min-w-0 flex-1 break-words text-left">{item.nombre}</span>
         <span
           class={`shrink-0 text-label ${
             deshabilitado
@@ -312,6 +332,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         ...(respuesta.pendiente ? { hitoPendiente: codigo } : {}),
       });
       setHitoRecienGuardado(codigo);
+      vibrarConfirmacion();
       emitirToast(
         respuesta.pendiente
           ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en cola local`
@@ -435,7 +456,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                         ? "border-brand bg-brand-soft"
                         : hito.registrado
                           ? "border-hairline bg-surface-soft"
-                          : "border-input-border bg-canvas"
+                          : "border-hairline bg-canvas sm:border-input-border"
                   }`}
                 >
                   <div class="min-w-0">
@@ -471,7 +492,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}
-                      class={`${BOTON_PRIMARIO} w-full sm:w-auto`}
+                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : BLOQUEADO}`}
                     >
                       {ocupado === `hito-${codigo}` && <Spinner />}
                       <span>
@@ -480,6 +501,11 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                           : `Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
                       </span>
                     </button>
+                  )}
+                  {!hito.registrado && codigo === "entrega" && transicion.ok && (
+                    <a href="#fat-entrega" class={`${BOTON_PRIMARIO} no-imprimir w-full sm:w-auto`}>
+                      Ir a «Entrega y receptor»
+                    </a>
                   )}
                 </li>
               );
@@ -500,7 +526,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
       )}
 
       <section aria-labelledby="documentos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
-        <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+          {documentos.length > 0 && (
+            <p class="text-label font-medium tabular-nums text-body">
+              {documentos.filter(({ marcado }) => marcado).length} de {documentos.length} marcados
+            </p>
+          )}
+        </div>
         {estado === "cerrada" && (
           <p id="checklist-documento-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
         )}
@@ -523,7 +556,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
       </section>
 
       <section aria-labelledby="preparacion-titulo" class={`${TARJETA} p-4 sm:p-6`}>
-        <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+          {preparaciones.length > 0 && (
+            <p class="text-label font-medium tabular-nums text-body">
+              {preparaciones.filter(({ marcado }) => marcado).length} de {preparaciones.length} marcados
+            </p>
+          )}
+        </div>
         {estado === "cerrada" && (
           <p id="checklist-preparacion-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
         )}

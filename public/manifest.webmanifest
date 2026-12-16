@@ -35,5 +35,35 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "categories": [
+    "medical",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Atenciones asignadas",
+      "short_name": "Atenciones",
+      "url": "/pwa/atenciones",
+      "icons": [
+        {
+          "src": "/icons/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Manual de usuario",
+      "short_name": "Ayuda",
+      "url": "/manual",
+      "icons": [
+        {
+          "src": "/icons/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

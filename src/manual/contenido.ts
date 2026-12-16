@@ -702,6 +702,7 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
     pasos: [
       "Abra «Inicio» en el menú para ver «Atenciones asignadas».",
       "Revise cada tarjeta: «FAT N.º», «Código sintético», «Estado:» y la programación.",
+      "Presione «Actualizar lista» para ver los traslados despachados después de abrir la pantalla.",
       "Presione «Abrir FAT» para ver la «Ficha de atención».",
     ],
     resultado: "Se abre la «Ficha de atención» con las secciones «Hitos», «Control de signos», " +

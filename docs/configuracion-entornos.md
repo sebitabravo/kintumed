@@ -13,6 +13,9 @@ Los nombres exactos están en `.env.example`, que lleva solo nombres y valores v
 | Clave `service_role` de Supabase | Solo servidor | Nunca con prefijo `PUBLIC_`; la lee `src/lib/env.ts` y solo la usa `src/lib/supabase/admin.ts`. |
 | Cadena de conexión a PostgreSQL (`DATABASE_URL`) | Solo servidor y `drizzle-kit` | Hoy la usa solo `drizzle-kit`: debe apuntar a la conexión directa (puerto 5432, IPv6) o, si la red es solo IPv4, al pooler de Supavisor en modo sesión (5432). No carga `.env` solo: exporta la variable antes de `pnpm db:migrate`. |
 
+`PUBLIC_SITE_URL` es opcional y define el origen de los enlaces de recuperación de contraseña; en Vercel Production vale
+`https://kintumed.sbravo.app`. Ese origen debe estar entre las redirecciones permitidas de Supabase Auth.
+
 Todo lo que no es público se trata como secreto: no se imprime, no se commitea y no lleva prefijo `PUBLIC_`.
 
 ## Nombres que inyecta Vercel

@@ -15,11 +15,12 @@ export const BOTON_SECUNDARIO =
 
 export const BOTON_TERCIARIO =
   `inline-flex min-h-11 select-none touch-manipulation items-center justify-center gap-2 rounded-pill px-4 text-base
-    font-semibold text-brand boton-presion hover:bg-brand-soft hover:text-brand-strong ${FOCO}`;
+    font-semibold text-brand boton-presion hover:bg-brand-soft hover:text-brand-strong
+    pointer-coarse:border pointer-coarse:border-input-border pointer-coarse:bg-canvas ${FOCO}`;
 
 export const ENLACE =
   `inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-pill text-brand-strong underline-offset-4
-    transition-colors hover:text-ink hover:underline ${FOCO}`;
+    transition-colors hover:text-ink hover:underline pointer-coarse:underline ${FOCO}`;
 
 export const CAMPO =
   `min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-ink

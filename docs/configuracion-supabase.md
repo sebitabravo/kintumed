@@ -45,8 +45,10 @@ cambio de contraseña, auditoría y cierre de las demás sesiones. La sesión te
 
 **El proyecto remoto no queda listo solo con este código.** El dueño configura manualmente en Supabase `kintumed-prod`
 un SMTP propio y, en Auth, habilita `password_changed`, `mfa_factor_enrolled` y `mfa_factor_unenrolled`. Debe copiar
-las plantillas al editor del proyecto, permitir como redirección `https://kintumed.vercel.app/auth/recuperacion` y
-verificar el remitente y la entrega. Los datos del proveedor se ingresan directamente en el panel y nunca se guardan
+las plantillas al editor del proyecto y verificar el remitente y la entrega. El plan gratuito no permite cambiar las
+plantillas sin SMTP propio: hasta entonces el enlace de recuperación no funciona en el remoto y la contraseña se
+restablece desde administración (D-131). Las redirecciones `https://kintumed.sbravo.app/auth/recuperacion` y
+`https://kintumed.vercel.app/auth/recuperacion` ya están permitidas. Los datos del proveedor se ingresan directamente en el panel y nunca se guardan
 en Git, archivos `.env` versionados, issues ni conversaciones.
 
 La prueba de puesta en marcha usa una cuenta y correo sintéticos: solicitar el enlace, abrirlo y pulsar «Verificar

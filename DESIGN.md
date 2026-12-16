@@ -218,6 +218,11 @@ viven en `global.css`. El vocabulario compartido entre páginas e islas es:
   `{components.input.hover.border}` con fondo `{components.input.hover.background}` en hover y borde
   `{components.input.pressed.border}` con fondo `{components.input.pressed.background}` en pulsado (Colors); la
   etiqueta en `{colors.body}` a `{typography.label}`.
+- En pantallas táctiles (`pointer-coarse`) no hay hover que revele lo pulsable: `ENLACE` va siempre subrayado y
+  `BOTON_TERCIARIO` muestra borde `{colors.input_border}` sobre `{colors.canvas}`.
+- `boton-bloqueado` (`global.css`): se suma a `BOTON_PRIMARIO` cuando la acción todavía no corresponde. Deshabilitado
+  usa fondo `{colors.surface_soft}`, texto `{colors.muted}` y borde discontinuo `{colors.input_border}`; así no se
+  confunde con una acción disponible ni con un envío en curso.
 - `TARJETA` y `TARJETA_INTERACTIVA`: superficie de radio `{rounded.surface}`, fondo `{colors.canvas}`, sombra
   `{shadow.soft}` y borde `{colors.hairline}`; la interactiva eleva `{motion.lift}` y cambia el borde a `{colors.brand}`
   al pasar el puntero o recibir foco (Movimiento).

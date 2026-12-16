@@ -1,5 +1,5 @@
 // Prechequeo de solo lectura antes de una demostración o defensa en vivo.
-// Uso: pnpm preflight [https://kintumed.vercel.app | http://127.0.0.1:4321] [--realtime]
+// Uso: pnpm preflight [https://kintumed.sbravo.app | http://127.0.0.1:4321] [--realtime]
 
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";

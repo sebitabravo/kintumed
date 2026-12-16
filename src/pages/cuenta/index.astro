@@ -1,7 +1,8 @@
 ---
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { ENLACE, TARJETA } from "@/components/ui/clases";
+import Icono from "@/components/ui/Icono.astro";
+import { ENLACE, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 
 // Cualquier rol autenticado (middleware: /cuenta). Solo enlaces: cada acción vive en su propia página.
 const OPCIONES = [
@@ -25,9 +26,12 @@ const OPCIONES = [
     </section>
     <ul class="bloque bloque-2 grid gap-4 md:grid-cols-2">
       {OPCIONES.map((opcion) => (
-        <li class={`${TARJETA} grid gap-2 p-4 sm:p-6`}>
-          <a href={opcion.href} class={`${ENLACE} text-lg font-semibold`}>{opcion.titulo}</a>
-          <p class="text-body">{opcion.descripcion}</p>
+        <li class={`${TARJETA_INTERACTIVA} relative flex items-center justify-between gap-4 p-4 sm:p-6`}>
+          <div class="grid min-w-0 gap-2">
+            <a href={opcion.href} class={`${ENLACE} text-lg font-semibold after:absolute after:inset-0`}>{opcion.titulo}</a>
+            <p class="text-body">{opcion.descripcion}</p>
+          </div>
+          <Icono nombre="flecha-derecha" clase="size-6 shrink-0 text-brand" />
         </li>
       ))}
     </ul>

@@ -72,6 +72,14 @@ export function crearManifiestoPwa(tokens) {
         purpose: "maskable",
       },
     ],
+    categories: ["medical", "productivity"],
+    shortcuts: [
+      { name: "Atenciones asignadas", short_name: "Atenciones", url: "/pwa/atenciones" },
+      { name: "Manual de usuario", short_name: "Ayuda", url: "/manual" },
+    ].map((acceso) => ({
+      ...acceso,
+      icons: [{ src: "/icons/pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+    })),
   };
 }
 

@@ -98,7 +98,7 @@ const errorDe = (campo: ErrorFiltroIndicadores["campo"]): string | undefined =>
 
 const insigniaMeta = (kpi: IndicadorKpi): { clase: string; texto: string; compacto: boolean } => {
   if (kpi.estado === "suprimido_rnf12") {
-    return { clase: "bg-pending-background text-ink", texto: "Suprimido (RNF-12)", compacto: false };
+    return { clase: "bg-pending-background text-ink", texto: "Oculto por privacidad", compacto: false };
   }
   if (kpi.estado === "fuente_externa") {
     // Marca discreta sin caja: la píldora repetida en cada fila convertía el aviso en ruido.
@@ -179,7 +179,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <EncabezadoPagina
         titulo="Indicadores de gestión (KPI)"
-        descripcion="Indicadores agregados desde eventos sin identificadores de personas. Supresión RNF-12 aplicada."
+        descripcion="Resultados del período, sin datos que identifiquen a personas."
       />
       {autorizado && resumen && <BotonImprimir etiqueta="Imprimir informe" />}
     </div>
@@ -320,14 +320,14 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
           <>
             <Aviso tono="info">
               <p>
-                Privacidad RNF-12: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
-                muestran como «Suprimido (RNF-12)».
+                Privacidad: los indicadores y desgloses con menos de {resumen.umbralRnf12} registros se
+                muestran como «Oculto por privacidad».
               </p>
               {periodos && (
                 <p>
                   Comparación con el período anterior de igual duración: {periodos.actual.desde} a{" "}
-                  {periodos.actual.hasta} frente a {periodos.anterior.desde} a {periodos.anterior.hasta}. Fuentes
-                  externas no tienen serie local; las celdas suprimidas no muestran tendencia.
+                  {periodos.actual.hasta} frente a {periodos.anterior.desde} a {periodos.anterior.hasta}. Los
+                  valores ocultos y los medidos fuera de la aplicación no muestran tendencia.
                 </p>
               )}
               <details class="detalle-animado mt-2">
@@ -336,7 +336,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                     text-label font-semibold text-brand underline-offset-4 hover:underline
                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  Cómo interpretar metas, denominadores y supresión RNF-12
+                  Cómo interpretar las metas y los valores ocultos
                 </summary>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-label text-body">
                   <li>
@@ -348,7 +348,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                     cada cálculo para evaluar el tamaño de muestra.
                   </li>
                   <li>
-                    <strong>Suprimido (RNF-12):</strong> cuando un corte reúne menos de {resumen.umbralRnf12}{" "}
+                    <strong>Oculto por privacidad:</strong> cuando un corte reúne menos de {resumen.umbralRnf12}{" "}
                     registros, se oculta su valor para prevenir reidentificación indirecta.
                   </li>
                 </ul>
@@ -541,19 +541,19 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                             <th scope="row" class="px-4 py-3 font-medium text-ink">{fila.etiquetaClave}</th>
                             <td class="px-4 py-3 text-right tabular-nums text-body">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : String(fila.conteo ?? 0)}
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : fila.p50Min === null
                                   ? "Sin datos"
                                   : formatoDecimal.format(fila.p50Min)}
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : fila.p90Min === null
                                   ? "Sin datos"
                                   : formatoDecimal.format(fila.p90Min)}
@@ -576,7 +576,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                             <dt class="col-span-6 font-medium text-muted">Solicitudes despachadas</dt>
                             <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : String(fila.conteo ?? 0)}
                             </dd>
                           </div>
@@ -584,7 +584,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                             <dt class="col-span-6 font-medium text-muted">P50 (min)</dt>
                             <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : fila.p50Min === null
                                   ? "Sin datos"
                                   : formatoDecimal.format(fila.p50Min)}
@@ -594,7 +594,7 @@ const ETIQUETA_TENDENCIA: Partial<Record<TendenciaKpi["estado"], string>> = {
                             <dt class="col-span-6 font-medium text-muted">P90 (min)</dt>
                             <dd class="col-span-6 min-w-0 tabular-nums text-ink">
                               {fila.estado === "suprimido_rnf12"
-                                ? "Suprimido (RNF-12)"
+                                ? "Oculto por privacidad"
                                 : fila.p90Min === null
                                   ? "Sin datos"
                                   : formatoDecimal.format(fila.p90Min)}

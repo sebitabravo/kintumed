@@ -58,7 +58,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
           <section class={`bloque bloque-4 ${TARJETA} space-y-4 p-6`} aria-labelledby="generar">
             <h2 id="generar" class="text-heading-medium font-semibold text-ink">Generar archivo</h2>
             <p class="text-base text-body">
-              Seleccione el período y el formato. Cada descarga queda registrada con hash SHA-256.
+              Seleccione el período y el formato. Cada descarga queda registrada con un código de verificación.
             </p>
             <form
               class="grid gap-4 sm:grid-cols-2"
@@ -165,7 +165,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                     <th scope="col" class="px-2 py-3 text-right">Filas</th>
                     <th scope="col" class="px-2 py-3">Generado</th>
                     <th scope="col" class="px-2 py-3">Entrega (SLA-03)</th>
-                    <th scope="col" class="px-2 py-3">Hash</th>
+                    <th scope="col" class="px-2 py-3">Código de verificación</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -219,7 +219,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
                           </dd>
                         </div>
                         <div class="grid grid-cols-12 items-start gap-x-3 py-2 last:pb-0">
-                          <dt class="col-span-5 font-medium text-muted">Hash</dt>
+                          <dt class="col-span-5 font-medium text-muted">Código de verificación</dt>
                           <dd class="col-span-7 min-w-0 font-mono text-label text-body break-all">
                             {registro.hashSha256}
                           </dd>

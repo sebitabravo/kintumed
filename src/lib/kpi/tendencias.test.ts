@@ -133,6 +133,6 @@ describe("tendencias de indicadores", () => {
     );
 
     expect(tendencias["KPI-P1"]?.estado).toBe("suprimida");
-    expect(tendencias["KPI-P1"]?.texto).toContain("RNF-12");
+    expect(tendencias["KPI-P1"]?.texto).toContain("privacidad");
   });
 });

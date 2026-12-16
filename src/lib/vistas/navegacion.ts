@@ -69,6 +69,6 @@ export function enlacesDeNavegacion(rol: UserRole): EnlaceNavegacion[] {
         CERRAR_SESION,
       ];
     case "tripulacion":
-      return [{ texto: "Inicio", href: "/pwa" }, MI_CUENTA, AYUDA_MANUAL, CERRAR_SESION];
+      return [{ texto: "Inicio", href: "/pwa/atenciones" }, MI_CUENTA, AYUDA_MANUAL, CERRAR_SESION];
   }
 }

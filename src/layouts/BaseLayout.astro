@@ -6,6 +6,7 @@ import { ClientRouter } from "astro:transitions";
 import ContenidoEnvio from "@/components/ui/ContenidoEnvio.astro";
 import { BOTON_SECUNDARIO, ENLACE } from "@/components/ui/clases";
 import { PREFIJO_CACHE_PAGINAS_PWA } from "@/lib/pwa/cache-name.mjs";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
 
 interface Props {
   title: string;
@@ -18,11 +19,12 @@ const DESCRIPCION_DEFECTO =
   "Coordinación y trazabilidad de solicitudes de traslado de pacientes (piloto sintético sin uso clínico).";
 const { title, description = DESCRIPCION_DEFECTO, transiciones = false, sesionExpiraEn } = Astro.props;
 const usuarioId = Astro.locals.user?.id ?? "";
+const inicioRol = Astro.locals.user ? rutaVistaInicial(Astro.locals.user.rol) : undefined;
 const themeColor = "#2C3A8A";
 ---
 
 <!doctype html>
-<html lang="es-CL" data-usuario-id={usuarioId} data-sesion-expira={sesionExpiraEn}>
+<html lang="es-CL" data-usuario-id={usuarioId} data-inicio-rol={inicioRol} data-sesion-expira={sesionExpiraEn}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -170,6 +172,7 @@ const themeColor = "#2C3A8A";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
       import { marcarEnvio, restaurarEnvio } from "@/components/ui/envio";
       import {
+        CLAVE_INICIO_ROL,
         purgarTodasLasPaginasPwa,
         sincronizarUsuarioPwa,
       } from "@/lib/pwa/cliente";
@@ -273,8 +276,14 @@ const themeColor = "#2C3A8A";
           return;
         }
 
-        const uidActual = document.documentElement.dataset.usuarioId || "";
-        if (uidActual) void sincronizarUsuarioPwa(uidActual);
+        const { usuarioId: uidActual, inicioRol } = document.documentElement.dataset;
+        if (!uidActual) return;
+        try {
+          if (inicioRol) localStorage.setItem(CLAVE_INICIO_ROL, inicioRol);
+        } catch {
+          // Ignorar si localStorage no está disponible.
+        }
+        void sincronizarUsuarioPwa(uidActual);
       };
       sincronizarSesionPwa();
       document.addEventListener("astro:page-load", sincronizarSesionPwa);

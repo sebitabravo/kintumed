@@ -301,10 +301,31 @@ a[data-nav-href] {
       ):focus
     )
     :is([data-barra-movil], [data-barra-hito-fija]) {
-    transform: translateY(115%);
+    transform: translateY(150%);
     pointer-events: none;
     visibility: hidden;
   }
+}
+
+/* `flex` quita el triángulo nativo del resumen: sin otra señal no se nota que se despliega. */
+.resumen-plegable::after {
+  content: "";
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.25rem;
+  border-right: 2px solid var(--color-brand);
+  border-bottom: 2px solid var(--color-brand);
+  transform: translateY(-25%) rotate(45deg);
+}
+
+details[open] > .resumen-plegable::after {
+  transform: translateY(25%) rotate(-135deg);
+}
+
+/* Con más accesos de los que caben, el borde derecho se desvanece para mostrar que la franja sigue. */
+.franja-con-mas {
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
 }
 
 /* Bloquea el scroll de fondo cuando un diálogo nativo está abierto y desenfoca el telón. */

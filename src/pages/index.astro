@@ -4,9 +4,10 @@ import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import Icono from "@/components/ui/Icono.astro";
 import SimboloRuta from "@/components/ui/SimboloRuta.astro";
 import { TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import { rutaVistaInicial } from "@/lib/vistas/landing";
 
 // Portada pública (T3/S2): sin consultas ni redirecciones; el arranque por rol vive en /consola y
-// /login (middleware). Para cuentas con sesión la única tarjeta de acceso no se ofrece.
+// /login (middleware). Con sesión, el acceso se reemplaza por la vista del rol.
 const usuario = Astro.locals.user;
 ---
 
@@ -23,6 +24,18 @@ const usuario = Astro.locals.user;
     </section>
 
     <section class="bloque bloque-2 space-y-4" aria-label="Acceso y ayuda">
+      {usuario && (
+        <a
+          href={rutaVistaInicial(usuario.rol)}
+          class={`${TARJETA_INTERACTIVA} flex w-full max-w-sm items-center justify-between gap-4 p-5`}
+        >
+          <span class="min-w-0">
+            <span class="block text-heading-small font-semibold text-ink">Ir a mi inicio</span>
+            <span class="mt-1 block text-base text-body">Volver a la pantalla principal de su cuenta.</span>
+          </span>
+          <Icono nombre="flecha-derecha" clase="size-5 shrink-0 text-brand" />
+        </a>
+      )}
       {!usuario && (
         <a
           href="/login"

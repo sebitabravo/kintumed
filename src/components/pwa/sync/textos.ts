@@ -22,7 +22,7 @@ export function textoContador({
         : plural(enRevision, "evento en revisión", "eventos en revisión"),
     );
   }
-  return partes.length ? `${partes.join(" y ")}.` : "Sin eventos pendientes de sincronizar.";
+  return partes.length ? `${partes.join(" y ")}.` : "Todo está guardado y enviado.";
 }
 
 export const TEXTO_ERROR_ALMACEN =
@@ -60,7 +60,7 @@ export function textoEstado(
 
 export function textoAvisoCierreSesion(total: number): string {
   if (total <= 0) {
-    return "No hay eventos pendientes de sincronizar en este dispositivo.";
+    return "Todo está guardado y enviado. Puede cerrar sesión.";
   }
   if (total === 1) {
     return "Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.";

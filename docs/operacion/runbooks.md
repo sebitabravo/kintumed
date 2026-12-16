@@ -230,7 +230,7 @@ jefe de proyecto si la falla persiste o si quedan eventos en revisión.
    Un evento pendiente todavía no está confirmado. Si la FAT o la cola no están disponibles, seguir en papel.
 2. Con señal, abrir o volver a la PWA en ese dispositivo para disparar el reenvío por `/api/sync`. Si queda un
    pendiente, pulsar «Reintentar ahora»; si la sesión venció, usar «Volver a ingresar» con la misma cuenta.
-3. Comprobar «Sin eventos pendientes de sincronizar», cero en revisión y registros recibidos sin duplicados.
+3. Comprobar «Todo está guardado y enviado», cero en revisión y registros recibidos sin duplicados.
    No descartar eventos en revisión para forzar el cero; escalar y conciliar primero. Si se usó papel, seguir
    el paso 6 de RB-01 y confirmar el estado a la operadora.
 

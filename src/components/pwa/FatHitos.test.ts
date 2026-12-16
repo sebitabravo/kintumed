@@ -583,3 +583,49 @@ describe("progreso funcional y confirmación en sitio al registrar hitos", () =>
     }
   });
 });
+
+describe("marcado de listas sin esperas", () => {
+  const casilla = (nodo: unknown, nombre: string) =>
+    botones(nodo).find(({ props }) => props?.role === "checkbox" && String(props["aria-label"]).endsWith(nombre));
+
+  it("marca al instante y deja el resto de la ficha disponible mientras guarda", async () => {
+    let responder!: (respuesta: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolver) => { responder = resolver; })));
+    try {
+      const envio = pulsar(montar(fatConChecklists), "Marcar Interconsulta");
+      const guardando = renderFatHitos(fatConChecklists);
+
+      expect(casilla(guardando, "Interconsulta")?.props?.["aria-checked"]).toBe(true);
+      for (const { props } of botones(guardando).filter(({ props: p }) => p?.role === "checkbox")) {
+        expect(props?.disabled).toBe(false);
+      }
+      expect(botones(guardando).find(({ props }) => props?.["aria-label"] === "Registrar salida")?.props?.disabled)
+        .toBe(false);
+      expect(textoNodo(guardando)).toContain("2 de 2 marcados");
+      expect(textoNodo(guardando)).toContain("Guardando…");
+
+      responder(new Response("{}", { status: 200 }));
+      await envio;
+      const guardado = renderFatHitos(fatConChecklists);
+      expect(textoNodo(guardado)).not.toContain("Guardando…");
+      expect(textoNodo(guardado)).toContain("Guardado");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("devuelve la casilla a su valor y avisa en el ítem si el servidor no guarda la marca", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 409 })));
+    try {
+      await pulsar(montar(fatConChecklists), "Marcar Interconsulta");
+      const trasError = renderFatHitos(fatConChecklists);
+
+      expect(casilla(trasError, "Interconsulta")?.props?.["aria-checked"]).toBe(false);
+      expect(textoNodo(buscarPorId(trasError, "checklist-documento-1-estado")))
+        .toContain("No se pudo actualizar la lista de verificación.");
+      expect(textoNodo(trasError)).not.toContain("Guardado");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

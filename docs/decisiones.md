@@ -151,6 +151,7 @@ confirmarla: las filas `Pendiente de confirmar por el dueño` siguen sin confirm
 | D-136 | Recuperación por correo. | SMTP prod lo configura el dueño. | [Dueño, 2026-12-06](#d-136) |
 | D-137 | Marca origen papel; conserva hora de digitalización. | Informe 2, RB-01/04. | [Dueño, 2026-12-06](#d-137) |
 | D-138 | Se retira la franja del aviso no clínico (RF-21) de toda vista y de la impresión; revierte D-122. | La comisión pidió quitarla para que la aplicación se vea lo más real posible. | [Dueño, 2026-12-16](#d-138) |
+| D-139 | Lenguaje simple en pantalla, marcas de la FAT sin espera, barra móvil uniforme e ingreso directo a la vista del rol. | Uso por personal sin formación informática y menos esperas en el teléfono. | [Dueño, 2026-12-16](#d-139) |
 
 D-85 no es una decisión vigente: el dueño retiró la precondición propuesta para
 el test RLS. `seedPolicyFixtures` ya inserta su hito previo; no se agrega otra
@@ -603,6 +604,22 @@ RF-21 es Must en el Informe 1 y el Informe 2 (§5.1.6) afirma que el aviso es pe
 decisión y anotado en la fe de erratas. Cambia la presentación, no el alcance: siguen vigentes los datos solo
 sintéticos, la prohibición de uso clínico y la falta de conexión al hospital (G0 pendiente). Los límites de uso se
 mantienen en `/manual`, y los formularios conservan su ayuda de no ingresar datos reales.
+
+### D-139
+
+El dueño pidió el 16-dic-2026 que la aplicación se entienda sin ser informático y autorizó actualizar los tests que
+fijaban los textos y las rutas anteriores.
+
+- **Textos:** las pantallas no muestran códigos internos (RNF, KIN), nombres de tablas ni rutas de API. «Suprimido
+  (RNF-12)» pasa a «Oculto por privacidad»; el umbral y la regla RNF-12 no cambian. Sin nada por enviar, la PWA dice
+  «Todo está guardado y enviado.», y calla si la cola no se pudo leer.
+- **Listas de la FAT:** cada marca se ve al instante y se envía por separado, porque cada una es un evento de auditoría
+  con actor y hora (RF-10, RF-32). Se pueden marcar varias seguidas. Si el servidor rechaza una, esa casilla vuelve a su
+  valor con un aviso. Siguen necesitando conexión.
+- **Barra móvil:** cápsula flotante. Con hasta cuatro vistas, todos los accesos, incluido «Salir», se reparten el ancho.
+  La vista tocada se marca antes de que responda el servidor.
+- **Ingreso:** el login y el segundo factor llevan directo a la vista inicial del rol (amplía D-62), y «Volver al inicio»
+  del manual vuelve a esa vista. Al abrir el login se consulta `/api/health` para despertar el servicio.
 
 ## Aclaraciones por resolver
 

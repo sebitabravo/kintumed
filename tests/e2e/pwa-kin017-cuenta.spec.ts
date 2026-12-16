@@ -98,7 +98,7 @@ async function abrirPwa(page: Page): Promise<void> {
   await page.goto("/pwa/atenciones");
   await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "Sin eventos pendientes de sincronizar.",
+    "Todo está guardado y enviado.",
   );
 }
 

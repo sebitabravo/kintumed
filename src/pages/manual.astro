@@ -3,7 +3,7 @@ import { USER_ROLES } from "@/db/enums";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import BotonImprimir from "@/components/ui/BotonImprimir.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
-import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_SECUNDARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, PILDORA, TARJETA } from "@/components/ui/clases";
 import {
   BLOQUES_MANUAL,
   CONVENCIONES_MANUAL,
@@ -51,11 +51,14 @@ const OPCIONES_ROL: readonly { valor: string; etiqueta: string }[] = [
     <EncabezadoPagina titulo={TITULO_MANUAL} descripcion={PROPOSITO_MANUAL} />
     <p class="text-base text-body">{CONVENCIONES_MANUAL}</p>
     <p>
-      <a class={ENLACE} href="/">Volver al inicio</a>
+      <a class={BOTON_SECUNDARIO} href="/" data-volver-inicio>Volver al inicio</a>
     </p>
 
     <details class={`${TARJETA} p-4 lg:hidden`}>
-      <summary class={`flex min-h-11 cursor-pointer items-center text-base font-semibold text-ink ${ANILLO_FOCO}`}>
+      <summary
+        class={`resumen-plegable flex min-h-11 cursor-pointer items-center justify-between gap-3 text-base
+          font-semibold text-ink ${ANILLO_FOCO}`}
+      >
         Índice del manual
       </summary>
       <nav aria-label="Índice del manual">

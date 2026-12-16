@@ -52,10 +52,10 @@ describe("FranjaResumenIndicadores (port Hanami: cifras antes de las tablas)", (
   it("explica la marca de fuente externa una sola vez y cifra en tabular", async () => {
     const html = await render([]);
     const explicacion =
-      "«Fuente externa» señala KPI medidos fuera de la tabla evento; el detalle de cada fila indica el método.";
+      "«Fuente externa» señala indicadores medidos fuera de la aplicación; el detalle de cada fila indica el método.";
 
     expect(explicacion.split("«Fuente externa»")).toHaveLength(2);
-    expect(html.split("«Fuente externa» señala KPI medidos fuera de la tabla evento")).toHaveLength(2);
+    expect(html.split("«Fuente externa» señala indicadores medidos fuera de la aplicación")).toHaveLength(2);
     expect((html.match(/data-tile=/g) ?? []).length).toBe(5);
     expect(html).toContain("tabular-nums");
     expect(html).toContain('role="group"');

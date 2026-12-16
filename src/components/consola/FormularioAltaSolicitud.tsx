@@ -23,6 +23,12 @@ import {
 export type Opcion = { id: number; etiqueta: string };
 export type OpcionRequerimiento = Opcion & { categoria: string };
 
+const ETIQUETA_CATEGORIA: Readonly<Record<string, string>> = {
+  posicion: "Posición",
+  dispositivo: "Dispositivos",
+  condicion: "Condición del paciente",
+};
+
 interface Props {
   cuentaId: string;
   claves: Opcion[];
@@ -556,7 +562,7 @@ export default function FormularioAltaSolicitud({
           <legend class="text-heading-small font-semibold text-ink">Requerimientos y condiciones (opcional)</legend>
           {[...new Set(requerimientos.map((item) => item.categoria))].map((categoria) => (
             <div key={categoria} class="space-y-1">
-              <p class="text-label font-medium text-body">{categoria}</p>
+              <p class="text-label font-medium text-body">{ETIQUETA_CATEGORIA[categoria] ?? categoria}</p>
               <ul class="grid gap-1 sm:grid-cols-2">
                 {requerimientos
                   .filter((item) => item.categoria === categoria)

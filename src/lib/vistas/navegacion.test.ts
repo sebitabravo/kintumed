@@ -27,7 +27,7 @@ describe("enlacesDeNavegacion", () => {
 
   it("da a tripulación Inicio, Mi cuenta y Ayuda antes de cerrar sesión", () => {
     expect(enlacesDeNavegacion("tripulacion")).toEqual([
-      { texto: "Inicio", href: "/pwa" },
+      { texto: "Inicio", href: "/pwa/atenciones" },
       { texto: "Mi cuenta", href: "/cuenta" },
       { texto: "Ayuda", href: "/manual" },
       { texto: "Cerrar sesión", href: "/logout" },

@@ -61,7 +61,7 @@ describe("página del manual de usuario /manual (T2)", () => {
     for (const texto of [
       "Reintentar ahora",
       "2 eventos pendientes de sincronizar",
-      "Sin eventos pendientes de sincronizar.",
+      "Todo está guardado y enviado.",
       "Sin conexión: se reintentará al recuperar la red.",
     ]) {
       expect(cuerpo).toContain(texto);

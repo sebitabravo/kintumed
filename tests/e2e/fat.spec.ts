@@ -171,3 +171,42 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   expect(rutasPOST).toEqual(["/api/auth/login"]);
   await expect.poll(contarRegistrosOperativos).toEqual(registrosAntes);
 });
+
+test("marca varios documentos seguidos sin esperar a que el servidor responda", async ({ page }) => {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT a.id FROM public.atencion_traslado a
+     JOIN public.tripulante_atencion t ON t.atencion_id = a.id
+     WHERE t.usuario_id = $1 AND a.estado = 'despachada' ORDER BY a.numero_fat LIMIT 1`,
+    [TRIPULACION_ID],
+  );
+  const abierta = rows[0];
+  if (!abierta) throw new Error("La tripulación seed no tiene una atención despachada; revise la semilla local.");
+  const enviados: unknown[] = [];
+  let liberar = (): void => undefined;
+  const espera = new Promise<void>((resolver) => { liberar = resolver; });
+  // La respuesta es simulada: la base no recibe marcas y la semilla queda intacta.
+  await page.route("**/api/atenciones/*/checklist", async (ruta) => {
+    enviados.push(ruta.request().postDataJSON());
+    await espera;
+    await ruta.fulfill({ json: { ok: true } });
+  });
+
+  await page.setViewportSize({ width: 384, height: 770 });
+  await iniciarSesion(page, correoTripulacion, claveTripulacion);
+  await page.goto(`/pwa/atenciones/${abierta.id}`);
+  const lista = page.getByRole("list", { name: "Documentos de salida" });
+  const casillas = lista.getByRole("checkbox", { checked: false });
+  const nombres = await casillas.evaluateAll((nodos) =>
+    nodos.slice(0, 3).map((nodo) => nodo.getAttribute("aria-label")!.replace(/^Marcar /, "")));
+  expect(nombres).toHaveLength(3);
+
+  for (const nombre of nombres) {
+    await lista.getByRole("checkbox", { name: `Marcar ${nombre}`, exact: true }).click();
+    await expect(lista.getByRole("checkbox", { name: `Desmarcar ${nombre}`, exact: true })).toBeChecked();
+  }
+  expect(enviados).toHaveLength(3);
+  await expect(page.getByText(/marcados · Guardando…/)).toBeVisible();
+
+  liberar();
+  await expect(page.getByText(/marcados · Guardado$/)).toBeVisible();
+});

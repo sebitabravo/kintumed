@@ -4,6 +4,7 @@ import {
   purgarPaginasPwa,
   purgarTodasLasPaginasPwa,
   sincronizarUsuarioPwa,
+  rutaInicioGuardada,
 } from "./cliente";
 
 describe("cache de páginas PWA", () => {
@@ -117,5 +118,28 @@ describe("cache de páginas PWA", () => {
     }
 
     expect(cacheStorage.delete).toHaveBeenCalledWith(nombreCache);
+  });
+});
+
+describe("rutaInicioGuardada", () => {
+  const storage = (valores: Record<string, string>) => ({ getItem: (clave: string) => valores[clave] ?? null });
+
+  it.each(["/pwa/atenciones", "/consola/solicitudes", "/consola", "/admin"])("devuelve %s con sesión", (ruta) => {
+    expect(rutaInicioGuardada(storage({ kintumed_pwa_uid: "u", kintumed_inicio_rol: ruta }))).toBe(ruta);
+  });
+
+  it("lleva a la portada sin sesión, aunque quede la ruta de una cuenta anterior", () => {
+    expect(rutaInicioGuardada(storage({ kintumed_inicio_rol: "/pwa/atenciones" }))).toBe("/");
+  });
+
+  it.each(["https://ejemplo.invalid", "//ejemplo.invalid", "javascript:alert(1)", "/pwax", ""])(
+    "descarta el valor ajeno %j",
+    (ruta) => {
+      expect(rutaInicioGuardada(storage({ kintumed_pwa_uid: "u", kintumed_inicio_rol: ruta }))).toBe("/");
+    },
+  );
+
+  it("lleva a la portada si el almacenamiento está bloqueado", () => {
+    expect(rutaInicioGuardada({ getItem: () => { throw new Error("bloqueado"); } })).toBe("/");
   });
 });

@@ -214,7 +214,11 @@ function ejecutar(fila: FilaBase, modo: Modo, tipo: string, cuerpo: string) {
     request: peticion(url, fila, modo, tipo, cuerpo),
     url,
     params: fila.params ?? {},
-    locals: { user: fila.rol ? { id: USUARIO, rol: fila.rol } : undefined, supabase: cliente },
+    locals: {
+      user: fila.rol ? { id: USUARIO, rol: fila.rol } : undefined,
+      mfa: fila.rol === "admin" ? { aal: "aal2", factorVerificado: true } : undefined,
+      supabase: cliente,
+    },
     redirect: (ruta: string, estado = 302) => new Response(null, { status: estado, headers: { Location: ruta } }),
   } as unknown as APIContext;
   return { contexto, tocado: () => tocado.valor };

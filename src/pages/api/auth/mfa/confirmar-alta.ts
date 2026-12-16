@@ -29,17 +29,22 @@ export const POST: APIRoute = async (context) => {
   if (!datos.success) return volver("datos_invalidos");
 
   const contexto = { ip: direccionCliente(context), userAgent: request.headers.get("user-agent") };
-  const { error } = await locals.supabase.auth.mfa.challengeAndVerify({
-    factorId: datos.data.factorId,
-    code: datos.data.codigo,
-  });
-  const admin = crearClienteAdmin();
-  if (error) {
-    const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_alta", resultado: "rechazo", contexto });
-    return volver(!auditado || authNoDisponible(error) ? "servicio_no_disponible" : "codigo_invalido");
-  }
+  try {
+    const { error } = await locals.supabase.auth.mfa.challengeAndVerify({
+      factorId: datos.data.factorId,
+      code: datos.data.codigo,
+    });
+    const admin = crearClienteAdmin();
+    if (error) {
+      const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_alta", resultado: "rechazo", contexto });
+      return volver(!auditado || authNoDisponible(error) ? "servicio_no_disponible" : "codigo_invalido");
+    }
 
-  // Si el factor ya quedó verificado pero la auditoría falla, se informa el error: el alta no se revierte.
-  const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_alta", resultado: "exito", contexto });
-  return context.redirect(auditado ? "/cuenta/mfa?estado=activada" : "/cuenta/mfa?error=servicio_no_disponible");
+    // Si el factor ya quedó verificado pero la auditoría falla, se informa el error: el alta no se revierte.
+    const auditado = await auditarSegundoFactor(admin, { usuario, accion: "mfa_alta", resultado: "exito", contexto });
+    return context.redirect(auditado ? "/cuenta/mfa?estado=activada" : "/cuenta/mfa?error=servicio_no_disponible");
+  } catch (error) {
+    console.error("[auth/mfa/confirmar-alta] error de infraestructura", error instanceof Error ? error.name : "desconocido");
+    return volver("servicio_no_disponible");
+  }
 };

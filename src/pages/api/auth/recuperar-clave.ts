@@ -28,21 +28,44 @@ const ORIGENES_LOCALES_RECUPERACION = new Set([
   ORIGEN_RECUPERACION_LOCAL,
 ]);
 
+function leerOrigenProduccionConfigurado(): string {
+  const configurado =
+    (typeof import.meta !== "undefined" && import.meta.env?.PUBLIC_SITE_URL) ||
+    (typeof process !== "undefined" && process.env?.PUBLIC_SITE_URL) ||
+    "";
+  if (typeof configurado === "string" && configurado.trim()) {
+    try {
+      const parsed = new URL(configurado.trim());
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.origin;
+    } catch {
+      // Respaldo al origen canónico si la variable está malformada.
+    }
+  }
+  return ORIGEN_RECUPERACION_PRODUCCION;
+}
+
 function crearUrlRedireccion(url: URL): string {
   const origen = ORIGENES_LOCALES_RECUPERACION.has(url.origin)
     ? ORIGEN_RECUPERACION_LOCAL
-    : ORIGEN_RECUPERACION_PRODUCCION;
+    : leerOrigenProduccionConfigurado();
   return new URL("/auth/recuperacion", origen).toString();
 }
 
-function redirigirRecuperacion(destino: string): Response {
+function redirigirConNoStore(destino: string, status = 302, cabecerasExtra: Record<string, string> = {}): Response {
   return new Response(null, {
-    status: 303,
+    status,
     headers: {
       Location: destino,
       "Cache-Control": "no-store",
-      "Referrer-Policy": "no-referrer",
+      ...cabecerasExtra,
     },
+  });
+}
+
+function redirigirRecuperacion(destino: string, cabecerasExtra: Record<string, string> = {}): Response {
+  return redirigirConNoStore(destino, 303, {
+    "Referrer-Policy": "no-referrer",
+    ...cabecerasExtra,
   });
 }
 
@@ -50,15 +73,52 @@ export const POST: APIRoute = async (context) => {
   if (!validarOrigenPeticion(context.request, context.url)) return new Response(null, { status: 403 });
 
   const lectura = await leerFormularioAcotado(context.request, { maximoBytes: 4 * 1024 });
-  if (!lectura.ok) return context.redirect(AVISO_DATOS);
+  if (!lectura.ok) return redirigirConNoStore(AVISO_DATOS);
 
   const ip = direccionCliente(context);
   const userAgent = context.request.headers.get("user-agent");
   const formulario = Object.fromEntries(lectura.formulario);
+  const esConfirmacion = Object.hasOwn(formulario, "accion");
 
-  if (Object.hasOwn(formulario, "accion")) {
+  const claveHmac = leerClaveHmacAuditoria();
+  if (!claveHmac) {
+    console.error("[auth/recuperar-clave] falta AUDIT_HMAC_KEY");
+    return esConfirmacion ? redirigirRecuperacion(AVISO_ENLACE) : redirigirConNoStore(AVISO_SOLICITUD);
+  }
+
+  const ahora = new Date();
+  if (ip && (esProduccion() || !esIpBucle(ip))) {
+    const limiteIp = limiteTasaRecuperacionIp.consumir(claveIpHmac(ip, claveHmac), ahora.getTime());
+    if (!limiteIp.permitido) {
+      const retryAfter = { "Retry-After": String(limiteIp.reintentarEnSegundos) };
+      return esConfirmacion
+        ? redirigirRecuperacion(AVISO_ENLACE, retryAfter)
+        : redirigirConNoStore(AVISO_SOLICITUD, 302, retryAfter);
+    }
+  }
+
+  if (esConfirmacion) {
     const confirmacion = esquemaConfirmacionRecuperacion.safeParse(formulario);
     if (!confirmacion.success) return redirigirRecuperacion(AVISO_ENLACE);
+
+    const auditarRechazoConfirmacion = async () => {
+      try {
+        await registrarAcceso(crearClienteAdmin(), {
+          usuarioId: null,
+          accion: "recuperacion_confirmada",
+          recurso: "recuperacion",
+          resultado: "rechazo",
+          ip,
+          userAgent,
+          ocurridoEn: new Date(),
+        });
+      } catch (errorAuditoria) {
+        console.error(
+          "[auth/recuperacion] auditoria_acceso no disponible",
+          errorAuditoria instanceof Error ? errorAuditoria.name : "desconocido",
+        );
+      }
+    };
 
     try {
       const { data, error } = await context.locals.supabase.auth.verifyOtp({
@@ -69,6 +129,7 @@ export const POST: APIRoute = async (context) => {
       const rol = usuario ? obtenerRolDesdeUsuario(usuario) : null;
       if (!usuario || !rol) {
         if (usuario) await context.locals.supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+        await auditarRechazoConfirmacion();
         return redirigirRecuperacion(AVISO_ENLACE);
       }
 
@@ -102,29 +163,14 @@ export const POST: APIRoute = async (context) => {
       return redirigirRecuperacion(destino);
     } catch (error) {
       console.error("[auth/recuperacion] enlace no válido", error instanceof Error ? error.name : "desconocido");
+      await auditarRechazoConfirmacion();
       return redirigirRecuperacion(AVISO_ENLACE);
     }
   }
 
   const validado = esquemaSolicitudRecuperacion.safeParse(formulario);
-  if (!validado.success) return context.redirect(AVISO_DATOS);
+  if (!validado.success) return redirigirConNoStore(AVISO_DATOS);
 
-  const claveHmac = leerClaveHmacAuditoria();
-  if (!claveHmac) {
-    console.error("[auth/recuperar-clave] falta AUDIT_HMAC_KEY");
-    return context.redirect(AVISO_SOLICITUD);
-  }
-
-  const ahora = new Date();
-  if (ip && (esProduccion() || !esIpBucle(ip))) {
-    const limiteIp = limiteTasaRecuperacionIp.consumir(claveIpHmac(ip, claveHmac), ahora.getTime());
-    if (!limiteIp.permitido) {
-      const respuesta = context.redirect(AVISO_SOLICITUD);
-      respuesta.headers.set("Cache-Control", "no-store");
-      respuesta.headers.set("Retry-After", String(limiteIp.reintentarEnSegundos));
-      return respuesta;
-    }
-  }
   const recurso = claveRecuperacion(validado.data.email, claveHmac);
   let admin;
   try {
@@ -141,14 +187,14 @@ export const POST: APIRoute = async (context) => {
         ocurridoEn: ahora,
       }).catch(() => undefined);
       // Misma redirección genérica para no revelar cuentas ni umbrales de bloqueo.
-      return context.redirect(AVISO_SOLICITUD);
+      return redirigirConNoStore(AVISO_SOLICITUD);
     }
   } catch (error) {
     console.error(
       "[auth/recuperar-clave] control de tasa no disponible",
       error instanceof Error ? error.name : "desconocido",
     );
-    return context.redirect(AVISO_SOLICITUD);
+    return redirigirConNoStore(AVISO_SOLICITUD);
   }
 
   const redirectTo = crearUrlRedireccion(context.url);
@@ -175,5 +221,5 @@ export const POST: APIRoute = async (context) => {
   });
 
   // La respuesta no revela si el correo existe ni si Auth pudo enviarlo.
-  return context.redirect(AVISO_SOLICITUD);
+  return redirigirConNoStore(AVISO_SOLICITUD);
 };

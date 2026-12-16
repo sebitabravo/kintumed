@@ -140,6 +140,13 @@ describe("GET /api/bandeja", () => {
     expect(await respuesta.json()).toEqual({ error: "error_interno" });
   });
 
+  it("rechaza parámetros duplicados (HTTP Parameter Pollution) con 400", async () => {
+    const respuesta = await bandejaGet(crearContexto({ ruta: "/api/bandeja?estado=cerrada&estado=registrada" }));
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toEqual({ error: "filtros_invalidos" });
+    expect(adaptador.cargarBandeja).not.toHaveBeenCalled();
+  });
+
   it("devuelve 500 si falla el catálogo de claves", async () => {
     adaptador.cargarClaves.mockResolvedValue(null);
     const respuesta = await bandejaGet(crearContexto());

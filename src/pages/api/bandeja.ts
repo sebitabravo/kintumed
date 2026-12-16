@@ -1,7 +1,7 @@
 // Lectura de la bandeja (KIN-011, CU-08): Zod compartido, roles y RLS. No escribe ni audita;
 // el cliente de `locals.supabase` lleva el JWT del usuario, nunca service_role.
 import type { APIRoute } from "astro";
-import { validarOrigenPeticion } from "@/lib/origen";
+import { leerParametrosUnicos, validarOrigenPeticion } from "@/lib/origen";
 import {
   paginasBandeja,
   puedeVerBandeja,
@@ -33,9 +33,10 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
-  const parametros = Object.fromEntries(
-    [...url.searchParams].filter(([, valor]) => valor.trim() !== ""),
-  );
+  const parametros = leerParametrosUnicos(url.searchParams);
+  if (!parametros) {
+    return json(400, { error: "filtros_invalidos" });
+  }
   const validacion = validarConsultaBandeja(parametros, usuario.rol);
   if (!validacion.ok) {
     return json(400, { error: "filtros_invalidos", campos: validacion.errores });

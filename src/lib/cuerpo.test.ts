@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAXIMO_CUERPO_DEFECTO, leerFormularioAcotado, leerJsonAcotado } from "./cuerpo";
+import {
+  MAXIMO_CUERPO_DEFECTO,
+  leerFormularioAcotado,
+  leerJsonAcotado,
+  respuestaRechazoCuerpo,
+} from "./cuerpo";
 
 const URL_PRUEBA = "http://localhost:4321/api/prueba";
 const LIMITE = 64;
@@ -177,5 +182,13 @@ describe("leerFormularioAcotado", () => {
     const resultado = await leerFormularioAcotado(request);
 
     expect(resultado).toMatchObject({ ok: false, codigo: "datos_invalidos" });
+  });
+});
+
+describe("respuestaRechazoCuerpo", () => {
+  it("incluye Cache-Control no-store en respuestas 413 y 400", () => {
+    const res = respuestaRechazoCuerpo({ ok: false, codigo: "cuerpo_demasiado_grande" });
+    expect(res.status).toBe(413);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 });

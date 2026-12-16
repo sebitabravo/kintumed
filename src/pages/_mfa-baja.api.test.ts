@@ -90,4 +90,13 @@ describe("POST /api/auth/mfa/baja", () => {
     );
     expect(respuesta.headers.get("Location")).toBe("/cuenta/mfa?estado=quitada");
   });
+
+  it("redirige con servicio_no_disponible si Auth falla de forma inesperada", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    clienteAuth.auth.mfa.listFactors.mockRejectedValueOnce(new Error("timeout"));
+    const respuesta = await bajaPost(contexto({ factorId: SEGUNDO }).context);
+
+    expect(respuesta.headers.get("Location")).toBe("/cuenta/mfa?error=servicio_no_disponible");
+    consola.mockRestore();
+  });
 });

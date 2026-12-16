@@ -3,7 +3,7 @@
 // auditoria_acceso revalida el rol en la base.
 import type { APIRoute } from "astro";
 import { serializarCsvAuditoria } from "@/lib/auditoria/csv";
-import { validarOrigenPeticion } from "@/lib/origen";
+import { leerParametrosUnicos, validarOrigenPeticion } from "@/lib/origen";
 import { cargarAuditoria, puedeVerAuditoria, validarConsultaAuditoria } from "@/lib/supabase/auditoria";
 
 const json = (estado: number, cuerpo: unknown): Response =>
@@ -29,14 +29,16 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(403, { error: "rol_no_autorizado" });
   }
 
+  const parametros = leerParametrosUnicos(url.searchParams, { omitir: ["formato"] });
+  if (!parametros) {
+    return json(400, { error: "filtros_invalidos" });
+  }
+
   const formato = url.searchParams.get("formato")?.trim().toLowerCase() ?? "json";
   if (formato !== "json" && formato !== "csv") {
     return json(400, { error: "formato_invalido" });
   }
 
-  const parametros = Object.fromEntries(
-    [...url.searchParams].filter(([clave, valor]) => clave !== "formato" && valor.trim() !== ""),
-  );
   const validacion = validarConsultaAuditoria(parametros);
   if (!validacion.ok) {
     return json(400, { error: "filtros_invalidos", campos: validacion.errores });

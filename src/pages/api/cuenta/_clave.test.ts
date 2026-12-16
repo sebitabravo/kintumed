@@ -68,7 +68,7 @@ describe("POST /api/cuenta/clave", () => {
     expect(ubicacion(res)).toBe("/login");
   });
 
-  it("cambia la clave, limpia la sesión local y redirige a login", async () => {
+  it("cambia la clave, revoca todas las sesiones y redirige a login", async () => {
     const signOut = vi.fn().mockResolvedValue({ error: null });
     const ctx = contexto(FORMULARIO, { signOut });
     const res = await POST(ctx);
@@ -77,8 +77,22 @@ describe("POST /api/cuenta/clave", () => {
     expect(ubicacion(res)).toBe("/login");
     expect(puertoMock.verificarClaveActual).toHaveBeenCalledWith(USUARIO.email, ACTUAL);
     expect(puertoMock.fijarClavePropia).toHaveBeenCalledWith(USUARIO.id, NUEVA);
-    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(signOut).toHaveBeenCalledWith({ scope: "global" });
     expect(ctx.cookies.delete).toHaveBeenCalledWith("kintumed_recuperacion", { path: "/" });
+  });
+
+  it("respalda con cierre local e informa aviso si falla la revocación global", async () => {
+    const signOut = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { message: "fallo global" } })
+      .mockResolvedValueOnce({ error: null });
+    const ctx = contexto(FORMULARIO, { signOut });
+    const res = await POST(ctx);
+
+    expect(res.status).toBe(303);
+    expect(ubicacion(res)).toBe("/login?aviso=sesiones_no_revocadas");
+    expect(signOut).toHaveBeenNthCalledWith(1, { scope: "global" });
+    expect(signOut).toHaveBeenNthCalledWith(2, { scope: "local" });
   });
 
   it("muestra clave_actual_incorrecta sin fijar la nueva", async () => {

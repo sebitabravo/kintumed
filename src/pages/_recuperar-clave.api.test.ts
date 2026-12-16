@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COOKIE_RECUPERACION } from "@/lib/supabase/sello-recuperacion";
 import { POST } from "./api/auth/recuperar-clave";
+import { limiteTasaRecuperacionIp } from "@/lib/limite-tasa";
 
 const mocks = vi.hoisted(() => ({
   reservarIntentoLogin: vi.fn(),
@@ -76,6 +77,7 @@ describe("POST /api/auth/recuperar-clave", () => {
     redirect.mockClear();
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "clave-de-prueba-suficientemente-larga");
     vi.stubEnv("AUDIT_HMAC_KEY", "clave-hmac-de-prueba-recuperacion");
+    limiteTasaRecuperacionIp.limpiar();
   });
 
   afterEach(() => vi.unstubAllEnvs());
@@ -187,5 +189,39 @@ describe("POST /api/auth/recuperar-clave", () => {
     expect(respuesta.status).toBe(403);
     expect(verifyOtp).not.toHaveBeenCalled();
     expect(fijarCookie).not.toHaveBeenCalled();
+  });
+
+  it("audita intentos fallidos de confirmación sin registrar el token y aplica Cache-Control no-store", async () => {
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { message: "expired" } });
+    const respuesta = await POST(crearContextoConfirmacion("token-secreto-no-registrar"));
+
+    expect(respuesta.status).toBe(303);
+    expect(respuesta.headers.get("Location")).toBe("/recuperar-clave?aviso=enlace_invalido");
+    expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
+    expect(mocks.registrarAcceso).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ accion: "recuperacion_confirmada", resultado: "rechazo", usuarioId: null }),
+    );
+    expect(JSON.stringify(mocks.registrarAcceso.mock.calls)).not.toContain("token-secreto-no-registrar");
+  });
+
+  it("limita confirmaciones repetidas desde una IP externa sin llamar verifyOtp y usa PUBLIC_SITE_URL", async () => {
+    mocks.direccionCliente.mockReturnValue("198.51.100.44");
+    vi.stubEnv("PUBLIC_SITE_URL", "https://traslados.ejemplo.cl/ruta-ignorada");
+
+    await POST(crearContexto("persona@kintumed.test", "https://traslados.ejemplo.cl", "https://traslados.ejemplo.cl"));
+    expect(resetPasswordForEmail).toHaveBeenCalledWith("persona@kintumed.test", {
+      redirectTo: "https://traslados.ejemplo.cl/auth/recuperacion",
+    });
+
+    for (let i = 0; i < 14; i += 1) {
+      await POST(crearContextoConfirmacion("token-opaco"));
+    }
+    verifyOtp.mockClear();
+    const limitada = await POST(crearContextoConfirmacion("token-opaco"));
+    expect(limitada.status).toBe(303);
+    expect(limitada.headers.get("Retry-After")).toBeTruthy();
+    expect(verifyOtp).not.toHaveBeenCalled();
+    mocks.direccionCliente.mockReturnValue("127.0.0.1");
   });
 });

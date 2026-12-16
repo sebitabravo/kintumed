@@ -2,6 +2,7 @@
 // de tripulación, porque la operadora no ve `usuario` por RLS.
 import type { APIRoute } from "astro";
 import { puedeDespachar, traducirErrorDespacho } from "@/lib/despacho/despacho";
+import { validarOrigenPeticion } from "@/lib/origen";
 
 const json = (estado: number, cuerpo: unknown): Response =>
   new Response(JSON.stringify(cuerpo), {
@@ -11,7 +12,8 @@ const json = (estado: number, cuerpo: unknown): Response =>
 
 type FilaTripulante = { usuario_id: string; nombre: string; cargo: string | null };
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ request, url, locals }) => {
+  if (!validarOrigenPeticion(request, url)) return json(403, { error: "origen_invalido" });
   const usuario = locals.user;
   if (!usuario) return json(401, { error: "sesion_requerida" });
   if (!puedeDespachar(usuario.rol)) return json(403, { error: "rol_no_autorizado" });

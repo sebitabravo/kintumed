@@ -859,6 +859,32 @@ describe("onRequest middleware", () => {
     expect(mockNext).toHaveBeenCalledTimes(1);
     expect(insertarAuditoria).not.toHaveBeenCalled();
   });
+
+  it("agrega Content-Disposition en JSON de /api sin sobrescribir descargas CSV/XLSX", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: crearUsuario("u1", "jefatura") },
+      error: null,
+    });
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+
+    const jsonRes = (await onRequest(
+      crearContexto("/api/indicadores"),
+      vi.fn(async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } })),
+    )) as Response;
+    expect(jsonRes.headers.get("Content-Disposition")).toBe('attachment; filename="api.json"');
+
+    const csvRes = (await onRequest(
+      crearContexto("/api/admin/auditoria?formato=csv"),
+      vi.fn(async () => new Response("csv", {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="auditoria-accesos.csv"',
+        },
+      })),
+    )) as Response;
+    expect(csvRes.headers.get("Content-Disposition")).toBe('attachment; filename="auditoria-accesos.csv"');
+  });
 });
 
 describe("RBAC de /api/admin (KIN-028, CU-13 y CU-14)", () => {

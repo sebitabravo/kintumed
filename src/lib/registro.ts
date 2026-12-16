@@ -33,15 +33,23 @@ export function obtenerIdPeticionActual(): string | undefined {
   return almacenamientoPeticion.getStore()?.idPeticion;
 }
 
-export function redactarCampos(campos: Record<string, unknown>): Record<string, unknown> {
+const MAX_PROFUNDIDAD_REDACCION = 6;
+
+function redactarValor(valor: unknown, profundidad: number): unknown {
+  if (valor instanceof Error) return valor.name;
+  if (valor === null || typeof valor !== "object") return valor;
+  if (profundidad >= MAX_PROFUNDIDAD_REDACCION) return "[PROFUNDIDAD_LIMITE]";
+  if (Array.isArray(valor)) return valor.map((item) => redactarValor(item, profundidad + 1));
+  return redactarCampos(valor as Record<string, unknown>, profundidad + 1);
+}
+
+export function redactarCampos(campos: Record<string, unknown>, profundidad = 0): Record<string, unknown> {
   const resultado: Record<string, unknown> = {};
   for (const [clave, valor] of Object.entries(campos)) {
     if (CLAVE_SENSIBLE.test(clave)) {
       resultado[clave] = "[REDACTADO]";
-    } else if (valor instanceof Error) {
-      resultado[clave] = valor.name;
     } else if (valor !== undefined) {
-      resultado[clave] = valor;
+      resultado[clave] = redactarValor(valor, profundidad);
     }
   }
   return resultado;
@@ -83,8 +91,11 @@ export function registrarPeticionHttp(datos: {
   ruta: string;
   metodo: string;
 }): void {
-  const activo = typeof process !== "undefined" && process.env?.LOG_HTTP === "1";
-  if (!activo) return;
+  const logHttp =
+    (typeof import.meta !== "undefined" && import.meta.env?.LOG_HTTP) ||
+    (typeof process !== "undefined" && process.env?.LOG_HTTP) ||
+    "";
+  if (logHttp !== "1") return;
   const nivel: NivelRegistro = datos.estado >= 500 ? "error" : datos.estado >= 400 ? "warn" : "info";
   registrarEvento(nivel, "http_request", {
     estado: datos.estado,

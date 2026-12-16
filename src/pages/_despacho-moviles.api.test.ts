@@ -9,11 +9,11 @@ const TRIPULACION = { id: "usr-tr", rol: "tripulacion", email: "tripulacion@kint
 describe("GET /api/solicitudes/despacho/moviles", () => {
   let mockRpc: ReturnType<typeof vi.fn>;
 
-  const crearContexto = (opciones: { query?: string; usuario?: unknown } = {}): APIContext => {
+  const crearContexto = (opciones: { query?: string; usuario?: unknown; origin?: string } = {}): APIContext => {
     const url = new URL(`http://localhost:4321/api/solicitudes/despacho/moviles${opciones.query ?? ""}`);
     return {
       url,
-      request: new Request(url, { method: "GET" }),
+      request: new Request(url, { method: "GET", headers: opciones.origin ? { Origin: opciones.origin } : {} }),
       cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
       locals: { supabase: { rpc: mockRpc }, user: opciones.usuario === undefined ? OPERADORA : opciones.usuario },
       redirect: vi.fn(),
@@ -26,6 +26,14 @@ describe("GET /api/solicitudes/despacho/moviles", () => {
       data: [{ movil_id: 30141, numero: "K14-01", tipo_codigo: "AVA", base_codigo: "B1", base_nombre: "Base 1" }],
       error: null,
     });
+  });
+
+  it("rechaza un origen externo con 403 antes de tocar sesión o RPC", async () => {
+    const respuesta = await moviles(
+      crearContexto({ query: `?solicitudId=${SOLICITUD}`, origin: "https://ajeno.invalid" }),
+    );
+    expect(respuesta.status).toBe(403);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("rechaza una petición sin sesión con 401", async () => {

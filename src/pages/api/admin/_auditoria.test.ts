@@ -74,9 +74,11 @@ describe("GET /api/admin/auditoria", () => {
     expect(texto).toContain("Operadora demo,acceso_denegado,'=malicioso,Rechazado");
   });
 
-  it("rechaza formatos no soportados con 400", async () => {
+  it("rechaza formatos no soportados y parámetros duplicados con 400", async () => {
     const res = await GET(contexto("/api/admin/auditoria?formato=xml", JEFATURA));
     expect(res.status).toBe(400);
+    const hpp = await GET(contexto("/api/admin/auditoria?formato=json&formato=csv", JEFATURA));
+    expect(hpp.status).toBe(400);
     expect(adaptador.cargarAuditoria).not.toHaveBeenCalled();
   });
 });

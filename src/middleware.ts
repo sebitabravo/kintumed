@@ -371,6 +371,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (context.locals.user && !respuesta.headers.get("Cache-Control")?.includes("no-store")) {
       respuesta.headers.set("Cache-Control", "private, no-store");
     }
+    const tipoContenido = respuesta.headers.get("Content-Type")?.toLowerCase() ?? "";
+    if (
+      ruta.startsWith("/api/") &&
+      tipoContenido.startsWith("application/json") &&
+      !respuesta.headers.has("Content-Disposition")
+    ) {
+      respuesta.headers.set("Content-Disposition", 'attachment; filename="api.json"');
+    }
     const final = withSecurityHeaders(await adjuntarIdPeticion(respuesta, idPeticion));
     registrarPeticionHttp({ estado: final.status, duracionMs: performance.now() - inicioMs, ruta, metodo });
     return final;

@@ -123,6 +123,9 @@ export function claseEstadoEnvio(tipo: "error" | "exito"): string {
   }`;
 }
 
+// Un hito futuro no se ofrece en el teléfono: solo ocupa pantalla y se confunde con uno disponible.
+const BLOQUEADO = "boton-bloqueado max-sm:hidden";
+
 // Duración del resaltado sutil sobre la fila del hito recién registrado (retroalimentación en sitio).
 export const DURACION_RESALTADO_HITO_MS = 900;
 
@@ -170,35 +173,33 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
               : CHECKLIST_SIN_MARCAR
         }
       >
-        <span class="flex w-full min-w-0 items-center gap-3 text-left">
-          <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-            <rect
-              x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.75"
-              fill={item.marcado ? "currentColor" : "none"}
+        <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <rect
+            x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.75"
+            fill={item.marcado ? "currentColor" : "none"}
+          />
+          {item.marcado && (
+            <path
+              class="text-canvas"
+              d="M7.5 12.4l3 3 6-6.4"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             />
-            {item.marcado && (
-              <path
-                class="text-canvas"
-                d="M7.5 12.4l3 3 6-6.4"
-                stroke="currentColor"
-                stroke-width="2.25"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            )}
-          </svg>
-          <span class="min-w-0 flex-1 break-words">{item.nombre}</span>
-          <span
-            class={`shrink-0 text-label ${
-              deshabilitado
-                ? "font-medium text-body"
-                : item.marcado
-                  ? "font-semibold text-brand-strong"
-                  : "font-medium text-muted"
-            }`}
-          >
-            {estadoTexto}
-          </span>
+          )}
+        </svg>
+        <span class="min-w-0 flex-1 break-words text-left">{item.nombre}</span>
+        <span
+          class={`shrink-0 text-label ${
+            deshabilitado
+              ? "font-medium text-body"
+              : item.marcado
+                ? "font-semibold text-brand-strong"
+                : "font-medium text-muted"
+          }`}
+        >
+          {estadoTexto}
         </span>
       </button>
       <span class="solo-imprimir text-label text-ink">{`${item.nombre}: ${estadoTexto}`}</span>
@@ -491,7 +492,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}
-                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : "boton-bloqueado max-sm:hidden"}`}
+                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : BLOQUEADO}`}
                     >
                       {ocupado === `hito-${codigo}` && <Spinner />}
                       <span>

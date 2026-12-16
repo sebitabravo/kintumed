@@ -58,7 +58,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RF-31 · Requerimientos del traslado | Cumple | `solicitud-alta-requerimientos.spec.ts`; `alta-requerimientos.test.ts` |
 | RF-32 · Documento de salud que acompaña al paciente | Cumple | `fat-catalogos.test.ts`; `fat-checklist.test.ts` (integración) |
 | RF-33 · Hitos horarios del traslado (nueve) | Cumple | `fat-hitos.test.ts`; `fat-paridad.test.ts` (integración) |
-| RF-34 · Operar desde celular o tablet | Parcial | [Instalable en lo técnico; sin prueba física][prueba-móvil]. |
+| RF-34 · Operar desde celular o tablet | Parcial | [Instalada y probada en un Android físico][prueba-android]. Brecha: consola en Edge de escritorio |
 | RF-35 · Registrar sin conexión y sincronizar después | Cumple | `pwa-kin017.spec.ts`; `sync-kin023.spec.ts` (E2E) |
 | RF-36 · Control de signos con rangos | Cumple | `registro-signos-incidente.spec.ts`; `control-signos-sync.test.ts` |
 | RF-37 · Incidentes en ruta | Cumple | `registro-signos-incidente.spec.ts`; `incidente-sync.test.ts`; `suspension-solicitada.test.ts` (integración: «impide continuar» pide la suspensión, D-129) |
@@ -87,7 +87,7 @@ Por decisión del dueño, el proyecto usa solo producción: se descartó staging
 | RNF-13 · Autonomía sin conexión (≥ 500 eventos en cola) | Cumple | `almacen-idb.test.ts` (unitaria, 500 eventos); `sync-kin023.spec.ts` (E2E) |
 | RNF-14 · Latencia de sincronización ≤ 60 s (KPI-S4) | Cumple | `sync-kin023.spec.ts` (E2E, CP-08: plazo de 60 s). KPI-S4 informativo en el tablero (D-108.4) |
 | RNF-15 · Idempotencia: reenvío sin filas nuevas | Cumple | `sync-kin023.test.ts` (integración, CP-09) |
-| RNF-16 · Uso táctil (objetivos ≥ 44 px) | Cumple | [Reflujo y objetivos de 44 px verificados en iOS][prueba-móvil]. |
+| RNF-16 · Uso táctil (objetivos ≥ 44 px) | Cumple | Reflujo y objetivos de 44 px verificados en [iOS simulado][prueba-móvil] y [Android físico][prueba-android]. |
 
 **Revisión RF y RNF (16-dic-2026):** RF: 36 Cumple · 4 Parcial · 2 Obsoleto. RNF: 12 Cumple · 3 Parcial · 1 No
 verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
@@ -97,7 +97,8 @@ verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
 - **RF-07:** el alta comprueba las marcas de ocurrencia y recepción; el despacho comprueba el orden por ocurrencia.
   La migración `00038_marcas_de_tiempo_evento.sql` usa `clock_timestamp()`; no es una prueba.
 - **RF-34:** `pwa-kin016.spec.ts` y `fat.spec.ts` cubren el manifiesto, los íconos, el service worker y la FAT a 360 px.
-  Sigue Parcial: falta instalar la PWA en Android 10 o superior con Chrome y probar la consola en Edge de escritorio.
+  La [prueba en Android físico][prueba-android] cubre la instalación, el uso y la operación sin conexión con Chrome.
+  Sigue Parcial: falta probar la consola en Edge de escritorio.
 - **RNF-03:** `trazabilidad.test.ts` coteja actor, marcas y resultado del historial con la semilla de 200 casos.
   `auditoria-consulta.test.ts` comprueba el actor y el orden temporal de la consulta, no su resultado exacto.
 - **RNF-04:** la guía de despliegue está en [despliegue](despliegue.md) y la semilla fija de `scripts/seed/` regenera el
@@ -117,8 +118,9 @@ verificable. Detalle por requisito en [trazabilidad](trazabilidad.md).
   Lighthouse en producción: rendimiento 1,00, accesibilidad 1,00, buenas prácticas 0,92, LCP 1.608 ms, CLS 0 y TBT 0.
   El [informe de rendimiento](rendimiento.md#resultados-en-producción) documenta las corridas y el criterio nominal.
 - **RNF-09:** se comprueba que ESLint rechaza imports de frameworks y adaptadores en el dominio.
-- **RNF-16:** `accesibilidad-kin032.spec.ts` cubre reflujo y objetivos táctiles a 360 px. La prueba en Safari iOS
-  respalda el cumplimiento para el alcance móvil sintético; no certifica WCAG integral ni valida hardware físico.
+- **RNF-16:** `accesibilidad-kin032.spec.ts` cubre reflujo y objetivos táctiles a 360 px. Las pruebas en Safari iOS
+  simulado y en un Android físico respaldan el cumplimiento para el alcance móvil sintético; no certifican WCAG
+  integral.
 
 ### Prueba móvil en producción
 
@@ -135,8 +137,31 @@ a `/consola/solicitudes`.
   de `select:not([multiple])`; la corrección se verificó en producción.
 - La consola solo mostró errores del widget de feedback de Vercel, bloqueado por la CSP y ajeno a la aplicación.
 
-El simulador iOS no acredita el piloto definido para Android con Chrome. Sigue pendiente instalar la PWA en Android
-10 o superior y probar la consola en Edge de escritorio.
+El simulador iOS no acredita el piloto definido para Android con Chrome; lo cubre la prueba siguiente.
+
+### Prueba en Android físico
+
+[prueba-android]: #prueba-en-android-físico
+
+El 16-dic-2026 se instaló la PWA en producción (versión `3c0d0c6`) en un Samsung Galaxy A73 5G (SM-A736B) con Android 16
+y Chrome 137, con la cuenta demo de tripulación y datos sintéticos.
+
+- **Instalación:** se instaló desde <https://kintumed.vercel.app> y desde <https://kintumed.sbravo.app>. Abre sin barra
+  del navegador (`display-mode: standalone`) y con el service worker activo.
+- **Pantallas:** nueve vistas en el primer dominio y cuatro en el segundo, a 384 px de ancho. Ninguna tuvo desborde
+  horizontal, controles por debajo de 44 px ni errores de consola.
+- **Sin conexión (FAT N.º 7079, en `kintumed.sbravo.app`):** con la red de Chrome cortada se registraron los hitos Salida
+  y Recepción, que quedaron como «Pendiente de sincronizar» y siguieron visibles tras recargar sin red. Al volver la
+  red, la cola quedó vacía y el servidor confirmó ambos hitos.
+
+Límites de esta prueba:
+
+- Es un solo teléfono. La red se cortó para la aplicación Chrome mediante `adb`, no por pérdida real de señal.
+- No cubre el cierre forzado de la aplicación ni un turno completo
+  ([pruebas de conectividad](operacion/pruebas-conectividad-pwa.md)).
+- El teléfono no tiene los servicios de Google Play. Cada carga completa tardó unos 3 s en Chrome, también en sitios
+  ajenos como `example.com`; los cambios de pestaña dentro de la aplicación tardaron entre 0,25 y 1,2 s.
+- Sigue pendiente probar la consola en Edge de escritorio.
 
 ### Cómo localizar los casos de rechazo y reversión
 

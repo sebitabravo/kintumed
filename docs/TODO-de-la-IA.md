@@ -123,8 +123,8 @@ la verificación de Production vigente queda registrada arriba.
 - `scripts/perf/bundle.mjs` midió el build local de `7a9577b`: 46 archivos JavaScript, 580.836 bytes en bruto y
   182.373 bytes gzip. No representa la descarga por pantalla ni producción; `docs/defensa.md` conserva la medición.
 - La fe de erratas #27 y #30–31 deja pendientes el respaldo externo, monitor, métricas mensuales, capacidad, rollback
-  en Vercel y pruebas Android/Edge. También siguen pendientes G0/G2, evaluación, minutas, socialización y consulta de
-  PI, que requieren al equipo, docente, HHHA o dueño. No se creó un issue nuevo.
+  en Vercel y prueba en Edge (Android se probó el 16-dic-2026). También siguen pendientes G0/G2, evaluación, minutas,
+  socialización y consulta de PI, que requieren al equipo, docente, HHHA o dueño. No se creó un issue nuevo.
 - D-137 implementa el registro diferido como marca de origen en papel en solicitud y evento. Conserva la hora de
   digitalización y no permite reconstruir horas o eventos anteriores. Drizzle `0026` y Supabase `00075` se aplicaron
   al stack local; la transacción revertida verificó la marca, auditoría e idempotencia. También se comprobó el
@@ -163,7 +163,7 @@ SP 2.2 y SP 3.1 sigue sujeto a G2 (fila EC-10).
 | Producción | Dueño | TOTP admin, smoke automático, allowlist Vercel y rotación de secretos compartidos. |
 | Monitor SLA | Dueño del repositorio | Monitor de 5 min; disponibilidad, MTBF/MTRS y uso de capacidad bajo 70 %. |
 | Recuperación por correo | Dueño | Configurar SMTP/callbacks y probar los mensajes con una cuenta sintética. |
-| Compatibilidad física | Equipo | Instalar PWA en Android/Chrome; probar consola Edge con datos sintéticos. |
+| Compatibilidad física | Equipo | Probar consola Edge con datos sintéticos. PWA en Android/Chrome probada el 16-dic-2026 ([evidencia](requisitos.md#prueba-en-android-físico)). |
 | EC-10 | Equipo | Completar SP 1.3/2.2/3.1 cuando estén los DOCX; validar con HHHA (G2). |
 | Demo KIN-047 | Equipo y docente | Ensayar el guion y aclarar el criterio tras D-124. |
 | Gestión del equipo | Estudiantes | Reunir minutas reales y documentar rotación si ocurrió. |

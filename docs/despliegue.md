@@ -39,7 +39,7 @@ Para usar la aplicación sin desplegar, consulta el [entorno local del README](.
 1. Importar el repositorio en Vercel con el plan Hobby (uso no comercial durante el piloto).
    Para la implementación institucional corresponde Vercel Pro.
 2. Preset: Astro. El adaptador `@astrojs/vercel` y `output: "server"` ya están en `astro.config.mjs`.
-3. Región de las funciones: `gru1` (São Paulo).
+3. Región de las funciones: `gru1` (São Paulo), fijada en `vercel.json` para quedar junto a la base (`sa-east-1`).
 4. Dominio público del piloto: `kintumed.vercel.app`.
 
 ## Variables de entorno en la plataforma

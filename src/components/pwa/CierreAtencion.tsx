@@ -95,12 +95,15 @@ export default function CierreAtencion({
   const [directo] = useState<{ evento: { id: string; ocurridoEn: string } | null; ocupado: boolean }>({
     evento: null, ocupado: false,
   });
+  // Lo que el servidor ya aceptó sale de la cola antes de que llegue el resumen nuevo: sin esto volvería a «Falta».
+  const [aceptados, setAceptados] = useState<EventoCola[]>([]);
 
   useEffect(() => {
     let activo = true;
     let desuscribir = (): void => undefined;
     let pendientesAntes = -1;
     let lecturaVigente = 0;
+    let pendientesVistos: EventoCola[] = [];
     let estadoPrevio = estadoAtencion;
 
     const refrescar = async (): Promise<void> => {
@@ -136,7 +139,12 @@ export default function CierreAtencion({
           void abierto
             .leerEventos()
             .then((lista) => {
-              if (activo && lectura === lecturaVigente) setEventos(lista);
+              if (!activo || lectura !== lecturaVigente) return;
+              const enCola = new Set(lista.map((evento) => evento.id));
+              const enviados = pendientesVistos.filter((evento) => !enCola.has(evento.id));
+              pendientesVistos = lista.filter((evento) => evento.estado === "pendiente");
+              if (enviados.length > 0) setAceptados((previos) => [...previos, ...enviados]);
+              setEventos(lista);
             })
             .catch(() => undefined);
           // La cola terminó de enviar: el servidor es la fuente de lo que ya quedó registrado.
@@ -164,7 +172,7 @@ export default function CierreAtencion({
   const cierre = estadoCierreEnCola(eventos, atencionId);
   const faltantesServidor = servidor.faltantes;
   const faltantesLocales =
-    faltantesServidor === null ? null : faltantesTrasCola(faltantesServidor, eventos, atencionId);
+    faltantesServidor === null ? null : faltantesTrasCola(faltantesServidor, [...eventos, ...aceptados], atencionId);
   const puedeCerrar =
     (store !== null || colaFallida) &&
     !enviando &&

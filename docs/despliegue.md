@@ -41,6 +41,8 @@ Para usar la aplicación sin desplegar, consulta el [entorno local del README](.
 2. Preset: Astro. El adaptador `@astrojs/vercel` y `output: "server"` ya están en `astro.config.mjs`.
 3. Región de las funciones: `gru1` (São Paulo), fijada en `vercel.json` para quedar junto a la base (`sa-east-1`).
 4. Dominio público del piloto: `kintumed.sbravo.app`. El alias `kintumed.vercel.app` sigue activo como respaldo.
+   En Cloudflare el registro es CNAME **solo DNS**: las reglas de la zona desafían `DELETE` (desmarcar un checklist) y el
+   proxy ocultaría a la auditoría la IP de quien accede.
 
 ## Variables de entorno en la plataforma
 

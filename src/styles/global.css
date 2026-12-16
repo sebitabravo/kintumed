@@ -517,15 +517,15 @@ html[data-navegado] :is(.bloque, .fila-escalonada) {
   animation: none;
 }
 
+html[data-tras-silueta] {
+  --motion-distance: 0px;
+}
+
 .esqueleto-barra {
   background: var(--color-hairline);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .esqueleto-carga:not([hidden]) {
-    animation: entrar-elemento var(--motion-fast) linear both;
-  }
-
   .esqueleto-barra {
     animation: pulso-pendiente 1.2s ease-in-out infinite;
   }

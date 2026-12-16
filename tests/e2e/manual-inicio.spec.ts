@@ -75,7 +75,7 @@ test("la pestaña tocada se marca antes de que responda el servidor", async ({ p
   await expect(page).toHaveURL(/\/cuenta$/);
 });
 
-test("un cambio lento muestra la silueta y el contenido llega visible", async ({ page }) => {
+test("la pantalla cambia al tocar, con su título, y el contenido llega visible", async ({ page }) => {
   await iniciarSesion(page, cuenta.correo, cuenta.clave);
   let liberar = (): void => undefined;
   const espera = new Promise<void>((resolver) => { liberar = resolver; });
@@ -93,6 +93,7 @@ test("un cambio lento muestra la silueta y el contenido llega visible", async ({
 
   await page.locator("[data-barra-movil]").getByRole("link", { name: "Mi cuenta" }).click();
   await expect(page.locator("[data-esqueleto]")).toBeVisible();
+  await expect(page.locator("[data-esqueleto-titulo]")).toHaveText("Mi cuenta");
   await expect(page.locator("#contenido")).toHaveAttribute("aria-busy", "true");
   liberar();
 

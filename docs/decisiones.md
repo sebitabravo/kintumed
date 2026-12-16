@@ -620,8 +620,10 @@ fijaban los textos y las rutas anteriores.
   La vista tocada se marca antes de que responda el servidor.
 - **Ingreso:** el login y el segundo factor llevan directo a la vista inicial del rol (amplía D-62), y «Volver al inicio»
   del manual vuelve a esa vista. Al abrir el login se consulta `/api/health` para despertar el servicio.
-- **Fluidez:** si un cambio de página tarda más de 250 ms se muestra una silueta de la pantalla. El contenido nuevo
-  aparece con una sola transición de 220 ms, sin repetir la entrada por bloques. La silueta no acorta la espera real.
+- **Fluidez:** al tocar un enlace la pantalla cambia de inmediato a una silueta con el título de destino; sin título
+  conocido espera 100 ms. Sigue la guía de Chrome para transiciones de una PWA
+  (<https://web.dev/pwa-page-transitions>). El contenido llega con una sola transición de 220 ms. La silueta no acorta
+  la espera real, y la evidencia sobre su efecto es mixta (<https://www.viget.com/articles/a-bone-to-pick-with-skeleton-screens>).
 
 ## Aclaraciones por resolver
 

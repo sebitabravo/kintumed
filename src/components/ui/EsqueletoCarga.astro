@@ -1,17 +1,19 @@
 ---
-// Silueta de la próxima pantalla para cambios lentos dentro de la app. ConsolaLayout la muestra solo si la
-// respuesta tarda, para que no parpadee en cambios rápidos, y el intercambio de página la elimina.
+// Silueta de la próxima pantalla: aparece al tocar un enlace, con el título si ya se conoce, para que la app no
+// parezca detenida en la anterior. ConsolaLayout la muestra y el intercambio de página la elimina.
 ---
 
 <div
   hidden
   data-esqueleto
-  class="esqueleto-carga no-imprimir fixed inset-y-0 right-0 left-0 z-20 overflow-hidden bg-washi"
+  class="no-imprimir fixed inset-y-0 right-0 left-0 z-20 overflow-hidden bg-washi"
 >
   <p role="status" class="sr-only" data-esqueleto-aviso></p>
   <div aria-hidden="true" class="mx-auto w-full max-w-6xl space-y-6 px-4 pt-6 sm:px-6 lg:px-10 lg:py-8">
+    <div hidden data-esqueleto-cola class="esqueleto-barra h-9 w-56 rounded-pill"></div>
     <div class="space-y-3">
-      <div class="esqueleto-barra h-7 w-3/5 max-w-sm rounded-control"></div>
+      <p hidden data-esqueleto-titulo class="text-heading-large font-semibold text-ink"></p>
+      <div data-esqueleto-sin-titulo class="esqueleto-barra h-7 w-3/5 max-w-sm rounded-control"></div>
       <div class="esqueleto-barra h-4 w-4/5 max-w-lg rounded-control"></div>
     </div>
     {[0, 1, 2].map(() => (

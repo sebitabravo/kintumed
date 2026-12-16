@@ -36,14 +36,23 @@ const contarEventos = async (atencionId: string, tipo: string): Promise<number> 
   return rows[0].total;
 };
 
+const AVISO_PENDIENTE = "guardado en este dispositivo: pendiente de sincronizar.";
+const AVISO_SINCRONIZADO = "sincronizado y registrado.";
+
 // Registra un hito en la cola local desde la ficha real; el servidor lo recibe al sincronizar.
-const encolarHito = async (page: Page, etiqueta: string, nombre: string): Promise<void> => {
+// Con conexión el aviso pendiente dura décimas de segundo, así que también vale el ya sincronizado.
+const encolarHito = async (
+  page: Page,
+  etiqueta: string,
+  nombre: string,
+  { conConexion }: { conConexion: boolean },
+): Promise<void> => {
   const boton = page.getByRole("button", { name: `Registrar ${etiqueta}` });
   await expect(boton).toBeEnabled();
   await boton.click();
-  await expect(
-    page.getByText(`Hito ${nombre} guardado en este dispositivo: pendiente de sincronizar.`),
-  ).toBeVisible();
+  const pendiente = page.getByText(`Hito ${nombre} ${AVISO_PENDIENTE}`);
+  const sincronizado = page.getByText(`Hito ${nombre} ${AVISO_SINCRONIZADO}`);
+  await expect(conConexion ? pendiente.or(sincronizado) : pendiente).toBeVisible();
 };
 
 const resumen = (page: Page) => page.getByRole("list", { name: "Resumen para el cierre" });
@@ -158,23 +167,33 @@ test("CU-23: completa el control de signos que falta y cierra la atención", asy
   await page.goto(`/pwa/atencion/${atencionB}`);
   await expect(page.getByRole("heading", { name: "Cierre de la atención" })).toBeVisible();
 
-  await encolarHito(page, "regreso", "Regreso");
-  await encolarHito(page, "en base", "En base");
-  await encolarHito(page, "disponible", "Disponible");
+  await encolarHito(page, "regreso", "Regreso", { conConexion: true });
+  await encolarHito(page, "en base", "En base", { conConexion: true });
+  await encolarHito(page, "disponible", "Disponible", { conConexion: true });
   const disponible = resumen(page).getByRole("listitem").filter({ hasText: "Hito disponible" });
   await expect(disponible).toContainText("Registrado");
-  await expect(page.getByText("Hito Disponible guardado en este dispositivo: pendiente de sincronizar.")).toBeVisible();
+  await expect(page.getByText(`Hito Disponible ${AVISO_SINCRONIZADO}`)).toBeVisible();
 
   const control = resumen(page).getByRole("listitem").filter({ hasText: "Al menos un control de signos" });
   await expect(control).toContainText("Falta");
   await expect(page.locator("#cierre-cerrar")).toBeDisabled();
 
+  // Con el resumen retenido, lo que el servidor ya aceptó no puede volver a «Falta» ni bloquear el cierre.
+  let liberarResumen = (): void => undefined;
+  const resumenRetenido = new Promise<void>((resolver) => { liberarResumen = resolver; });
+  await page.route(`**/api/atenciones/${atencionB}/cierre`, async (ruta) => {
+    await resumenRetenido;
+    await ruta.continue();
+  });
+  const pedidoResumen = page.waitForRequest(`**/api/atenciones/${atencionB}/cierre`);
   await page.locator("#control-glasgow").fill("15");
   await page.getByRole("button", { name: "Registrar control" }).click();
-  await expect(
-    page.getByText("Control registrado en este dispositivo: pendiente de sincronizar.").last(),
-  ).toBeVisible();
-  await expect(control).not.toContainText("Falta");
+  await pedidoResumen;
+  await expect(page.getByText("Control registrado. Enviado al servidor.")).toBeVisible();
+  await expect(control).toContainText("Pendiente de sincronizar", { timeout: 1_000 });
+  await expect(page.locator("#cierre-cerrar")).toBeEnabled({ timeout: 1_000 });
+  liberarResumen();
+  await expect(control).toContainText("Registrado");
   await expect(page.locator("#cierre-cerrar")).toBeEnabled();
 
   await page.locator("#cierre-cerrar").click();
@@ -208,9 +227,9 @@ test("RF-38: sin conexión el cierre queda en la cola y llega al reconectar", as
   await expect(page.getByRole("heading", { name: "Cierre de la atención" })).toBeVisible();
 
   await context.setOffline(true);
-  await encolarHito(page, "regreso", "Regreso");
-  await encolarHito(page, "en base", "En base");
-  await encolarHito(page, "disponible", "Disponible");
+  await encolarHito(page, "regreso", "Regreso", { conConexion: false });
+  await encolarHito(page, "en base", "En base", { conConexion: false });
+  await encolarHito(page, "disponible", "Disponible", { conConexion: false });
   await expect(page.getByText("Todo está guardado. Puede cerrar la atención.")).toBeVisible();
 
   await page.locator("#cierre-cerrar").click();

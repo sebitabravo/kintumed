@@ -6,7 +6,7 @@ type Estado = { pendientes: number; enRevision: number; sincronizando: boolean }
 
 const entorno = vi.hoisted(() => ({
   efectos: [] as Array<() => unknown>,
-  setters: [] as Array<(valor: unknown) => void>,
+  setters: [] as Array<ReturnType<typeof vi.fn>>,
   abrir: undefined as unknown as (...args: unknown[]) => Promise<unknown>,
 }));
 
@@ -98,6 +98,24 @@ describe("efectos de CierreAtencion (KIN-025, RF-38)", () => {
     await vaciar();
 
     expect(solicitar).toHaveBeenCalledTimes(2);
+  });
+
+  it("conserva como aceptado lo que sale de la cola hasta que el servidor lo confirme", async () => {
+    const { store, emitir } = storeFalso();
+    entorno.abrir = async () => store;
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => respuesta("entregada", ["hito_disponible"])));
+    const enviado = { id: "e-1", agregadoId: ATENCION_ID, tipo: "hito_disponible", estado: "pendiente" } as EventoCola;
+
+    montar();
+    await vaciar();
+    store.leerEventos.mockResolvedValueOnce([enviado]);
+    emitir({ pendientes: 1, enRevision: 0, sincronizando: true });
+    await vaciar();
+    emitir({ pendientes: 0, enRevision: 0, sincronizando: false });
+    await vaciar();
+
+    const actualizar = entorno.setters.at(-1)!.mock.calls.at(-1)?.[0] as (previos: EventoCola[]) => EventoCola[];
+    expect(actualizar([])).toEqual([enviado]);
   });
 
   it("recarga la ficha cuando el servidor informa la atención cerrada", async () => {

@@ -96,8 +96,9 @@ bytes servidos (incluido el BOM en CSV). Misma agregación y mismo serializado p
 ## Plazo de entrega (SLA-03, KPI-P6)
 
 La entrega debe ocurrir en ≤ 1 día hábil desde el cierre del período. Se cuenta de lunes a viernes en zona
-`America/Santiago`, desde el día siguiente a `hasta` hasta el día de generación (sin feriados; ver
-`docs/TODO-de-la-IA.md`). La respuesta de descarga lo informa en `X-Exportacion-Dias-Habiles` y el registro de
+`America/Santiago`, desde el día siguiente a `hasta` hasta el día de generación (descuenta los
+feriados nacionales de fecha fija, no los de fecha variable; ver `docs/TODO-de-la-IA.md`).
+La respuesta de descarga lo informa en `X-Exportacion-Dias-Habiles` y el registro de
 `/consola/exportacion` muestra «Cumple» o «Fuera de plazo» por cada descarga.
 
 ## HTTP

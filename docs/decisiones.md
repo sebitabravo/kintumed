@@ -620,6 +620,8 @@ fijaban los textos y las rutas anteriores.
   La vista tocada se marca antes de que responda el servidor.
 - **Ingreso:** el login y el segundo factor llevan directo a la vista inicial del rol (amplía D-62), y «Volver al inicio»
   del manual vuelve a esa vista. Al abrir el login se consulta `/api/health` para despertar el servicio.
+- **Fluidez:** si un cambio de página tarda más de 250 ms se muestra una silueta de la pantalla. El contenido nuevo
+  aparece con una sola transición de 220 ms, sin repetir la entrada por bloques. La silueta no acorta la espera real.
 
 ## Aclaraciones por resolver
 

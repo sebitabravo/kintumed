@@ -326,7 +326,7 @@ const themeColor = "#2C3A8A";
         observadorAlertas = undefined;
       };
 
-      const iniciarEntradas = () => {
+      const iniciarEntradas = (animarContenidoInicial: boolean) => {
         detenerEntradas();
         elementosObservados = new WeakSet();
 
@@ -352,7 +352,7 @@ const themeColor = "#2C3A8A";
           });
         };
 
-        buscarEntradas(document);
+        if (animarContenidoInicial) buscarEntradas(document);
         document.querySelectorAll<HTMLElement | SVGElement>(
           '.conector-paso__relleno[data-conector="completo"]',
         ).forEach((conector) => {
@@ -402,18 +402,18 @@ const themeColor = "#2C3A8A";
         consultaMovimiento = undefined;
       };
 
-      const prepararPagina = () => {
-        iniciarEntradas();
+      const prepararPagina = (animarContenidoInicial: boolean) => {
+        iniciarEntradas(animarContenidoInicial);
         consultaMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
         consultaMovimiento.addEventListener("change", limpiarTransformsReducidos);
       };
 
-      prepararPagina();
+      prepararPagina(true);
       let esperaPaginaLista = false;
       document.addEventListener("astro:page-load", () => {
         if (!esperaPaginaLista) return;
         esperaPaginaLista = false;
-        prepararPagina();
+        prepararPagina(false);
       });
       document.addEventListener("astro:before-swap", () => {
         limpiarCambioPagina();
@@ -427,6 +427,8 @@ const themeColor = "#2C3A8A";
       });
 
       document.addEventListener("astro:after-swap", () => {
+        // El cambio de página ya tiene su transición: sumar la entrada por bloques deja el contenido invisible.
+        document.documentElement.dataset.navegado = "";
         const barra = barraCarga();
         if (!barra) return;
         barra.dataset.estado = "completa";

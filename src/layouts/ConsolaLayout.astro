@@ -6,6 +6,7 @@ import ControlInactividad from "@/components/consola/ControlInactividad.astro";
 import IndicadorCola from "@/components/pwa/sync/IndicadorCola.tsx";
 import BarraLateral from "@/components/ui/BarraLateral.astro";
 import BarraSuperior from "@/components/ui/BarraSuperior.astro";
+import EsqueletoCarga from "@/components/ui/EsqueletoCarga.astro";
 import ReportarProblema from "@/components/ui/ReportarProblema.astro";
 import ToastHost from "@/components/ui/ToastHost.astro";
 import {
@@ -30,12 +31,12 @@ const enlaces = usuario ? enlacesDeNavegacion(usuario.rol) : [];
 
 const transicionContenido: TransitionDirectionalAnimations = {
   forwards: {
-    old: { name: "salir-contenido", duration: "140ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    new: { name: "entrar-contenido", duration: "360ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    old: { name: "salir-contenido", duration: "100ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    new: { name: "entrar-contenido", duration: "220ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   },
   backwards: {
-    old: { name: "salir-contenido", duration: "140ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    new: { name: "entrar-contenido", duration: "360ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    old: { name: "salir-contenido", duration: "100ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    new: { name: "entrar-contenido", duration: "220ms", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   },
 };
 ---
@@ -108,6 +109,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
           <slot />
           {usuario && <ReportarProblema />}
         </div>
+        <EsqueletoCarga />
       </main>
     </div>
   </div>
@@ -280,14 +282,42 @@ const transicionContenido: TransitionDirectionalAnimations = {
     });
   };
 
+  // Bajo este tiempo el cambio se percibe directo y una silueta solo parpadearía.
+  const ESPERA_ESQUELETO_MS = 250;
+  let temporizadorEsqueleto: number | undefined;
+  const esqueleto = () => document.querySelector<HTMLElement>("[data-esqueleto]");
+
+  // Va encima del contenido, sin quitarlo: así la posición de desplazamiento se conserva al volver atrás.
+  const mostrarEsqueleto = () => {
+    const capa = esqueleto();
+    const principal = document.getElementById("contenido");
+    if (!capa || !principal?.parentElement) return;
+    capa.style.left = `${principal.parentElement.getBoundingClientRect().left}px`;
+    capa.hidden = false;
+    principal.setAttribute("aria-busy", "true");
+    const aviso = capa.querySelector<HTMLElement>("[data-esqueleto-aviso]");
+    if (aviso) aviso.textContent = "Cargando la pantalla.";
+  };
+
+  const ocultarEsqueleto = () => {
+    window.clearTimeout(temporizadorEsqueleto);
+    const capa = esqueleto();
+    if (capa) capa.hidden = true;
+    document.getElementById("contenido")?.removeAttribute("aria-busy");
+  };
+
   marcarNavegacion();
   enlazarInicioDelRol();
   // El servidor tarda en responder: la pestaña tocada se marca de inmediato, como en una app nativa.
   document.addEventListener("astro:before-preparation", (evento) => {
-    const { pathname } = (evento as TransitionBeforePreparationEvent).to;
-    if (document.querySelector(`[data-nav-href="${CSS.escape(pathname)}"]`)) marcarNavegacion(pathname);
+    const { from, to } = evento as TransitionBeforePreparationEvent;
+    if (document.querySelector(`[data-nav-href="${CSS.escape(to.pathname)}"]`)) marcarNavegacion(to.pathname);
+    window.clearTimeout(temporizadorEsqueleto);
+    if (from.pathname !== to.pathname) temporizadorEsqueleto = window.setTimeout(mostrarEsqueleto, ESPERA_ESQUELETO_MS);
   });
+  window.addEventListener("pageshow", ocultarEsqueleto);
   document.addEventListener("astro:after-swap", () => {
+    window.clearTimeout(temporizadorEsqueleto);
     marcarNavegacion();
     enlazarInicioDelRol();
     if (!window.location.hash) {

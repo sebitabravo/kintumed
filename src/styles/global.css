@@ -512,6 +512,25 @@ dialog::backdrop {
   animation-delay: calc(var(--motion-ma) + var(--motion-stagger) * 4);
 }
 
+/* Tras un cambio de página dentro de la app el contenido aparece con la transición, sin volver a entrar. */
+html[data-navegado] :is(.bloque, .fila-escalonada) {
+  animation: none;
+}
+
+.esqueleto-barra {
+  background: var(--color-hairline);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .esqueleto-carga:not([hidden]) {
+    animation: entrar-elemento var(--motion-fast) linear both;
+  }
+
+  .esqueleto-barra {
+    animation: pulso-pendiente 1.2s ease-in-out infinite;
+  }
+}
+
 /* Escalonado de filas de la bandeja (DESIGN.md, Movimiento): entrada en movimiento base con
    translateY y opacity; retardo escalonado saturado en la fila 6 (6 × stagger = 200 ms) para que
    una página completa aparezca en menos de medio segundo (diagnóstico ref3: la captura a mitad

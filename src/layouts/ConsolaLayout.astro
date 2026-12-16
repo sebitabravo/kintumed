@@ -121,6 +121,8 @@ const transicionContenido: TransitionDirectionalAnimations = {
   import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
   import { rutaInicioGuardada } from "@/lib/pwa/cliente";
   import { tituloPantalla } from "@/components/ui/pantalla-siguiente";
+  import { emitirToast } from "@/components/ui/toast";
+  import { cargarConRespaldo, leerPaginaGuardada } from "@/lib/pwa/navegacion-lenta";
   import {
     ajustarAnchoAlSoltar,
     alternarAnchoBarra,
@@ -285,7 +287,11 @@ const transicionContenido: TransitionDirectionalAnimations = {
 
   // Con título conocido la pantalla cambia al tocar. Sin él se espera 100 ms, el límite de lo instantáneo.
   const ESPERA_SIN_TITULO_MS = 100;
+  // Tras este plazo la PWA usa la copia del dispositivo; las demás vistas devuelven la pantalla a la persona.
+  const ESPERA_COPIA_MS = 4000;
+  const ESPERA_SIN_RESPUESTA_MS = 8000;
   let temporizadorEsqueleto: number | undefined;
+  let temporizadorSinRespuesta: number | undefined;
   const esqueleto = () => document.querySelector<HTMLElement>("[data-esqueleto]");
 
   // Va encima del contenido, sin quitarlo: así la posición de desplazamiento se conserva al volver atrás.
@@ -312,6 +318,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
 
   const ocultarEsqueleto = () => {
     window.clearTimeout(temporizadorEsqueleto);
+    window.clearTimeout(temporizadorSinRespuesta);
     const capa = esqueleto();
     if (capa) capa.hidden = true;
     document.getElementById("contenido")?.removeAttribute("aria-busy");
@@ -320,11 +327,38 @@ const transicionContenido: TransitionDirectionalAnimations = {
   marcarNavegacion();
   enlazarInicioDelRol();
   // El servidor tarda en responder: la pestaña tocada se marca de inmediato, como en una app nativa.
+  const usarCopiaSiLaRedCalla = (evento: TransitionBeforePreparationEvent) => {
+    const cargar = evento.loader;
+    const destino = new URL(evento.to);
+    evento.loader = async () => {
+      const copia = await cargarConRespaldo({
+        cargar,
+        leerCopia: () => leerPaginaGuardada(destino),
+        esperaMs: ESPERA_COPIA_MS,
+      });
+      if (copia === null) return;
+      const documento = new DOMParser().parseFromString(copia, "text/html");
+      documento.querySelectorAll("noscript").forEach((elemento) => elemento.remove());
+      evento.newDocument = documento;
+      document.addEventListener("astro:after-swap", () => {
+        emitirToast("Sin respuesta del servidor: se muestra la última copia guardada.", "info");
+      }, { once: true });
+    };
+  };
+
   document.addEventListener("astro:before-preparation", (evento) => {
-    const { from, to, sourceElement } = evento as TransitionBeforePreparationEvent;
+    const preparacion = evento as TransitionBeforePreparationEvent;
+    const { from, to, sourceElement, formData } = preparacion;
     if (document.querySelector(`[data-nav-href="${CSS.escape(to.pathname)}"]`)) marcarNavegacion(to.pathname);
     window.clearTimeout(temporizadorEsqueleto);
+    window.clearTimeout(temporizadorSinRespuesta);
     if (from.pathname === to.pathname) return;
+    if (to.pathname.startsWith("/pwa/") && !formData) usarCopiaSiLaRedCalla(preparacion);
+    temporizadorSinRespuesta = window.setTimeout(() => {
+      ocultarEsqueleto();
+      marcarNavegacion();
+      emitirToast("El servidor no responde. Revise la conexión e intente nuevamente.", "alerta");
+    }, ESPERA_SIN_RESPUESTA_MS);
     const titulo = tituloPantalla(to.pathname, sourceElement?.querySelector("h2")?.textContent);
     if (titulo) mostrarEsqueleto(to.pathname, titulo);
     else temporizadorEsqueleto = window.setTimeout(() => mostrarEsqueleto(to.pathname, null), ESPERA_SIN_TITULO_MS);
@@ -336,6 +370,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
   });
   document.addEventListener("astro:after-swap", () => {
     window.clearTimeout(temporizadorEsqueleto);
+    window.clearTimeout(temporizadorSinRespuesta);
     // El título ya está en su lugar: el contenido real se funde sobre la silueta, sin volver a deslizarse.
     document.documentElement.toggleAttribute("data-tras-silueta", siluetaVista);
     marcarNavegacion();

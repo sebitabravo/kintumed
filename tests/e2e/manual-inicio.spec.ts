@@ -108,3 +108,36 @@ test("una dirección inexistente muestra la página 404 también sin sesión", a
   expect(respuesta?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
 });
+
+test("con señal pero sin datos muestra la copia guardada en vez de quedarse cargando", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+  await page.goto("/cuenta");
+  // El caché de páginas lo llena el Service Worker; aquí se simula su contenido para no depender de su activación.
+  await page.evaluate(async () => {
+    const html = await (await fetch("/pwa/atenciones")).text();
+    const cache = await caches.open("kintumed-pwa-paginas-prueba");
+    await cache.put(`${location.origin}/pwa/atenciones`, new Response(html, { headers: { "Content-Type": "text/html" } }));
+  });
+  await page.route("**/pwa/atenciones", () => new Promise<void>(() => undefined));
+
+  await page.locator("[data-barra-movil]").getByRole("link", { name: "Inicio" }).click();
+  await expect(page.locator("[data-esqueleto]")).toBeVisible();
+
+  await expect(page).toHaveURL(/\/pwa\/atenciones$/, { timeout: 7000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Atenciones asignadas" })).toBeVisible();
+  await expect(page.locator("[data-esqueleto]")).toBeHidden();
+  await expect(page.getByText("se muestra la última copia guardada")).toBeVisible();
+});
+
+test("sin respuesta ni copia devuelve la pantalla anterior y avisa", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+  await page.route("**/cuenta", () => new Promise<void>(() => undefined));
+
+  await page.locator("[data-barra-movil]").getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page.locator("[data-esqueleto]")).toBeVisible();
+
+  await expect(page.locator("[data-esqueleto]")).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText("El servidor no responde.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Atenciones asignadas" })).toBeVisible();
+  await expect(page.locator("[data-barra-movil]").getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+});

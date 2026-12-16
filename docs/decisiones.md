@@ -623,7 +623,8 @@ fijaban los textos y las rutas anteriores.
 - **Documentos impresos:** carta con membrete, fecha y «Página N de M»; secciones sin recuadros que queden abiertos
   entre hojas; tablas completas y sin botones. Indicadores y auditoría van en horizontal (amplía D-134).
 - **Fluidez:** al tocar un enlace la pantalla cambia de inmediato a una silueta con el título de destino; sin título
-  conocido espera 100 ms. Sigue la guía de Chrome para transiciones de una PWA
+  conocido espera 100 ms. Si la red no responde en 4 s, la PWA muestra la copia guardada con un aviso; sin copia, a los
+  8 s devuelve la pantalla anterior. Sigue la guía de Chrome para transiciones de una PWA
   (<https://web.dev/pwa-page-transitions>). El contenido llega con una sola transición de 220 ms. La silueta no acorta
   la espera real, y la evidencia sobre su efecto es mixta (<https://www.viget.com/articles/a-bone-to-pick-with-skeleton-screens>).
 

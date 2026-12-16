@@ -4,6 +4,7 @@ import Spinner from "@/components/ui/Spinner";
 import type { DocumentoFat, Fat, PreparacionFat } from "@/lib/supabase/fat";
 import { ANILLO_FOCO, AVISO_BASE, BOTON_PRIMARIO, TARJETA } from "@/components/ui/clases";
 import { emitirToast } from "@/components/ui/toast";
+import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
 
@@ -169,17 +170,35 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
               : CHECKLIST_SIN_MARCAR
         }
       >
-        <span class="min-w-0 break-words">{item.nombre}</span>
-        <span
-          class={`shrink-0 text-label ${
-            deshabilitado
-              ? "font-medium text-body"
-              : item.marcado
-                ? "font-semibold text-brand-strong"
-                : "font-medium text-muted"
-          }`}
-        >
-          {estadoTexto}
+        <span class="flex w-full min-w-0 items-center gap-3 text-left">
+          <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+            <rect
+              x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.75"
+              fill={item.marcado ? "currentColor" : "none"}
+            />
+            {item.marcado && (
+              <path
+                class="text-canvas"
+                d="M7.5 12.4l3 3 6-6.4"
+                stroke="currentColor"
+                stroke-width="2.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            )}
+          </svg>
+          <span class="min-w-0 flex-1 break-words">{item.nombre}</span>
+          <span
+            class={`shrink-0 text-label ${
+              deshabilitado
+                ? "font-medium text-body"
+                : item.marcado
+                  ? "font-semibold text-brand-strong"
+                  : "font-medium text-muted"
+            }`}
+          >
+            {estadoTexto}
+          </span>
         </span>
       </button>
       <span class="solo-imprimir text-label text-ink">{`${item.nombre}: ${estadoTexto}`}</span>
@@ -312,6 +331,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         ...(respuesta.pendiente ? { hitoPendiente: codigo } : {}),
       });
       setHitoRecienGuardado(codigo);
+      vibrarConfirmacion();
       emitirToast(
         respuesta.pendiente
           ? `Hito ${ETIQUETAS_HITO[codigo]} guardado en cola local`
@@ -471,7 +491,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}
-                      class={`${BOTON_PRIMARIO} w-full sm:w-auto`}
+                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : "boton-bloqueado"}`}
                     >
                       {ocupado === `hito-${codigo}` && <Spinner />}
                       <span>
@@ -480,6 +500,11 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                           : `Registrar ${etiqueta.toLocaleLowerCase("es-CL")}`}
                       </span>
                     </button>
+                  )}
+                  {!hito.registrado && codigo === "entrega" && transicion.ok && (
+                    <a href="#fat-entrega" class={`${BOTON_PRIMARIO} no-imprimir w-full sm:w-auto`}>
+                      Ir a «Entrega y receptor»
+                    </a>
                   )}
                 </li>
               );

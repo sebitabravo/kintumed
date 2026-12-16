@@ -1,6 +1,7 @@
 ---
 import type { UserRole } from "@/db/enums";
-import { BOTON_TERCIARIO, ENLACE, TARJETA } from "@/components/ui/clases";
+import Icono from "@/components/ui/Icono.astro";
+import { ANILLO_FOCO, BOTON_TERCIARIO, ENLACE, TARJETA } from "@/components/ui/clases";
 import { SECCIONES_MANUAL } from "@/manual/contenido";
 import { rutaVistaInicial } from "@/lib/vistas/landing";
 import { hrefPaso, pasosPrimerosPasos } from "@/lib/vistas/primeros-pasos";
@@ -48,27 +49,38 @@ const pasos = clave
             Ocultar primeros pasos
           </button>
         </div>
-        <p class="text-base text-body">Siga los pasos en orden. Cada uno abre su sección del manual.</p>
-        <ol class="space-y-4">
-          {pasos.map((paso, indice) => (
-            <li class="flex gap-3">
-              <span
-                aria-hidden="true"
-                class={`flex size-8 shrink-0 items-center justify-center rounded-control border border-fuji-accent
-                  bg-fuji-background text-label font-semibold text-ink`}
-              >
-                {indice + 1}
-              </span>
-              <div class="min-w-0 space-y-1">
-                <p class="text-base font-semibold text-ink">{paso.titulo}</p>
-                <p class="text-base text-body">{paso.descripcion}</p>
-                <a href={paso.href} class={`${ENLACE} text-label font-medium`}>
-                  Ver en el manual: {paso.tituloSeccion}
-                </a>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <details open data-primeros-pasos-guia class="group">
+          <summary
+            class={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control text-base
+              font-medium text-body [&::-webkit-details-marker]:hidden ${ANILLO_FOCO}`}
+          >
+            <span>Guía de {pasos.length} pasos. Cada uno abre su sección del manual.</span>
+            <Icono
+              nombre="flecha-derecha"
+              clase="size-5 shrink-0 rotate-90 text-brand transition-transform group-open:-rotate-90"
+            />
+          </summary>
+          <ol class="mt-4 space-y-4">
+            {pasos.map((paso, indice) => (
+              <li class="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  class={`flex size-8 shrink-0 items-center justify-center rounded-control border border-fuji-accent
+                    bg-fuji-background text-label font-semibold text-ink`}
+                >
+                  {indice + 1}
+                </span>
+                <div class="min-w-0 space-y-1">
+                  <p class="text-base font-semibold text-ink">{paso.titulo}</p>
+                  <p class="text-base text-body">{paso.descripcion}</p>
+                  <a href={paso.href} class={`${ENLACE} text-label font-medium`}>
+                    Ver en el manual: {paso.tituloSeccion}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
       </section>
       <button
         type="button"
@@ -85,6 +97,10 @@ const pasos = clave
         // La clave viaja en data-clave y no en el script: así el contenido es igual para todos los usuarios.
         try {
           const panel = document.querySelector("[data-primeros-pasos]");
+          // En el teléfono la guía parte plegada: abierta ocupa dos pantallas y tapa el trabajo asignado.
+          if (panel && matchMedia("(max-width: 639px)").matches) {
+            panel.querySelector("[data-primeros-pasos-guia]").open = false;
+          }
           if (panel && localStorage.getItem(panel.dataset.clave) === valorOculto) {
             panel.hidden = true;
             document.querySelector("[data-primeros-pasos-reabrir]").hidden = false;

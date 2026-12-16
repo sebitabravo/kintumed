@@ -124,7 +124,7 @@ else if (noEncontrada) Astro.response.status = 404;
       <nav
         aria-label="Secciones de la ficha"
         data-fat-nav
-        class="no-imprimir scrollbar-none sticky top-0 z-20 -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto
+        class="no-imprimir scrollbar-none sticky top-0 z-20 -mx-4 flex flex-nowrap items-center gap-1 overflow-x-auto sm:gap-2
             overscroll-x-contain border-y border-hairline bg-glass px-4 py-2 backdrop-blur-xl sm:mx-0 sm:rounded-surface
             sm:border"
       >
@@ -139,8 +139,8 @@ else if (noEncontrada) Astro.response.status = 404;
             href={`#${seccion.id}`}
             data-fat-seccion={seccion.id}
             aria-current={indice === 0 ? "location" : undefined}
-            class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-pill border border-input-border
-                bg-canvas px-4 text-label font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft
+            class="inline-flex min-h-11 min-w-11 shrink-0 grow items-center justify-center whitespace-nowrap rounded-pill
+                border border-input-border bg-canvas px-1.5 sm:grow-0 sm:px-4 text-label font-medium text-ink boton-presion hover:border-brand hover:bg-brand-soft
                 aria-[current=location]:border-brand aria-[current=location]:bg-brand
                 aria-[current=location]:text-canvas focus-visible:ring-2 focus-visible:ring-focus
                 focus-visible:ring-offset-2"
@@ -326,8 +326,8 @@ else if (noEncontrada) Astro.response.status = 404;
       }
       const etiqueta = botonReal.dataset.hitoSiguiente ?? "";
       nombre.textContent = etiqueta;
-      botonFlotante.textContent = "Avanzar";
-      botonFlotante.setAttribute("aria-label", `Atajo rápido: avanzar a ${etiqueta.toLocaleLowerCase("es-CL")}`);
+      botonFlotante.textContent = "Registrar";
+      botonFlotante.setAttribute("aria-label", `Registrar el siguiente hito: ${etiqueta}`);
       observadorBoton = new IntersectionObserver(
         (entradas) => {
           const entrada = entradas[0];

@@ -537,7 +537,8 @@ Atenciones asignadas a su equipo de traslado. Es la pantalla de inicio de la tri
 
 1. Abra «Inicio» en el menú para ver «Atenciones asignadas».
 2. Revise cada tarjeta: «FAT N.º», «Código sintético», «Estado:» y la programación.
-3. Presione «Abrir FAT» para ver la «Ficha de atención».
+3. Presione «Actualizar lista» para ver los traslados despachados después de abrir la pantalla.
+4. Presione «Abrir FAT» para ver la «Ficha de atención».
 
 ### Resultado esperado
 

@@ -3,8 +3,9 @@ import Aviso from "@/components/ui/Aviso.astro";
 import EncabezadoPagina from "@/components/ui/EncabezadoPagina.astro";
 import PrimerosPasos from "@/components/ui/PrimerosPasos.astro";
 import EtiquetaEstado from "@/components/ui/EtiquetaEstado.astro";
+import Icono from "@/components/ui/Icono.astro";
 import Vacio from "@/components/ui/Vacio.astro";
-import { ANILLO_FOCO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA, TARJETA_INTERACTIVA } from "@/components/ui/clases";
+import { ANILLO_FOCO, BOTON_SECUNDARIO, CAMPO, ENLACE, ETIQUETA_CAMPO, TARJETA, TARJETA_INTERACTIVA } from "@/components/ui/clases";
 import ConsolaLayout from "@/layouts/ConsolaLayout.astro";
 import { cargarAtencionesAsignadas } from "@/lib/supabase/fat";
 
@@ -69,6 +70,8 @@ const fechaHora = (valor: string | null): string => {
                 type="search"
                 data-buscar-atenciones
                 autocomplete="off"
+                autocapitalize="none"
+                enterkeyhint="search"
                 spellcheck="false"
                 placeholder="FAT, folio, PAC-0000 o recinto"
                 class={CAMPO}
@@ -100,9 +103,16 @@ const fechaHora = (valor: string | null): string => {
               })}
             </div>
           </div>
-          <p aria-live="polite" class="text-caption text-body" data-resumen-atenciones>
-            Mostrando {atenciones.length} {atenciones.length === 1 ? "atención" : "atenciones"}.
-          </p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p aria-live="polite" class="text-caption text-body" data-resumen-atenciones>
+              Mostrando {atenciones.length} {atenciones.length === 1 ? "atención" : "atenciones"}.
+            </p>
+            {/* La app instalada no tiene barra del navegador ni gesto de recarga: sin esto no se ve un despacho nuevo. */}
+            <a href="/pwa/atenciones" data-astro-reload class={BOTON_SECUNDARIO}>
+              <Icono nombre="sincronizar" />
+              Actualizar lista
+            </a>
+          </div>
         </div>
 
         <ul class="bloque bloque-2 grid min-w-0 gap-4 sm:grid-cols-2" data-lista-atenciones>
@@ -130,29 +140,29 @@ const fechaHora = (valor: string | null): string => {
                       <h2 class="text-heading-small font-semibold tabular-nums text-ink">N.º {atencion.numero}</h2>
                     </div>
                     {atencion.solicitudFolio != null && (
-                      <p class="text-label font-semibold tabular-nums text-brand-strong">
+                      <p class="text-label font-medium tabular-nums text-body">
                         Folio N.º {atencion.solicitudFolio}
                       </p>
                     )}
                   </div>
-                  <dl class="grid min-w-0 gap-3 text-base">
+                  <dl class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-base">
                     <div class="min-w-0">
                       <dt class="text-label font-medium text-muted">Código sintético</dt>
                       <dd class="break-words font-medium text-ink">{atencion.pacienteCodigo}</dd>
                     </div>
                     <div class="min-w-0">
-                      <dt class="text-label font-medium text-muted">Origen</dt>
-                      <dd class="break-words text-body">{atencion.origen}</dd>
-                    </div>
-                    <div class="min-w-0">
-                      <dt class="text-label font-medium text-muted">Destino</dt>
-                      <dd class="break-words text-body">{atencion.destino}</dd>
-                    </div>
-                    <div class="min-w-0">
                       <dt class="text-label font-medium text-muted">Móvil</dt>
                       <dd class="break-words text-body">{atencion.tipoMovil}</dd>
                     </div>
-                    <div class="min-w-0">
+                    <div class="col-span-2 min-w-0">
+                      <dt class="text-label font-medium text-muted">Origen</dt>
+                      <dd class="break-words text-body">{atencion.origen}</dd>
+                    </div>
+                    <div class="col-span-2 min-w-0">
+                      <dt class="text-label font-medium text-muted">Destino</dt>
+                      <dd class="break-words text-body">{atencion.destino}</dd>
+                    </div>
+                    <div class="col-span-2 min-w-0">
                       <dt class="text-label font-medium text-muted">Programada</dt>
                       <dd class="text-body">{fechaHora(atencion.programadaPara)}</dd>
                     </div>
@@ -161,7 +171,13 @@ const fechaHora = (valor: string | null): string => {
                     class="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3"
                   >
                     <EtiquetaEstado estado={atencion.estado} prefijo="Estado: " />
-                    <span class={ENLACE}>Abrir FAT</span>
+                    <span
+                      class="inline-flex min-h-11 items-center gap-2 rounded-pill bg-primary px-5 text-base font-semibold
+                          text-canvas"
+                    >
+                      Abrir FAT
+                      <Icono nombre="flecha-derecha" />
+                    </span>
                   </div>
                 </a>
               </li>

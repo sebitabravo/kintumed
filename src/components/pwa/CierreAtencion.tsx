@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { z } from "zod";
 import BotonEnviando from "@/components/ui/BotonEnviando";
 import { emitirToast } from "@/components/ui/toast";
+import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import {
   BOTON_PRIMARIO,
   BOTON_SECUNDARIO,
@@ -239,6 +240,7 @@ export default function CierreAtencion({
       setConfirmando(false);
       setFoco("razon");
       setAviso({ tono: "neutro", texto: "Cierre guardado en este dispositivo: pendiente de sincronizar." });
+      vibrarConfirmacion();
       emitirToast("Cierre guardado en cola local", "info");
     } catch (error) {
       const texto = !store
@@ -287,16 +289,36 @@ export default function CierreAtencion({
           <p class="mt-1 text-label text-body">
             Revise el resumen. Si falta algo, complételo y vuelva a intentar el cierre.
           </p>
-          <ul aria-label="Resumen para el cierre" class="mt-4 grid gap-2 sm:grid-cols-2">
+          <ul aria-label="Resumen para el cierre" class="mt-4 grid sm:grid-cols-2 sm:gap-x-8">
             {CODIGOS_CIERRE.map((codigo) => {
               const estado = estadoDe(codigo);
               return (
                 <li
                   key={codigo}
                   data-estado={estado}
-                  class="flex min-w-0 items-center justify-between gap-3 rounded-control border border-input-border p-3"
+                  class="flex min-w-0 items-center justify-between gap-3 border-b border-hairline py-3"
                 >
-                  <span class="min-w-0 break-words text-base text-ink">{etiquetaFaltante(codigo)}</span>
+                  <span class="flex min-w-0 items-center gap-2 text-base text-ink">
+                    <svg
+                      class={`size-5 shrink-0 ${estado === "registrado" ? "text-finished-accent" : "text-muted"}`}
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <circle
+                        cx="10" cy="10" r="8.5" stroke-width="1.5"
+                        stroke-dasharray={estado === "registrado" ? undefined : "3 2.5"}
+                      />
+                      {estado === "registrado" && (
+                        <path
+                          d="M6.5 10.3l2.3 2.4 4.7-4.8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        />
+                      )}
+                    </svg>
+                    <span class="min-w-0 break-words">{etiquetaFaltante(codigo)}</span>
+                  </span>
                   <span class="shrink-0 text-label font-medium text-body">{TEXTO_ESTADO[estado]}</span>
                 </li>
               );
@@ -329,7 +351,7 @@ export default function CierreAtencion({
               <button
                 id="cierre-cerrar"
                 type="button"
-                class={BOTON_PRIMARIO}
+                class={`${BOTON_PRIMARIO} boton-bloqueado w-full sm:w-auto`}
                 aria-describedby="cierre-razon"
                 disabled={!puedeCerrar}
                 onClick={() => {

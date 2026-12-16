@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import { emitirToast } from "@/components/ui/toast";
+import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import {
   ANILLO_FOCO,
   BOTON_PRIMARIO,
@@ -199,6 +200,7 @@ export default function RegistroSignosIncidente({
       seguimientoControl.current = [id];
       setValoresControl({});
       setAvisoControl(avisoRegistro("control", "pendiente"));
+      vibrarConfirmacion();
       emitirToast("Control de signos guardado", "exito");
       await reflejarTrasEncolar("control", [id]);
     } catch {
@@ -234,6 +236,7 @@ export default function RegistroSignosIncidente({
       setImpideContinuar(false);
       setDescripcionIncidente("");
       setAvisoIncidente(avisoRegistro(clase, "pendiente"));
+      vibrarConfirmacion();
       emitirToast(
         resultado.datos.impideContinuar ? "Incidente crítico guardado" : "Incidente en ruta guardado",
         resultado.datos.impideContinuar ? "alerta" : "info",
@@ -304,6 +307,7 @@ export default function RegistroSignosIncidente({
                 name={campo}
                 type="text"
                 inputMode={modo}
+                enterKeyHint={campo === "temperatura" ? "done" : "next"}
                 autoComplete="off"
                 class={CAMPO}
                 disabled={!puedeEnviarControl || enviandoControl}

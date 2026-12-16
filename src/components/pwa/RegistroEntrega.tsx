@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import Spinner from "@/components/ui/Spinner";
 import { emitirToast } from "@/components/ui/toast";
+import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import {
   ANILLO_FOCO,
   BOTON_PRIMARIO,
@@ -164,6 +165,7 @@ export default function RegistroEntrega({
       setRegistrada(true);
       setAviso(avisoRegistro(clase, "pendiente"));
       // Sin tono de éxito cuando no hay conformidad (DESIGN.md, Entrega declarada y recepción confirmada).
+      vibrarConfirmacion();
       emitirToast(
         resultado.datos.conforme ? "Recepción conforme guardada" : "Entrega guardada sin conformidad",
         resultado.datos.conforme ? "exito" : "info",
@@ -260,6 +262,8 @@ export default function RegistroEntrega({
             type="text"
             maxLength={80}
             autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="next"
             class={CAMPO}
             disabled={bloqueado}
             value={valores.receptorNombre}
@@ -284,6 +288,7 @@ export default function RegistroEntrega({
             type="text"
             maxLength={60}
             autoComplete="off"
+            enterKeyHint="done"
             class={CAMPO}
             disabled={bloqueado}
             value={valores.receptorCargo}

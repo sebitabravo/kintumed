@@ -255,6 +255,14 @@ input.peer:focus-visible {
   scale: var(--motion-press-scale);
 }
 
+/* Acción que todavía no corresponde: se distingue del botón en curso (disabled:bg-muted), que sí está trabajando. */
+.boton-bloqueado:disabled {
+  border: 1px dashed var(--color-input-border);
+  background-color: var(--color-surface-soft);
+  color: var(--color-muted);
+  box-shadow: none;
+}
+
 /* Reserva el ancho del texto y del spinner en la misma celda para evitar saltos horizontales al enviar. */
 .contenido-envio > [hidden] {
   display: inline-flex;

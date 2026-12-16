@@ -112,6 +112,8 @@ test("CP-05: abre una FAT asignada sin escribir y mantiene intactos los registro
   await iniciarSesion(page, correoTripulacion, claveTripulacion);
   await abrirLista(page);
   const enlaceFat = page.locator(`a[href="/pwa/atenciones/${atencion.id}"]`);
+  // La lista abre en «Activas» y la FAT de la semilla puede estar cerrada.
+  await page.getByRole("button", { name: /^Todas \(/ }).click();
   await expect(enlaceFat).toBeVisible();
   await expect(enlaceFat).toContainText("Origen");
   await expect(enlaceFat).toContainText("Destino");

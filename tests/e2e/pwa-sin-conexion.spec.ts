@@ -41,6 +41,11 @@ let tripulacion: UsuarioSintetico;
 let atencion: { id: string; numero_fat: number };
 let rutaSinRespuesta: string | null = null;
 
+// El SW espera 8 s a la red (networkTimeoutSeconds en astro.config.mjs). El servidor calla bastante más, para que
+// la página solo pueda venir del respaldo.
+const PLAZO_RESPALDO_MS = 12_000;
+const SILENCIO_SERVIDOR_MS = 20_000;
+
 test.use({ baseURL: ORIGEN_PRODUCCION });
 
 // Archivo del build que corresponde a la ruta pedida, con `index.html` para directorios.
@@ -57,7 +62,7 @@ async function servirBuild(): Promise<Server> {
   const creado = createServer((solicitud, respuesta) => {
     const url = new URL(solicitud.url ?? "/", ORIGEN_PRODUCCION);
     if (url.pathname === rutaSinRespuesta) {
-      const espera = setTimeout(() => respuesta.writeHead(504).end(), 10_000);
+      const espera = setTimeout(() => respuesta.writeHead(504).end(), SILENCIO_SERVIDOR_MS);
       respuesta.once("close", () => clearTimeout(espera));
       return;
     }
@@ -236,7 +241,7 @@ test("una FAT sin copia cae al respaldo si la red existe pero no responde", asyn
   await prepararPwa(page);
   rutaSinRespuesta = ruta;
   try {
-    await page.goto(ruta, { timeout: 7_000 });
+    await page.goto(ruta, { timeout: PLAZO_RESPALDO_MS });
     await esperarEncabezado(page, "Sin conexión");
     expect(new URL(page.url()).pathname).toBe(ruta);
     expect(await page.evaluate(() => navigator.onLine)).toBe(true);

@@ -1027,7 +1027,7 @@ dialog::backdrop {
   gap: 0;
 }
 
-/* Impresión de registros (RF-21, D-122): el papel conserva el aviso no clínico y el encabezado de impresión.
+/* Impresión de registros: el papel conserva el encabezado de impresión.
    La navegación, los controles y los estados de red no van al papel. */
 .solo-imprimir {
   display: none;

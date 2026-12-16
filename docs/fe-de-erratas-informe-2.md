@@ -13,9 +13,10 @@ erratas se adjunta al informe; no reemplaza su texto.
 1. **Aviso no clínico (RF-21).**
    - Ubicación: §5.1.6, viñeta «Límites del prototipo».
    - Dice: «muestra un aviso permanente de “prototipo no clínico” (RF-21)».
-   - Estado real: concordante. El aviso se retiró el 16-oct-2026 por excepción escrita del usuario (D-26) y se restituyó
-     el 5-dic-2026 (D-122). Se muestra en todas las vistas.
-   - Evidencia: `src/components/ui/AvisoNoClinico.astro`, `src/layouts/BaseLayout.astro`, `src/lib/aviso.ts`.
+   - Estado real: la aplicación no muestra el aviso. Se retiró por indicación de la comisión, comunicada por el dueño el
+     16-dic-2026 (D-138, que revierte D-122). Los límites de uso siguen en `/manual`, sección «Límites del piloto y
+     datos».
+   - Evidencia: D-138; `src/layouts/BaseLayout.astro`; `src/pages/_login.page.test.ts`.
 
 2. **Prioridad operativa (RF-03).**
    - Ubicación: Tabla 81, fila «Priorizada».

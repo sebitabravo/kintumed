@@ -1,7 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import preactRenderer from "@astrojs/preact/server.js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { AVISO_NO_CLINICO } from "@/lib/aviso";
 
 const adaptador = vi.hoisted(() => ({ cargarHistorialSolicitud: vi.fn() }));
 vi.mock("@/lib/supabase/historial", () => adaptador);
@@ -67,10 +66,9 @@ describe("impresión del historial /consola/historial/[id]", () => {
     expect(html).toContain("data-fecha-impresion");
   });
 
-  it("conserva el aviso no clínico en la página, sin ocultarlo para impresión", async () => {
+  it("no lleva la franja del aviso de piloto académico, tampoco al papel (D-138)", async () => {
     const html = await (await render()).text();
 
-    expect(html).toMatch(new RegExp(`<div role="note"[^>]*>\\s*${AVISO_NO_CLINICO}`));
-    expect(html).not.toMatch(/<div role="note"[^>]*no-imprimir/);
+    expect(html).not.toContain("Piloto académico");
   });
 });

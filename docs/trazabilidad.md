@@ -31,7 +31,7 @@ tests/e2e/<archivo>` para `*.spec.ts`, y `pnpm test <ruta>` para las unitarias.
 
 | Grupo | Total | Cumple | Parcial | Obsoleto | No verificable |
 |---|---|---|---|---|---|
-| RF | 42 | 37 | 4 | 1 | 0 |
+| RF | 42 | 36 | 4 | 2 | 0 |
 | RNF | 16 | 12 | 3 | 0 | 1 |
 | CU | 23 | 21 | 2 | 0 | 0 |
 | HU | 10 | 10 | 0 | 0 | 0 |
@@ -66,7 +66,7 @@ CP-14 (D-123) y CP-15 (staging descartado).
 | RF-18 | RF-18 (CU-11) | Ver indicadores agregados sin reidentificación | Indicadores agregados | Parcial | `src/lib/kpi/indicadores.ts`; `src/lib/supabase/kpi.ts`; `src/pages/api/indicadores.ts` | `tests/integration/kpi.test.ts`; `tests/e2e/indicadores-kin026.spec.ts`. Pendiente: KPI-P2, P3, S1, S2, S3 y S6 con fuente externa (D-108) |
 | RF-19 | RF-19 (CU-12) | Exportar resultados sintéticos con formato controlado | Exportación estadística | Cumple | `src/lib/exportacion/agregar.ts`; `src/lib/exportacion/xlsx.ts`; `src/pages/api/exportacion.ts`; `supabase/migrations/00055_exportacion_estadistica.sql` | `tests/e2e/exportacion-kin027.spec.ts`; `src/lib/exportacion/xlsx.test.ts` |
 | RF-20 | RF-20 | Cargar escenarios de prueba | Escenarios de prueba reproducibles (semilla fija) | Cumple | `scripts/seed/` (semilla fija) | `scripts/seed/generar-casos.test.ts`; `tests/integration/seed.test.ts` |
-| RF-21 | RF-21 | Mostrar aviso no clínico | Aviso no clínico (D-122, revierte D-26) | Cumple (D-122) | `src/components/ui/AvisoNoClinico.astro`; `src/lib/aviso.ts`; `src/layouts/BaseLayout.astro` | `src/lib/aviso.test.ts`; `src/components/ui/AvisoNoClinico.test.ts` |
+| RF-21 | RF-21 | Mostrar aviso no clínico | Aviso no clínico | Obsoleto (D-138) | Retirado por indicación de la comisión; los límites de uso siguen en `/manual` | `src/pages/_login.page.test.ts` (la franja no aparece); `src/manual/contenido.test.ts` |
 | RF-22 | RF-22 (CU-01, CU-13) | Gestionar usuarios sintéticos: roles mínimos y revocación local | Usuarios sintéticos, roles y revocación | Parcial | `src/lib/admin/usuarios.ts`; `src/lib/supabase/admin-usuarios.ts`; `src/pages/api/admin/usuarios/[id]/revocar.ts`; `supabase/migrations/00031_admin_usuarios_transaccional.sql` | `tests/integration/admin-usuarios.test.ts`; `tests/integration/rol-jwt-sync.test.ts`; `tests/e2e/admin-kin028.spec.ts`. Pendiente: un token ya emitido sigue válido hasta 1 h (`jwt_expiry = 3600`; D-61) |
 | RF-23 | RF-23 (CU-05) | Registrar destino externo a la red local | Destino fuera de la red local | Cumple | `src/lib/cama/intento.ts`; `supabase/migrations/00023_gestion_cama_clave_4.sql` | `tests/integration/gestion-cama.test.ts` (recinto tipo «clinica» como destino aceptado) |
 | RF-24 | RF-24 (CU-20) | Registrar quién recibe la entrega | Quién recibe la entrega (receptor sintético, D-14) | Cumple | `src/lib/fat/entrega.ts`; `supabase/migrations/00046_entrega_sync.sql`; `supabase/migrations/00047_entrega_validar_rls.sql` | `tests/e2e/entrega.spec.ts`; `tests/integration/entrega-sync.test.ts` |

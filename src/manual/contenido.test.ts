@@ -3,7 +3,6 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { USER_ROLES } from "@/db/enums";
-import { AVISO_NO_CLINICO } from "@/lib/aviso";
 import {
   CONVENCIONES_MANUAL,
   GLOSARIO_MANUAL,
@@ -202,9 +201,12 @@ describe("contenido del manual: citas, rutas y registro", () => {
     }
   });
 
-  it("la sección de límites cita el aviso no clínico tal como lo muestra la aplicación", () => {
+  it("la sección de límites declara datos sintéticos y que no reemplaza los sistemas del hospital", () => {
     const limites = SECCIONES_MANUAL.find((seccion) => seccion.id === "limites-piloto");
-    expect(limites?.parrafo).toBe(AVISO_NO_CLINICO);
+    const pasos = limites?.pasos.join(" ") ?? "";
+    expect(pasos).toContain("Use solo códigos sintéticos para el paciente");
+    expect(pasos).toContain("no reemplaza los sistemas del hospital");
+    expect(limites?.parrafo).not.toContain("Piloto académico");
   });
 
   it("documenta el rol de cada pantalla con los roles reales del sistema", () => {

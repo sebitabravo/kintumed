@@ -1,6 +1,5 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { AVISO_NO_CLINICO } from "@/lib/aviso";
 import LoginPage from "./login.astro";
 
 const auditoria = vi.hoisted(() => ({
@@ -17,11 +16,11 @@ describe("login.astro (página de login)", () => {
     container = await AstroContainer.create();
   });
 
-  it("renderiza el aviso no clínico restituido por D-122 (RF-21)", async () => {
+  it("no muestra la franja del aviso de piloto académico (D-138)", async () => {
     const html = await container.renderToString(LoginPage);
 
-    expect(html).toContain('role="note"');
-    expect(html).toContain(AVISO_NO_CLINICO);
+    expect(html).not.toContain('role="note"');
+    expect(html).not.toContain("Piloto académico");
   });
 
   it("renderiza el formulario accesible con labels, inputs requeridos y botón de envío", async () => {

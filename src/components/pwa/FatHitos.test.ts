@@ -355,6 +355,15 @@ describe("acciones de la FAT", () => {
     }
   });
 
+  it("resume cuántos elementos de cada checklist están marcados", () => {
+    const texto = textoNodo(montar(fatConChecklists)).replace(/\s+/g, " ");
+    const marcados = (items: readonly { marcado: boolean }[]) => items.filter(({ marcado }) => marcado).length;
+    const { documentos, preparaciones } = fatConChecklists;
+
+    expect(texto).toContain(`Documentos de salida${marcados(documentos)} de ${documentos.length} marcados`);
+    expect(texto).toContain(`Aseo y seguridad${marcados(preparaciones)} de ${preparaciones.length} marcados`);
+  });
+
   it("conserva las descripciones individuales y controles habilitados en una atención abierta", () => {
     const elemento = montar(fatConChecklists);
     const controles = botones(elemento).filter(({ props }) => props?.role === "checkbox");

@@ -455,7 +455,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                         ? "border-brand bg-brand-soft"
                         : hito.registrado
                           ? "border-hairline bg-surface-soft"
-                          : "border-input-border bg-canvas"
+                          : "border-hairline bg-canvas sm:border-input-border"
                   }`}
                 >
                   <div class="min-w-0">
@@ -491,7 +491,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                       aria-busy={ocupado === `hito-${codigo}`}
                       disabled={!puedeRegistrar}
                       onClick={() => registrar(codigo, hito.orden)}
-                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : "boton-bloqueado"}`}
+                      class={`${BOTON_PRIMARIO} w-full sm:w-auto ${siguienteHito ? "" : "boton-bloqueado max-sm:hidden"}`}
                     >
                       {ocupado === `hito-${codigo}` && <Spinner />}
                       <span>
@@ -525,7 +525,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
       )}
 
       <section aria-labelledby="documentos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
-        <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="documentos-titulo" class="text-heading-small font-semibold text-ink">Documentos de salida</h2>
+          {documentos.length > 0 && (
+            <p class="text-label font-medium tabular-nums text-body">
+              {documentos.filter(({ marcado }) => marcado).length} de {documentos.length} marcados
+            </p>
+          )}
+        </div>
         {estado === "cerrada" && (
           <p id="checklist-documento-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
         )}
@@ -548,7 +555,14 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
       </section>
 
       <section aria-labelledby="preparacion-titulo" class={`${TARJETA} p-4 sm:p-6`}>
-        <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="preparacion-titulo" class="text-heading-small font-semibold text-ink">Aseo y seguridad</h2>
+          {preparaciones.length > 0 && (
+            <p class="text-label font-medium tabular-nums text-body">
+              {preparaciones.filter(({ marcado }) => marcado).length} de {preparaciones.length} marcados
+            </p>
+          )}
+        </div>
         {estado === "cerrada" && (
           <p id="checklist-preparacion-cerrada" class="mt-1 text-label text-body">La atención está cerrada.</p>
         )}

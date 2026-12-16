@@ -230,7 +230,7 @@ describe("cierre-mes autenticado", () => {
     cargarDatosKpi.mockResolvedValue({ ok: true, datos: data(events) });
     const body = await closePeriod();
     expect(body.resumen.kpis).toContainEqual({
-      codigo: "KPI-P4", estado: "suprimido_rnf12", valorTexto: "Suprimido (RNF-12)", muestra: null, cumpleMeta: null,
+      codigo: "KPI-P4", estado: "suprimido_rnf12", valorTexto: "Oculto por privacidad", muestra: null, cumpleMeta: null,
     });
     expect(body.resumen.desgloseDespachoPorClave).toEqual([
       { claveId: 1, estado: "sin_datos", conteo: 0, p50Min: null, p90Min: null },

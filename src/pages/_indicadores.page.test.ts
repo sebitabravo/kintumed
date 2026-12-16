@@ -68,7 +68,7 @@ describe("página /consola/indicadores (KIN-026)", () => {
     expect(resp.headers.get("Cache-Control")).toBe("private, no-store");
     expect(html).toContain("KPI-P1");
     expect(html).toContain("KPI-S6");
-    expect(html).toContain("Suprimido (RNF-12)");
+    expect(html).toContain("Oculto por privacidad");
     expect(html).not.toContain("PAC-");
   });
 
@@ -381,7 +381,7 @@ describe("página /consola/indicadores (KIN-026)", () => {
 
     // La píldora vieja (bg-brand-soft + píldora cuadrada) ya no pinta la marca de fuente externa.
     expect(html).not.toContain("bg-brand-soft text-ink");
-    expect(html.split("«Fuente externa» señala KPI")).toHaveLength(2);
+    expect(html.split("«Fuente externa» señala indicadores")).toHaveLength(2);
 
     const marcas = html.match(/<span class="[^"]*text-muted[^"]*"[^>]*>[\s\S]{0,200}?Fuente externa<\/span>/g) ?? [];
     // 7 KPI externos × 2 vistas (escritorio y móvil).

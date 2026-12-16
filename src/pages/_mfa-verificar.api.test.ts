@@ -94,6 +94,12 @@ describe("POST /api/auth/mfa/verificar (segundo factor del login)", () => {
     expect(clienteAuth.auth.mfa.challengeAndVerify).not.toHaveBeenCalled();
   });
 
+  it("lleva a la vista del rol sin página intermedia al aceptar el código", async () => {
+    const { context } = contexto({ codigo: "123456" }, { user: { ...SESION_ADMIN, rol: "operadora" } });
+
+    expect((await verificarPost(context)).headers.get("Location")).toBe("/consola/solicitudes");
+  });
+
   it("bloquea tras los intentos fallidos y audita el rechazo sin consultar el código", async () => {
     bloqueo.reservarIntentoLogin.mockResolvedValueOnce(false);
     const { context } = contexto({ codigo: "123456" });

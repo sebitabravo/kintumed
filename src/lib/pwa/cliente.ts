@@ -3,6 +3,18 @@ import { crearNombreCachePaginasPwa, PREFIJO_CACHE_PAGINAS_PWA } from "./cache-n
 declare const __PWA_BUILD_ID__: string;
 
 export const CLAVE_USUARIO_PWA = "kintumed_pwa_uid";
+export const CLAVE_INICIO_ROL = "kintumed_inicio_rol";
+
+// El manual es estático y no conoce la sesión: usa la vista del rol que dejó la última página autenticada.
+export function rutaInicioGuardada(storage?: Pick<Storage, "getItem">): string {
+  try {
+    const almacen = storage ?? globalThis.localStorage;
+    const ruta = almacen.getItem(CLAVE_USUARIO_PWA) ? almacen.getItem(CLAVE_INICIO_ROL) : null;
+    return ruta && /^\/(?:admin|consola|pwa)(?:\/|$)/.test(ruta) ? ruta : "/";
+  } catch {
+    return "/";
+  }
+}
 
 export const NOMBRE_CACHE_PAGINAS_PWA = crearNombreCachePaginasPwa(
   typeof __PWA_BUILD_ID__ === "undefined" ? "desarrollo" : __PWA_BUILD_ID__,

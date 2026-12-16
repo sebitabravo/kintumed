@@ -67,6 +67,21 @@ describe("BarraSuperior", () => {
     expect(html).toContain("Ayuda");
   });
 
+  it("da a la tripulación cuatro accesos del mismo tamaño, incluido Salir", async () => {
+    const html = await container.renderToString(BarraSuperior, {
+      props: {
+        usuario: { email: "tripulacion@example.test", rol: "tripulacion" },
+        enlaces: enlacesDeNavegacion("tripulacion"),
+      },
+      request: new Request("http://localhost:4321/pwa"),
+    });
+    const clases = Array.from(html.matchAll(/<a\b[^>]*>/g)).map(([tag]) => tag.match(/\bclass="([^"]*)"/)?.[1]);
+
+    expect(clases).toHaveLength(4);
+    expect(new Set(clases).size).toBe(1);
+    expect(clases[0]?.split(/\s+/)).toEqual(expect.arrayContaining(["flex-1", "min-h-11"]));
+  });
+
   it("reserva el nombre del rol para lectores de pantalla y mantiene el cierre de sesión de 44 px", async () => {
     const html = await container.renderToString(BarraSuperior, {
       props: {

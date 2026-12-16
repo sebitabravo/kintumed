@@ -405,7 +405,7 @@ Cada indicador aparece con su valor y su insignia: «Cumple meta», «Bajo meta�
 - **Aparece «Revise los filtros:»**: Corrija el campo indicado (por ejemplo, la fecha «Hasta» anterior a «Desde») y consulte de nuevo.
 - **Aparece «La consulta supera el límite de registros. Reduzca el período o seleccione una clave de traslado.»**: Acorte el rango de fechas o elija una clave de traslado y vuelva a consultar.
 - **Un indicador muestra «Sin medición»**: No hay datos suficientes para calcularlo en el período. No es un error de la aplicación.
-- **Un indicador muestra «Suprimido (RNF-12)»**: El valor se oculta para proteger la confidencialidad: la celda tiene entre 1 y 4 casos.
+- **Un indicador muestra «Oculto por privacidad»**: El valor se oculta para proteger la confidencialidad: la celda tiene entre 1 y 4 casos.
 
 <a id="exportacion-estadistica"></a>
 
@@ -423,7 +423,7 @@ Registro agregado mensual, sin identificadores, alineado con la planilla de digi
 2. Si es jefatura, en «Generar archivo», complete «Desde» y «Hasta».
 3. En «Formato», elija «CSV agregado» o «XLSX agregado».
 4. Presione «Descargar exportación».
-5. Revise «Registro de exportaciones»: cada descarga queda con su «Hash» (SHA-256).
+5. Revise «Registro de exportaciones»: cada descarga queda con su «Código de verificación».
 
 ### Resultado esperado
 
@@ -716,13 +716,13 @@ Cómo funciona el guardado sin conexión en la PWA y qué significan los avisos 
 ### Paso a paso
 
 1. Si pierde la red, siga trabajando. Verá «Sin conexión: se reintentará al recuperar la red.»: los registros se guardan en el dispositivo y se envían solos al volver la conexión.
-2. Lea el contador de la cola. Con dos registros pendientes muestra 2 eventos pendientes de sincronizar; sin pendientes, muestra «Sin eventos pendientes de sincronizar.».
+2. Lea el contador de la cola. Con dos registros pendientes muestra 2 eventos pendientes de sincronizar; sin pendientes, muestra «Todo está guardado y enviado.».
 3. Si hay eventos pendientes y hay red, presione «Reintentar ahora» para forzar el envío.
 4. Si la ficha no tiene copia vigente, verá «Esta ficha no tiene una copia vigente. Conecte el dispositivo a una red e intente nuevamente.». Presione «Reintentar».
 
 ### Resultado esperado
 
-El contador baja a «Sin eventos pendientes de sincronizar.» cuando el servidor recibe todo.
+El contador baja a «Todo está guardado y enviado.» cuando el servidor recibe todo.
 
 ### ¿Qué hacer si se va el internet?
 
@@ -840,8 +840,8 @@ Recorre el manual y la aplicación con teclado y encuentra cada sección por tex
 - **En revisión**: Evento que el servidor no aceptó. Aparece en el contador de la cola y solo puede quitarse del dispositivo con «Descartar eventos en revisión».
 - **Intento de cupo**: Registro de la respuesta de un recinto a la solicitud de cama: Aceptada, Rechazada o Sin respuesta.
 - **Indicadores: Cumple meta, Bajo meta, Sin medición, Sin línea base, Informativo, Fuente externa**: Cumple o Bajo meta comparan el valor con su meta. Sin medición significa que faltan datos. Sin línea base significa que no hay período previo para comparar.
-- **Suprimido (RNF-12)**: Valor oculto porque la celda tiene entre 1 y 4 casos, para proteger la confidencialidad.
-- **Hash SHA-256**: Huella digital del archivo exportado. Permite comprobar que el archivo no cambió desde su descarga.
+- **Oculto por privacidad**: Valor oculto porque la celda tiene entre 1 y 4 casos, para proteger la confidencialidad.
+- **Código de verificación (hash SHA-256)**: Huella digital del archivo exportado. Permite comprobar que el archivo no cambió desde su descarga.
 - **Registro de acceso**: Constancia de un ingreso o de un intento denegado, con usuario, fecha y resultado. No incluye el contenido de los eventos.
 - **Contraseña temporal**: Clave que la consola genera al crear una cuenta o restablecer una contraseña. Se muestra una sola vez y la persona la cambia en su primer ingreso.
 - **Verificación en dos pasos**: Segundo factor: un código de seis dígitos de una aplicación autenticadora que se pide al iniciar sesión.

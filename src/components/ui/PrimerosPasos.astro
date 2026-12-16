@@ -34,7 +34,7 @@ const pasos = clave
         aria-labelledby="titulo-primeros-pasos"
         data-primeros-pasos
         data-clave={clave}
-        class={`${TARJETA} space-y-4 p-4 sm:p-5`}
+        class={`group/panel ${TARJETA} space-y-4 p-4 sm:p-5`}
       >
         <div class="flex flex-wrap items-start justify-between gap-3">
           <h2
@@ -45,7 +45,8 @@ const pasos = clave
           >
             Primeros pasos
           </h2>
-          <button type="button" aria-controls="primeros-pasos" data-primeros-pasos-ocultar class={BOTON_TERCIARIO}>
+          <button type="button" aria-controls="primeros-pasos" data-primeros-pasos-ocultar
+            class={`${BOTON_TERCIARIO} max-sm:group-has-[details:not([open])]/panel:hidden`}>
             Ocultar primeros pasos
           </button>
         </div>
@@ -54,7 +55,8 @@ const pasos = clave
             class={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control text-base
               font-medium text-body [&::-webkit-details-marker]:hidden ${ANILLO_FOCO}`}
           >
-            <span>Guía de {pasos.length} pasos. Cada uno abre su sección del manual.</span>
+            <span class="group-open:hidden">Ver los {pasos.length} pasos</span>
+            <span class="hidden group-open:inline">Siga estos {pasos.length} pasos. Cada uno abre su sección del manual.</span>
             <Icono
               nombre="flecha-derecha"
               clase="size-5 shrink-0 rotate-90 text-brand transition-transform group-open:-rotate-90"
@@ -123,8 +125,13 @@ const pasos = clave
     const ocultar = document.querySelector<HTMLButtonElement>("[data-primeros-pasos-ocultar]");
     const reabrir = document.querySelector<HTMLButtonElement>("[data-primeros-pasos-reabrir]");
     const titulo = document.querySelector<HTMLElement>("[data-primeros-pasos-titulo]");
+    const guia = panel?.querySelector<HTMLDetailsElement>("[data-primeros-pasos-guia]");
     const clave = panel?.dataset.clave;
     if (!panel || !ocultar || !reabrir || !titulo || !clave) return;
+    // Reabrir muestra los pasos de una vez: la guía pudo quedar plegada en el teléfono.
+    reabrir.addEventListener("click", () => {
+      if (guia) guia.open = true;
+    });
     conectarPrimerosPasos({ panel, ocultar, reabrir, titulo }, almacenDelNavegador(), clave);
   };
 

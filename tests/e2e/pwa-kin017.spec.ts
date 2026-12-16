@@ -133,7 +133,7 @@ async function abrirPwa(page: Page): Promise<void> {
   await page.goto("/pwa/atenciones");
   await expect(page.getByRole("heading", { name: "Atenciones asignadas" })).toBeVisible();
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "Sin eventos pendientes de sincronizar.",
+    "Todo está guardado y enviado.",
   );
 }
 
@@ -254,7 +254,7 @@ test("KIN-017 (M5): conserva eventos entre recargas y los elimina tras recibir a
   liberar?.();
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "Sin eventos pendientes de sincronizar.",
+    "Todo está guardado y enviado.",
   );
   await expect.poll(async () => (await operarCola(page, "leer")).eventos.length).toBe(0);
 
@@ -320,7 +320,7 @@ test("KIN-017 (M5): retiene el evento sin red y sincroniza al volver online", as
   await expect.poll(() => enviados.length).toBe(1);
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "Sin eventos pendientes de sincronizar.",
+    "Todo está guardado y enviado.",
   );
   await expect.poll(async () => (await operarCola(page, "leer")).eventos.length).toBe(0);
   expect(enviados).toHaveLength(1);
@@ -421,7 +421,7 @@ test("KIN-017 (T2): respuesta perdida con almacén durable no duplica el evento 
   await reintentar.click();
 
   await expect(page.locator("[data-indicador-cola] [role=status]")).toContainText(
-    "Sin eventos pendientes de sincronizar.",
+    "Todo está guardado y enviado.",
   );
   await expect.poll(async () => (await operarCola(page, "leer")).eventos.length).toBe(0);
 

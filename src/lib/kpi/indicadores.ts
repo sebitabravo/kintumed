@@ -150,8 +150,8 @@ function kpiSuprimidoRnf12(desc: MetaDescriptorKpi): IndicadorKpi {
   return {
     ...desc,
     estado: "suprimido_rnf12",
-    valorTexto: "Suprimido (RNF-12)",
-    detalle: `Muestra inferior al umbral de privacidad (${UMBRAL_CELDA_BAJA}).`,
+    valorTexto: "Oculto por privacidad",
+    detalle: `Hay menos de ${UMBRAL_CELDA_BAJA} registros en el período.`,
     muestra: null,
     cumpleMeta: null,
   };
@@ -230,7 +230,7 @@ function calcularKpiP1(entrada: DatosKpiEntrada): IndicadorKpi {
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentajeRedondeado),
     detalle: desgloseParSuprimido
-      ? `${total} atenciones cerradas; el desglose con 9 hitos y receptor se omite por RNF-12.`
+      ? `${total} atenciones cerradas; el desglose con 9 hitos y receptor se oculta por privacidad.`
       : `${completas} de ${total} atenciones cerradas con 9 hitos y evento de receptor.`,
     muestra: total,
     cumpleMeta: porcentajeRedondeado >= 95,
@@ -267,7 +267,7 @@ function calcularKpiP4(entrada: DatosKpiEntrada): IndicadorKpi {
     estado: "medido",
     valorTexto: formatearPorcentaje(porcentaje),
     detalle: desgloseParSuprimido
-      ? `${total} rechazos o suspensiones; el desglose por motivo se omite por RNF-12.`
+      ? `${total} rechazos o suspensiones; el desglose por motivo se oculta por privacidad.`
       : `${conMotivo} de ${total} eventos con motivo registrado.`,
     muestra: total,
     cumpleMeta: porcentaje === 100,
@@ -356,7 +356,7 @@ function calcularKpiP5(
         grupo: "proceso",
         nombre: "Tiempo de respuesta de despacho",
         meta: "Medición del 100 %; reducción ≥ 15 % del P90 vs. línea base del primer mes",
-        formula: "P50 y P90 de (hito despacho − recibida_en) por clave",
+        formula: "Tiempo entre la recepción y el despacho, por clave (P50 y P90)",
         estado: "sin_datos",
         valorTexto: "Sin datos",
         detalle: "No hay despachos con hito registrado en el período.",
@@ -374,10 +374,10 @@ function calcularKpiP5(
         grupo: "proceso",
         nombre: "Tiempo de respuesta de despacho",
         meta: "Medición del 100 %; reducción ≥ 15 % del P90 vs. línea base del primer mes",
-        formula: "P50 y P90 de (hito despacho − recibida_en) por clave",
+        formula: "Tiempo entre la recepción y el despacho, por clave (P50 y P90)",
         estado: "suprimido_rnf12",
-        valorTexto: "Suprimido (RNF-12)",
-        detalle: `Muestra inferior al umbral de privacidad (${UMBRAL_CELDA_BAJA}).`,
+        valorTexto: "Oculto por privacidad",
+        detalle: `Hay menos de ${UMBRAL_CELDA_BAJA} registros en el período.`,
         muestra: null,
         cumpleMeta: null,
       },
@@ -418,11 +418,11 @@ function calcularKpiP5(
       grupo: "proceso",
       nombre: "Tiempo de respuesta de despacho",
       meta: "Medición del 100 %; reducción ≥ 15 % del P90 vs. línea base del primer mes",
-      formula: "P50 y P90 de (hito despacho − recibida_en) por clave",
+      formula: "Tiempo entre la recepción y el despacho, por clave (P50 y P90)",
       estado: "medido",
       valorTexto: `P50 ${formatearNumero(p50)} min · P90 ${formatearNumero(p90)} min`,
       detalle: hayCeldaSuprimida
-        ? `Conteo total omitido por privacidad (RNF-12). ${detalleBase}`
+        ? `Conteo total oculto por privacidad. ${detalleBase}`
         : `${muestras.length} despachos medidos. ${detalleBase}`,
       muestra: hayCeldaSuprimida ? null : muestras.length,
       cumpleMeta,
@@ -440,7 +440,7 @@ const META_P6: MetaDescriptorKpi = {
   grupo: "proceso",
   nombre: "Entrega del registro estadístico",
   meta: "≤ 1 día hábil desde el cierre del período",
-  formula: "Días hábiles entre fin de período y exportacion_estadistica.generado_en",
+  formula: "Días hábiles entre el fin del período y la exportación",
 };
 
 const META_S4: MetaDescriptorKpi = {
@@ -448,7 +448,7 @@ const META_S4: MetaDescriptorKpi = {
   grupo: "servicio",
   nombre: "Sincronización sin pérdida",
   meta: "100 % sincronizados, 0 duplicados, ≤ 60 s tras reconectar",
-  formula: "Duplicados y p95 de captura a servidor (recibido_en − ocurrido_en) en eventos PWA persistidos",
+  formula: "Registros duplicados y tiempo entre el registro en el celular y su llegada al servidor (p95)",
 };
 
 const NOTA_META_S4 =
@@ -463,7 +463,7 @@ function calcularKpiP6(entrada: DatosKpiEntrada, filtros: FiltrosIndicadores): I
       ...META_P6,
       estado: "sin_datos",
       valorTexto: "Sin datos",
-      detalle: "Sin exportaciones registradas (depende de KIN-027).",
+      detalle: "Sin exportaciones registradas.",
       muestra: 0,
       cumpleMeta: null,
     };
@@ -610,8 +610,8 @@ export function calcularKpis(
     grupo: "proceso",
     nombre: "Tiempo de reconstrucción",
     meta: "≤ 2 min con Kintumed; reducción ≥ 50 % vs. papel",
-    formula: "Mediana por participante en sesión de F6",
-    detalle: "Se mide en sesión de evaluación F6 (KIN-036), fuera de la tabla evento.",
+    formula: "Mediana por participante en la sesión de evaluación",
+    detalle: "Se mide en las sesiones de evaluación con usuarios.",
   });
   const p3 = kpiExterno({
     codigo: "KPI-P3",
@@ -619,7 +619,7 @@ export function calcularKpis(
     nombre: "Redigitación por traslado",
     meta: "0 campos redigitados",
     formula: "Campos compartidos no autocompletados entre solicitud, FAT y exportación",
-    detalle: "Invariante de autocompletado entre solicitud y FAT (KIN-015) y exportación (KIN-027).",
+    detalle: "La FAT y la exportación se completan solas con los datos de la solicitud.",
   });
   const p4 = calcularKpiP4(filtrada);
   const p5 = calcularKpiP5(filtrada, filtros);
@@ -630,23 +630,23 @@ export function calcularKpis(
     nombre: "Disponibilidad del servicio",
     meta: "≥ 99,0 % mensual en piloto gratuito; ≥ 99,5 % con planes Pro",
     formula: "(minutos del mes − no disponibles) ÷ minutos del mes × 100; monitor cada 5 min",
-    detalle: "Se mide mediante monitor externo de /api/health (KIN-030).",
+    detalle: "Se mide con un monitor externo.",
   });
   const s2 = kpiExterno({
     codigo: "KPI-S2",
     grupo: "servicio",
     nombre: "Tiempo de respuesta",
-    meta: "p95 < 2 s (RNF-08)",
-    formula: "Percentil 95 con conjunto de 200 solicitudes; k6 y logs",
-    detalle: "Se mide en pruebas de carga k6 y logs de servidor (KIN-031).",
+    meta: "p95 < 2 s",
+    formula: "Percentil 95 con un conjunto de 200 solicitudes",
+    detalle: "Se mide en pruebas de carga.",
   });
   const s3 = kpiExterno({
     codigo: "KPI-S3",
     grupo: "servicio",
     nombre: "Frescura de la bandeja",
-    meta: "≤ 5 s con Realtime; nunca más de 60 s",
-    formula: "p95 de (visualización − recibido_en)",
-    detalle: "La visualización en cliente de Realtime no persiste eventos en BD (KIN-011).",
+    meta: "≤ 5 s en vivo; nunca más de 60 s",
+    formula: "Tiempo entre la recepción y su aparición en la bandeja (p95)",
+    detalle: "Se mide en pruebas; la aplicación no guarda cuándo se vio cada fila.",
   });
   const s4 = calcularKpiS4(filtrada);
   const s5 = kpiExterno({
@@ -655,7 +655,7 @@ export function calcularKpis(
     nombre: "Usabilidad percibida",
     meta: "SUS ≥ 68 por participante; tarea completada ≥ 80 %",
     formula: "SUS (Brooke) + observación estructurada; n = 3 a 5, sin afirmar tendencias",
-    detalle: "Se levanta en sesión de usabilidad F6 (KIN-036), excluido de evento.",
+    detalle: "Se mide en las sesiones de usabilidad con usuarios.",
   });
   const s6 = kpiExterno({
     codigo: "KPI-S6",
@@ -663,7 +663,7 @@ export function calcularKpis(
     nombre: "Calidad del código",
     meta: "0 defectos S1 abiertos; cobertura de dominio ≥ 80 %",
     formula: "Defectos críticos al cierre de iteración; cobertura Vitest",
-    detalle: "Se verifica en CI mediante Vitest y seguimiento de defectos (KIN-013).",
+    detalle: "Se mide con las pruebas automáticas y el registro de defectos.",
   });
 
   return {

@@ -118,3 +118,18 @@ test("en 320 px el panel de tripulación no provoca scroll horizontal", async ({
   );
   expect(desbordamiento).toBeLessThanOrEqual(0);
 });
+
+test("en el teléfono un solo toque muestra los pasos, al abrir y al reabrir", async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 770 });
+  await abrirVistaInicial(page, "tripulacion");
+  const primerPaso = panel(page).getByText("Revisar las atenciones asignadas", { exact: true });
+
+  await expect(botonOcultar(page)).toBeHidden();
+  await panel(page).getByText("Ver los 5 pasos", { exact: true }).click();
+  await expect(primerPaso).toBeVisible();
+
+  await botonOcultar(page).click();
+  await page.reload();
+  await botonReabrir(page).click();
+  await expect(primerPaso).toBeVisible();
+});

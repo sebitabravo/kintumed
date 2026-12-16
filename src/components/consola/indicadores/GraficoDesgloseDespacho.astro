@@ -33,7 +33,7 @@ const ALTO = EJE_Y + ALTO_EJE;
 const marcasEscala = calcularMarcasEscala(maximo);
 
 const textoEstado = (estado: DesgloseDespachoClave["estado"]): string =>
-  estado === "suprimido_rnf12" ? "Suprimido (RNF-12)" : "Sin datos";
+  estado === "suprimido_rnf12" ? "Oculto por privacidad" : "Sin datos";
 
 const etiquetaCorta = (etiqueta: string): string =>
   etiqueta.length > 22 ? `${etiqueta.slice(0, 21)}…` : etiqueta;

@@ -1,0 +1,76 @@
+// Navegación de la tripulación entre Inicio y Ayuda en el teléfono. Datos sintéticos.
+import pg from "pg";
+import { expect, test } from "@playwright/test";
+import { asegurarUsuarioSintetico, iniciarSesion, type UsuarioSintetico } from "./_sesion";
+
+let cuenta: UsuarioSintetico;
+
+test.beforeAll(async () => {
+  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  cuenta = await asegurarUsuarioSintetico(db, {
+    correo: "tripulacion.manual-inicio.e2e@kintumed.local",
+    rol: "tripulacion",
+    nombre: "Cuenta sintética tripulación",
+    cargo: "Cuenta de prueba",
+  });
+  await db.end();
+});
+
+test.use({ viewport: { width: 384, height: 770 } });
+
+test("desde Ayuda vuelve a las atenciones, también en la segunda visita", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  for (const visita of [1, 2]) {
+    await test.step(`visita ${visita}`, async () => {
+      await page.locator("[data-barra-movil]").getByRole("link", { name: "Ayuda" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: /Manual de usuario/ })).toBeVisible();
+      await page.getByRole("link", { name: "Volver al inicio", exact: true }).click();
+      await expect(page).toHaveURL(/\/pwa\/atenciones$/);
+    });
+  }
+});
+
+test("sin sesión, Volver al inicio lleva a la portada", async ({ page }) => {
+  await page.goto("/manual");
+  await page.getByRole("link", { name: "Volver al inicio", exact: true }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page.getByRole("link", { name: /Iniciar sesión/ })).toBeVisible();
+});
+
+test("los cuatro accesos de la barra inferior miden lo mismo", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+
+  for (const ancho of [320, 384, 430]) {
+    await page.setViewportSize({ width: ancho, height: 770 });
+    const cajas = await page.locator("[data-barra-movil] a").evaluateAll((enlaces) =>
+      enlaces.map((enlace) => {
+        const { width, height } = enlace.getBoundingClientRect();
+        return { ancho: Math.round(width), alto: Math.round(height) };
+      }));
+    expect(cajas).toHaveLength(4);
+    for (const caja of cajas) {
+      expect(Math.abs(caja.ancho - cajas[0]!.ancho)).toBeLessThanOrEqual(1);
+      expect(caja.ancho).toBeGreaterThanOrEqual(44);
+      expect(caja.alto).toBe(cajas[0]!.alto);
+    }
+  }
+});
+
+test("la pestaña tocada se marca antes de que responda el servidor", async ({ page }) => {
+  await iniciarSesion(page, cuenta.correo, cuenta.clave);
+  let liberar = (): void => undefined;
+  const espera = new Promise<void>((resolver) => { liberar = resolver; });
+  await page.route("**/cuenta", async (ruta) => {
+    await espera;
+    await ruta.continue();
+  });
+
+  const miCuenta = page.locator("[data-barra-movil]").getByRole("link", { name: "Mi cuenta" });
+  await miCuenta.click();
+  await expect(miCuenta).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/pwa\/atenciones$/);
+  liberar();
+  await expect(page).toHaveURL(/\/cuenta$/);
+});

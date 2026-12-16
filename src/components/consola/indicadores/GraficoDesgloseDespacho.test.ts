@@ -56,7 +56,7 @@ describe("GraficoDesgloseDespacho (T6/S2: gráfico presentacional del desglose K
     ]);
 
     expect((html.match(/<rect /g) ?? []).length).toBe(1);
-    expect(html).toContain("Suprimido (RNF-12)");
+    expect(html).toContain("Oculto por privacidad");
   });
 
   it("marca filas sin datos en la leyenda sin inventar cifras", async () => {

@@ -262,6 +262,9 @@ const TRAZO_ASANOHA = `M0.00 -18.00L-15.59 -9.00L-15.59 9.00L-0.00 18.00L15.59 9
 <script>
   import { marcarEnvio } from "@/components/ui/envio";
 
+  // Tras un rato sin uso, la primera consulta a la base tarda cerca de 1 s: se adelanta mientras la persona escribe.
+  fetch("/api/health", { cache: "no-store" }).catch(() => undefined);
+
   const errorAlert = document.querySelector<HTMLElement>('[data-testid="login-error-alert"]');
   errorAlert?.focus();
 

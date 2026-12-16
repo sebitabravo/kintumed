@@ -7,6 +7,7 @@ import { emitirToast } from "@/components/ui/toast";
 import { vibrarConfirmacion } from "@/components/ui/vibracion";
 import type { CareState, MilestoneType } from "@/db/enums";
 import { transicionarHito } from "@/lib/estados";
+import { crearColaMarcas } from "./cola-marcas";
 
 const ETIQUETAS_HITO: Record<MilestoneType, string> = {
   despacho: "Despacho",
@@ -133,26 +134,16 @@ type ControlChecklistProps = {
   tipo: TipoChecklist;
   item: DocumentoFat | PreparacionFat;
   estado: CareState;
-  ocupado: boolean;
+  error: boolean;
   alCambiar: (tipo: TipoChecklist, itemId: number, marcado: boolean) => Promise<void>;
 };
 
-function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChecklistProps) {
-  const [error, setError] = useState(false);
+function ControlChecklist({ tipo, item, estado, error, alCambiar }: ControlChecklistProps) {
   const vigente = !("vigente" in item) || item.vigente;
-  const deshabilitado = estado === "cerrada" || ocupado || (!vigente && !item.marcado);
+  const deshabilitado = estado === "cerrada" || (!vigente && !item.marcado);
   const razonId = estado === "cerrada" ? `checklist-${tipo}-cerrada` : `checklist-${tipo}-${item.id}-estado`;
   const accion = item.marcado ? "Desmarcar" : "Marcar";
   const estadoTexto = item.marcado ? "Marcado" : "Sin marcar";
-
-  const cambiar = async (): Promise<void> => {
-    setError(false);
-    try {
-      await alCambiar(tipo, item.id, !item.marcado);
-    } catch {
-      setError(true);
-    }
-  };
 
   return (
     <li class="min-w-0">
@@ -162,9 +153,8 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
         aria-checked={item.marcado}
         aria-label={`${accion} ${item.nombre}`}
         aria-describedby={razonId}
-        aria-busy={ocupado}
         disabled={deshabilitado}
-        onClick={cambiar}
+        onClick={() => alCambiar(tipo, item.id, !item.marcado)}
         class={
           deshabilitado
             ? `${CHECKLIST_DISABLED} ${item.marcado ? "border-2" : "border"}`
@@ -206,6 +196,7 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
       {estado !== "cerrada" && (
         <p
           id={razonId}
+          role={error ? "alert" : undefined}
           class={
             error || (!vigente && !item.marcado)
               ? "mt-1 text-label text-body no-imprimir"
@@ -224,6 +215,10 @@ function ControlChecklist({ tipo, item, estado, ocupado, alCambiar }: ControlChe
     </li>
   );
 }
+
+type GuardadoMarcas = { tipo: TipoChecklist; fase: "guardando" | "guardado" } | null;
+
+const claveMarca = (tipo: TipoChecklist, itemId: number): string => `${tipo}-${itemId}`;
 
 type Mensaje =
   | { tipo: "error"; texto: string }
@@ -261,25 +256,34 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
   const ordenesHito = new Set(hitosVisibles.map((hito) => hito.orden));
   const catalogoValido = codigosHito.size === 9 && ordenesHito.size === 9;
 
+  const [guardadoMarcas, setGuardadoMarcas] = useState<GuardadoMarcas>(null);
+  const [marcasFallidas, setMarcasFallidas] = useState<readonly string[]>([]);
+
+  const fijarMarca = (clave: string, marcado: boolean): void => {
+    const aplicar = <T extends { id: number; marcado: boolean }>(tipo: TipoChecklist) => (items: T[]): T[] =>
+      items.map((item) => claveMarca(tipo, item.id) === clave ? { ...item, marcado } : item);
+    setDocumentos(aplicar("documento"));
+    setPreparaciones(aplicar("preparacion"));
+  };
+
+  const [colaMarcas] = useState(crearColaMarcas({
+    enviar: (clave, marcado) => {
+      const [tipo, itemId] = clave.split("-") as [TipoChecklist, string];
+      return cambiarChecklist(fetch, fat.id, tipo, Number(itemId), marcado);
+    },
+    alFallar: (clave, confirmado) => {
+      fijarMarca(clave, confirmado);
+      setMarcasFallidas((actuales) => [...actuales, clave]);
+    },
+  }));
+
   const cambiarMarca = async (tipo: TipoChecklist, itemId: number, marcado: boolean): Promise<void> => {
-    const clave = `checklist-${tipo}-${itemId}`;
-    setOcupado(clave);
-    setMensaje(null);
-    try {
-      await cambiarChecklist(fetch, fat.id, tipo, itemId, marcado);
-      if (tipo === "documento") {
-        setDocumentos((actuales) => actuales.map((item) => item.id === itemId ? { ...item, marcado } : item));
-      } else {
-        setPreparaciones((actuales) => actuales.map((item) => item.id === itemId ? { ...item, marcado } : item));
-      }
-      setMensaje({ tipo: "exito", texto: "Lista de verificación actualizada." });
-      emitirToast("Lista de verificación actualizada.");
-    } catch {
-      setMensaje({ tipo: "error", texto: errorChecklist });
-      throw new Error(errorChecklist);
-    } finally {
-      setOcupado(null);
-    }
+    const clave = claveMarca(tipo, itemId);
+    fijarMarca(clave, marcado);
+    setMarcasFallidas((actuales) => actuales.filter((fallida) => fallida !== clave));
+    setGuardadoMarcas({ tipo, fase: "guardando" });
+    await colaMarcas.solicitar(clave, marcado);
+    if (colaMarcas.pendientes === 0) setGuardadoMarcas({ tipo, fase: "guardado" });
   };
 
   const [envioHito] = useState({ bloqueado: false });
@@ -366,6 +370,12 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
     }
     return mensaje.texto;
   })();
+
+  const textoGuardado = (tipo: TipoChecklist): string => {
+    if (guardadoMarcas?.tipo !== tipo) return "";
+    if (guardadoMarcas.fase === "guardando") return " · Guardando…";
+    return marcasFallidas.length === 0 ? " · Guardado" : "";
+  };
 
   return (
     <div class="space-y-6" data-testid="fat-hitos">
@@ -521,9 +531,6 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
         </p>
       )}
       {ocupado?.startsWith("hito-") && <p role="status" aria-live="polite">Registrando el hito.</p>}
-      {ocupado?.startsWith("checklist-") && (
-        <p role="status" aria-live="polite">Actualizando la lista de verificación.</p>
-      )}
 
       <section aria-labelledby="documentos-titulo" class={`${TARJETA} p-4 sm:p-6`}>
         <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -531,6 +538,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
           {documentos.length > 0 && (
             <p class="text-label font-medium tabular-nums text-body">
               {documentos.filter(({ marcado }) => marcado).length} de {documentos.length} marcados
+              {textoGuardado("documento")}
             </p>
           )}
         </div>
@@ -545,7 +553,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                 tipo="documento"
                 item={item}
                 estado={estado}
-                ocupado={ocupado !== null}
+                error={marcasFallidas.includes(claveMarca("documento", item.id))}
                 alCambiar={cambiarMarca}
               />
             ))}
@@ -561,6 +569,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
           {preparaciones.length > 0 && (
             <p class="text-label font-medium tabular-nums text-body">
               {preparaciones.filter(({ marcado }) => marcado).length} de {preparaciones.length} marcados
+              {textoGuardado("preparacion")}
             </p>
           )}
         </div>
@@ -575,7 +584,7 @@ export default function FatHitos({ fat, registrar: registrarEnCola, estadoCola, 
                 tipo="preparacion"
                 item={item}
                 estado={estado}
-                ocupado={ocupado !== null}
+                error={marcasFallidas.includes(claveMarca("preparacion", item.id))}
                 alCambiar={cambiarMarca}
               />
             ))}

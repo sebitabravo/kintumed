@@ -34,7 +34,7 @@ describe("avisos de incidente que impide continuar", () => {
 describe("textoContador y textoEstado", () => {
   it("redacta el contador en singular y plural", () => {
     expect(textoContador({ pendientes: 0, enRevision: 0 })).toBe(
-      "Sin eventos pendientes de sincronizar.",
+      "Todo está guardado y enviado.",
     );
     expect(textoContador({ pendientes: 1, enRevision: 0 })).toBe(
       "1 evento pendiente de sincronizar.",
@@ -89,7 +89,7 @@ describe("textoContador y textoEstado", () => {
 
   it("redacta el aviso de cierre de sesión según eventos pendientes", () => {
     expect(textoAvisoCierreSesion(0)).toBe(
-      "No hay eventos pendientes de sincronizar en este dispositivo.",
+      "Todo está guardado y enviado. Puede cerrar sesión.",
     );
     expect(textoAvisoCierreSesion(1)).toBe(
       "Este dispositivo tiene 1 evento sin sincronizar. Se guardará aquí y se enviará cuando vuelva a ingresar con esta cuenta.",

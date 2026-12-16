@@ -532,7 +532,7 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
         salida: "No hay datos suficientes para calcularlo en el período. No es un error de la aplicación.",
       },
       {
-        situacion: "Un indicador muestra «Suprimido (RNF-12)»",
+        situacion: "Un indicador muestra «Oculto por privacidad»",
         salida:
           "El valor se oculta para proteger la confidencialidad: la celda tiene entre 1 y 4 casos.",
       },
@@ -550,7 +550,7 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       "Si es jefatura, en «Generar archivo», complete «Desde» y «Hasta».",
       "En «Formato», elija «CSV agregado» o «XLSX agregado».",
       "Presione «Descargar exportación».",
-      "Revise «Registro de exportaciones»: cada descarga queda con su «Hash» (SHA-256).",
+      "Revise «Registro de exportaciones»: cada descarga queda con su «Código de verificación».",
     ],
     resultado:
       "La descarga inicia al confirmar y el archivo queda registrado en «Registro de exportaciones».",
@@ -898,12 +898,12 @@ export const SECCIONES_MANUAL: readonly SeccionManual[] = [
       "Si pierde la red, siga trabajando. Verá «Sin conexión: se reintentará al recuperar la red.»: " +
         "los registros se guardan en el dispositivo y se envían solos al volver la conexión.",
       "Lea el contador de la cola. Con dos registros pendientes muestra 2 eventos pendientes de sincronizar; " +
-        "sin pendientes, muestra «Sin eventos pendientes de sincronizar.».",
+        "sin pendientes, muestra «Todo está guardado y enviado.».",
       "Si hay eventos pendientes y hay red, presione «Reintentar ahora» para forzar el envío.",
       "Si la ficha no tiene copia vigente, verá «Esta ficha no tiene una copia vigente. Conecte el dispositivo " +
         "a una red e intente nuevamente.». Presione «Reintentar».",
     ],
-    resultado: "El contador baja a «Sin eventos pendientes de sincronizar.» cuando el servidor recibe todo.",
+    resultado: "El contador baja a «Todo está guardado y enviado.» cuando el servidor recibe todo.",
     offline:
       "Esta sección resume el modo sin conexión. La PWA funciona con la última copia guardada y muestra " +
       "«Sin conexión: mostrando la última copia guardada.».",
@@ -1132,11 +1132,11 @@ export const GLOSARIO_MANUAL: readonly EntradaGlosario[] = [
       "Sin línea base significa que no hay período previo para comparar.",
   },
   {
-    termino: "Suprimido (RNF-12)",
+    termino: "Oculto por privacidad",
     definicion: "Valor oculto porque la celda tiene entre 1 y 4 casos, para proteger la confidencialidad.",
   },
   {
-    termino: "Hash SHA-256",
+    termino: "Código de verificación (hash SHA-256)",
     definicion:
       "Huella digital del archivo exportado. Permite comprobar que el archivo no cambió desde su descarga.",
   },

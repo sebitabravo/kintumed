@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserRole } from "@/db/enums";
 import { POST } from "./login";
 
 const mocks = vi.hoisted(() => ({
@@ -8,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   confirmarExitoLogin: vi.fn(async () => undefined),
   direccionCliente: vi.fn(() => "127.0.0.1"),
   registrarAcceso: vi.fn(async () => undefined),
-  obtenerRutaInicioPorRol: vi.fn(() => "/consola"),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ crearClienteAdmin: mocks.crearClienteAdmin }));
@@ -20,7 +20,6 @@ vi.mock("@/lib/supabase/auditoria", () => ({
   direccionCliente: mocks.direccionCliente,
   registrarAcceso: mocks.registrarAcceso,
 }));
-vi.mock("@/middleware", () => ({ obtenerRutaInicioPorRol: mocks.obtenerRutaInicioPorRol }));
 
 const MAX_BYTES_LOGIN = 16 * 1024;
 const URL_LOGIN = new URL("http://localhost:4321/api/auth/login");
@@ -101,5 +100,47 @@ describe("POST /api/auth/login: tamaño del cuerpo", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("900");
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("POST /api/auth/login: destino tras el éxito", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("AUDIT_HMAC_KEY", "clave-sintetica-de-prueba");
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  const ingresar = async (role: UserRole, factors: { status: string }[] = []) => {
+    const body = new FormData();
+    body.set("email", `${role}@example.invalid`);
+    body.set("password", "clave");
+    const context = contexto(new Request(URL_LOGIN, {
+      method: "POST",
+      headers: { Origin: URL_LOGIN.origin },
+      body,
+    }));
+    vi.mocked(context.locals.supabase.auth.signInWithPassword).mockResolvedValueOnce({
+      data: { user: { id: "u", app_metadata: { role }, factors } },
+      error: null,
+    } as never);
+    return POST(context);
+  };
+
+  // Una página índice intermedia repite middleware y Auth, y alarga el ingreso.
+  it.each<[UserRole, string]>([
+    ["tripulacion", "/pwa/atenciones"],
+    ["operadora", "/consola/solicitudes"],
+    ["gestor_cama", "/consola/cama"],
+    ["jefatura", "/consola/indicadores"],
+    ["auditor", "/consola"],
+    ["admin", "/admin"],
+  ])("lleva a %s directo a %s, sin página intermedia", async (rol, destino) => {
+    expect((await ingresar(rol)).headers.get("location")).toBe(destino);
+  });
+
+  it("pide el segundo factor antes que la vista del rol", async () => {
+    const respuesta = await ingresar("operadora", [{ status: "verified" }]);
+    expect(respuesta.headers.get("location")).toBe("/login/mfa");
   });
 });

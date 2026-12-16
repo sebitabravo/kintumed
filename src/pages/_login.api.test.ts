@@ -468,7 +468,7 @@ describe("POST /api/auth/login", () => {
   });
 
   describe("Éxito de autenticación y redirección por rol", () => {
-    it("autentica exitosamente via JSON y retorna ruta según rol tripulacion (/pwa)", async () => {
+    it("autentica exitosamente via JSON y retorna ruta según rol tripulacion (/pwa/atenciones)", async () => {
       const user = crearUsuario("usr-trip", "tripulacion");
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
@@ -484,7 +484,7 @@ describe("POST /api/auth/login", () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
-      expect(json.redirectUrl).toBe("/pwa");
+      expect(json.redirectUrl).toBe("/pwa/atenciones");
     });
 
     it("autentica exitosamente via JSON y retorna ruta según rol admin (/admin)", async () => {
@@ -506,7 +506,7 @@ describe("POST /api/auth/login", () => {
       expect(json.redirectUrl).toBe("/admin");
     });
 
-    it("autentica exitosamente via JSON y retorna ruta según rol operadora (/consola)", async () => {
+    it("autentica exitosamente via JSON y retorna ruta según rol operadora (/consola/solicitudes)", async () => {
       const user = crearUsuario("usr-op", "operadora");
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
@@ -522,10 +522,10 @@ describe("POST /api/auth/login", () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
-      expect(json.redirectUrl).toBe("/consola");
+      expect(json.redirectUrl).toBe("/consola/solicitudes");
     });
 
-    it("autentica exitosamente via formulario y redirige según rol gestor_cama (/consola)", async () => {
+    it("autentica exitosamente via formulario y redirige según rol gestor_cama (/consola/cama)", async () => {
       const user = crearUsuario("usr-gestor", "gestor_cama");
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user, session: { access_token: "tok" } },
@@ -540,7 +540,7 @@ describe("POST /api/auth/login", () => {
       const res = await loginPost(ctx);
 
       expect(res.status).toBe(302);
-      expect(mockRedirect).toHaveBeenCalledWith("/consola");
+      expect(mockRedirect).toHaveBeenCalledWith("/consola/cama");
     });
 
     it("revoca sesión y retorna 403 Forbidden cuando el usuario autenticado no posee rol institucional en JSON", async () => {

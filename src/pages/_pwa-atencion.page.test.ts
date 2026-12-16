@@ -136,7 +136,8 @@ describe("ficha FAT e infraestructura PWA en /pwa (KIN-016)", () => {
   it("destaca el enlace Volver a las atenciones con flecha izquierda y subrayado visible", async () => {
     const ficha = await renderDetalle(AtencionesDetallePage, "/pwa/atenciones", "tripulacion");
     const html = await ficha.text();
-    const enlace = html.match(/<a[^>]*href="\/pwa\/atenciones"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    const enlace = Array.from(html.matchAll(/<a[^>]*href="\/pwa\/atenciones"[^>]*>[\s\S]*?<\/a>/g), ([tag]) => tag)
+      .find((tag) => tag.includes("Volver a las atenciones")) ?? "";
     const clasesEnlace = (enlace.match(/class="([^"]*)"/)?.[1] ?? "").split(/\s+/);
 
     expect(enlace).toContain("<svg");

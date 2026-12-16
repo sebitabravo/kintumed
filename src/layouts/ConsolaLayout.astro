@@ -89,7 +89,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
         id="contenido"
         tabindex="-1"
         transition:animate={transicionContenido}
-        class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
+        class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 focus-visible:outline-none sm:px-6 lg:px-10 lg:py-8"
       >
         <AvisoConexion modo={pwa ? "pwa" : "consola"} />
         {pwa && <IndicadorCola client:load usuarioId={usuario?.id} versionManifiesto={VERSION_MANIFIESTO_PWA} />}
@@ -116,6 +116,8 @@ const transicionContenido: TransitionDirectionalAnimations = {
 </BaseLayout>
 
 <script>
+  import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
+  import { rutaInicioGuardada } from "@/lib/pwa/cliente";
   import {
     ajustarAnchoAlSoltar,
     alternarAnchoBarra,
@@ -252,8 +254,7 @@ const transicionContenido: TransitionDirectionalAnimations = {
     }
   };
 
-  const marcarNavegacion = () => {
-    const ruta = window.location.pathname;
+  const marcarNavegacion = (ruta = window.location.pathname) => {
     const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-nav-href]"));
     const coincidencias = enlaces.filter((enlace) => {
       const href = enlace.dataset.navHref ?? "";
@@ -273,9 +274,22 @@ const transicionContenido: TransitionDirectionalAnimations = {
     inicializarRedimensionBarra();
   };
 
+  const enlazarInicioDelRol = () => {
+    document.querySelectorAll<HTMLAnchorElement>("[data-volver-inicio]").forEach((enlace) => {
+      enlace.href = rutaInicioGuardada();
+    });
+  };
+
   marcarNavegacion();
+  enlazarInicioDelRol();
+  // El servidor tarda en responder: la pestaña tocada se marca de inmediato, como en una app nativa.
+  document.addEventListener("astro:before-preparation", (evento) => {
+    const { pathname } = (evento as TransitionBeforePreparationEvent).to;
+    if (document.querySelector(`[data-nav-href="${CSS.escape(pathname)}"]`)) marcarNavegacion(pathname);
+  });
   document.addEventListener("astro:after-swap", () => {
     marcarNavegacion();
+    enlazarInicioDelRol();
     if (!window.location.hash) {
       document.getElementById("contenido")?.focus({ preventScroll: true });
     }

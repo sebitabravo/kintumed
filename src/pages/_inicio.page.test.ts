@@ -74,6 +74,15 @@ describe("port visual Hanami de / y /consola (T3)", () => {
     expect(html).toContain('href="/manual"');
   });
 
+  it("la portada autenticada ofrece volver a la vista del rol", async () => {
+    const html = await container.renderToString(InicioPage, {
+      request: new Request("http://localhost:4321/"),
+      locals: { user: OPERADORA } as unknown as App.Locals,
+    });
+    expect(contenidoPrincipal(html)).toContain('href="/consola/solicitudes"');
+    expect(html).toContain("Ir a mi inicio");
+  });
+
   it("el arranque de consola revela el título y escalona el encabezado y los accesos", async () => {
     const html = await renderConsola(AUDITOR);
     expect(html).toContain("Coordinación de traslados");

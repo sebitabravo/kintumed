@@ -282,7 +282,7 @@ describe("kpi/indicadores (KIN-026)", () => {
     for (const codigo of ["KPI-P4", "KPI-P6", "KPI-S4"] as const) {
       expect(porCodigo.get(codigo)).toMatchObject({
         estado: "suprimido_rnf12",
-        valorTexto: "Suprimido (RNF-12)",
+        valorTexto: "Oculto por privacidad",
         muestra: null,
         cumpleMeta: null,
       });
@@ -429,7 +429,7 @@ describe("kpi/indicadores (KIN-026)", () => {
     expect(p5?.estado).toBe("medido");
     expect(p5?.muestra).toBeNull();
     expect(p5?.detalle).not.toContain("12 despachos");
-    expect(p5?.detalle).toContain("RNF-12");
+    expect(p5?.detalle).toContain("privacidad");
     expect(p5?.tendenciaSuprimida).toBe(true);
     expect(p5?.metricasTendencia).toEqual([]);
   });

@@ -16,8 +16,8 @@ export type TendenciaKpi = {
 
 const MENSAJES_SIN_DATOS: Record<"sin_datos" | "suprimida" | "fuente_externa", TendenciaKpi> = {
   sin_datos: { estado: "sin_datos", texto: "Sin datos comparables entre períodos." },
-  suprimida: { estado: "suprimida", texto: "Tendencia suprimida por RNF-12." },
-  fuente_externa: { estado: "fuente_externa", texto: "Sin serie local; medición de fuente externa." },
+  suprimida: { estado: "suprimida", texto: "Tendencia oculta por privacidad." },
+  fuente_externa: { estado: "fuente_externa", texto: "Sin tendencia: se mide fuera de la aplicación." },
 };
 
 function estadoSinComparacion(actual: IndicadorKpi, anterior: IndicadorKpi): TendenciaKpi | null {

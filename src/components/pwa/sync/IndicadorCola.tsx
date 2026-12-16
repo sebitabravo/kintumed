@@ -103,12 +103,18 @@ export default function IndicadorCola({ usuarioId = "", versionManifiesto }: Pro
     );
   }
 
+  // Sin acceso a la cola o con otra cuenta no se puede afirmar que todo esté enviado: queda solo el aviso.
+  const colaIncierta = vista !== null && vista.pendientes === 0 && vista.enRevision === 0 &&
+    (vista.error === "error_almacen" || vista.error === "cuenta_cambiada" || vista.error === "error");
+
   return (
     <section data-indicador-cola class={`${TARJETA} mb-6 p-4`}>
       <div role="status" aria-live="polite" aria-atomic="true">
-        <p class="text-base font-medium text-ink">
-          {vista ? textoContador(vista) : "Revisando eventos pendientes."}
-        </p>
+        {!colaIncierta && (
+          <p class="text-base font-medium text-ink">
+            {vista ? textoContador(vista) : "Revisando eventos pendientes."}
+          </p>
+        )}
         {vista && textoEstado(vista) && <p class="mt-1 text-base text-body">{textoEstado(vista)}</p>}
       </div>
       {vista && vista.pendientes > 0 && (

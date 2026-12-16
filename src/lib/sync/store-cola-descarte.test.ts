@@ -61,4 +61,37 @@ describe("StoreCola.descartarEnRevision (CU-23, RF-38)", () => {
     await expect(store.descartarEnRevision()).rejects.toThrow("idb");
     expect(store.leerEstado().error).toBe("error_almacen");
   });
+
+  it("publica actualizado entre pestañas al descartar y refresca al recibir actualizado", async () => {
+    const almacen = crearAlmacenMemoria([evento("550e8400-e29b-41d4-a716-446655440005", "en_revision")]);
+    const publicados: Array<{ tipo: string }> = [];
+    let oyenteCanal: ((mensaje: { tipo: "actualizado" } | { tipo: "encolado"; id: string }) => void) | undefined;
+    const store = crearStoreCola({
+      usuarioId: USUARIO_ID,
+      versionManifiesto: "v1",
+      almacen,
+      transporte,
+      programar: () => 0,
+      canal: {
+        publicar: (m) => publicados.push(m),
+        suscribirse: (fn) => {
+          oyenteCanal = fn;
+          return () => undefined;
+        },
+        cerrar: () => undefined,
+      },
+    });
+
+    await store.iniciar({ intentoInicial: false });
+    expect(store.leerEstado()).toMatchObject({ enRevision: 1 });
+
+    await store.descartarEnRevision();
+    expect(publicados).toContainEqual({ tipo: "actualizado" });
+
+    await almacen.encolar(evento("550e8400-e29b-41d4-a716-446655440006", "pendiente"));
+    oyenteCanal?.({ tipo: "actualizado" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.leerEstado()).toMatchObject({ pendientes: 1, enRevision: 0 });
+  });
 });

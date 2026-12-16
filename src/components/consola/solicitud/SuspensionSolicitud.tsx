@@ -45,7 +45,7 @@ export default function SuspensionSolicitud({ solicitudId, motivos }: Props) {
   };
 
   return (
-    <form onSubmit={enviar} noValidate class="space-y-4">
+    <form onSubmit={enviar} noValidate aria-busy={enviando || undefined} class="space-y-4">
       <div class="grid gap-1">
         <label for="suspension-motivo" class={ETIQUETA_CAMPO}>Motivo de la suspensión</label>
         <select
@@ -75,7 +75,7 @@ export default function SuspensionSolicitud({ solicitudId, motivos }: Props) {
         </p>
       </div>
       {error && (
-        <p id="suspension-error" role="alert" class="rounded-control bg-alert-background p-4 text-base text-ink">
+        <p id="suspension-error" role="alert" class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

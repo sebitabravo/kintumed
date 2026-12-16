@@ -3,9 +3,9 @@ import Spinner from "@/components/ui/Spinner";
 import { emitirToast } from "@/components/ui/toast";
 import {
   ANILLO_FOCO,
-  AVISO_BASE,
   BOTON_PRIMARIO,
   CAMPO,
+  claseAviso,
   ETIQUETA_CAMPO,
   TARJETA,
 } from "@/components/ui/clases";
@@ -57,11 +57,6 @@ const CAMPOS_CONTROL = [
 ] as const;
 
 const rolAviso = (tono: Tono): "alert" | "status" => (tono === "error" ? "alert" : "status");
-
-const claseAviso = (tono: Tono): string =>
-  `${AVISO_BASE} ${
-    tono === "exito" ? "bg-finished-background" : tono === "error" ? "bg-alert-background" : "bg-surface-soft"
-  }`;
 
 export default function RegistroSignosIncidente({
   atencionId,
@@ -433,7 +428,7 @@ export default function RegistroSignosIncidente({
               <span
                 class={`tabular-nums ${
                   descripcionIncidente.trim().length > 200
-                    ? "font-semibold text-alert-accent"
+                    ? "font-semibold text-ink underline decoration-alert-accent decoration-2"
                     : "font-medium text-ink"
                 }`}
               >

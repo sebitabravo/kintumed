@@ -18,11 +18,15 @@ const TAMANO_GRUPO = 11;
 const DISTANCIA_POR_DEFECTO = "8px";
 const CURVA = [0.22, 1, 0.36, 1] as const;
 
-// Motion no resuelve var() dentro de keyframes de transform: el token se lee ya en px.
+let distanciaEnCache: string | null = null;
+
+// Motion no resuelve var() dentro de keyframes de transform: el token se lee ya en px una sola vez.
 function distanciaMovimiento(): string {
   if (typeof document === "undefined") return DISTANCIA_POR_DEFECTO;
+  if (distanciaEnCache !== null) return distanciaEnCache;
   const valor = getComputedStyle(document.documentElement).getPropertyValue("--motion-distance").trim();
-  return valor || DISTANCIA_POR_DEFECTO;
+  distanciaEnCache = valor || DISTANCIA_POR_DEFECTO;
+  return distanciaEnCache;
 }
 
 export function reducirMovimiento(): boolean {

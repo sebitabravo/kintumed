@@ -95,50 +95,56 @@ export async function cargarClaves(supabase: SupabaseClient): Promise<ClaveOpcio
     .filter((clave) => Number.isInteger(clave.id) && clave.id > 0);
 }
 
-// Solo la operadora pide el aviso. Se lee aparte del filtro: el aviso no depende de la página ni del filtro.
+// Solo la operadora pide el aviso. Corre en paralelo con la página porque no depende del filtro.
 export async function cargarBandeja(
   supabase: SupabaseClient,
   filtros: FiltrosBandeja,
   claves: readonly ClaveOpcion[],
   opciones: OpcionesBandeja = { conSuspensiones: false },
 ): Promise<ResultadoBandeja> {
-  const suspensiones = opciones.conSuspensiones ? await suspensionesParaAviso(supabase) : [];
-  const pagina = await leerPaginaBandeja(supabase, filtros, claves, new Set(suspensiones.map((s) => s.id)));
-  return pagina.ok ? { ...pagina, suspensiones } : pagina;
+  const [suspensiones, pagina] = await Promise.all([
+    opciones.conSuspensiones ? suspensionesParaAviso(supabase) : Promise.resolve([]),
+    leerPaginaBandeja(supabase, filtros, claves),
+  ]);
+  if (!pagina.ok) return pagina;
+  const enSuspension = new Set(suspensiones.map((s) => s.id));
+  const filas =
+    enSuspension.size === 0
+      ? pagina.filas
+      : pagina.filas.map((fila) => ({ ...fila, suspensionPendiente: enSuspension.has(fila.id) }));
+  return { ok: true, filas, total: pagina.total, suspensiones };
 }
 
 async function leerPaginaBandeja(
   supabase: SupabaseClient,
   filtros: FiltrosBandeja,
   claves: readonly ClaveOpcion[],
-  enSuspension: ReadonlySet<string>,
 ): Promise<PaginaBandeja> {
   const busqueda = interpretarBusqueda(filtros.q);
   if (busqueda === null) return { ok: false };
 
+  const [tipoMovilResp, pacienteResp] = await Promise.all([
+    filtros.tipoMovil
+      ? supabase.from("tipo_movil").select("id").eq("codigo", filtros.tipoMovil).maybeSingle()
+      : Promise.resolve(null),
+    busqueda.tipo === "paciente"
+      ? supabase.from("paciente").select("id").eq("codigo_sintetico", busqueda.codigo).maybeSingle()
+      : Promise.resolve(null),
+  ]);
+
   let tipoMovilId: number | null = null;
-  if (filtros.tipoMovil) {
-    const { data, error } = await supabase
-      .from("tipo_movil")
-      .select("id")
-      .eq("codigo", filtros.tipoMovil)
-      .maybeSingle();
-    if (error) return { ok: false };
-    if (!data) return { ok: true, filas: [], total: 0 };
-    tipoMovilId = Number(comoRegistro(data).id);
+  if (tipoMovilResp) {
+    if (tipoMovilResp.error) return { ok: false };
+    if (!tipoMovilResp.data) return { ok: true, filas: [], total: 0 };
+    tipoMovilId = Number(comoRegistro(tipoMovilResp.data).id);
     if (!Number.isInteger(tipoMovilId) || tipoMovilId <= 0) return { ok: false };
   }
 
   let pacienteId: string | null = null;
-  if (busqueda.tipo === "paciente") {
-    const { data, error } = await supabase
-      .from("paciente")
-      .select("id")
-      .eq("codigo_sintetico", busqueda.codigo)
-      .maybeSingle();
-    if (error) return { ok: false };
-    if (!data) return { ok: true, filas: [], total: 0 };
-    pacienteId = String(comoRegistro(data).id);
+  if (pacienteResp) {
+    if (pacienteResp.error) return { ok: false };
+    if (!pacienteResp.data) return { ok: true, filas: [], total: 0 };
+    pacienteId = String(comoRegistro(pacienteResp.data).id);
   }
 
   let consulta = supabase
@@ -221,7 +227,7 @@ async function leerPaginaBandeja(
         recibidaEn: String(fila.recibida_en),
         estado: fila.estado as FilaBandeja["estado"],
         claveRequiereCama: clave?.requiereCama === true,
-        suspensionPendiente: enSuspension.has(String(fila.id)),
+        suspensionPendiente: false,
       };
     }),
   };

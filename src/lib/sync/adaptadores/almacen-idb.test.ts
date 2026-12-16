@@ -185,4 +185,19 @@ describe("crearAlmacenIdb", () => {
     expect(abrirDB).toHaveBeenCalledTimes(2);
     expect(bdB.getAllFromIndex).toHaveBeenCalledTimes(1);
   });
+
+  it("envuelve fallos de leerAcuses en ErrorAlmacen con código operacion_fallida", async () => {
+    const bdFalla = {
+      ...crearBdFalsa(),
+      get: vi.fn().mockRejectedValue(new Error("idb read error")),
+    };
+    const { ErrorAlmacen } = await import("../almacen");
+    const { crearAlmacenIdb } = await import("./almacen-idb");
+    abrirDB.mockResolvedValueOnce(bdFalla);
+    const almacen = await crearAlmacenIdb({ usuarioId: "PAC-0001", versionManifiesto: "v1" });
+
+    const error = await almacen.leerAcuses?.(["id-1"]).catch((causa: unknown) => causa);
+    expect(error).toBeInstanceOf(ErrorAlmacen);
+    expect(error).toMatchObject({ codigo: "operacion_fallida" });
+  });
 });

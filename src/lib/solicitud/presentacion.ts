@@ -1,7 +1,7 @@
 // Formulario de evaluación de la solicitud (CU-03, CU-04, CU-06; KIN-010): etiquetas, mensajes y
 // armado del payload. Dominio puro: la isla y el endpoint comparten los mismos esquemas Zod.
 
-import type { EstadoSolicitud } from "../estados.ts";
+import { ETIQUETA_ESTADO_SOLICITUD, etiquetaEstadoSolicitud } from "./bandeja-vista.ts";
 import {
   ACCIONES_EVALUACION,
   MOTIVO_RECHAZO_MAX,
@@ -11,28 +11,13 @@ import {
   type Evaluacion,
 } from "./evaluacion.ts";
 
+export { ETIQUETA_ESTADO_SOLICITUD, etiquetaEstadoSolicitud };
+
 export const ETIQUETA_ACCION_EVALUACION: Record<AccionEvaluacion, string> = {
   evaluar: "Evaluar factibilidad",
   programar: "Programar traslado",
   rechazar: "Rechazar solicitud",
 };
-
-// Etiquetas de los nueve estados de la solicitud; en la interfaz nunca se muestra el nombre técnico.
-export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
-  registrada: "Registrada",
-  en_gestion_cama: "En gestión de cama",
-  programada: "Programada",
-  despachada: "Despachada",
-  en_curso: "En curso",
-  entregada: "Entregada",
-  cerrada: "Cerrada",
-  rechazada: "Rechazada",
-  suspendida: "Suspendida",
-};
-
-export function etiquetaEstadoSolicitud(estado: string): string {
-  return ETIQUETA_ESTADO_SOLICITUD[estado as EstadoSolicitud] ?? "Estado no disponible";
-}
 
 const MENSAJES_BASE: Record<string, string> = {
   sesion_requerida: "Inicie sesión para continuar.",

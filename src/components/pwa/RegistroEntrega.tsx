@@ -3,9 +3,9 @@ import Spinner from "@/components/ui/Spinner";
 import { emitirToast } from "@/components/ui/toast";
 import {
   ANILLO_FOCO,
-  AVISO_BASE,
   BOTON_PRIMARIO,
   CAMPO,
+  claseAviso,
   ETIQUETA_CAMPO,
   TARJETA,
 } from "@/components/ui/clases";
@@ -40,11 +40,6 @@ const MENSAJE_GUARDADO =
 const MENSAJE_CATALOGO_FALLIDO =
   "No se pudo cargar el catálogo de recintos. Recargue la ficha para intentarlo nuevamente.";
 const MENSAJE_YA_REGISTRADA = "La entrega y el receptor ya están registrados.";
-
-const claseAviso = (tono: Tono): string =>
-  `${AVISO_BASE} ${
-    tono === "exito" ? "bg-finished-background" : tono === "error" ? "bg-alert-background" : "bg-surface-soft"
-  }`;
 
 // Sin señal de éxito para una entrega sin conformidad (DESIGN.md, Entrega declarada y recepción confirmada).
 const claseAvisoRegistro = (conforme: boolean): ClaseAvisoRegistro => (conforme ? "recepcion" : "entrega");

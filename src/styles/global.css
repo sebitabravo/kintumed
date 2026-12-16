@@ -72,6 +72,7 @@
   --motion-stagger: 40ms;
   --motion-ma: 80ms;
   --motion-distance: 8px;
+  --motion-press-scale: 0.97;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -83,16 +84,24 @@ html {
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
   scroll-padding-top: 5.5rem;
   scrollbar-gutter: stable;
+}
+
+html.sesion-pwa-vencida [data-contenido-sesion] {
+  display: none;
+}
+
+html:not(.sesion-pwa-vencida) [data-sesion-vencida] {
+  display: none;
 }
 
 body {
   font-variant-numeric: tabular-nums;
   padding-bottom: env(safe-area-inset-bottom);
-  -webkit-tap-highlight-color: transparent;
   accent-color: var(--color-brand);
-  overscroll-behavior-y: contain;
 }
 
 /* Lavado radial pastel fijo de Hanami: radiales estáticos, sin bucles ni capas animadas. */
@@ -167,7 +176,8 @@ body::before {
   }
 
   button,
-  summary {
+  summary,
+  [role="button"] {
     -webkit-user-select: none;
     user-select: none;
   }
@@ -241,6 +251,10 @@ input.peer:focus-visible {
     transform var(--motion-press) var(--ease-standard);
 }
 
+.boton-presion:active:not(:disabled) {
+  scale: var(--motion-press-scale);
+}
+
 /* Reserva el ancho del texto y del spinner en la misma celda para evitar saltos horizontales al enviar. */
 .contenido-envio > [hidden] {
   display: inline-flex;
@@ -265,13 +279,24 @@ a[data-nav-href] {
 /* Oculta barras inferiores fijas cuando se abre el teclado virtual en un campo móvil. */
 .barra-movil-fija,
 .barra-hito-fija {
-  transition: transform var(--motion-base) var(--ease-standard);
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    visibility var(--motion-base) linear;
 }
 
-body:has(:is(input, select, textarea):focus) [data-barra-movil],
-body:has(:is(input, select, textarea):focus) [data-barra-hito-fija] {
-  transform: translateY(115%);
-  pointer-events: none;
+@media (hover: none) and (pointer: coarse) {
+  body:has(
+      :is(
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+        select,
+        textarea
+      ):focus
+    )
+    :is([data-barra-movil], [data-barra-hito-fija]) {
+    transform: translateY(115%);
+    pointer-events: none;
+    visibility: hidden;
+  }
 }
 
 /* Bloquea el scroll de fondo cuando un diálogo nativo está abierto y desenfoca el telón. */
@@ -1114,7 +1139,8 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  ::view-transition-new(*) {
     animation: entrar-contenido-reducido var(--motion-slow) var(--ease-standard) both !important;
   }
 
@@ -1156,8 +1182,11 @@ dialog::backdrop {
   a:hover,
   a:active,
   button:hover,
-  button:active {
+  button:active,
+  .boton-presion:active:not(:disabled),
+  .tarjeta-interactiva:active {
     transform: none !important;
+    scale: none !important;
   }
 
   .barra-carga {

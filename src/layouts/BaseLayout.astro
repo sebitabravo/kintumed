@@ -38,11 +38,28 @@ const themeColor = "#2C3A8A";
     <link rel="icon" type="image/svg+xml" href="/icons/icono-maestro.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
-    <style is:global>
-      html.sesion-pwa-vencida [data-contenido-sesion] { display: none; }
-      html:not(.sesion-pwa-vencida) [data-sesion-vencida] { display: none; }
-    </style>
     <script is:inline define:vars={{ prefijo: PREFIJO_CACHE_PAGINAS_PWA }}>
+      // Antes del primer paint: sincroniza el usuario activo antes de que monten las islas (evita falsos
+      // avisos de cambio de cuenta) y purga caches si cambió de cuenta.
+      (() => {
+        const uid = document.documentElement.dataset.usuarioId;
+        if (uid) {
+          try {
+            const previo = localStorage.getItem("kintumed_pwa_uid");
+            if (previo && previo !== uid && "caches" in window) {
+              caches
+                .keys()
+                .then((nombres) =>
+                  Promise.all(nombres.filter((n) => n.startsWith(prefijo)).map((n) => caches.delete(n))),
+                )
+                .catch(() => undefined);
+            }
+            if (previo !== uid) localStorage.setItem("kintumed_pwa_uid", uid);
+          } catch {
+            // Ignorar si localStorage no está disponible.
+          }
+        }
+      })();
       // Antes del primer paint: sin red, una FAT vencida no debe verse aunque el módulo de la página no cargue.
       // Este script no puede importar el módulo, por eso repite la comparación. Si la purga falla aquí, el módulo
       // la reintenta al cargar; si el módulo no carga, no hay reintento y el error se descarta a propósito.
@@ -153,7 +170,6 @@ const themeColor = "#2C3A8A";
       import { entrarElementos, llenarPasos, reducirMovimiento } from "@/components/ui/movimiento";
       import { marcarEnvio, restaurarEnvio } from "@/components/ui/envio";
       import {
-        purgarPaginasPwa,
         purgarTodasLasPaginasPwa,
         sincronizarUsuarioPwa,
       } from "@/lib/pwa/cliente";
@@ -253,7 +269,7 @@ const themeColor = "#2C3A8A";
           } catch {
             // Ignorar si localStorage no está disponible.
           }
-          void purgarPaginasPwa();
+          void purgarTodasLasPaginasPwa();
           return;
         }
 
@@ -272,7 +288,7 @@ const themeColor = "#2C3A8A";
           } catch {
             // Ignorar si localStorage no está disponible.
           }
-          void purgarPaginasPwa();
+          void purgarTodasLasPaginasPwa();
         }
         if (!evento.defaultPrevented) {
           const disparador =
@@ -286,6 +302,7 @@ const themeColor = "#2C3A8A";
       const barraCarga = () => document.querySelector<HTMLElement>("[data-barra-carga]");
       let temporizadorBarra: number | undefined;
       let observadorContenido: MutationObserver | undefined;
+      let observadorAlertas: MutationObserver | undefined;
       let consultaMovimiento: MediaQueryList | undefined;
       let elementosObservados = new WeakSet<Element>();
       const limpiarVistas: Array<() => void> = [];
@@ -296,6 +313,8 @@ const themeColor = "#2C3A8A";
         controles.splice(0).forEach((control) => control.stop());
         observadorContenido?.disconnect();
         observadorContenido = undefined;
+        observadorAlertas?.disconnect();
+        observadorAlertas = undefined;
       };
 
       const iniciarEntradas = () => {
@@ -310,6 +329,9 @@ const themeColor = "#2C3A8A";
               controles.push(...entrarElementos([elemento as HTMLElement | SVGElement]));
             }),
           );
+          if (observadorAlertas && elemento.matches('[role="alert"][data-entrar]')) {
+            observadorAlertas.observe(elemento, { characterData: true, childList: true, subtree: true });
+          }
         };
 
         const buscarEntradas = (raiz: ParentNode) => {
@@ -328,22 +350,31 @@ const themeColor = "#2C3A8A";
           const control = llenarPasos(conector, 1);
           if (control) controles.push(control);
         });
-        observadorContenido = new MutationObserver((cambios) => {
+        observadorAlertas = new MutationObserver((cambios) => {
           const alertasActualizadas = new Set<HTMLElement | SVGElement>();
           cambios.forEach((cambio) => {
-            if (cambio.type === "characterData" && cambio.target.parentElement) {
-              const alerta = cambio.target.parentElement.closest<HTMLElement | SVGElement>(
-                '[role="alert"][data-entrar]',
-              );
-              if (alerta && cambio.target.nodeValue?.trim()) alertasActualizadas.add(alerta);
-            }
+            const base =
+              cambio.target instanceof Element ? cambio.target : cambio.target.parentElement;
+            const alerta = base?.closest<HTMLElement | SVGElement>('[role="alert"][data-entrar]');
+            const texto =
+              cambio.target instanceof Text
+                ? cambio.target.data
+                : (alerta?.firstChild?.nodeValue ?? "");
+            if (alerta && texto.trim()) alertasActualizadas.add(alerta);
+          });
+          alertasActualizadas.forEach((alerta) => controles.push(...entrarElementos([alerta])));
+        });
+        observadorContenido = new MutationObserver((cambios) => {
+          cambios.forEach((cambio) => {
             cambio.addedNodes.forEach((nodo) => {
               if (nodo instanceof Element) buscarEntradas(nodo);
             });
           });
-          alertasActualizadas.forEach((alerta) => controles.push(...entrarElementos([alerta])));
         });
-        observadorContenido.observe(document.body, { childList: true, characterData: true, subtree: true });
+        document.querySelectorAll('[role="alert"][data-entrar]').forEach((alerta) => {
+          observadorAlertas?.observe(alerta, { characterData: true, childList: true, subtree: true });
+        });
+        observadorContenido.observe(document.body, { childList: true, subtree: true });
       };
 
       const limpiarTransformsReducidos = () => {

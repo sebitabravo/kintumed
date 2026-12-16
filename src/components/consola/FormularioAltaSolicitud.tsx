@@ -214,7 +214,7 @@ export default function FormularioAltaSolicitud({
   if (folio !== null) {
     return (
       <div class="space-y-4">
-        <div role="status" class="space-y-1 rounded-control border border-hairline bg-finished-background p-4 text-base
+        <div role="status" class="space-y-1 rounded-control border border-finished-accent bg-finished-background p-4 text-base
             text-ink">
           <p class="font-semibold">Solicitud registrada. Folio N.º {folio.folio}.</p>
           <p>El registro quedó en el historial y la solicitud está disponible para evaluación.</p>
@@ -243,7 +243,7 @@ export default function FormularioAltaSolicitud({
   return (
     <form class="space-y-6" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {resumenErrores.length > 0 && (
-        <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+        <div role="alert" data-entrar class="space-y-2 rounded-control border border-alert-accent bg-alert-background p-4 text-base
             text-ink">
           <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
           <ul class="list-disc space-y-1 pl-5">
@@ -263,7 +263,7 @@ export default function FormularioAltaSolicitud({
       )}
 
       {hallazgos && (
-        <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+        <div role="alert" data-entrar class="space-y-2 rounded-control border border-alert-accent bg-alert-background p-4 text-base
             text-ink">
           <p>
             El texto parece contener datos personales y no se guardará. Use códigos sintéticos (por
@@ -290,7 +290,7 @@ export default function FormularioAltaSolicitud({
       )}
 
       {error && (
-        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

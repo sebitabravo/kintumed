@@ -152,6 +152,8 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
         void refrescarConteo().then(() => {
           void reintentar({ inmediato: false });
         });
+      } else if (mensaje.tipo === "actualizado") {
+        void refrescarConteo();
       }
     });
 
@@ -290,6 +292,7 @@ export function crearStoreCola(opciones: OpcionesStoreCola): StoreCola {
       const enRevision = (await opciones.almacen.listar()).filter((evento) => evento.estado === "en_revision");
       for (const evento of enRevision) await eliminar(evento.id);
       await refrescarConteo();
+      if (enRevision.length > 0) canal.publicar({ tipo: "actualizado" });
       return enRevision.length;
     } catch (error) {
       notificar({ ...estadoActual, error: "error_almacen" });

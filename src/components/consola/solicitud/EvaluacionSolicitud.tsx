@@ -110,7 +110,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
   return (
     <form class="space-y-5" onSubmit={enviar} noValidate aria-busy={enviando || undefined}>
       {resumenErrores.length > 0 && (
-        <div role="alert" data-entrar class="space-y-2 rounded-control border border-hairline bg-alert-background p-4 text-base
+        <div role="alert" data-entrar class="space-y-2 rounded-control border border-alert-accent bg-alert-background p-4 text-base
             text-ink">
           <p class="font-semibold">Corrija los siguientes datos antes de continuar:</p>
           <ul class="list-disc space-y-1 pl-5">
@@ -178,7 +178,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
             <p
               id="programadaPara-aviso"
               role="status"
-              class="mt-2 rounded-control border border-hairline bg-pending-background p-3 text-base text-ink"
+              class="mt-2 rounded-control border border-pending-accent bg-pending-background p-3 text-base text-ink"
             >
               La fecha indicada ya pasó. Puede continuar, pero verifique que sea la fecha correcta.
             </p>
@@ -259,7 +259,7 @@ export default function EvaluacionSolicitud({ solicitudId, acciones, motivosRech
       )}
 
       {error && (
-        <p role="alert" data-entrar class="rounded-control border border-hairline bg-alert-background p-4 text-base text-ink">
+        <p role="alert" data-entrar class="rounded-control border border-alert-accent bg-alert-background p-4 text-base text-ink">
           {error}
         </p>
       )}

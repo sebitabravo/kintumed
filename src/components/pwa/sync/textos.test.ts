@@ -68,7 +68,7 @@ describe("textoContador y textoEstado", () => {
     expect(
       textoEstado({ pendientes: 0, enRevision: 0, sincronizando: false, error: "error_almacen" }),
     ).toBe(
-      "No se pudo acceder a la cola local. Los eventos guardados siguen en este dispositivo y se enviarán cuando vuelva a responder.",
+      "No se pudo acceder a la cola local. Los eventos pendientes permanecen en este dispositivo y se enviarán cuando vuelva a responder; los eventos en revisión se conservan, pero no se envían automáticamente.",
     );
     expect(
       textoEstado({ pendientes: 1, enRevision: 0, sincronizando: false, error: "cuenta_cambiada" }),

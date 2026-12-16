@@ -43,7 +43,7 @@ export default function FijarProgramacion({ solicitudId }: Props) {
   };
 
   return (
-    <form onSubmit={enviar} noValidate class="space-y-4" aria-label="Fijar fecha de programación">
+    <form onSubmit={enviar} noValidate aria-busy={enviando || undefined} class="space-y-4" aria-label="Fijar fecha de programación">
       <div class="grid gap-1 sm:max-w-xs">
         <label for="programacion-fecha" class={ETIQUETA_CAMPO}>
           Fecha y hora de la programación
@@ -54,12 +54,13 @@ export default function FijarProgramacion({ solicitudId }: Props) {
           class={CAMPO}
           value={valor}
           disabled={enviando}
+          aria-invalid={error ? "true" : undefined}
           aria-describedby={error ? "programacion-error" : undefined}
           onInput={(evento) => setValor(evento.currentTarget.value)}
         />
       </div>
       {error && (
-        <p id="programacion-error" role="alert" class="text-base font-medium text-ink">
+        <p id="programacion-error" role="alert" class="rounded-control border border-alert-accent bg-alert-background p-4 text-base font-medium text-ink">
           {error}
         </p>
       )}

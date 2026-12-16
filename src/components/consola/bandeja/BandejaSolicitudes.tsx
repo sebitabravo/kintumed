@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { UserRole } from "@/db/enums";
 import {
+  ETIQUETA_ESTADO_SOLICITUD,
   ETIQUETA_PROPIETARIO,
   ESTADOS_TERMINALES,
   GRUPO_ESTADO,
@@ -15,8 +16,7 @@ import {
   type FilaBandeja,
   type GrupoEstado,
   type SuspensionPendiente,
-} from "@/lib/solicitud/bandeja";
-import { ETIQUETA_ESTADO_SOLICITUD } from "@/lib/solicitud/presentacion";
+} from "@/lib/solicitud/bandeja-vista";
 import { puedeVerHistorial } from "@/lib/solicitud/historial";
 import { ANILLO_FOCO, BOTON_SECUNDARIO, CIFRAS_TABULARES, ENLACE, FILA_TABLA, TARJETA } from "@/components/ui/clases";
 import LimiteErrorIsla from "@/components/ui/LimiteErrorIsla";
@@ -28,7 +28,6 @@ import {
   leerPreferenciaSonido,
   reproducirAvisoSonoro,
 } from "@/lib/consola/aviso-sonoro";
-import { crearClienteRealtime } from "@/lib/supabase/client";
 
 interface Props {
   filas: FilaBandeja[];
@@ -242,6 +241,10 @@ function BandejaSolicitudesInterna({
   const suspensionesPrevias = useRef(suspensionesIniciales.length);
   const sonidoActivoRef = useRef(false);
   const recargarRef = useRef<(() => Promise<void>) | null>(null);
+  const consultaRef = useRef(consulta);
+  consultaRef.current = consulta;
+  const paginaRef = useRef(pagina);
+  paginaRef.current = pagina;
   const secuencia = useRef(0);
   const enVuelo = useRef<AbortController | null>(null);
 
@@ -255,7 +258,7 @@ function BandejaSolicitudesInterna({
 
   useEffect(() => {
     let cancelado = false;
-    let cliente: ReturnType<typeof crearClienteRealtime> | null = null;
+    let cliente: SupabaseClient | null = null;
     let canal: RealtimeChannel | null = null;
     let temporizadorToken: ReturnType<typeof setTimeout> | null = null;
     let temporizadorRespaldo: ReturnType<typeof setInterval> | null = null;
@@ -269,14 +272,25 @@ function BandejaSolicitudesInterna({
       enVuelo.current = controlador;
       setActualizando(true);
       try {
-        const parametros = new URLSearchParams(consulta);
-        parametros.set("pagina", String(pagina));
-        const respuesta = await fetch(`/api/bandeja?${parametros.toString()}`, {
-          credentials: "same-origin",
-          cache: "no-store",
-          signal: controlador.signal,
-        });
-        if (!respuesta.ok) throw new Error("respuesta_no_ok");
+        const parametros = new URLSearchParams(consultaRef.current);
+        parametros.set("pagina", String(paginaRef.current));
+        let respuesta: Response | null = null;
+        for (let intento = 0; intento < 2; intento += 1) {
+          try {
+            const intentoRespuesta = await fetch(`/api/bandeja?${parametros.toString()}`, {
+              credentials: "same-origin",
+              cache: "no-store",
+              signal: controlador.signal,
+            });
+            if (intentoRespuesta.ok || intentoRespuesta.status < 500 || intento === 1) {
+              respuesta = intentoRespuesta;
+              break;
+            }
+          } catch (error) {
+            if (controlador.signal.aborted || intento === 1) throw error;
+          }
+        }
+        if (!respuesta || !respuesta.ok) throw new Error("respuesta_no_ok");
         const cuerpo = (await respuesta.json()) as RespuestaBandeja;
         if (actual !== secuencia.current) return;
         const cambios = resumenCambios(filasActuales.current, cuerpo.filas);
@@ -368,6 +382,8 @@ function BandejaSolicitudesInterna({
         setEstadoVivo("inactivo");
         return;
       }
+      const { crearClienteRealtime } = await import("@/lib/supabase/client");
+      if (cancelado) return;
       cliente = crearClienteRealtime();
       await cliente.realtime.setAuth(inicial.token);
       if (cancelado) return;
@@ -421,11 +437,12 @@ function BandejaSolicitudesInterna({
       if (temporizadorToken) clearTimeout(temporizadorToken);
       if (temporizadorRespaldo) clearInterval(temporizadorRespaldo);
       if (temporizadorRecarga) clearTimeout(temporizadorRecarga);
+      if (temporizadorAnuncio) clearTimeout(temporizadorAnuncio);
       document.removeEventListener("visibilitychange", alVolver);
       enVuelo.current?.abort();
       if (cliente && canal) void cliente.removeChannel(canal);
     };
-  }, [consulta, pagina, rol]);
+  }, [rol]);
 
   const alternarSonido = () => {
     const siguiente = !sonidoActivo;

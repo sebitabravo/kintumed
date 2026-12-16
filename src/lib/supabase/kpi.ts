@@ -157,21 +157,21 @@ async function leerDatosKpi(
   { tamanoLote = TAMANO_LOTE, claves: clavesCargadas }: OpcionesCargaKpi,
   consumir: ConsumirFilas,
 ): Promise<ResultadoCargaKpi> {
-  const claves = clavesCargadas ?? await cargarClavesKpi(supabase);
-  if (claves === null) return { ok: false };
-
-  const solicitudesRaw = await leerPaginado((desde, hasta) => {
-    let q = supabase
-      .from("solicitud_traslado")
-      .select("id, clave_id, recibida_en")
-      .order("recibida_en", { ascending: true })
-      .order("id", { ascending: true });
-    if (filtros.desde) q = q.gte("recibida_en", inicioDiaChile(filtros.desde));
-    if (filtros.hasta) q = q.lt("recibida_en", finDiaChile(filtros.hasta));
-    if (filtros.claveId) q = q.eq("clave_id", filtros.claveId);
-    return q.range(desde, hasta);
-  }, tamanoLote, consumir);
-  if (solicitudesRaw === null) return { ok: false };
+  const [claves, solicitudesRaw] = await Promise.all([
+    clavesCargadas ? Promise.resolve(clavesCargadas) : cargarClavesKpi(supabase),
+    leerPaginado((desde, hasta) => {
+      let q = supabase
+        .from("solicitud_traslado")
+        .select("id, clave_id, recibida_en")
+        .order("recibida_en", { ascending: true })
+        .order("id", { ascending: true });
+      if (filtros.desde) q = q.gte("recibida_en", inicioDiaChile(filtros.desde));
+      if (filtros.hasta) q = q.lt("recibida_en", finDiaChile(filtros.hasta));
+      if (filtros.claveId) q = q.eq("clave_id", filtros.claveId);
+      return q.range(desde, hasta);
+    }, tamanoLote, consumir),
+  ]);
+  if (claves === null || solicitudesRaw === null) return { ok: false };
 
   const solicitudes: SolicitudKpi[] = solicitudesRaw
     .filter(
@@ -184,10 +184,22 @@ async function leerDatosKpi(
 
   const hayFiltroSolicitud = Boolean(filtros.desde || filtros.hasta || filtros.claveId);
   const solicitudIds = solicitudes.map((s) => s.id);
+  const leerExportaciones = () =>
+    leerPaginado((desde, hasta) => {
+      let q = supabase
+        .from("exportacion_estadistica")
+        .select("hasta, generado_en")
+        .order("generado_en", { ascending: true })
+        .order("id", { ascending: true });
+      if (filtros.desde) q = q.gte("hasta", filtros.desde);
+      if (filtros.hasta) q = q.lte("hasta", filtros.hasta);
+      return q.range(desde, hasta);
+    }, tamanoLote, consumir);
 
   let atencionesRaw: Registro[] | null = [];
   let eventosRaw: Registro[] | null = [];
   let entregasRaw: Registro[] | null = [];
+  let exportacionesRaw: Registro[] | null;
 
   if (hayFiltroSolicitud) {
     if (solicitudIds.length > 0) {
@@ -209,12 +221,10 @@ async function leerDatosKpi(
         .filter((r) => typeof r.id === "string" && typeof r.solicitud_id === "string")
         .map((r) => String(r.id));
 
-      eventosRaw = await leerEventosPaginado(supabase, tamanoLote, consumir, [...solicitudIds, ...atencionIds]);
-      if (eventosRaw === null) return { ok: false };
-
-      entregasRaw =
+      [eventosRaw, entregasRaw, exportacionesRaw] = await Promise.all([
+        leerEventosPaginado(supabase, tamanoLote, consumir, [...solicitudIds, ...atencionIds]),
         atencionIds.length > 0
-          ? await leerPorLotes(
+          ? leerPorLotes(
               (lote, desde, hasta) =>
                 supabase
                   .from("entrega_paciente")
@@ -224,49 +234,45 @@ async function leerDatosKpi(
                   .range(desde, hasta),
               atencionIds,
               tamanoLote,
-                consumir,
+              consumir,
             )
-          : [];
-      if (entregasRaw === null) return { ok: false };
+          : Promise.resolve([]),
+        leerExportaciones(),
+      ]);
+      if (eventosRaw === null || entregasRaw === null || exportacionesRaw === null) return { ok: false };
+    } else {
+      exportacionesRaw = await leerExportaciones();
+      if (exportacionesRaw === null) return { ok: false };
     }
   } else {
-    atencionesRaw = await leerPaginado((desde, hasta) =>
-      supabase
-        .from("atencion_traslado")
-        .select("id, solicitud_id")
-        .order("id", { ascending: true })
-        .range(desde, hasta),
-      tamanoLote,
-      consumir,
-    );
-    if (atencionesRaw === null) return { ok: false };
+    [atencionesRaw, eventosRaw] = await Promise.all([
+      leerPaginado((desde, hasta) =>
+        supabase
+          .from("atencion_traslado")
+          .select("id, solicitud_id")
+          .order("id", { ascending: true })
+          .range(desde, hasta),
+        tamanoLote,
+        consumir,
+      ),
+      leerEventosPaginado(supabase, tamanoLote, consumir),
+    ]);
+    if (atencionesRaw === null || eventosRaw === null) return { ok: false };
 
-    eventosRaw = await leerEventosPaginado(supabase, tamanoLote, consumir);
-    if (eventosRaw === null) return { ok: false };
-
-    entregasRaw = await leerPaginado((desde, hasta) =>
-      supabase
-        .from("entrega_paciente")
-        .select("atencion_id")
-        .order("id", { ascending: true })
-        .range(desde, hasta),
-      tamanoLote,
-      consumir,
-    );
-    if (entregasRaw === null) return { ok: false };
+    [entregasRaw, exportacionesRaw] = await Promise.all([
+      leerPaginado((desde, hasta) =>
+        supabase
+          .from("entrega_paciente")
+          .select("atencion_id")
+          .order("id", { ascending: true })
+          .range(desde, hasta),
+        tamanoLote,
+        consumir,
+      ),
+      leerExportaciones(),
+    ]);
+    if (entregasRaw === null || exportacionesRaw === null) return { ok: false };
   }
-
-  const exportacionesRaw = await leerPaginado((desde, hasta) => {
-    let q = supabase
-      .from("exportacion_estadistica")
-      .select("hasta, generado_en")
-      .order("generado_en", { ascending: true })
-      .order("id", { ascending: true });
-    if (filtros.desde) q = q.gte("hasta", filtros.desde);
-    if (filtros.hasta) q = q.lte("hasta", filtros.hasta);
-    return q.range(desde, hasta);
-  }, tamanoLote, consumir);
-  if (exportacionesRaw === null) return { ok: false };
 
   const atenciones: AtencionKpi[] = atencionesRaw
     .filter((r) => typeof r.id === "string" && typeof r.solicitud_id === "string")

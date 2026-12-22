@@ -127,7 +127,7 @@ rama candidata deben integrarse vía PR a `develop` y desplegarse aplicando prim
   `pnpm exec playwright install chromium` (`--with-deps chromium` si faltan librerías del sistema en Linux).
   No necesitas `.env` ni `pnpm dev`: Playwright configura Astro en el puerto `4331`. Para la suite completa,
   prepara la [cuenta sintética CP-05][cuenta-e2e] y exporta `E2E_TRIPULACION_CLAVE` según esa guía.
-- El [CI](.github/workflows/ci.yml) está en modo manual por falta de cuota (D-114); no corre en cada PR ni push.
+- El [CI](.github/workflows/ci.yml) corre en cada PR y push a `develop` y `main` (D-140).
   La verificación local no vuelve verdes los checks de GitHub. Los checks exigidos están en D-45.
 
 ### Carga de bandeja y detalle (k6)
@@ -144,7 +144,7 @@ controlado de producción y el escenario de estrés de `/api/sync` (`pnpm test:k
 1. Crea una rama desde `develop`: `feat/<nombre>` o `fix/<nombre>`.
 2. Usa Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `test:` o `ci:`.
 3. Abre el PR a `develop` con la plantilla. Checks requeridos (D-45): `typecheck`, `lint`, `test`, `build` e
-   `integration`. Sigue D-114 mientras CI no tenga cuota.
+   `integration`.
 4. Abre el PR a `main` solo cuando el docente valide la iteración.
 
 ## Ramas

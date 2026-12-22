@@ -51,9 +51,9 @@ consola se cubre en `inactividad-consola.spec.ts` (`ControlInactividad.astro`).
 
 ## Pipeline
 
-El CI manual permite elegir `critical` o `full` para el job E2E. `full` es el valor por defecto y conserva la matriz
-completa. Las pruebas unitarias y de integración siguen siendo jobs independientes. D-114 mantiene el disparo manual
-mientras falte cuota de Actions; mientras tanto, `pnpm verify` ejecuta el gate completo en local sin omitir etapas.
+El CI corre en cada PR y push a `develop` y `main` (D-140), con el job E2E en `full`: la matriz completa. El disparo
+manual permite elegir `critical` o `full`. Las pruebas unitarias y de integración siguen siendo jobs independientes.
+`pnpm verify` ejecuta el gate en local.
 El piloto utiliza el entorno público y un stack local aislado para las pruebas de escritura. El proyecto de staging se
 descartó. Para medir el objetivo de ocho minutos, se debe cronometrar la ejecución completa en el runner, incluido
 arranque de Docker, instalación de Chromium y migraciones.

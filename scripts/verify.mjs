@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Gate local fail-closed (espejo de .github/workflows/ci.yml mientras D-114 mantenga CI manual).
+// Gate local fail-closed (espejo de .github/workflows/ci.yml).
 // Uso:
 //   pnpm verify             -> check + lint + test:coverage + pwa-icons + sw-build + bundle + backup + higiene
 //   pnpm verify --full      -> agrega test:integration y test:e2e:critical

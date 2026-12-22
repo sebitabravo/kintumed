@@ -42,7 +42,7 @@
   <text class="contenido" x="435" y="264">main no despliega el piloto</text>
   <rect class="nodo-pendiente" x="415" y="310" width="290" height="105" rx="14"/>
   <text class="encabezado" x="435" y="345">GitHub Actions</text>
-  <text class="contenido" x="435" y="373">CI en modo manual · D-114</text>
+  <text class="contenido" x="435" y="373">CI en cada PR y push · D-140</text>
   <text class="contenido" x="435" y="397">Respaldo definido, deshabilitado</text>
   <rect class="zona" x="770" y="115" width="390" height="340" rx="18"/>
   <text class="encabezado" x="795" y="150">Vercel · producción</text>

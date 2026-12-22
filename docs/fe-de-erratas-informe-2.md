@@ -60,11 +60,11 @@ erratas se adjunta al informe; no reemplaza su texto.
    - Ubicación: Tabla 6, fila «Repositorio, CI/CD y respaldos»; Tabla 19, fila «Repositorio y GitHub Actions» («respaldo
      nocturno»); Tabla 21, fila «GitHub Actions → PostgreSQL» («Volcado nocturno»); §5.1.6, viñeta «Resultados sin
      maquillaje» («quedan registradas en el pipeline de CI/CD»).
-   - Estado real: el CI se dispara a demanda (`workflow_dispatch`) mientras la cuenta no tenga minutos de GitHub
-     Actions. El respaldo nocturno tiene un workflow cifrado con age, pendiente de habilitación. Se verificó
-     localmente el cifrado y la restauración de las 35 tablas del esquema `public`. Las pruebas se ejecutan
-     localmente con `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites de integración y E2E.
-   - Evidencia: D-114; `.github/workflows/ci.yml`; `.github/workflows/backup.yml`.
+   - Estado real: el CI corre en cada PR y push a `develop` y `main` desde D-140; entre el 24-nov-2026 y esa
+     decisión solo tuvo disparo manual (D-114). El respaldo nocturno tiene un workflow cifrado con age, pendiente de
+     habilitación. Se verificó localmente el cifrado y la restauración de las 35 tablas del esquema `public`. Las
+     pruebas también se ejecutan localmente con `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm build` y las suites de integración y E2E.
+   - Evidencia: D-114; D-140; `.github/workflows/ci.yml`; `.github/workflows/backup.yml`.
 
 8. **Resultado esperado de CP-11.**
    - Ubicación: Tabla 33, CP-11, «Resultado esperado».

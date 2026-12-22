@@ -40,7 +40,7 @@ TypeScript de extremo a extremo. Las decisiones están en [docs/adr/](docs/adr/)
 
 ## Entorno local
 
-Desde la raíz de un clon del repo, usa Node.js 22 (≥ 22.22.3 y < 23), pnpm 12.5.1 y Docker en ejecución.
+Desde la raíz de un clon del repo, usa Node.js 22 (≥ 22.24.0 y < 23), pnpm 12.5.1 y Docker en ejecución.
 Si usas Corepack, habilita el shim de pnpm con `corepack enable pnpm`. Asegúrate de que
 `node --version`, `pnpm --version` y `docker info` respondan. Los comandos usan Bash (en Windows, WSL 2 con la
 integración de Docker Desktop). En macOS puedes usar Docker Desktop u OrbStack; en Linux, Docker Engine.

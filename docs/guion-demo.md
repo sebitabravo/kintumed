@@ -139,7 +139,7 @@ base no vigente. Algunos móviles sembrados además tienen atenciones abiertas: 
 
 ### Preparar el entorno local
 
-1. Usar solo el proyecto local `kintumed` desechable de demo. Con Node 22.22.3 o superior de la serie 22 y pnpm 12.5.1,
+1. Usar solo el proyecto local `kintumed` desechable de demo. Con Node 22.24.0 o superior de la serie 22 y pnpm 12.5.1,
    verificar `docker info`; si falla, detenerse. Con las dependencias instaladas (`pnpm install` si faltan),
    verificar `pnpm exec supabase status`; si el stack está apagado, usar `KIN_INCLUDE_REALTIME=1 pnpm db:start`.
 2. Consultar `pnpm exec supabase status -o json` en privado. Confirmar `DB_URL` local (PostgreSQL en

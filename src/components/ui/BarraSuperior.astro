@@ -24,6 +24,7 @@ const TEXTO_CORTO: Readonly<Record<string, string>> = {
   "/consola/cama": "Cama",
 };
 // Con pocos accesos, Salir entra al mismo reparto y todos miden igual; con más, la franja se desplaza.
+// Sin `min-w-0`, a 320 px el texto más largo ensancha su acceso cuando la fuente del sistema es ancha.
 const repartoIgual = visibles.length <= 3;
 
 const ACCESO_BASE =
@@ -67,7 +68,7 @@ const ACCESO = ACCESO_BASE + (distribuir ? "px-1" : "px-2");
         data-nav-href={enlace.href}
         aria-label={TEXTO_CORTO[enlace.href] ? enlace.texto : undefined}
         aria-current={activo(enlace.href) ? "page" : undefined}
-        class:list={[ACCESO, distribuir && "flex-1"]}
+        class:list={[ACCESO, repartoIgual ? "flex-1 min-w-0" : distribuir && "flex-1"]}
       >
         <Icono
           nombre={ICONO_NAVEGACION[enlace.href] ?? "documento"}
@@ -86,7 +87,7 @@ const ACCESO = ACCESO_BASE + (distribuir ? "px-1" : "px-2");
   <a
     href="/logout"
     title="Cerrar sesión"
-    class:list={[ACCESO, repartoIgual ? "flex-1" : distribuir ? "size-11 h-auto flex-1" : "size-11"]}
+    class:list={[ACCESO, repartoIgual ? "flex-1 min-w-0" : distribuir ? "size-11 h-auto flex-1" : "size-11"]}
   >
     <Icono nombre="salir" clase="size-5 shrink-0 text-muted group-hover:text-ink" />
     <span class="sr-only">Cerrar sesión</span>

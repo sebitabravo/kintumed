@@ -79,7 +79,7 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
 
 ## Preparar el entorno y elegir un primer issue
 
-1. Usa Node dentro del rango declarado en `package.json` (`>=22.22.3 <23`) y pnpm fijado allí
+1. Usa Node dentro del rango declarado en `package.json` (`>=22.24.0 <23`) y pnpm fijado allí
    (`12.5.1`). El lockfile es `pnpm-lock.yaml`; no cambies de gestor ni versiones por conveniencia.
 2. Instala dependencias y ejecuta la página local:
 

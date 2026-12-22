@@ -57,9 +57,8 @@ variable en [configuración de entornos](configuracion-entornos.md). No guardes 
 | `main` | No es la fuente del despliegue actual | — |
 | `feat/` o `fix/` con PR | Preview opcional, no requerido para desplegar | Solo sintética y aislada |
 
-Con D-114 el CI solo tiene disparo manual y no arranca sin cuota. Mientras tanto, la verificación se hace en local
-según [D-114](decisiones.md); eso no vuelve verdes los checks de GitHub. A `main` solo se llega tras la
-validación docente.
+El CI corre en cada PR y push a `develop` y `main` según [D-140](decisiones.md#d-140). La verificación local no vuelve
+verdes los checks de GitHub. A `main` solo se llega tras la validación docente.
 
 ## Deploy hook de `develop`
 
@@ -224,7 +223,7 @@ Auth, Storage y el historial de migración se gestionan por separado.
 Antes de habilitarlo, confirma que el acceso al repositorio y a sus artefactos esté restringido, que la política
 permita 90 días y que se pueda restaurar en un destino aislado. Nunca uses datos reales.
 
-**D-114: no hay respaldo nocturno automático.** El CI pasó a modo manual por falta de minutos de GitHub Actions.
+**D-114: no hay respaldo nocturno automático.** D-140 reactivó el CI, pero no el respaldo.
 El workflow de respaldo declara el cron `17 4 * * *` (04:17 UTC) y un disparo manual. Para ejecutar el job
 se requiere cuota, `KIN_BACKUP_ENABLED=true` y `KIN_BACKUP_AGE_RECIPIENT` con el destinatario público age.
 La identidad privada queda fuera de GitHub Actions. El RPO de 24 h queda pendiente de ejecuciones programadas

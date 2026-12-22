@@ -13,7 +13,7 @@ allowBuilds:
 # KIN-016: retirar esta excepción cuando @vite-pwa/astro publique una versión con peer de Astro 7.
 peerDependencyRules:
   allowedVersions:
-    "@vite-pwa/astro>astro": "7.4.7"
+    "@vite-pwa/astro>astro": "7.5.2"
 
 # Parche de seguridad: @vercel/routing-utils fija path-to-regexp 6.1.0, vulnerable a ReDoS.
 # Parche de seguridad: GHSA-mrhx-c7xc-m3w5 (zod >= 4.0.0 < 4.6.6) llega por @vercel/cli-config; fuerza 4.6.6.
@@ -35,7 +35,7 @@ overrides:
   # GHSA-7c32-79xj-j3jp y avisos asociados de extracción de archivos.
   "@mapbox/node-pre-gyp>tar": 8.0.4
   # GHSA-p4f5-76q4-ffq7: ejecución remota por el servidor de desarrollo; llega por @preact/preset-vite.
-  "vite@>=8.3.0 <8.3.7": 8.3.8
+  "vite@>=8.3.0 <8.4.4": 8.4.4
   # GHSA-6jpm-p5cq-9q44; parchea la filtración desde sourcemaps.
   "terser@>=5.0.0 <5.51.3": 5.51.4
   "@esbuild-kit/core-utils>esbuild": 0.25.12

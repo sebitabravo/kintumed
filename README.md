@@ -1,7 +1,5 @@
 # Kintumed
 
-![Una ambulancia circula por Temuco bajo la lluvia. Ilustración en tinta.](docs/media/portada.webp)
-
 La central coordina cada traslado y la tripulación registra el recorrido desde el teléfono, incluso sin señal.
 El piloto usa exclusivamente datos sintéticos.
 

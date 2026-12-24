@@ -79,18 +79,11 @@ existe autorización para conectarse a sistemas del hospital o usar datos reales
 
 ## Preparar el entorno y elegir un primer issue
 
-1. Usa Node dentro del rango declarado en `package.json` (`>=22.24.0 <23`) y pnpm fijado allí
-   (`12.5.1`). El lockfile es `pnpm-lock.yaml`; no cambies de gestor ni versiones por conveniencia.
-2. Instala dependencias y ejecuta la página local:
-
-   ```bash
-   pnpm install
-   pnpm dev
-   ```
-
-   La dirección local es `http://localhost:4321`. Espera la página de bienvenida, no una consola
-   funcional. `pnpm dev` requiere Supabase local en Docker y un `.env` configurado según
-   `docs/configuracion-supabase.md`. No copies secretos ni inventes valores de `.env`.
+1. Comprueba las versiones de Node.js y pnpm siguiendo [Entorno local](../README.md#entorno-local).
+   Usa `pnpm install --frozen-lockfile` para instalar las dependencias de `pnpm-lock.yaml`.
+2. Sigue los pasos del README para iniciar Supabase local en Docker, aplicar las migraciones y configurar
+   las variables de entorno. No copies ni inventes secretos. Con `pnpm dev`, abre `http://localhost:4321/login`
+   y comprueba que `GET /api/health` responda `200`.
 3. Antes de elegir trabajo, lee `AGENTS.md` y el issue completo. Toma el issue de menor ola cuyo
    banner indique `SIN BLOQUEOS` y cuyas dependencias estén cerradas. Si requiere decisión humana,
    detente y consulta al responsable; no desbloquees el issue por interpretación propia.

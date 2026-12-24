@@ -194,6 +194,132 @@ describe("crearSincronizador", () => {
     expect(await almacen.listar()).toEqual([]);
   });
 
+  it("recuerda la reconexión mientras se guarda el reintento y vuelve a leer la cola", async () => {
+    const almacen = crearAlmacenMemoria([evento({ intentos: 1 })]);
+    const transporte = crearTransporte(aceptarTodo);
+    transporte.enviar.mockRejectedValueOnce(new SinRedError());
+    const entorno = crearEntorno();
+    const sincronizador = crearSincronizador({ almacen, transporte, ...entorno });
+    const guardando = Promise.withResolvers<void>();
+    const continuar = Promise.withResolvers<void>();
+    const marcar = almacen.marcarReintento;
+    vi.spyOn(almacen, "marcarReintento").mockImplementationOnce(async (lote, ahora) => {
+      guardando.resolve();
+      await continuar.promise;
+      return marcar(lote, ahora);
+    });
+
+    const manual = sincronizador.intentar({ inmediato: true });
+    await guardando.promise;
+    const online = sincronizador.intentar({ inmediato: true });
+    expect(transporte.enviar).toHaveBeenCalledTimes(1);
+    continuar.resolve();
+    await Promise.all([manual, online]);
+
+    expect(transporte.enviar).toHaveBeenCalledTimes(2);
+    expect(transporte.enviar).toHaveBeenNthCalledWith(2, [
+      expect.objectContaining({ id: uuid(0), intentos: 2 }),
+    ]);
+    expect(await almacen.listar()).toEqual([]);
+    expect(entorno.programados.size).toBe(0);
+  });
+
+  it("agrupa las reconexiones y conserva la espera si sigue sin red", async () => {
+    const almacen = crearAlmacenMemoria([evento()]);
+    const transporte = crearTransporte(async () => {
+      throw new SinRedError();
+    });
+    const entorno = crearEntorno();
+    const sincronizador = crearSincronizador({ almacen, transporte, ...entorno });
+
+    await Promise.all([
+      sincronizador.intentar(),
+      sincronizador.intentar({ inmediato: true }),
+      sincronizador.intentar({ inmediato: true }),
+    ]);
+
+    expect(transporte.enviar).toHaveBeenCalledTimes(2);
+    expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual([15_000]);
+    expect(await almacen.listar()).toMatchObject([{ id: uuid(0), intentos: 2 }]);
+  });
+
+  it.each([
+    { error: new SinRedError(), inmediato: false },
+    { error: new ServidorError("ocupado", 429), inmediato: true },
+    { error: new SesionVencidaError(), inmediato: true },
+  ])(
+    "respeta la espera o la sesión con $error.name e inmediato=$inmediato",
+    async ({ error, inmediato }) => {
+      const almacen = crearAlmacenMemoria([evento()]);
+      const transporte = crearTransporte(aceptarTodo);
+      transporte.enviar.mockRejectedValueOnce(error);
+      const entorno = crearEntorno();
+      const sincronizador = crearSincronizador({ almacen, transporte, ...entorno });
+
+      await Promise.all([sincronizador.intentar(), sincronizador.intentar({ inmediato })]);
+
+      expect(transporte.enviar).toHaveBeenCalledTimes(1);
+      expect(await almacen.listar()).toHaveLength(1);
+      expect([...entorno.programados.values()].map((timer) => timer.ms)).toEqual(
+        error instanceof SesionVencidaError ? [] : [5_000],
+      );
+    },
+  );
+
+  it("omite lo aceptado por otra pestaña entre el fallo y la reconexión", async () => {
+    const almacen = crearAlmacenMemoria([evento()]);
+    const transporte = crearTransporte(aceptarTodo);
+    transporte.enviar.mockRejectedValueOnce(new SinRedError());
+    const entorno = crearEntorno();
+    let bloqueos = 0;
+    const sincronizador = crearSincronizador({
+      almacen,
+      transporte,
+      ...entorno,
+      conBloqueo: async <T>(fn: () => Promise<T>) => {
+        if (++bloqueos === 2) {
+          const lote = await almacen.listar();
+          await almacen.liquidar(lote, await aceptarTodo(lote), AHORA);
+        }
+        return fn();
+      },
+    });
+
+    await Promise.all([sincronizador.intentar(), sincronizador.intentar({ inmediato: true })]);
+
+    expect(bloqueos).toBe(2);
+    expect(transporte.enviar).toHaveBeenCalledTimes(1);
+    expect(await almacen.listar()).toEqual([]);
+    expect(entorno.programados.size).toBe(0);
+  });
+
+  it("descarta la reconexión si cambia la cuenta al liberar el bloqueo", async () => {
+    const almacen = crearAlmacenMemoria([evento()]);
+    const transporte = crearTransporte(aceptarTodo);
+    transporte.enviar.mockRejectedValueOnce(new SinRedError());
+    const entorno = crearEntorno();
+    let vigente = true;
+    let bloqueos = 0;
+    const sincronizador = crearSincronizador({
+      almacen,
+      transporte,
+      ...entorno,
+      usuarioVigente: () => vigente,
+      conBloqueo: async <T>(fn: () => Promise<T>) => {
+        bloqueos++;
+        const resultado = await fn();
+        vigente = false;
+        return resultado;
+      },
+    });
+
+    await Promise.all([sincronizador.intentar(), sincronizador.intentar({ inmediato: true })]);
+
+    expect(bloqueos).toBe(1);
+    expect(transporte.enviar).toHaveBeenCalledTimes(1);
+    expect(await almacen.listar()).toMatchObject([{ id: uuid(0), intentos: 1 }]);
+  });
+
   it("no pierde el evento si se pierde la respuesta y lo reenvía con el mismo UUID", async () => {
     const almacen = crearAlmacenMemoria([evento()]);
     const idsEnviados: string[] = [];
@@ -271,11 +397,14 @@ describe("crearSincronizador", () => {
     const primero = sincronizador.intentar();
     const segundo = sincronizador.intentar();
     await inicio;
+    const online = sincronizador.intentar({ inmediato: true });
     expect(transporte.enviar).toHaveBeenCalledTimes(1);
 
     resolver?.();
-    await Promise.all([primero, segundo]);
+    await Promise.all([primero, segundo, online]);
     expect(transporte.enviar).toHaveBeenCalledTimes(1);
+    expect(await almacen.listar()).toEqual([]);
+    expect(entorno.programados.size).toBe(0);
   });
 
   it("no reenvía eventos en revisión", async () => {

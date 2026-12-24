@@ -77,6 +77,7 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     });
 
   let enCurso: Promise<void> | null = null;
+  let inmediatoPendiente = false;
   let temporizador: number | null = null;
   let detenido = false;
   let ultimoConteo: { pendientes: number; enRevision: number } = { pendientes: 0, enRevision: 0 };
@@ -123,14 +124,14 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     }
   };
 
-  const ejecutar = async (inmediato: boolean): Promise<void> => {
+  const ejecutar = async (inmediato: boolean): Promise<"sin_red" | void> => {
     if (temporizador !== null) {
       cancelar(temporizador);
       temporizador = null;
     }
 
     try {
-      await conBloqueo(async () => {
+      return await conBloqueo(async (): Promise<"sin_red" | void> => {
         if (detenido || !usuarioVigente()) return;
 
         const eventos = await opciones.almacen.listar();
@@ -192,12 +193,14 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
           if (detenido || !usuarioVigente()) return;
 
           ultimoConteo = contarCola(restantes);
+          const sinRed = error instanceof SinRedError;
           notificar({
             ...ultimoConteo,
             sincronizando: false,
-            error: error instanceof SinRedError ? "sin_red" : "error",
+            error: sinRed ? "sin_red" : "error",
           });
           programarSiguiente(restantes);
+          if (sinRed) return "sin_red";
         }
       });
     } catch (error) {
@@ -240,14 +243,29 @@ export function crearSincronizador(opciones: OpcionesSincronizador): Sincronizad
     }
   };
 
+  const procesarIntentos = async (inmediato: boolean): Promise<void> => {
+    try {
+      let resultado = await ejecutar(inmediato);
+      // Si vuelve la red mientras se guarda el fallo, releer la cola con otro
+      // bloqueo evita reenviar eventos que otra pestaña ya liquidó.
+      while (resultado === "sin_red" && inmediatoPendiente && !detenido && usuarioVigente()) {
+        inmediatoPendiente = false;
+        resultado = await ejecutar(true);
+      }
+    } finally {
+      inmediatoPendiente = false;
+      enCurso = null;
+    }
+  };
+
   const intentar = (opcionesIntento: { inmediato?: boolean } = {}): Promise<void> => {
     if (detenido) return Promise.resolve();
-    if (enCurso) return enCurso;
-    const promesa = ejecutar(opcionesIntento.inmediato === true).finally(() => {
-      enCurso = null;
-    });
-    enCurso = promesa;
-    return promesa;
+    if (enCurso) {
+      if (opcionesIntento.inmediato) inmediatoPendiente = true;
+      return enCurso;
+    }
+    enCurso = procesarIntentos(opcionesIntento.inmediato === true);
+    return enCurso;
   };
 
   const detener = (): void => {

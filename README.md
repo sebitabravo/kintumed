@@ -47,11 +47,19 @@ TypeScript de extremo a extremo. Las decisiones están en [docs/adr/](docs/adr/)
 
 ## Entorno local
 
-Desde la raíz de un clon del repo, usa Node.js 22 (≥ 22.24.0 y < 23), pnpm 12.5.1 y Docker en ejecución.
-Si usas Corepack, habilita el shim de pnpm con `corepack enable pnpm`. Asegúrate de que
-`node --version`, `pnpm --version` y `docker info` respondan. Los comandos usan Bash (en Windows, WSL 2 con la
-integración de Docker Desktop). En macOS puedes usar Docker Desktop u OrbStack; en Linux, Docker Engine.
-Supabase CLI viene con el proyecto; no hace falta instalarlo globalmente.
+Desde la raíz del repositorio, usa la versión de Node.js de [`.nvmrc`](.nvmrc) y la versión de pnpm
+que fija `packageManager` en [`package.json`](package.json). Si usas Corepack, ejecuta `corepack enable pnpm`.
+
+```bash
+node --version
+node -p "require('./package.json').packageManager"
+pnpm --version
+docker info
+```
+
+El número que sigue a `pnpm@` debe coincidir con la salida de `pnpm --version`. Antes de continuar, comprueba
+que Docker esté en ejecución. Los comandos usan Bash. En Windows usa WSL 2 con la integración de Docker Desktop,
+en macOS puedes usar Docker Desktop u OrbStack y en Linux, Docker Engine. Supabase CLI viene con el proyecto.
 
 ### 1. Instalar y arrancar la base local
 

@@ -1,6 +1,13 @@
 # Kintumed
 
-[Demo](#demo) · [Restricciones](#restricciones-del-proyecto) · [Stack](#stack) · [Entorno local](#entorno-local) · [Pruebas y verificación](#pruebas-y-verificación) · [Documentación](#documentación) · [Solución de problemas](#solución-de-problemas-frecuentes)
+La central coordina cada traslado y la tripulación registra el recorrido desde el teléfono, incluso sin señal.
+El piloto usa exclusivamente datos sintéticos.
+
+[Ver el recorrido de 115 segundos](#demo) · [Abrir el piloto](https://kintumed.sbravo.app/)
+
+[Restricciones](#restricciones-del-proyecto) · [Stack](#stack) · [Entorno local](#entorno-local) ·
+[Pruebas](#pruebas-y-verificación) · [Documentación](#documentación) ·
+[Solución de problemas](#solución-de-problemas-frecuentes)
 
 Sistema de coordinación y trazabilidad de solicitudes de traslado de pacientes para la Unidad de Gestión y Transporte
 de Pacientes en Red del Hospital Dr. Hernán Henríquez Aravena (HHHA), Temuco, Chile. El hospital se menciona como
